@@ -153,7 +153,7 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
         {/* Right Controls: Fast Searchable Switcher, Prev/Next & Save */}
         <div className="flex items-center gap-2 flex-wrap relative">
           
-          {/* Search Candidate Button / Dropdown Popover */}
+          {/* Searchh Candidate Button / Dropdown Popover */}
           <div className="relative">
             <button
               type="button"
