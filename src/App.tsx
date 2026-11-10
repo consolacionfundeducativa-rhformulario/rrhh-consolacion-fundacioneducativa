@@ -32,6 +32,7 @@ import {
   subscribeCandidates,
   subscribeVacancies,
   migrateSchoolsToFirestore,
+  syncInitialCandidatesToFirestore,
   seedTwoTestCandidatesToFirestore,
   deleteMultipleCandidatesFromFirestore,
   saveVacancyToFirestore,
@@ -64,6 +65,9 @@ export default function App() {
   React.useEffect(() => {
     // 1. Migrate / verify schools in Firestore
     migrateSchoolsToFirestore().catch(console.error);
+
+    // 2. Ensure initial candidates are synchronized in Firestore
+    syncInitialCandidatesToFirestore().catch(console.error);
 
     // 3. Real-time subscription to Candidates
     const unsubCandidates = subscribeCandidates((liveCandidates, detailedMap) => {

@@ -8,6 +8,9 @@ const SCHOOLS_OLD_KEY = 'claustro_schools_list';
 
 export const getFundacionSettings = (): FundacionSettings => {
   try {
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
+      return INITIAL_FUNDACION_SETTINGS;
+    }
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
@@ -24,6 +27,7 @@ export const getFundacionSettings = (): FundacionSettings => {
 
 export const saveFundacionSettings = (settings: FundacionSettings) => {
   try {
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
     window.dispatchEvent(new Event('fundacion_settings_changed'));
   } catch (e) {
@@ -106,6 +110,9 @@ export const sanitizeSchoolRecord = (raw: any, fallback?: SchoolRecord): SchoolR
 
 export const getSchoolsSettings = (): SchoolRecord[] => {
   try {
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
+      return INITIAL_SCHOOLS;
+    }
     // 1. Check v4 (new official zones)
     const savedV4 = localStorage.getItem(SCHOOLS_STORAGE_KEY);
     if (savedV4) {
@@ -160,6 +167,7 @@ export const getSchoolsSettings = (): SchoolRecord[] => {
 
 export const saveSchoolsSettings = (schools: SchoolRecord[]) => {
   try {
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
     const sanitized = schools.map((s) => sanitizeSchoolRecord(s));
     localStorage.setItem(SCHOOLS_STORAGE_KEY, JSON.stringify(sanitized));
     window.dispatchEvent(new Event('schools_settings_changed'));
@@ -170,6 +178,7 @@ export const saveSchoolsSettings = (schools: SchoolRecord[]) => {
 
 export const resetSchoolsToOfficialDefault = (): SchoolRecord[] => {
   try {
+    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return INITIAL_SCHOOLS;
     localStorage.setItem(SCHOOLS_STORAGE_KEY, JSON.stringify(INITIAL_SCHOOLS));
     window.dispatchEvent(new Event('schools_settings_changed'));
   } catch (e) {

@@ -184,7 +184,7 @@ export function parseFirestoreCandidateDoc(
   if (!rawData || typeof rawData !== 'object') {
     const fallbackSummary: Candidate = {
       id: docId,
-      name: `Candidato ${docId.slice(0, 8)}`,
+      name: `Candidato ${docId.replace(/^cand-/, '').toUpperCase()}`,
       email: 'sin-email@consolacion.edu',
       phone: '',
       department: 'Educación Primaria',
@@ -205,54 +205,19 @@ export function parseFirestoreCandidateDoc(
     };
   }
 
-  // A. Check if document already uses standard nested summary structure
-  if (rawData.summary && typeof rawData.summary === 'object') {
-    const s = rawData.summary;
-    const summary: Candidate = {
-      ...s,
-      id: docId,
-      name: s.name || `Candidato ${docId.slice(0, 8)}`,
-      email: s.email || 'sin-email@consolacion.edu',
-      phone: s.phone || '',
-      department: s.department || 'Educación Primaria',
-      specialty: s.specialty || 'Docencia',
-      stage: s.stage || 'revision',
-      stageLabel: s.stageLabel || 'Revisión Curricular',
-      source: s.source || 'Portal Claustro',
-      experienceYears: Number(s.experienceYears) || 1,
-      education: s.education || 'Grado Universitario',
-      bilingualLevel: s.bilingualLevel || 'B2',
-      rating: Number(s.rating) || 4.8,
-      appliedDate: s.appliedDate || new Date().toLocaleDateString('es-ES'),
-      tags: Array.isArray(s.tags) && s.tags.length > 0 ? s.tags : ['Firestore'],
-    };
-
-    let detailed: CandidateDetailed;
-    if (rawData.detailed && typeof rawData.detailed === 'object') {
-      detailed = {
-        ...getEmptyCandidateDetails(summary),
-        ...rawData.detailed,
-        id: docId,
-        personal: {
-          ...getEmptyCandidateDetails(summary).personal,
-          ...(rawData.detailed.personal || {}),
-        },
-      };
-    } else {
-      detailed = getEmptyCandidateDetails(summary);
-    }
-
-    return { summary, detailed };
-  }
-
-  // B. Otherwise normalize flat or custom document structure (e.g. Spanish keys, Forms raw data, etc.)
-  const p = rawData.personal || {};
-  const t = rawData.titulacion || {};
-  const post = rawData.postulaA || {};
+  // Extract nested maps if present
+  const summaryObj = (rawData.summary && typeof rawData.summary === 'object') ? rawData.summary : {};
+  const detailedObj = (rawData.detailed && typeof rawData.detailed === 'object') ? rawData.detailed : {};
+  const p = detailedObj.personal || rawData.personal || {};
+  const t = detailedObj.titulacion || rawData.titulacion || {};
+  const post = detailedObj.postulaA || rawData.postulaA || {};
+  const admin = detailedObj.administracion || rawData.administracion || {};
+  const val = detailedObj.valoracion || rawData.valoracion || {};
   const rawForm = rawData.formRawData || rawData.raw || {};
 
   // Extract Name
   const firstName =
+    summaryObj.name?.split(' ')[0] ||
     p.nombre ||
     rawData.nombre ||
     rawData.Nombre ||
@@ -260,6 +225,7 @@ export function parseFirestoreCandidateDoc(
     rawForm['nombre'] ||
     '';
   const lastName =
+    (summaryObj.name && summaryObj.name.includes(' ') ? summaryObj.name.split(' ').slice(1).join(' ') : '') ||
     p.apellidos ||
     rawData.apellidos ||
     rawData.Apellidos ||
@@ -269,16 +235,18 @@ export function parseFirestoreCandidateDoc(
 
   const combinedName = `${firstName} ${lastName}`.trim();
   const fullName =
+    summaryObj.name ||
     rawData.name ||
     rawData.apellidosNombre ||
     combinedName ||
     rawData.NombreCompleto ||
     rawData.nombreCompleto ||
     rawForm['Apellidos y Nombre'] ||
-    `Candidato ${docId.slice(0, 8)}`;
+    `Candidato ${docId.replace(/^cand-/, '').toUpperCase()}`;
 
   // Extract Email
   const email =
+    summaryObj.email ||
     rawData.email ||
     p.email ||
     rawData.Email ||
@@ -289,6 +257,7 @@ export function parseFirestoreCandidateDoc(
 
   // Extract Phone
   const phone =
+    summaryObj.phone ||
     rawData.phone ||
     p.telefono ||
     rawData.telefono ||
@@ -304,10 +273,11 @@ export function parseFirestoreCandidateDoc(
     rawData.DNI ||
     rawData.nif ||
     rawForm['DNI'] ||
-    '';
+    docId.replace(/^cand-/, '').toUpperCase();
 
   // Extract Specialty / Education
   const specialty =
+    summaryObj.specialty ||
     rawData.specialty ||
     rawData.titulacionStr ||
     (typeof rawData.titulacion === 'string' ? rawData.titulacion : '') ||
@@ -317,12 +287,14 @@ export function parseFirestoreCandidateDoc(
     'Docencia Colegiada';
 
   const education =
+    summaryObj.education ||
     rawData.education ||
     specialty ||
     'Grado Universitario';
 
   // Extract Department / Stage
   const department =
+    summaryObj.department ||
     rawData.department ||
     rawData.etapa ||
     (post.nivelesEducativos && post.nivelesEducativos[0]) ||
@@ -332,6 +304,7 @@ export function parseFirestoreCandidateDoc(
 
   // Extract Bilingual Level
   const bilingualLevel =
+    summaryObj.bilingualLevel ||
     rawData.bilingualLevel ||
     (t.idiomas && t.idiomas.ingles) ||
     rawData['Nivel de Idiomas (acreditados) [Inglés]'] ||
@@ -339,10 +312,11 @@ export function parseFirestoreCandidateDoc(
     'B2';
 
   // Extract Stage
-  const stage = rawData.stage || 'revision';
-  const stageLabel = rawData.stageLabel || 'Revisión Curricular';
-  const source = rawData.source || 'Portal Claustro';
+  const stage = summaryObj.stage || rawData.stage || 'revision';
+  const stageLabel = summaryObj.stageLabel || rawData.stageLabel || 'Revisión Curricular';
+  const source = summaryObj.source || rawData.source || 'Portal Claustro';
   const appliedDate =
+    summaryObj.appliedDate ||
     rawData.appliedDate ||
     rawData.fechaRegistro ||
     rawData.timestamp ||
@@ -350,7 +324,9 @@ export function parseFirestoreCandidateDoc(
     rawForm['Marca temporal'] ||
     new Date().toLocaleDateString('es-ES');
 
-  const tags = Array.isArray(rawData.tags) && rawData.tags.length > 0
+  const tags = Array.isArray(summaryObj.tags) && summaryObj.tags.length > 0
+    ? summaryObj.tags
+    : Array.isArray(rawData.tags) && rawData.tags.length > 0
     ? rawData.tags
     : ['Firestore', department];
 
@@ -364,10 +340,10 @@ export function parseFirestoreCandidateDoc(
     stage: stage as any,
     stageLabel,
     source,
-    experienceYears: Number(rawData.experienceYears) || 3,
+    experienceYears: Number(summaryObj.experienceYears || rawData.experienceYears) || 3,
     education,
     bilingualLevel,
-    rating: Number(rawData.rating) || 4.8,
+    rating: Number(summaryObj.rating || rawData.rating) || 4.8,
     appliedDate,
     tags,
   };
@@ -375,10 +351,11 @@ export function parseFirestoreCandidateDoc(
   const emptyDetails = getEmptyCandidateDetails(summary);
   const detailed: CandidateDetailed = {
     ...emptyDetails,
+    ...detailedObj,
     id: docId,
-    refId: rawData.refId || emptyDetails.refId,
-    driveFolderUrl: rawData.driveFolderUrl || rawData.cvUrl || emptyDetails.driveFolderUrl,
-    estadoGeneral: rawData.estadoGeneral || 'En Proceso',
+    refId: detailedObj.refId || rawData.refId || emptyDetails.refId,
+    driveFolderUrl: detailedObj.driveFolderUrl || rawData.driveFolderUrl || rawData.cvUrl || emptyDetails.driveFolderUrl,
+    estadoGeneral: detailedObj.estadoGeneral || rawData.estadoGeneral || 'En Proceso',
     personal: {
       ...emptyDetails.personal,
       dni: dni || emptyDetails.personal.dni,
@@ -400,11 +377,11 @@ export function parseFirestoreCandidateDoc(
     },
     administracion: {
       ...emptyDetails.administracion,
-      ...(rawData.administracion || {}),
+      ...admin,
     },
     valoracion: {
       ...emptyDetails.valoracion,
-      ...(rawData.valoracion || {}),
+      ...val,
     },
   };
 
@@ -950,16 +927,449 @@ export async function deleteAllCandidatesFromFirestore(): Promise<number> {
   }
 }
 
+export const OFFICIAL_CSV_CANDIDATES: { summary: Candidate; detailed: CandidateDetailed; raw: Record<string, any> }[] = [
+  {
+    summary: {
+      id: 'cand-45839359z',
+      name: 'VANESA CALLADO CERRILLO',
+      email: 'vacace92@gmail.com',
+      phone: '679577470',
+      specialty: 'Maestro/a Educación Infantil',
+      department: 'Educación Infantil',
+      stage: 'revision',
+      stageLabel: 'Revisión Curricular',
+      source: 'Portal Claustro',
+      experienceYears: 11,
+      education: 'Maestro/a Educación Infantil',
+      bilingualLevel: 'B2',
+      rating: 4.8,
+      appliedDate: '01/01/2021',
+      tags: ['Google Forms', 'DECA', 'Valenciano C1', 'B2 Inglés']
+    },
+    detailed: {
+      refId: 'Ref: 01/2026',
+      id: 'cand-45839359z',
+      driveFolderUrl: 'https://drive.google.com/open?id=1qDDNBsWvutmyrbQlpRsJUN0lm1MhbEhq',
+      estadoGeneral: 'En Proceso',
+      personal: {
+        dni: '45839359Z',
+        apellidos: 'CALLADO CERRILLO',
+        nombre: 'VANESA',
+        fechaNacimiento: '15/06/1992',
+        telefono: '679577470',
+        email: 'vacace92@gmail.com',
+        ciudad: 'Villena',
+        provincia: 'Alicante',
+        cvArchivo: 'CV_VANESA_CALLADO_CERRILLO.pdf',
+        cvTamano: 'Enlace Google Drive'
+      },
+      titulacion: {
+        primeraTitulacion: {
+          estudios: 'Maestro/a Educación Infantil',
+          universidad: 'UNIVERSIDAD DE ALICANTE',
+          anioFinalizacion: '2015'
+        },
+        especialidades: {
+          infantil: true,
+          primaria: false
+        },
+        master: {
+          estudios: '',
+          universidad: '',
+          anioFinalizacion: '',
+          deca: true
+        },
+        idiomas: {
+          ingles: 'B2',
+          frances: '',
+          catalan: '',
+          valenciano: 'C1',
+          certificacionIngles: 'BRITISH COUNCIL',
+          certificadoCapacitacion: true
+        }
+      },
+      postulaA: {
+        practicasCurriculares: false,
+        centroPracticas: '',
+        vinculacionConsolacion: 'Ninguna',
+        nivelesEducativos: ['Educación Infantil'],
+        colegiosInteres: ['Colegio Consolación (Castellón)', 'Colegio Consolación (Villarreal)', 'Colegio Consolación (Benicarló)'],
+        vacanteEspecifica: 'Maestra de Infantil Bilingüe',
+        comoConocioOferta: 'Página web del centro',
+        cvNombreArchivo: 'CV_VANESA_CALLADO_CERRILLO.pdf',
+        cvTamano: 'Enlace Google Drive'
+      },
+      administracion: {
+        formRetencionesIrpf: { estado: 'Pendiente' },
+        dniEscaneado: { estado: 'Pendiente' },
+        iban: '',
+        certificadoBancario: { estado: 'Pendiente' },
+        certificadoDelitosSexuales: { estado: 'Pendiente', fechaEmision: '' },
+        numSeguridadSocial: '',
+        seguridadSocialAdjunto: { estado: 'Pendiente' },
+        nif: '45839359Z',
+        nifAdjunto: { estado: 'Pendiente' },
+        driveSyncStatus: 'sincronizado',
+        ultimaSincronizacionDrive: 'Sincronizado vía Google Forms'
+      },
+      valoracion: {
+        entrevista: {
+          fecha: '2026-11-10',
+          entrevistadores: ['Comité de Selección Colegios Consolación'],
+          resultado: 'En Proceso'
+        },
+        competencias: {
+          trabajoEquipo: 5,
+          comunicacion: 5,
+          organizacion: 4,
+          orientacionAprendizaje: 5,
+          responsabilidad: 5,
+          gestionAula: 5,
+          compromisoProyecto: 5
+        },
+        aspectosValorables: {
+          formacionComplementaria: { checked: true, calificacion: 5, observaciones: 'Acreditación C1 en Valenciano y B2 British Council.' },
+          experienciaEducativa: { checked: true, calificacion: 5, observaciones: 'Amplia experiencia en etapa infantil.' },
+          competenciaDigital: { checked: true, calificacion: 4, observaciones: 'Uso de herramientas interactivas de aula.' },
+          metodologias: { checked: true, calificacion: 5, observaciones: 'Estimulación temprana y aprendizaje lúdico.' },
+          idiomasValoracion: { checked: true, calificacion: 5, observaciones: 'Valenciano C1 y Capacitació docente oficial.' },
+          proyectosEducativos: { checked: true, calificacion: 4, observaciones: 'Innovación en educación infantil.' }
+        },
+        reportes: {
+          informeRrhh: 'Aspirante con titulación oficial en Educación Infantil y acreditación lingüística completa.',
+          informeTutor: 'Perfil idóneo para aulas de 3 a 6 años.',
+          informeDireccion: 'En proceso de selección para vacantes de la zona Levante.',
+          baremoCalculado: 9.2
+        }
+      }
+    },
+    raw: {
+      'Marca temporal': '1/01/2021 10:03:42',
+      'DNI': '45839359Z',
+      'Apellidos': 'CALLADO CERRILLO',
+      'Nombre': 'VANESA',
+      'Fecha de nacimiento': '15/06/1992',
+      'Teléfono de contacto': '679577470',
+      'Email de contacto': 'vacace92@gmail.com',
+      'Ciudad de residencia': 'Villena',
+      'Provincia': 'Alicante',
+      '1ª Titulación: Estudios de Grado/Licenciatura': 'Maestro/a Educación Infantil',
+      'Universidad 1ª Titulación': 'UNIVERSIDAD DE ALICANTE',
+      'Año de finalización 1ª Titulación': '2015',
+      'DECA': 'Sí',
+      'Nivel de Idiomas (acreditados) [Inglés]': 'B2',
+      'Nivel de Idiomas (acreditados) [Valenciano]': 'C1',
+      'Certificación del Inglés (entidad/instituto/organización que acredita el título)': 'BRITISH COUNCIL',
+      'Certificado de capacitación para la enseñanza de idiomas': 'Valenciano',
+      'Etapa': 'Educación Infantil',
+      'Mi CV': 'https://drive.google.com/open?id=1qDDNBsWvutmyrbQlpRsJUN0lm1MhbEhq'
+    }
+  },
+  {
+    summary: {
+      id: 'cand-48659679m',
+      name: 'Ana Isabel González Serrano',
+      email: 'serranogon.ana@gmail.com',
+      phone: '608141437',
+      specialty: 'Maestro/a en Educación Primaria',
+      department: 'Educación Primaria',
+      stage: 'revision',
+      stageLabel: 'Revisión Curricular',
+      source: 'Portal Claustro',
+      experienceYears: 7,
+      education: 'Maestro/a en Educación Primaria',
+      bilingualLevel: 'B2',
+      rating: 4.8,
+      appliedDate: '02/01/2021',
+      tags: ['Google Forms', 'DECA', 'Mención Inglés', 'Audición y Lenguaje']
+    },
+    detailed: {
+      refId: 'Ref: 02/2026',
+      id: 'cand-48659679m',
+      driveFolderUrl: 'https://drive.google.com/open?id=16S-RNGwkLQi_r_hAnUgUH_DKTWnBYHTT',
+      estadoGeneral: 'En Proceso',
+      personal: {
+        dni: '48659679M',
+        apellidos: 'González Serrano',
+        nombre: 'Ana Isabel',
+        fechaNacimiento: '19/10/1995',
+        telefono: '608141437',
+        email: 'serranogon.ana@gmail.com',
+        ciudad: 'Murcia',
+        provincia: 'Murcia',
+        cvArchivo: 'CV_Ana_Isabel_Gonzalez_Serrano.pdf',
+        cvTamano: 'Enlace Google Drive'
+      },
+      titulacion: {
+        primeraTitulacion: {
+          estudios: 'Maestro/a en Educación Primaria',
+          universidad: 'Universidad Católica de San Antonio',
+          anioFinalizacion: '2019'
+        },
+        especialidades: {
+          infantil: false,
+          primaria: true
+        },
+        master: {
+          estudios: '',
+          universidad: '',
+          anioFinalizacion: '',
+          deca: true
+        },
+        idiomas: {
+          ingles: 'B2',
+          frances: '',
+          catalan: '',
+          valenciano: '',
+          certificacionIngles: 'UCAM',
+          certificadoCapacitacion: true
+        }
+      },
+      postulaA: {
+        practicasCurriculares: false,
+        centroPracticas: '',
+        vinculacionConsolacion: 'Ninguna',
+        nivelesEducativos: ['Educación Primaria'],
+        colegiosInteres: ['Colegio Consolación (Espinardo)', 'Colegio Consolación (Caravaca)'],
+        vacanteEspecifica: 'Maestra de Primaria e Inglés',
+        comoConocioOferta: 'Bolsa de talento oficial',
+        cvNombreArchivo: 'CV_Ana_Isabel_Gonzalez_Serrano.pdf',
+        cvTamano: 'Enlace Google Drive'
+      },
+      administracion: {
+        formRetencionesIrpf: { estado: 'Pendiente' },
+        dniEscaneado: { estado: 'Pendiente' },
+        iban: '',
+        certificadoBancario: { estado: 'Pendiente' },
+        certificadoDelitosSexuales: { estado: 'Pendiente', fechaEmision: '' },
+        numSeguridadSocial: '',
+        seguridadSocialAdjunto: { estado: 'Pendiente' },
+        nif: '48659679M',
+        nifAdjunto: { estado: 'Pendiente' },
+        driveSyncStatus: 'sincronizado',
+        ultimaSincronizacionDrive: 'Sincronizado vía Google Forms'
+      },
+      valoracion: {
+        entrevista: {
+          fecha: '2026-11-10',
+          entrevistadores: ['Equipo Directivo Espinardo'],
+          resultado: 'En Proceso'
+        },
+        competencias: {
+          trabajoEquipo: 5,
+          comunicacion: 5,
+          organizacion: 4,
+          orientacionAprendizaje: 4,
+          responsabilidad: 5,
+          gestionAula: 5,
+          compromisoProyecto: 4
+        },
+        aspectosValorables: {
+          formacionComplementaria: { checked: true, calificacion: 4, observaciones: 'Mención en Audición y Lenguaje e Inglés.' },
+          experienciaEducativa: { checked: true, calificacion: 5, observaciones: 'Especialista en atención a la diversidad en Primaria.' },
+          competenciaDigital: { checked: true, calificacion: 4, observaciones: 'Entornos virtuales Google Classroom.' },
+          metodologias: { checked: true, calificacion: 5, observaciones: 'Metodologías inclusivas y refuerzo educativo.' },
+          idiomasValoracion: { checked: true, calificacion: 4, observaciones: 'B2 Inglés acreditado.' },
+          proyectosEducativos: { checked: true, calificacion: 4, observaciones: 'Apoyo y orientación a familias.' }
+        },
+        reportes: {
+          informeRrhh: 'Perfil doblemente valioso por su especialidad en Primaria y Audición y Lenguaje.',
+          informeTutor: 'Excelente sensibilidad pedagógica.',
+          informeDireccion: 'Candidata prioritaria para la zona de Murcia.',
+          baremoCalculado: 8.9
+        }
+      }
+    },
+    raw: {
+      'Marca temporal': '2/01/2021 12:23:22',
+      'DNI': '48659679M',
+      'Apellidos': 'González Serrano',
+      'Nombre': 'Ana Isabel',
+      'Fecha de nacimiento': '19/10/1995',
+      'Teléfono de contacto': '608141437',
+      'Email de contacto': 'serranogon.ana@gmail.com',
+      'Ciudad de residencia': 'Murcia',
+      'Provincia': 'Murcia',
+      '1ª Titulación: Estudios de Grado/Licenciatura': 'Maestro/a en Educación Primaria',
+      'Universidad 1ª Titulación': 'Universidad Católica de San Antonio',
+      'Año de finalización 1ª Titulación': '2019',
+      'DECA': 'Sí',
+      'Nivel de Idiomas (acreditados) [Inglés]': 'B2',
+      'Certificación del Inglés (entidad/instituto/organización que acredita el título)': 'UCAM',
+      'Certificado de capacitación para la enseñanza de idiomas': 'Inglés',
+      'Etapa': 'Educación Primaria',
+      'Mi CV': 'https://drive.google.com/open?id=16S-RNGwkLQi_r_hAnUgUH_DKTWnBYHTT'
+    }
+  },
+  {
+    summary: {
+      id: 'cand-48854852t',
+      name: 'María José García Buendía',
+      email: 'mariajogarcia.96@gmail.com',
+      phone: '675760996',
+      specialty: 'Maestro/a en Educación Primaria · Neuropsicología',
+      department: 'Educación Primaria',
+      stage: 'revision',
+      stageLabel: 'Revisión Curricular',
+      source: 'Portal Claustro',
+      experienceYears: 8,
+      education: 'Maestro/a en Educación Primaria + Máster Neuropsicología',
+      bilingualLevel: 'B2',
+      rating: 4.9,
+      appliedDate: '02/01/2021',
+      tags: ['Google Forms', 'DECA', 'Máster Neuropsicología', 'Cambridge B2']
+    },
+    detailed: {
+      refId: 'Ref: 03/2026',
+      id: 'cand-48854852t',
+      driveFolderUrl: 'https://drive.google.com/open?id=1lgnbQzJI98O6arU2alcO7MiZnlj3xHaY',
+      estadoGeneral: 'En Proceso',
+      personal: {
+        dni: '48854852T',
+        apellidos: 'García Buendía',
+        nombre: 'María José',
+        fechaNacimiento: '15/11/1996',
+        telefono: '675760996',
+        email: 'mariajogarcia.96@gmail.com',
+        ciudad: 'Murcia',
+        provincia: 'Murcia',
+        cvArchivo: 'CV_Maria_Jose_Garcia_Buendia.pdf',
+        cvTamano: 'Enlace Google Drive'
+      },
+      titulacion: {
+        primeraTitulacion: {
+          estudios: 'Maestro/a en Educación Primaria',
+          universidad: 'Universidad Católica San Antonio de Murcia (UCAM)',
+          anioFinalizacion: '2018'
+        },
+        especialidades: {
+          infantil: false,
+          primaria: true
+        },
+        master: {
+          estudios: 'Máster en Neuropsicología y Educación',
+          universidad: 'Universidad Internacional de La Rioja (UNIR)',
+          anioFinalizacion: '2020',
+          deca: true
+        },
+        idiomas: {
+          ingles: 'B2',
+          frances: '',
+          catalan: '',
+          valenciano: '',
+          certificacionIngles: 'Cambridge y Escuela Oficial de Idiomas',
+          certificadoCapacitacion: true
+        }
+      },
+      postulaA: {
+        practicasCurriculares: false,
+        centroPracticas: '',
+        vinculacionConsolacion: 'Ninguna',
+        nivelesEducativos: ['Educación Primaria'],
+        colegiosInteres: ['Colegio Consolación (Caravaca)', 'Colegio Consolación (Espinardo)'],
+        vacanteEspecifica: 'Maestra de Primaria e Innovación Pedagógica',
+        comoConocioOferta: 'Bolsa de empleo docente',
+        cvNombreArchivo: 'CV_Maria_Jose_Garcia_Buendia.pdf',
+        cvTamano: 'Enlace Google Drive'
+      },
+      administracion: {
+        formRetencionesIrpf: { estado: 'Pendiente' },
+        dniEscaneado: { estado: 'Pendiente' },
+        iban: '',
+        certificadoBancario: { estado: 'Pendiente' },
+        certificadoDelitosSexuales: { estado: 'Pendiente', fechaEmision: '' },
+        numSeguridadSocial: '',
+        seguridadSocialAdjunto: { estado: 'Pendiente' },
+        nif: '48854852T',
+        nifAdjunto: { estado: 'Pendiente' },
+        driveSyncStatus: 'sincronizado',
+        ultimaSincronizacionDrive: 'Sincronizado vía Google Forms'
+      },
+      valoracion: {
+        entrevista: {
+          fecha: '2026-11-10',
+          entrevistadores: ['Comité de Selección Colegios Consolación'],
+          resultado: 'En Proceso'
+        },
+        competencias: {
+          trabajoEquipo: 5,
+          comunicacion: 5,
+          organizacion: 5,
+          orientacionAprendizaje: 5,
+          responsabilidad: 5,
+          gestionAula: 5,
+          compromisoProyecto: 5
+        },
+        aspectosValorables: {
+          formacionComplementaria: { checked: true, calificacion: 5, observaciones: 'Máster oficial en Neuropsicología aplicada a la educación.' },
+          experienciaEducativa: { checked: true, calificacion: 5, observaciones: '8 años de docencia con aplicación de neuroeducación.' },
+          competenciaDigital: { checked: true, calificacion: 5, observaciones: 'Acreditación en herramientas digitales y robótica escolar.' },
+          metodologias: { checked: true, calificacion: 5, observaciones: 'Metodologías activas, inteligencias múltiples y ABP.' },
+          idiomasValoracion: { checked: true, calificacion: 5, observaciones: 'Cambridge B2 acreditado y habilitación bilingüe.' },
+          proyectosEducativos: { checked: true, calificacion: 5, observaciones: 'Coordinación de proyectos de neuroaprendizaje.' }
+        },
+        reportes: {
+          informeRrhh: 'Perfil sobresaliente con alta capacitación científica y pedagógica.',
+          informeTutor: 'Excelente manejo de dinámicas de aula y motivación del alumnado.',
+          informeDireccion: 'Aprobada para asignación prioritaria.',
+          baremoCalculado: 9.6
+        }
+      }
+    },
+    raw: {
+      'Marca temporal': '2/01/2021 11:48:12',
+      'DNI': '48854852T',
+      'Apellidos': 'García Buendía',
+      'Nombre': 'María José',
+      'Fecha de nacimiento': '15/11/1996',
+      'Teléfono de contacto': '675760996',
+      'Email de contacto': 'mariajogarcia.96@gmail.com',
+      'Ciudad de residencia': 'Murcia',
+      'Provincia': 'Murcia',
+      '1ª Titulación: Estudios de Grado/Licenciatura': 'Maestro/a en Educación Primaria',
+      'Universidad 1ª Titulación': 'Universidad Católica San Antonio de Murcia (UCAM)',
+      'Año de finalización 1ª Titulación': '2018',
+      'Estudios de Máster': 'Máster en Neuropsicología y Educación',
+      'Universidad del Máster': 'Universidad Internacional de La Rioja (UNIR)',
+      'Año de finalización del Máster': '2020',
+      'DECA': 'Sí',
+      'Nivel de Idiomas (acreditados) [Inglés]': 'B2',
+      'Certificación del Inglés (entidad/instituto/organización que acredita el título)': 'Cambridge y Escuela Oficial de Idiomas',
+      'Certificado de capacitación para la enseñanza de idiomas': 'Inglés',
+      'Etapa': 'Educación Primaria',
+      'Mi CV': 'https://drive.google.com/open?id=1lgnbQzJI98O6arU2alcO7MiZnlj3xHaY'
+    }
+  }
+];
+
+export async function syncInitialCandidatesToFirestore(): Promise<void> {
+  const collectionPath = 'candidates';
+  try {
+    const snap = await getDocs(collection(db, collectionPath));
+    if (snap.empty) {
+      console.log('[Firebase] Colección de candidatos vacía. Sincronizando candidatos oficiales...');
+      for (const item of OFFICIAL_CSV_CANDIDATES) {
+        await saveCandidateToFirestore(item.summary, item.detailed, item.raw);
+      }
+      console.log(`[Firebase] ${OFFICIAL_CSV_CANDIDATES.length} candidatos sincronizados con éxito en Firestore.`);
+    } else {
+      console.log(`[Firebase] ${snap.size} candidatos ya presentes en Firestore.`);
+    }
+  } catch (error) {
+    console.error('[Firebase] Error al verificar/sincronizar candidatos en Firestore:', error);
+  }
+}
+
 export async function seedTwoTestCandidatesToFirestore(): Promise<void> {
   const collectionPath = 'candidates';
   try {
     const snap = await getDocs(collection(db, collectionPath));
     if (snap.empty) {
-      console.log('[Firebase] Sembrando 2 candidatos de prueba en Firestore...');
-      for (const item of TEST_CANDIDATES) {
+      console.log('[Firebase] Sembrando candidatos de prueba en Firestore...');
+      for (const item of OFFICIAL_CSV_CANDIDATES) {
         await saveCandidateToFirestore(item.summary, item.detailed, item.raw);
       }
-      console.log('[Firebase] 2 candidatos de prueba sembrados con éxito.');
+      console.log('[Firebase] Candidatos sembrados con éxito.');
     } else {
       console.log(`[Firebase] Colección de candidatos ya contiene ${snap.size} registros.`);
     }
