@@ -1,5 +1,12 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth } from 'firebase/auth';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged,
+  User
+} from 'firebase/auth';
 import {
   getFirestore,
   doc,
@@ -23,6 +30,81 @@ export const app = initializeApp(firebaseConfig);
 // CRITICAL: Second argument must be firebaseConfig.firestoreDatabaseId
 export const db = getFirestore(app, (firebaseConfig as any).firestoreDatabaseId || 'ai-studio-remixclaustrotal-4a2fbf78-9c7c-4d66-957d-c7ab59047e48');
 export const auth = getAuth(app);
+
+// Google Auth Provider setup with select_account and domain hint
+export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({
+  prompt: 'select_account',
+  hd: 'colegiosconsolacion.com'
+});
+
+// Authorized administrators specified by user and system context
+export const ADMIN_EMAILS: string[] = [
+  'rhformulario@colegiosconsolacion.com',
+  'mjosecondomina@colegiosconsolacion.com',
+  'recursoshumanos@colegiosconsolacion.com'
+];
+
+export const INSTITUTIONAL_DOMAIN = 'colegiosconsolacion.com';
+
+export function isUserAdmin(email?: string | null): boolean {
+  if (!email) return false;
+  const normalized = email.toLowerCase().trim();
+  if (ADMIN_EMAILS.some((adm) => adm.toLowerCase() === normalized)) {
+    return true;
+  }
+  // Any corporate account with @colegiosconsolacion.com is admitted with administrator privileges
+  if (normalized.endsWith(`@${INSTITUTIONAL_DOMAIN}`)) {
+    return true;
+  }
+  return false;
+}
+
+export async function syncAdminUserToFirestore(user: {
+  uid: string;
+  email: string | null;
+  displayName: string | null;
+  photoURL?: string | null;
+}): Promise<void> {
+  try {
+    const adminRef = doc(db, 'admins', user.uid || (user.email ? user.email.replace(/[@.]/g, '_') : 'admin'));
+    await setDoc(
+      adminRef,
+      {
+        uid: user.uid,
+        email: user.email,
+        displayName: user.displayName || user.email?.split('@')[0] || 'Administrador Consolación',
+        photoURL: user.photoURL || '',
+        role: 'admin',
+        lastLogin: new Date().toISOString()
+      },
+      { merge: true }
+    );
+  } catch (e) {
+    console.error('[Firebase] Error registrando admin en Firestore:', e);
+  }
+}
+
+export async function loginWithGoogle(): Promise<User> {
+  const result = await signInWithPopup(auth, googleProvider);
+  if (result.user && isUserAdmin(result.user.email)) {
+    await syncAdminUserToFirestore(result.user);
+  }
+  return result.user;
+}
+
+export async function logoutFromFirebase(): Promise<void> {
+  await signOut(auth);
+}
+
+export function subscribeAuthUser(callback: (user: User | null) => void): () => void {
+  return onAuthStateChanged(auth, (user) => {
+    if (user && isUserAdmin(user.email)) {
+      syncAdminUserToFirestore(user).catch(console.error);
+    }
+    callback(user);
+  });
+}
 
 // 2. Error handling according to skill specifications
 export enum OperationType {

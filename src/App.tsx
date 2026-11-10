@@ -28,6 +28,8 @@ import { CandidateModal } from './components/CandidateModal';
 import { NewVacancyModal } from './components/NewVacancyModal';
 import { SearchModal } from './components/SearchModal';
 import { LogoutModal } from './components/LogoutModal';
+import { useAuth } from './context/AuthContext';
+import { LoginView } from './components/auth/LoginView';
 import {
   subscribeCandidates,
   subscribeVacancies,
@@ -39,6 +41,7 @@ import {
 } from './services/firebase';
 
 export default function App() {
+  const { user, isAuthorized, loading: authLoading, logout } = useAuth();
   const [currentNav, setCurrentNav] = useState<NavItemId>('panel');
   const [themeId, setThemeId] = useState<ThemeId>('academic-blue');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -107,6 +110,26 @@ export default function App() {
     setSelectedCandidateIdForProfile(cand.id);
     setCurrentNav('candidatos');
   };
+
+  // Auth Loading state
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-6 text-white space-y-4">
+        <div className="w-16 h-16 rounded-2xl bg-white p-2 border border-white/20 shadow-2xl flex items-center justify-center animate-pulse">
+          <img src={fundacion.logoUrl || DEFAULT_SYSTEM_LOGO_URL} alt="Logo" className="w-full h-full object-contain" />
+        </div>
+        <div className="text-center">
+          <p className="font-bold text-base text-white">Verificando credenciales institucionales...</p>
+          <p className="text-xs text-slate-400 mt-1">Colegios Consolación · Claustro Talento</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Not logged in or not authorized -> Show Login View
+  if (!user || !isAuthorized) {
+    return <LoginView />;
+  }
 
   return (
     <div className="min-h-screen bg-neutral-100/70 text-neutral-900 font-sans selection:bg-blue-200">
@@ -402,7 +425,8 @@ export default function App() {
       <LogoutModal
         isOpen={isLogoutOpen}
         onClose={() => setIsLogoutOpen(false)}
-        onConfirm={() => {
+        onConfirm={async () => {
+          await logout();
           showToast('Sesión cerrada con éxito');
         }}
       />

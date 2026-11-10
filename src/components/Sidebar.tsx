@@ -15,6 +15,7 @@ import {
 import { NavItemId, ThemeConfig } from '../types';
 import { getFundacionSettings } from '../utils/fundacionStorage';
 import { DEFAULT_SYSTEM_LOGO_URL } from './ConsolacionLogo';
+import { useAuth } from '../context/AuthContext';
 
 interface SidebarProps {
   currentNav: NavItemId;
@@ -39,6 +40,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   vacanciesCount = 0,
   calendarEventsCount = 0,
 }) => {
+  const { user } = useAuth();
   const [fundacion, setFundacion] = useState(getFundacionSettings());
 
   useEffect(() => {
@@ -206,12 +208,40 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {/* Institutional Access Badge */}
           <div className="flex items-center justify-between px-2 pt-1">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-400 to-amber-200 text-slate-950 font-black flex items-center justify-center text-sm shadow-md shrink-0">
-                RH
-              </div>
+              {user?.photoURL ? (
+                <img
+                  src={user.photoURL}
+                  alt={user.displayName || 'Admin'}
+                  className="w-10 h-10 rounded-xl object-cover border border-amber-300 shadow-md shrink-0"
+                />
+              ) : (
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-400 to-amber-200 text-slate-950 font-black flex items-center justify-center text-sm shadow-md shrink-0">
+                  {user?.displayName ? (
+                    user.displayName
+                      .split(' ')
+                      .map((n) => n[0])
+                      .slice(0, 2)
+                      .join('')
+                      .toUpperCase()
+                  ) : (
+                    'AD'
+                  )}
+                </div>
+              )}
               <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-bold text-white truncate">Sede Central · RRHH</p>
-                <p className="text-xs text-white/60 truncate font-medium">rhformulario@colegiosconsolacion.com</p>
+                <div className="flex items-center gap-1.5">
+                  <p className="text-xs sm:text-sm font-bold text-white truncate">
+                    {user?.displayName || 'Administrador'}
+                  </p>
+                </div>
+                <p className="text-xs text-white/60 truncate font-mono mt-0.5">
+                  {user?.email || 'admin@colegiosconsolacion.com'}
+                </p>
+                <div className="flex items-center gap-1 mt-1">
+                  <span className="text-[10px] font-black uppercase text-amber-300 bg-amber-400/20 px-1.5 py-0.5 rounded border border-amber-400/30">
+                    Administrador Total
+                  </span>
+                </div>
               </div>
             </div>
           </div>

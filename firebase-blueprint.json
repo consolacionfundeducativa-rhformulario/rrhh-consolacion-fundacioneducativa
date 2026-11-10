@@ -105,6 +105,20 @@
         "updatedAt": { "type": "string" }
       },
       "required": ["id"]
+    },
+    "UserAdmin": {
+      "title": "UserAdmin",
+      "description": "Perfil de administrador institucional con permisos totales de selección",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string" },
+        "lastLogin": { "type": "string" }
+      },
+      "required": ["email", "role"]
     }
   },
   "firestore": {
@@ -127,6 +141,10 @@
     "/settings/{settingId}": {
       "schema": "Setting",
       "description": "Configuraciones generales de la Fundación y listas maestras"
+    },
+    "/admins/{adminId}": {
+      "schema": "UserAdmin",
+      "description": "Usuarios administradores autorizados de la Fundación"
     }
   }
 }

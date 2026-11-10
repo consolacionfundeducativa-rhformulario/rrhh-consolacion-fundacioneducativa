@@ -1,6 +1,7 @@
 import React from 'react';
-import { PlusCircle, Search, CalendarDays } from 'lucide-react';
+import { PlusCircle, Search, CalendarDays, ShieldCheck } from 'lucide-react';
 import { ThemeConfig } from '../types';
+import { useAuth } from '../context/AuthContext';
 
 interface DashboardHeaderProps {
   theme: ThemeConfig;
@@ -17,6 +18,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   academicYear,
   setAcademicYear,
 }) => {
+  const { user } = useAuth();
   return (
     <div
       className={`relative rounded-3xl overflow-hidden shadow-lg border border-white/20 mb-8 ${theme.bannerBg} text-white transition-all duration-500`}
@@ -41,11 +43,12 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           <div className="flex items-center gap-2.5">
             <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-black tracking-widest uppercase bg-white/20 text-white backdrop-blur-md border border-white/30 shadow-xs">
               <span className="w-2 h-2 rounded-full bg-amber-300 animate-pulse" />
-              VISIÓN GENERAL
+              PANEL ADMINISTRADOR
             </span>
             <span className="text-white/40 text-sm hidden sm:inline">|</span>
-            <span className="text-sm font-semibold text-white/90 hidden sm:inline">
-              Colegios Consolación · Sede Central
+            <span className="text-xs sm:text-sm font-semibold text-white/90 hidden sm:inline flex items-center gap-1.5">
+              <ShieldCheck className="w-4 h-4 text-emerald-300" />
+              <span>{user?.email || 'rhformulario@colegiosconsolacion.com'}</span>
             </span>
           </div>
 
