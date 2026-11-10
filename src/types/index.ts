@@ -1,0 +1,430 @@
+export type NavItemId =
+  | 'panel'
+  | 'candidatos'
+  | 'vacantes'
+  | 'calendario'
+  | 'listados'
+  | 'comparar'
+  | 'archivo'
+  | 'ajustes';
+
+export type ThemeId = 'academic-blue' | 'sage-emerald' | 'editorial-terracotta' | 'violet-berry';
+
+export interface ThemeConfig {
+  id: ThemeId;
+  name: string;
+  tagline: string;
+  description: string;
+  primaryColor: string;
+  primaryBg: string;
+  accentBadge: string;
+  sidebarBg: string;
+  sidebarActiveBg: string;
+  sidebarText: string;
+  sidebarMuted: string;
+  bannerGradient: string;
+  bannerBg: string;
+  bannerTextColor: string;
+  bannerAccent: string;
+  borderSubtle: string;
+  fontHeading: string;
+}
+
+export type CandidateStatus = 'En Proceso' | 'Entrevistado' | 'Descartado' | 'Apto' | 'Contratado';
+
+export interface PersonalInfo {
+  dni: string;
+  apellidos: string;
+  nombre: string;
+  fechaNacimiento: string;
+  telefono: string;
+  email: string;
+  ciudad: string;
+  provincia: string;
+  fotoCarnetUrl?: string;
+  cvArchivo?: string;
+  cvTamano?: string;
+  cvFechaSubida?: string;
+}
+
+export interface DegreeInfo {
+  estudios: string;
+  universidad: string;
+  anioFinalizacion: string;
+  documentoAdjunto?: DocumentUpload;
+}
+
+export interface TitulacionInfo {
+  primeraTitulacion: DegreeInfo;
+  segundaTitulacion?: DegreeInfo;
+  especialidades: {
+    infantil: boolean;
+    primaria: boolean;
+  };
+  master: DegreeInfo & {
+    deca: boolean; // Declaración Eclesiástica de Competencia Académica
+    decaDocumentoAdjunto?: DocumentUpload;
+  };
+  idiomas: {
+    ingles: string; // A1, A2, B1, B2, C1, C2
+    frances: string;
+    catalan: string;
+    valenciano: string;
+    certificacionIngles: string;
+    certificadoCapacitacion: boolean;
+    certificacionInglesDoc?: DocumentUpload;
+    capacitacionDoc?: DocumentUpload;
+  };
+  documentosAdicionales?: Array<{
+    id: string;
+    titulo: string;
+    entidad: string;
+    anio: string;
+    documento: DocumentUpload;
+  }>;
+}
+
+export interface PostulaAInfo {
+  practicasCurriculares: boolean;
+  centroPracticas?: string;
+  vinculacionConsolacion: string;
+  nivelesEducativos: string[]; // Infantil, Primaria, Secundaria, Bachillerato, FP
+  colegiosInteres: string[];
+  vacanteEspecifica: string;
+  comoConocioOferta: string;
+  cvNombreArchivo?: string;
+  cvTamano?: string;
+  comentarios?: string;
+}
+
+export interface DocumentUpload {
+  estado: 'Pendiente' | 'Subido' | 'Válido' | 'Caducado';
+  archivo?: string;
+  fechaEmision?: string;
+  tamano?: string;
+}
+
+export interface AdministracionInfo {
+  formRetencionesIrpf: DocumentUpload;
+  dniEscaneado: DocumentUpload;
+  iban: string;
+  certificadoBancario: DocumentUpload;
+  certificadoDelitosSexuales: DocumentUpload & { fechaEmision: string };
+  numSeguridadSocial: string;
+  seguridadSocialAdjunto: DocumentUpload;
+  nif: string;
+  nifAdjunto: DocumentUpload;
+  driveSyncStatus: 'sincronizado' | 'pendiente' | 'sincronizando';
+  ultimaSincronizacionDrive?: string;
+  documentosAdicionales?: Array<{
+    id: string;
+    tipo: string;
+    descripcion: string;
+    documento: DocumentUpload;
+  }>;
+}
+
+export type TipoPuestoCV = 'docente' | 'pas';
+export type PrioridadCriterio = 'indispensable' | 'alta' | 'media' | 'baja';
+
+export interface CriterioBaremacion {
+  id: string;
+  orden: number;
+  nombre: string;
+  descripcion: string;
+  prioridad: PrioridadCriterio;
+  puntuacionMaxima: number;
+  puntuacionObtenida: number;
+  cumpleRequisito: boolean;
+  fuenteDatos: string;
+  justificacion: string;
+}
+
+export interface ValoracionAutomaticaInfo {
+  tipoPuesto: TipoPuestoCV;
+  fechaCalculo: string;
+  puntuacionGlobal: number; // 0 a 10
+  porcentajeAfinidad: number; // 0 a 100
+  nivelIdoneidad: 'Afinidad Excelente' | 'Afinidad Alta' | 'Afinidad Media' | 'Requiere Revisión';
+  resumenEstadistico: string;
+  puntosFuertes: string[];
+  aspectosMejora: string[];
+  criteriosDocente: CriterioBaremacion[];
+  criteriosPas: CriterioBaremacion[];
+}
+
+export interface ValoracionInfo {
+  entrevista: {
+    fecha: string;
+    entrevistadores: string[];
+    resultado: 'En Proceso' | 'Entrevistado' | 'Descartado' | 'Apto' | 'No apto' | 'Finalista' | 'Contratado';
+  };
+  competencias: {
+    trabajoEquipo: number; // 1-5
+    comunicacion: number;
+    organizacion: number;
+    orientacionAprendizaje: number;
+    responsabilidad: number;
+    gestionAula: number;
+    compromisoProyecto: number;
+  };
+  aspectosValorables: {
+    formacionComplementaria: { checked: boolean; calificacion: number; observaciones: string };
+    experienciaEducativa: { checked: boolean; calificacion: number; observaciones: string };
+    competenciaDigital: { checked: boolean; calificacion: number; observaciones: string };
+    metodologias: { checked: boolean; calificacion: number; observaciones: string };
+    idiomasValoracion: { checked: boolean; calificacion: number; observaciones: string };
+    proyectosEducativos: { checked: boolean; calificacion: number; observaciones: string };
+  };
+  reportes: {
+    informeRrhh: string;
+    informeTutor: string;
+    informeDireccion: string;
+    baremoCalculado: number;
+  };
+  evaluadoresProfesionales?: Array<{
+    id: string;
+    nombre: string;
+    rol: string;
+    fecha: string;
+    puntuacionMedia: number;
+    dictamen: 'Apto' | 'No apto' | 'Finalista' | 'Contratado';
+    notas: string;
+    competencias: {
+      trabajoEquipo: number;
+      comunicacion: number;
+      organizacion: number;
+      orientacionAprendizaje: number;
+      responsabilidad: number;
+      gestionAula: number;
+      compromisoProyecto: number;
+    };
+  }>;
+  valoracionAutomatica?: ValoracionAutomaticaInfo;
+}
+
+export interface CandidateDetailed {
+  refId: string; // Ej. "Ref: 01/2026"
+  id: string;
+  fotoUrl?: string;
+  driveFolderUrl: string;
+  estadoGeneral: CandidateStatus;
+  personal: PersonalInfo;
+  titulacion: TitulacionInfo;
+  postulaA: PostulaAInfo;
+  administracion: AdministracionInfo;
+  valoracion: ValoracionInfo;
+}
+
+export interface Candidate {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  specialty: string;
+  department: string;
+  stage: 'revision' | 'competencias' | 'entrevista' | 'simulacion' | 'oferta' | 'contratado' | 'descartado';
+  stageLabel: string;
+  source: 'Portal Claustro' | 'LinkedIn Educa' | 'Recomendación Claustro' | 'Máster Profesorado' | 'Colegio Oficial';
+  experienceYears: number;
+  education: string;
+  bilingualLevel?: string;
+  rating: number; // 1 to 5
+  avatarUrl?: string;
+  appliedDate: string;
+  tags: string[];
+  detailedData?: CandidateDetailed;
+}
+
+export type VacancyStatus =
+  | 'Abierta'
+  | 'En proceso'
+  | 'Entrevista'
+  | 'Descartada'
+  | 'Apto para otras vacantes'
+  | 'Finalista'
+  | 'Decisión'
+  | 'Incorporación'
+  | 'Seguimiento'
+  | 'Cerrada';
+
+export type VacancyEtapa = 'INF' | 'PRIM' | 'SEC' | 'BACH' | 'PAS' | 'CFGM' | 'FP' | 'AULA_03';
+
+export type VacancyPriority = 'Alta' | 'Media' | 'Normal';
+
+export interface VacancyItem {
+  id: string;
+  numRegistro: string; // ej. "VAC-2026-001"
+  fechaRegistro: string; // "2026-10-01"
+  codigoColegio: string; // ej. "COL-MAD-01"
+  nombreColegio: string;
+  puestoVacante: string;
+  etapa: VacancyEtapa;
+  subcategoriaPas?: string;
+  nombreAsignatura: string;
+  requiereMasterHabilitacion: boolean;
+  experienciaMinima: number; // en años
+  motivoVacante: string;
+  motivoCobertura: string;
+  canalReclutamiento: string;
+  estadoProceso: VacancyStatus;
+  prioridad: VacancyPriority;
+  responsableSeleccion: string;
+  totalCandidatos: number;
+  plazas: number;
+  publicada: boolean;
+  fechaLimite?: string;
+  observaciones?: string;
+  candidateIds?: string[]; // IDs de aspirantes/candidatos asignados a la plaza
+}
+
+export interface Vacancy {
+  id: string;
+  title: string;
+  department: string;
+  level: string; // e.g., 'Secundaria y Bachillerato'
+  openPositions: number;
+  totalApplicants: number;
+  status: 'abierta' | 'seleccion' | 'pausada' | 'cubierta';
+  statusLabel: string;
+  priority: 'alta' | 'media' | 'baja';
+  deadline: string;
+  vacancyItem?: VacancyItem;
+}
+
+export type CalendarEventType =
+  | 'entrevistas' // Entrevistas y Selección (Azul)
+  | 'contratos' // Vencimiento de Contratos (Rojo)
+  | 'prueba' // Periodos de Prueba (Naranja)
+  | 'vacantes' // Hitos de Vacantes (Verde)
+  | 'onboarding' // Onboarding y Seguimiento (Morado)
+  | 'ausencias'; // Ausencias y Reincorporaciones (Amarillo)
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  category: CalendarEventType;
+  date: string; // YYYY-MM-DD
+  startTime?: string;
+  endTime?: string;
+  allDay: boolean;
+  schoolCode: string;
+  schoolName: string;
+  locationType: 'presencial' | 'videollamada' | 'interno';
+  locationDetails: string;
+  meetUrl?: string;
+  linkedType?: 'candidato' | 'vacante' | 'empleado' | 'ninguno';
+  linkedId?: string;
+  linkedName?: string;
+  interviewers: string[];
+  reminder: 'none' | '15m' | '1h' | '24h' | '48h';
+  hasAttachments: boolean;
+  attachmentName?: string;
+  notes?: string;
+  status: 'pendiente' | 'completado' | 'cancelado';
+}
+
+export interface CalendarAlert {
+  id: string;
+  title: string;
+  description: string;
+  urgency: 'hoy' | 'esta_semana' | 'proximos_15_dias';
+  category: CalendarEventType;
+  date: string;
+  linkedItem?: string;
+  actionLabel?: string;
+  eventId?: string;
+}
+
+export interface InterviewEvent {
+  id: string;
+  candidateName: string;
+  candidateSpecialty: string;
+  time: string;
+  date: string;
+  type: 'Presencial (Despacho Dirección)' | 'Prueba Unidad Didáctica (Aula 104)' | 'Online (Google Meet)';
+  interviewers: string[];
+  status: 'confirmada' | 'en_curso' | 'completada';
+}
+
+// =========================================================================
+// TIPOS Y MODELOS PARA EL SISTEMA DE ARCHIVO E HISTÓRICO DOCENTE
+// =========================================================================
+
+export type MotivoArchivoVacante =
+  | 'vencida_plazo'
+  | 'cubierta_cerrada'
+  | 'anulada_direccion'
+  | 'desierta'
+  | 'duplicada'
+  | 'cambio_necesidad';
+
+export type MotivoArchivoCandidato =
+  | 'descartado_criba'
+  | 'no_supero_entrevista'
+  | 'baja_voluntaria'
+  | 'contratado_historico'
+  | 'expiracion_rgpd'
+  | 'incompatibilidad_horaria';
+
+export interface ArchiveRecordCandidate {
+  id: string;
+  candidateId: string;
+  candidateName: string;
+  email: string;
+  phone: string;
+  specialty: string;
+  department: string;
+  cursoEscolar: string; // ej. '2025/26', '2024/25', '2023/24'
+  anioNatural: number; // 2025, 2024, etc.
+  fechaArchivo: string; // "15/06/2026"
+  motivoArchivo: MotivoArchivoCandidato;
+  motivoLabel: string;
+  observaciones?: string;
+  colegioPreferente?: string;
+  etapa?: VacancyEtapa;
+  puntuacion?: number;
+  originalCandidate?: Candidate;
+}
+
+export interface ArchiveRecordVacancy {
+  id: string;
+  vacancyId: string;
+  codigoConvocatoria: string; // ej. "VAC-2025-014"
+  puestoVacante: string;
+  colegio: string;
+  etapa: VacancyEtapa;
+  asignatura: string;
+  cursoEscolar: string; // ej. '2025/26', '2024/25', '2023/24'
+  anioNatural: number; // 2025, 2024, etc.
+  fechaArchivo: string; // "30/06/2026"
+  fechaLimiteOriginal?: string;
+  motivoArchivo: MotivoArchivoVacante;
+  motivoLabel: string;
+  postulantesHistoricos: number;
+  candidatoContratado?: string;
+  observaciones?: string;
+  originalVacancy?: VacancyItem;
+}
+
+export type ArchiveItemType = 'vacante' | 'candidato';
+
+export interface GenericArchiveItem {
+  id: string;
+  type: ArchiveItemType;
+  refCode: string;
+  title: string;
+  subTitle: string;
+  colegio: string;
+  etapa?: VacancyEtapa;
+  cursoEscolar: string;
+  anioNatural: number;
+  fechaArchivo: string;
+  motivoKey: string;
+  motivoLabel: string;
+  motivoCategoria: 'vencida' | 'anulada' | 'cubierta' | 'descartada' | 'rgpd' | 'otro';
+  observaciones?: string;
+  metricLabel: string;
+  metricValue: string | number;
+  rawRecord: ArchiveRecordVacancy | ArchiveRecordCandidate;
+}

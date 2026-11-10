@@ -1,0 +1,951 @@
+import React, { useState } from 'react';
+import {
+  Briefcase,
+  Plus,
+  Search,
+  Filter,
+  Building,
+  School,
+  Calendar,
+  Users,
+  CheckCircle,
+  Clock,
+  AlertCircle,
+  Eye,
+  Edit,
+  Globe,
+  Download,
+  Trash2,
+  Sparkles,
+  LayoutGrid,
+  ListFilter,
+  Check,
+  ChevronRight,
+  Flame,
+  UserCheck,
+  X,
+  ArrowUpRight,
+  BookOpen,
+  GraduationCap
+} from 'lucide-react';
+import { VacancyItem, VacancyStatus, VacancyEtapa, VacancyPriority, ThemeConfig, Candidate } from '../../types';
+import {
+  INITIAL_VACANCIES,
+  LISTA_COLEGIOS,
+  VACANCY_STATUS_CONFIG,
+  PRIORIDADES_CONFIG
+} from '../../data/vacanciesMock';
+import { MOCK_CANDIDATES } from '../../data/mockData';
+import { VacancyFormModal } from './VacancyFormModal';
+import { VacancyCandidateMatchModal } from './VacancyCandidateMatchModal';
+import { saveVacancyToFirestore, deleteVacancyFromFirestore } from '../../services/firebase';
+
+interface VacanciesViewProps {
+  theme: ThemeConfig;
+  onBackToPanel: () => void;
+  onNavigateToCandidatesWithFilter?: (vacancyTitle: string) => void;
+  onOpenCandidateProfile?: (candidateId: string) => void;
+  candidates?: Candidate[];
+  vacancies?: VacancyItem[];
+  onUpdateVacancies?: (vacancies: VacancyItem[]) => void;
+}
+
+export const VacanciesView: React.FC<VacanciesViewProps> = ({
+  theme,
+  onBackToPanel,
+  onNavigateToCandidatesWithFilter,
+  onOpenCandidateProfile,
+  candidates,
+  vacancies: propVacancies,
+  onUpdateVacancies,
+}) => {
+  const candidatePool = candidates && candidates.length > 0 ? candidates : MOCK_CANDIDATES;
+
+  // Vacancies Store State
+  const [vacancies, setVacancies] = useState<VacancyItem[]>(propVacancies || []);
+
+  React.useEffect(() => {
+    if (propVacancies !== undefined) {
+      setVacancies(propVacancies);
+    }
+  }, [propVacancies]);
+
+  const updateVacanciesState = (newList: VacancyItem[]) => {
+    setVacancies(newList);
+    if (onUpdateVacancies) {
+      onUpdateVacancies(newList);
+    }
+  };
+
+  // Filters State
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [colegioFilter, setColegioFilter] = useState<string>('all');
+  const [etapaFilter, setEtapaFilter] = useState<string>('all');
+  const [priorityFilter, setPriorityFilter] = useState<string>('all');
+
+  // Display Mode: Table vs Grid Cards
+  const [displayMode, setDisplayMode] = useState<'table' | 'cards'>('table');
+
+  // Modal State
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingVacancy, setEditingVacancy] = useState<VacancyItem | null>(null);
+  const [selectedVacancyForLinkedCandidates, setSelectedVacancyForLinkedCandidates] = useState<VacancyItem | null>(null);
+  const [selectedVacancyForMatching, setSelectedVacancyForMatching] = useState<VacancyItem | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const handleAssignCandidateFromMatch = (vacancyId: string, candidateId: string) => {
+    const updated = vacancies.map((v) => {
+      if (v.id === vacancyId) {
+        const currentIds = v.candidateIds || [];
+        if (!currentIds.includes(candidateId)) {
+          const newIds = [...currentIds, candidateId];
+          return {
+            ...v,
+            candidateIds: newIds,
+            totalCandidatos: newIds.length,
+          };
+        }
+      }
+      return v;
+    });
+    updateVacanciesState(updated);
+    if (selectedVacancyForMatching && selectedVacancyForMatching.id === vacancyId) {
+      setSelectedVacancyForMatching(updated.find((v) => v.id === vacancyId) || null);
+    }
+    showToast('Candidato asignado a la plaza mediante el asistente de ranking automático.');
+  };
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3500);
+  };
+
+  const nextRegistrationNumber = `VAC-2026-00${vacancies.length + 1}`;
+
+  const handleOpenCreateModal = () => {
+    setEditingVacancy(null);
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEditModal = (vac: VacancyItem) => {
+    setEditingVacancy(vac);
+    setIsModalOpen(true);
+  };
+
+  const handleSaveVacancy = async (savedItem: VacancyItem, publishImmediately = false) => {
+    const exists = vacancies.some((v) => v.id === savedItem.id);
+    const updated = exists
+      ? vacancies.map((v) => (v.id === savedItem.id ? savedItem : v))
+      : [savedItem, ...vacancies];
+    updateVacanciesState(updated);
+    try {
+      await saveVacancyToFirestore(savedItem);
+      showToast(
+        exists
+          ? `Convocatoria ${savedItem.numRegistro} actualizada con éxito en Firestore.`
+          : publishImmediately
+          ? `Nueva vacante ${savedItem.numRegistro} publicada en el portal oficial y Firestore.`
+          : `Nueva vacante ${savedItem.numRegistro} guardada como borrador en Firestore.`
+      );
+    } catch (e) {
+      console.error(e);
+      showToast(`Error al sincronizar vacante con Firestore`);
+    }
+  };
+
+  const handleDeleteVacancy = async (id: string, title: string) => {
+    updateVacanciesState(vacancies.filter((v) => v.id !== id));
+    try {
+      await deleteVacancyFromFirestore(id);
+      showToast(`Convocatoria "${title}" eliminada de Firestore.`);
+    } catch (e) {
+      console.error(e);
+      showToast('Error al eliminar vacante de Firestore');
+    }
+  };
+
+  // Filter computation
+  const filteredVacancies = vacancies.filter((v) => {
+    const matchesSearch =
+      v.puestoVacante.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      v.numRegistro.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      v.nombreAsignatura.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      v.nombreColegio.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      v.responsableSeleccion.toLowerCase().includes(searchQuery.toLowerCase());
+
+    const matchesStatus = statusFilter === 'all' || v.estadoProceso === statusFilter;
+    const matchesColegio = colegioFilter === 'all' || v.codigoColegio === colegioFilter;
+    const matchesEtapa = etapaFilter === 'all' || v.etapa === etapaFilter;
+    const matchesPriority = priorityFilter === 'all' || v.prioridad === priorityFilter;
+
+    return matchesSearch && matchesStatus && matchesColegio && matchesEtapa && matchesPriority;
+  });
+
+  // Fast KPI Counts
+  const totalVacancies = vacancies.length;
+  const abiertasCount = vacancies.filter((v) => v.estadoProceso === 'Abierta').length;
+  const enSeleccionCount = vacancies.filter(
+    (v) => v.estadoProceso === 'En proceso' || v.estadoProceso === 'Entrevista' || v.estadoProceso === 'Finalista'
+  ).length;
+  const cubiertasCount = vacancies.filter(
+    (v) => v.estadoProceso === 'Incorporación' || v.estadoProceso === 'Cerrada'
+  ).length;
+
+  const etapaColorBadge: Record<VacancyEtapa, { bg: string; text: string }> = {
+    INF: { bg: 'bg-amber-100 border-amber-300', text: 'text-amber-900' },
+    PRIM: { bg: 'bg-emerald-100 border-emerald-300', text: 'text-emerald-900' },
+    SEC: { bg: 'bg-blue-100 border-blue-300', text: 'text-blue-900' },
+    BACH: { bg: 'bg-purple-100 border-purple-300', text: 'text-purple-900' },
+    PAS: { bg: 'bg-teal-100 border-teal-300', text: 'text-teal-900' },
+    CFGM: { bg: 'bg-orange-100 border-orange-300', text: 'text-orange-900' },
+    FP: { bg: 'bg-violet-100 border-violet-300', text: 'text-violet-900' },
+    AULA_03: { bg: 'bg-pink-100 border-pink-300', text: 'text-pink-900' },
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Top Banner and Actions Bar with Vibrant Theme styling and Larger fonts (NO BLACK) */}
+      <div className="bg-white p-6 sm:p-8 rounded-3xl border-2 border-neutral-200/90 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="flex items-center gap-4">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-md shadow-amber-500/25 flex items-center justify-center shrink-0">
+            <Briefcase className="w-8 h-8" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-black uppercase tracking-wider text-amber-800 bg-amber-100 px-3 py-1 rounded-full border border-amber-300">
+                GESTIÓN DE PLAZAS DOCENTES Y PAS
+              </span>
+              <span className="text-xs text-neutral-500 font-bold">· Curso Escolar 2026/27</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-neutral-950 mt-1">
+              Convocatorias de Vacantes
+            </h2>
+            <p className="text-sm sm:text-base text-neutral-600 font-medium">
+              Listado general, filtros avanzados y formulario de apertura de plazas colegiadas.
+            </p>
+          </div>
+        </div>
+
+        {/* Prominent Action Button: "+ Nueva Vacante" */}
+        <div className="flex items-center gap-3 shrink-0 flex-wrap">
+          <button
+            onClick={handleOpenCreateModal}
+            className="flex items-center gap-3 px-6 sm:px-7 py-3.5 sm:py-4 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-base font-black transition-all shadow-lg shadow-blue-600/30 active:scale-98 cursor-pointer"
+          >
+            <Plus className="w-5 h-5 stroke-[3]" />
+            <span>+ Nueva Vacante</span>
+          </button>
+        </div>
+      </div>
+
+      {/* KPI Metric Summary Row with large fonts & cheerful colors */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <div className="bg-white rounded-3xl p-5 sm:p-6 border-2 border-neutral-200/90 shadow-xs flex items-center justify-between">
+          <div>
+            <span className="text-xs font-black uppercase tracking-wider text-neutral-500 block">
+              Total Convocatorias
+            </span>
+            <span className="text-3xl sm:text-4xl font-black text-neutral-950 font-sans tabular-nums mt-1 block">
+              {totalVacancies}
+            </span>
+            <span className="text-xs text-neutral-500 font-bold">Plazas registradas</span>
+          </div>
+          <div className="w-13 h-13 rounded-2xl bg-neutral-100 text-neutral-800 flex items-center justify-center">
+            <Briefcase className="w-6 h-6" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-3xl p-5 sm:p-6 border-2 border-emerald-200/90 shadow-xs flex items-center justify-between">
+          <div>
+            <span className="text-xs font-black uppercase tracking-wider text-emerald-800 block">
+              Plazas Abiertas
+            </span>
+            <span className="text-3xl sm:text-4xl font-black text-emerald-950 font-sans tabular-nums mt-1 block">
+              {abiertasCount}
+            </span>
+            <span className="text-xs text-emerald-700 font-bold">Recepción activa</span>
+          </div>
+          <div className="w-13 h-13 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center">
+            <Globe className="w-6 h-6" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-3xl p-5 sm:p-6 border-2 border-blue-200/90 shadow-xs flex items-center justify-between">
+          <div>
+            <span className="text-xs font-black uppercase tracking-wider text-blue-800 block">
+              En Selección / Entrevistas
+            </span>
+            <span className="text-3xl sm:text-4xl font-black text-blue-950 font-sans tabular-nums mt-1 block">
+              {enSeleccionCount}
+            </span>
+            <span className="text-xs text-blue-700 font-bold">Tribunal pedagógico</span>
+          </div>
+          <div className="w-13 h-13 rounded-2xl bg-blue-100 text-blue-800 flex items-center justify-center">
+            <Users className="w-6 h-6" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-3xl p-5 sm:p-6 border-2 border-purple-200/90 shadow-xs flex items-center justify-between">
+          <div>
+            <span className="text-xs font-black uppercase tracking-wider text-purple-800 block">
+              Plazas Cubiertas
+            </span>
+            <span className="text-3xl sm:text-4xl font-black text-purple-950 font-sans tabular-nums mt-1 block">
+              {cubiertasCount}
+            </span>
+            <span className="text-xs text-purple-700 font-bold">Incorporadas o cerradas</span>
+          </div>
+          <div className="w-13 h-13 rounded-2xl bg-purple-100 text-purple-800 flex items-center justify-center">
+            <CheckCircle className="w-6 h-6" />
+          </div>
+        </div>
+      </div>
+
+      {/* Interactive Filters Bar with Larger Inputs and Display Mode Toggle */}
+      <div className="bg-white p-6 sm:p-7 rounded-3xl border-2 border-neutral-200/90 shadow-xs space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+          {/* Fast Search input */}
+          <div className="md:col-span-4 relative">
+            <Search className="w-5 h-5 text-neutral-400 absolute left-4 top-3.5" />
+            <input
+              type="text"
+              placeholder="Buscar por puesto, código, asignatura, colegio o reclutador..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-12 pr-4 py-3.5 text-sm sm:text-base font-semibold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 text-neutral-900 bg-neutral-50/60 shadow-2xs placeholder:text-neutral-400"
+            />
+          </div>
+
+          {/* Filter by Estado */}
+          <div className="md:col-span-3">
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="w-full px-4 py-3.5 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900 shadow-2xs cursor-pointer"
+            >
+              <option value="all">Todos los Estados (10 Fases)</option>
+              {(Object.keys(VACANCY_STATUS_CONFIG) as VacancyStatus[]).map((st) => (
+                <option key={st} value={st}>
+                  {st}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Filter by Colegio */}
+          <div className="md:col-span-3">
+            <select
+              value={colegioFilter}
+              onChange={(e) => setColegioFilter(e.target.value)}
+              className="w-full px-4 py-3.5 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900 shadow-2xs cursor-pointer"
+            >
+              <option value="all">Todos los Colegios Consolación</option>
+              {LISTA_COLEGIOS.map((col) => (
+                <option key={col.codigo} value={col.codigo}>
+                  {col.ciudad} ({col.codigo})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Filter by Etapa & Display Toggle */}
+          <div className="md:col-span-2 flex items-center gap-2">
+            <select
+              value={etapaFilter}
+              onChange={(e) => setEtapaFilter(e.target.value)}
+              className="w-full px-3 py-3.5 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900 shadow-2xs cursor-pointer"
+            >
+              <option value="all">Todas Etapas</option>
+              <option value="AULA_03">Aula Infantil (0-3)</option>
+              <option value="INF">Educación Infantil (INF)</option>
+              <option value="PRIM">Educación Primaria (PRIM)</option>
+              <option value="SEC">Educación Secundaria (SEC)</option>
+              <option value="BACH">Bachillerato (BACH)</option>
+              <option value="CFGM">Ciclos Form. Grado Medio (Tortosa)</option>
+              <option value="FP">Formación Profesional (Reus)</option>
+              <option value="PAS">Personal PAS</option>
+            </select>
+
+            {/* Display Switcher (Table vs Cards) */}
+            <div className="flex items-center bg-neutral-100 p-1.5 rounded-2xl border border-neutral-200 shrink-0">
+              <button
+                onClick={() => setDisplayMode('table')}
+                className={`p-2 rounded-xl transition-all cursor-pointer ${
+                  displayMode === 'table' ? 'bg-white text-blue-600 shadow-xs' : 'text-neutral-500 hover:text-neutral-900'
+                }`}
+                title="Vista de Tabla"
+              >
+                <ListFilter className="w-5 h-5" />
+              </button>
+              <button
+                onClick={() => setDisplayMode('cards')}
+                className={`p-2 rounded-xl transition-all cursor-pointer ${
+                  displayMode === 'cards' ? 'bg-white text-blue-600 shadow-xs' : 'text-neutral-500 hover:text-neutral-900'
+                }`}
+                title="Vista de Tarjetas"
+              >
+                <LayoutGrid className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Quick Filter Pill Badges */}
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs pt-3 border-t border-neutral-200">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-bold text-neutral-600">Prioridad:</span>
+            {(['all', 'Alta', 'Media', 'Normal'] as const).map((p) => (
+              <button
+                key={p}
+                onClick={() => setPriorityFilter(p)}
+                className={`px-3 py-1 rounded-xl font-bold transition-all cursor-pointer ${
+                  priorityFilter === p
+                    ? 'bg-neutral-900 text-white'
+                    : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
+                }`}
+              >
+                {p === 'all' ? 'Todas' : p}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-3">
+            <span className="text-neutral-500 font-medium">
+              Mostrando <strong className="text-neutral-900 font-bold">{filteredVacancies.length}</strong> de {vacancies.length} vacantes
+            </span>
+            {(statusFilter !== 'all' || colegioFilter !== 'all' || etapaFilter !== 'all' || priorityFilter !== 'all' || searchQuery) && (
+              <button
+                onClick={() => {
+                  setStatusFilter('all');
+                  setColegioFilter('all');
+                  setEtapaFilter('all');
+                  setPriorityFilter('all');
+                  setSearchQuery('');
+                }}
+                className="font-black text-blue-600 hover:underline cursor-pointer"
+              >
+                Restablecer filtros
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* VISTA 1: TABLA GENERAL DE VACANTES */}
+      {displayMode === 'table' ? (
+        <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm border-collapse">
+              <thead>
+                <tr className="text-xs font-black uppercase tracking-wider text-neutral-600 bg-neutral-100/90 border-b-2 border-neutral-200">
+                  <th className="py-4 pl-6 pr-4">Nº Registro / Puesto</th>
+                  <th className="py-4 px-4">Colegio & Ubicación</th>
+                  <th className="py-4 px-4">Etapa & Especialidad</th>
+                  <th className="py-4 px-3 text-center">Prioridad</th>
+                  <th className="py-4 px-4">Estado del Proceso</th>
+                  <th className="py-4 px-3 text-center">Aspirantes</th>
+                  <th className="py-4 px-4">Responsable</th>
+                  <th className="py-4 pr-6 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-100 font-medium">
+                {filteredVacancies.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-14 text-center text-neutral-500">
+                      <Briefcase className="w-12 h-12 text-neutral-300 mx-auto mb-3" />
+                      <p className="font-bold text-lg text-neutral-900">No se encontraron convocatorias</p>
+                      <p className="text-sm mt-1">Prueba modificando los filtros o el término de búsqueda.</p>
+                    </td>
+                  </tr>
+                ) : (
+                  filteredVacancies.map((vac) => {
+                    const stConfig = VACANCY_STATUS_CONFIG[vac.estadoProceso] || VACANCY_STATUS_CONFIG['Abierta'];
+                    const prConfig = PRIORIDADES_CONFIG[vac.prioridad] || PRIORIDADES_CONFIG['Normal'];
+                    const etapaStyle = etapaColorBadge[vac.etapa] || { bg: 'bg-neutral-100 border-neutral-300', text: 'text-neutral-800' };
+
+                    return (
+                      <tr
+                        key={vac.id}
+                        className="hover:bg-blue-50/40 transition-colors group cursor-pointer"
+                        onClick={() => handleOpenEditModal(vac)}
+                      >
+                        {/* Nº Registro & Puesto */}
+                        <td className="py-4.5 pl-6 pr-4">
+                          <div className="flex items-start gap-3">
+                            <span className="font-mono font-black text-[11px] px-2.5 py-1 rounded-xl bg-neutral-100 text-neutral-700 border border-neutral-300 shrink-0 mt-0.5">
+                              {vac.numRegistro}
+                            </span>
+                            <div className="space-y-1">
+                              <p className="font-black text-base text-neutral-950 group-hover:text-blue-600 transition-colors leading-snug">
+                                {vac.puestoVacante}
+                              </p>
+                              <div className="flex items-center gap-2 text-xs text-neutral-500 flex-wrap">
+                                <span className="font-bold text-neutral-700">{vac.plazas} {vac.plazas > 1 ? 'plazas' : 'plaza'}</span>
+                                <span className="text-neutral-300">·</span>
+                                <span>{vac.motivoVacante}</span>
+                                <span className="text-neutral-300">·</span>
+                                <span className="font-mono text-neutral-500">Alta: {vac.fechaRegistro}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Colegio & Ubicación */}
+                        <td className="py-4.5 px-4">
+                          <div className="space-y-1">
+                            <p className="font-black text-sm text-neutral-950 flex items-center gap-1.5">
+                              <Building className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                              <span>{vac.nombreColegio.split('(')[0]}</span>
+                            </p>
+                            <p className="text-xs text-neutral-500 font-medium pl-5">
+                              {vac.nombreColegio.split('(')[1]?.replace(')', '') || vac.codigoColegio}
+                            </p>
+                          </div>
+                        </td>
+
+                        {/* Etapa & Especialidad */}
+                        <td className="py-4.5 px-4">
+                          <div className="space-y-1.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className={`text-[11px] font-black px-2.5 py-0.5 rounded-lg border ${etapaStyle.bg} ${etapaStyle.text}`}>
+                                {vac.etapa}
+                              </span>
+                              {vac.etapa === 'PAS' && vac.subcategoriaPas && (
+                                <span className="text-[10px] font-black text-teal-800 bg-teal-100 px-2 py-0.5 rounded-md border border-teal-200">
+                                  {vac.subcategoriaPas}
+                                </span>
+                              )}
+                              {vac.requiereMasterHabilitacion && (
+                                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200">
+                                  Máster Req.
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-neutral-800 font-bold">
+                              {vac.nombreAsignatura}
+                            </p>
+                          </div>
+                        </td>
+
+                        {/* Prioridad */}
+                        <td className="py-4.5 px-3 text-center">
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border ${prConfig.badge}`}>
+                            <span className={`w-2 h-2 rounded-full ${prConfig.dot}`} />
+                            <span>{vac.prioridad}</span>
+                          </span>
+                        </td>
+
+                        {/* Estado del Proceso */}
+                        <td className="py-4.5 px-4">
+                          <span
+                            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-black border ${stConfig.badge} shadow-2xs`}
+                          >
+                            <span className={`w-2.5 h-2.5 rounded-full ${stConfig.dot}`} />
+                            <span>{stConfig.label}</span>
+                          </span>
+                        </td>
+
+                        {/* Candidatos Postulados */}
+                        <td className="py-4.5 px-3 text-center">
+                          <div className="flex items-center justify-center gap-1.5">
+                            {vac.candidateIds && vac.candidateIds.length > 0 && (
+                              <div className="flex -space-x-1.5 overflow-hidden">
+                                {vac.candidateIds.slice(0, 3).map((candId) => {
+                                  const cand = candidatePool.find((c) => c.id === candId);
+                                  if (!cand) return null;
+                                  return (
+                                    <div
+                                      key={cand.id}
+                                      className="inline-block h-6 w-6 rounded-full ring-2 ring-white bg-gradient-to-tr from-purple-600 to-indigo-600 text-white text-[9px] font-black flex items-center justify-center shadow-2xs"
+                                      title={`${cand.name} (${cand.specialty})`}
+                                    >
+                                      {cand.name.split(' ').map((n) => n[0]).slice(0, 2).join('')}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedVacancyForLinkedCandidates(vac);
+                              }}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-600 text-purple-900 hover:text-white font-mono font-black text-xs transition-colors cursor-pointer border border-purple-200"
+                              title="Ver y gestionar candidatos asignados a esta plaza"
+                            >
+                              <Users className="w-3.5 h-3.5" />
+                              <span>{vac.candidateIds ? vac.candidateIds.length : vac.totalCandidatos}</span>
+                            </button>
+                          </div>
+                        </td>
+
+                        {/* Responsable de Selección */}
+                        <td className="py-4.5 px-4">
+                          <div className="flex items-center gap-1.5 text-xs text-neutral-800 font-bold">
+                            <UserCheck className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                            <span>{vac.responsableSeleccion.split('(')[0]}</span>
+                          </div>
+                        </td>
+
+                        {/* Acciones */}
+                        <td className="py-4.5 pr-6 text-right" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              onClick={() => setSelectedVacancyForMatching(vac)}
+                              className="p-2 text-amber-700 hover:text-amber-900 rounded-xl hover:bg-amber-50 transition-colors cursor-pointer"
+                              title="Buscar candidatos afines (Ranking por competencias y baremo)"
+                            >
+                              <Sparkles className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleOpenEditModal(vac)}
+                              className="p-2 text-neutral-600 hover:text-blue-600 rounded-xl hover:bg-neutral-100 transition-colors cursor-pointer"
+                              title="Editar vacante"
+                            >
+                              <Edit className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteVacancy(vac.id, vac.puestoVacante)}
+                              className="p-2 text-neutral-400 hover:text-rose-600 rounded-xl hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Archivar vacante"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : filteredVacancies.length === 0 ? (
+        <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-xs p-14 text-center text-neutral-500">
+          <Briefcase className="w-12 h-12 text-neutral-300 mx-auto mb-3" />
+          <p className="font-bold text-lg text-neutral-900">No se encontraron convocatorias</p>
+          <p className="text-sm mt-1">Prueba modificando los filtros o creando una nueva vacante con el botón superior.</p>
+        </div>
+      ) : (
+        /* VISTA 2: CUADRÍCULA DE TARJETAS VISUALES CON ESPACIADO ELEGANTE */
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredVacancies.map((vac) => {
+            const stConfig = VACANCY_STATUS_CONFIG[vac.estadoProceso] || VACANCY_STATUS_CONFIG['Abierta'];
+            const prConfig = PRIORIDADES_CONFIG[vac.prioridad] || PRIORIDADES_CONFIG['Normal'];
+            const etapaStyle = etapaColorBadge[vac.etapa] || { bg: 'bg-neutral-100 border-neutral-300', text: 'text-neutral-800' };
+
+            return (
+              <div
+                key={vac.id}
+                onClick={() => handleOpenEditModal(vac)}
+                className="bg-white rounded-3xl p-6 sm:p-7 border-2 border-neutral-200/90 hover:border-blue-400 transition-all shadow-sm hover:shadow-md cursor-pointer flex flex-col justify-between group space-y-5"
+              >
+                <div className="space-y-4">
+                  {/* Fila superior: Ref + Prioridad + Estado */}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-black text-xs px-2.5 py-1 rounded-xl bg-neutral-100 text-neutral-700 border border-neutral-200">
+                      {vac.numRegistro}
+                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                      <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-bold border ${prConfig.badge}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${prConfig.dot}`} />
+                        <span>{vac.prioridad}</span>
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-black border ${stConfig.badge}`}
+                      >
+                        <span className={`w-2.5 h-2.5 rounded-full ${stConfig.dot}`} />
+                        <span>{stConfig.label}</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Título y Motivo */}
+                  <div>
+                    <h3 className="font-black text-lg sm:text-xl text-neutral-950 group-hover:text-blue-600 transition-colors leading-snug">
+                      {vac.puestoVacante}
+                    </h3>
+                    <p className="text-xs text-neutral-500 font-semibold mt-1">
+                      {vac.motivoVacante} · Registrada {vac.fechaRegistro}
+                    </p>
+                  </div>
+
+                  {/* Colegio */}
+                  <div className="p-3 rounded-2xl bg-neutral-50 border border-neutral-200/80 space-y-1">
+                    <p className="text-xs sm:text-sm font-bold text-neutral-900 flex items-center gap-1.5">
+                      <Building className="w-4 h-4 text-blue-600 shrink-0" />
+                      <span>{vac.nombreColegio.split('(')[0]}</span>
+                    </p>
+                    <p className="text-[11px] font-semibold text-neutral-500 pl-5">
+                      {vac.nombreColegio.split('(')[1]?.replace(')', '') || vac.codigoColegio}
+                    </p>
+                  </div>
+
+                  {/* Etapa & Especialidad */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`text-xs font-black px-2.5 py-1 rounded-lg border ${etapaStyle.bg} ${etapaStyle.text}`}>
+                      {vac.etapa}
+                    </span>
+                    <span className="text-xs font-bold text-neutral-800 bg-neutral-100 px-2.5 py-1 rounded-lg border border-neutral-200">
+                      {vac.nombreAsignatura}
+                    </span>
+                    {vac.etapa === 'PAS' && vac.subcategoriaPas && (
+                      <span className="text-[11px] font-black text-teal-800 bg-teal-100 px-2 py-0.5 rounded-md border border-teal-200">
+                        {vac.subcategoriaPas}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Responsable */}
+                  <div className="flex items-center gap-2 text-xs text-neutral-600 font-semibold pt-1">
+                    <UserCheck className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                    <span>Responsable: <strong className="text-neutral-800">{vac.responsableSeleccion}</strong></span>
+                  </div>
+                </div>
+
+                {/* Footer de la tarjeta */}
+                <div className="pt-4 border-t border-neutral-100 flex items-center justify-between text-xs sm:text-sm">
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-black text-neutral-800">
+                      {vac.plazas} {vac.plazas > 1 ? 'plazas' : 'plaza'}
+                    </span>
+                    <span className="text-neutral-300">·</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedVacancyForLinkedCandidates(vac);
+                      }}
+                      className="text-purple-700 hover:text-purple-950 font-black flex items-center gap-1.5 hover:underline cursor-pointer"
+                    >
+                      {vac.candidateIds && vac.candidateIds.length > 0 && (
+                        <div className="flex -space-x-1.5 overflow-hidden">
+                          {vac.candidateIds.slice(0, 3).map((candId) => {
+                            const cand = candidatePool.find((c) => c.id === candId);
+                            if (!cand) return null;
+                            return (
+                              <div
+                                key={cand.id}
+                                className="inline-block h-5 w-5 rounded-full ring-1.5 ring-white bg-gradient-to-tr from-purple-600 to-indigo-600 text-white text-[9px] font-black flex items-center justify-center"
+                                title={cand.name}
+                              >
+                                {cand.name.split(' ').map((n) => n[0]).slice(0, 2).join('')}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                      <Users className="w-4 h-4" />
+                      <span>
+                        {vac.candidateIds
+                          ? `${vac.candidateIds.length} ${vac.candidateIds.length === 1 ? 'candidato asignado' : 'candidatos asignados'}`
+                          : `${vac.totalCandidatos} candidatos`}
+                      </span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedVacancyForMatching(vac);
+                      }}
+                      className="px-2.5 py-1 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-black text-xs flex items-center gap-1 transition-colors cursor-pointer border border-amber-300 shadow-2xs"
+                      title="Ranking automático de candidatos afines por competencias"
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-amber-700" />
+                      <span>Ranking IA</span>
+                    </button>
+                    <span className="text-blue-600 font-black group-hover:translate-x-1 transition-transform flex items-center gap-1">
+                      <span>Gestionar</span>
+                      <ChevronRight className="w-4 h-4" />
+                    </span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Linked Candidates Drawer / Modal */}
+      {selectedVacancyForLinkedCandidates && (() => {
+        const vac = selectedVacancyForLinkedCandidates;
+        const linkedCandidates = (vac.candidateIds || [])
+          .map((id) => candidatePool.find((c) => c.id === id))
+          .filter(Boolean) as Candidate[];
+
+        return (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl border-2 border-neutral-200 animate-in fade-in zoom-in-95 duration-200 max-h-[85vh] flex flex-col">
+              <div className="flex items-center justify-between pb-4 border-b border-neutral-200">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center shadow-xs">
+                    <Users className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-mono font-bold text-neutral-500">
+                      {vac.numRegistro}
+                    </span>
+                    <h3 className="text-lg font-black text-neutral-950">
+                      Candidatos Asignados a la Plaza
+                    </h3>
+                    <p className="text-xs text-neutral-600 font-medium">
+                      {vac.puestoVacante} ({linkedCandidates.length} {linkedCandidates.length === 1 ? 'perfil asignado' : 'perfiles asignados'})
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => setSelectedVacancyForLinkedCandidates(null)}
+                  className="p-2 text-neutral-400 hover:text-neutral-900 rounded-xl hover:bg-neutral-100 cursor-pointer"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+
+              <div className="py-4 overflow-y-auto space-y-3 flex-1">
+                {linkedCandidates.length === 0 ? (
+                  <div className="p-8 text-center text-neutral-500 bg-neutral-50 rounded-2xl border border-dashed border-neutral-300 space-y-3">
+                    <Users className="w-10 h-10 text-neutral-400 mx-auto opacity-60" />
+                    <div>
+                      <p className="font-bold text-sm text-neutral-900">
+                        No hay candidatos asignados a esta plaza todavía
+                      </p>
+                      <p className="text-xs text-neutral-500 mt-1">
+                        Puedes asignar candidatos abriendo la ficha de la vacante.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedVacancyForLinkedCandidates(null);
+                        handleOpenEditModal(vac);
+                      }}
+                      className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold transition-all shadow-xs inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Asignar Candidatos en la Ficha</span>
+                    </button>
+                  </div>
+                ) : (
+                  linkedCandidates.map((cand) => (
+                    <div
+                      key={cand.id}
+                      className="p-4 rounded-2xl border border-neutral-200 hover:border-purple-400 hover:bg-purple-50/30 transition-all flex items-center justify-between gap-4"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-600 text-white font-black text-sm flex items-center justify-center shadow-xs shrink-0">
+                          {cand.name.split(' ').map((n) => n[0]).slice(0, 2).join('')}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h4 className="font-black text-sm sm:text-base text-neutral-950 truncate">
+                              {cand.name}
+                            </h4>
+                            <span className="text-xs font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+                              {cand.rating} ★
+                            </span>
+                          </div>
+                          <p className="text-xs text-neutral-600 font-medium mt-0.5 truncate">
+                            {cand.specialty} · {cand.education}
+                          </p>
+                          <div className="flex items-center gap-2 text-xs text-neutral-500 mt-1">
+                            <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
+                              {cand.stageLabel}
+                            </span>
+                            <span>·</span>
+                            <span>{cand.experienceYears} años exp.</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={() => {
+                          setSelectedVacancyForLinkedCandidates(null);
+                          if (onOpenCandidateProfile) {
+                            onOpenCandidateProfile(cand.id);
+                          } else if (onNavigateToCandidatesWithFilter) {
+                            onNavigateToCandidatesWithFilter(cand.name);
+                          }
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
+                      >
+                        <span>Ver Ficha</span>
+                        <ArrowUpRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="pt-4 border-t border-neutral-200 flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedVacancyForLinkedCandidates(null);
+                    handleOpenEditModal(vac);
+                  }}
+                  className="px-3.5 py-2 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 text-purple-900 text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5 text-purple-700" />
+                  <span>Modificar Asignación de Candidatos</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setSelectedVacancyForLinkedCandidates(null);
+                    if (onNavigateToCandidatesWithFilter) {
+                      onNavigateToCandidatesWithFilter(vac.puestoVacante);
+                    }
+                  }}
+                  className="px-4 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-bold transition-colors cursor-pointer"
+                >
+                  Abrir en Módulo de Candidatos
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Formulario / Modal de Creación y Edición de Vacante */}
+      <VacancyFormModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        onSave={handleSaveVacancy}
+        onViewLinkedCandidates={(vac) => setSelectedVacancyForLinkedCandidates(vac)}
+        vacancyToEdit={editingVacancy}
+        theme={theme}
+        nextRegistrationNumber={nextRegistrationNumber}
+        availableCandidates={candidatePool}
+        onOpenCandidateProfile={onOpenCandidateProfile}
+      />
+
+      {/* Modal de Búsqueda y Ranking Automático de Candidatos */}
+      {selectedVacancyForMatching && (
+        <VacancyCandidateMatchModal
+          isOpen={true}
+          onClose={() => setSelectedVacancyForMatching(null)}
+          vacancy={selectedVacancyForMatching}
+          allCandidates={candidatePool}
+          onAssignCandidate={handleAssignCandidateFromMatch}
+          onOpenCandidateProfile={onOpenCandidateProfile}
+          assignedCandidateIds={selectedVacancyForMatching.candidateIds || []}
+        />
+      )}
+
+      {/* Floating Feedback Toast */}
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 z-50 bg-neutral-900 text-white text-sm font-bold px-5 py-3.5 rounded-2xl shadow-2xl border border-neutral-700 animate-in fade-in slide-in-from-bottom-2 duration-200 flex items-center gap-3">
+          <Sparkles className="w-5 h-5 text-amber-400" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+    </div>
+  );
+};
