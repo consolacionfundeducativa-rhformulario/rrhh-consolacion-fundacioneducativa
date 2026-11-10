@@ -201,29 +201,36 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
                   {filteredCandidates.length === 0 ? (
                     <p className="text-center py-4 text-neutral-400 font-medium">No se encontraron candidatos</p>
                   ) : (
-                    filteredCandidates.map((cand) => (
-                      <button
-                        key={cand.id}
-                        type="button"
-                        onClick={() => {
-                          onSelectCandidateById(cand.id);
-                          setIsSearchOpen(false);
-                          setCandidateSearchQuery('');
-                        }}
-                        className={`w-full text-left p-2 rounded-xl hover:bg-blue-50/80 transition-colors flex items-center justify-between gap-2 cursor-pointer ${
-                          cand.id === detailedData.id ? 'bg-blue-50 font-bold text-blue-900' : 'text-neutral-800'
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <p className="font-bold truncate text-xs">{cand.name}</p>
-                          <p className="text-[11px] text-neutral-500 truncate">{cand.specialty}</p>
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0 text-[11px] text-amber-600 font-bold">
-                          <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
-                          <span>{cand.rating}</span>
-                        </div>
-                      </button>
-                    ))
+                    <>
+                      {filteredCandidates.slice(0, 40).map((cand) => (
+                        <button
+                          key={cand.id}
+                          type="button"
+                          onClick={() => {
+                            onSelectCandidateById(cand.id);
+                            setIsSearchOpen(false);
+                            setCandidateSearchQuery('');
+                          }}
+                          className={`w-full text-left p-2 rounded-xl hover:bg-blue-50/80 transition-colors flex items-center justify-between gap-2 cursor-pointer ${
+                            cand.id === detailedData.id ? 'bg-blue-50 font-bold text-blue-900' : 'text-neutral-800'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="font-bold truncate text-xs">{cand.name}</p>
+                            <p className="text-[11px] text-neutral-500 truncate">{cand.specialty}</p>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0 text-[11px] text-amber-600 font-bold">
+                            <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                            <span>{cand.rating}</span>
+                          </div>
+                        </button>
+                      ))}
+                      {filteredCandidates.length > 40 && (
+                        <p className="text-center py-2 text-[10px] text-neutral-400 bg-neutral-50 font-medium">
+                          Mostrando 40 de {filteredCandidates.length.toLocaleString()} resultados. Escribe para afinar la búsqueda.
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
               </div>

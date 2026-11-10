@@ -37,7 +37,7 @@ import { TabAdministracion } from './TabAdministracion';
 import { TabValoracion } from './TabValoracion';
 import { CandidatePrintModal } from './CandidatePrintModal';
 import { DirectoryPrintModal } from './DirectoryPrintModal';
-import { Printer, FileSpreadsheet, Trash2, CheckSquare, Square, AlertTriangle } from 'lucide-react';
+import { Printer, FileSpreadsheet, Trash2, CheckSquare, Square, AlertTriangle, ChevronLeft, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { saveCandidateToFirestore, deleteMultipleCandidatesFromFirestore } from '../../services/firebase';
 import { createCandidateDriveFolder } from '../../services/googleDrive';
 
@@ -82,6 +82,15 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const [printInitialSection, setPrintInitialSection] = useState<
     'all' | 'personal' | 'titulacion' | 'postulaA' | 'administracion' | 'valoracion'
   >('all');
+
+  // Pagination state for high-capacity candidate directories (supporting 4,000+ candidates)
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(25);
+
+  // Reset page when search or filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedDepartment, selectedStage]);
 
   const openPrintForSection = (
     sec?: 'all' | 'personal' | 'titulacion' | 'postulaA' | 'administracion' | 'valoracion'
@@ -299,12 +308,29 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     return matchesSearch && matchesDept && matchesStage;
   });
 
+  // Pagination calculations
+  const totalPages = Math.max(1, Math.ceil(filteredCandidates.length / pageSize));
+  const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
+  const startIndex = (safeCurrentPage - 1) * pageSize;
+  const endIndex = Math.min(startIndex + pageSize, filteredCandidates.length);
+  const paginatedCandidates = filteredCandidates.slice(startIndex, endIndex);
+
+  const allCurrentPageSelected =
+    paginatedCandidates.length > 0 &&
+    paginatedCandidates.every((c) => selectedCandidateIds.includes(c.id));
+
   const handleToggleSelectAll = () => {
-    if (selectedCandidateIds.length === filteredCandidates.length && filteredCandidates.length > 0) {
-      setSelectedCandidateIds([]);
+    if (allCurrentPageSelected) {
+      const pageIds = new Set(paginatedCandidates.map((c) => c.id));
+      setSelectedCandidateIds((prev) => prev.filter((id) => !pageIds.has(id)));
     } else {
-      setSelectedCandidateIds(filteredCandidates.map((c) => c.id));
+      const pageIds = paginatedCandidates.map((c) => c.id);
+      setSelectedCandidateIds((prev) => Array.from(new Set([...prev, ...pageIds])));
     }
+  };
+
+  const handleSelectAllFiltered = () => {
+    setSelectedCandidateIds(filteredCandidates.map((c) => c.id));
   };
 
   const handleToggleSelectCandidate = (id: string) => {
@@ -760,10 +786,10 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                   <th className="pb-3.5 pl-3 w-10 text-center">
                     <input
                       type="checkbox"
-                      checked={filteredCandidates.length > 0 && selectedCandidateIds.length === filteredCandidates.length}
+                      checked={paginatedCandidates.length > 0 && allCurrentPageSelected}
                       onChange={handleToggleSelectAll}
                       className="w-4 h-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                      title="Seleccionar o deseleccionar todos los aspirantes visibles"
+                      title={allCurrentPageSelected ? 'Deseleccionar aspirantes de esta página' : 'Seleccionar aspirantes de esta página'}
                     />
                   </th>
                   <th className="pb-3.5 pl-2">Aspirante</th>
@@ -788,7 +814,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  filteredCandidates.map((cand) => {
+                  paginatedCandidates.map((cand) => {
                   const detailed = detailedStore[cand.id] || getCandidateDetails(cand);
                   const isSelected = selectedCandidateIds.includes(cand.id);
                   return (
@@ -875,6 +901,107 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               </tbody>
             </table>
           </div>
+
+          {/* Quick notice when current page is selected to allow selecting entire database */}
+          {allCurrentPageSelected && filteredCandidates.length > paginatedCandidates.length && (
+            <div className="mt-3 py-2 px-4 bg-blue-50 border border-blue-200 rounded-xl text-xs flex items-center justify-between text-blue-900 animate-in fade-in">
+              <span>
+                Están seleccionados los <strong>{paginatedCandidates.length}</strong> aspirantes de esta página.
+              </span>
+              {selectedCandidateIds.length < filteredCandidates.length ? (
+                <button
+                  type="button"
+                  onClick={handleSelectAllFiltered}
+                  className="font-black underline hover:text-blue-700 cursor-pointer ml-3"
+                >
+                  Seleccionar los {filteredCandidates.length.toLocaleString()} aspirantes filtrados
+                </button>
+              ) : (
+                <span className="font-bold text-emerald-800">
+                  ¡Todos los {filteredCandidates.length.toLocaleString()} aspirantes están seleccionados!
+                </span>
+              )}
+            </div>
+          )}
+
+          {/* Enterprise Pagination Controls Bar */}
+          {filteredCandidates.length > 0 && (
+            <div className="mt-5 pt-4 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-4">
+              {/* Left: Range and total information */}
+              <div className="flex items-center gap-3 text-xs text-neutral-600 font-medium">
+                <span>
+                  Mostrando <strong className="text-neutral-900 font-bold">{startIndex + 1}</strong> a{' '}
+                  <strong className="text-neutral-900 font-bold">{endIndex}</strong> de{' '}
+                  <strong className="text-neutral-900 font-bold font-mono">{filteredCandidates.length.toLocaleString()}</strong> aspirantes
+                </span>
+              </div>
+
+              {/* Center / Right: Page Size Selector + Pagination Controls */}
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-1.5 text-xs text-neutral-600">
+                  <span>Filas por página:</span>
+                  <select
+                    value={pageSize}
+                    onChange={(e) => {
+                      setPageSize(Number(e.target.value));
+                      setCurrentPage(1);
+                    }}
+                    className="px-2 py-1.5 rounded-lg border border-neutral-300 text-xs font-bold bg-white text-neutral-800 focus:outline-none focus:border-blue-600 cursor-pointer"
+                  >
+                    <option value={25}>25</option>
+                    <option value={50}>50</option>
+                    <option value={100}>100</option>
+                    <option value={200}>200</option>
+                  </select>
+                </div>
+
+                {/* Page Navigation */}
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage(1)}
+                    disabled={safeCurrentPage <= 1}
+                    className="p-1.5 rounded-lg border border-neutral-300 text-neutral-700 hover:bg-neutral-100 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                    title="Primera página"
+                  >
+                    <ChevronsLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={safeCurrentPage <= 1}
+                    className="p-1.5 rounded-lg border border-neutral-300 text-neutral-700 hover:bg-neutral-100 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                    title="Página anterior"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+
+                  <span className="px-3 py-1 text-xs font-bold font-mono text-neutral-800 bg-neutral-100 rounded-lg border border-neutral-200">
+                    Página {safeCurrentPage} de {totalPages}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={safeCurrentPage >= totalPages}
+                    className="p-1.5 rounded-lg border border-neutral-300 text-neutral-700 hover:bg-neutral-100 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                    title="Página siguiente"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage(totalPages)}
+                    disabled={safeCurrentPage >= totalPages}
+                    className="p-1.5 rounded-lg border border-neutral-300 text-neutral-700 hover:bg-neutral-100 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                    title="Última página"
+                  >
+                    <ChevronsRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       ) : candidatesList.length === 0 ? (
         <div className="bg-white rounded-3xl border border-neutral-200/90 shadow-sm p-10 sm:p-14 text-center max-w-2xl mx-auto space-y-5 my-6">

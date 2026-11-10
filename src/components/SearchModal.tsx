@@ -7,22 +7,27 @@ interface SearchModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectCandidate: (candidate: Candidate) => void;
+  candidates?: Candidate[];
 }
 
 export const SearchModal: React.FC<SearchModalProps> = ({
   isOpen,
   onClose,
   onSelectCandidate,
+  candidates,
 }) => {
   const [query, setQuery] = useState('');
 
   if (!isOpen) return null;
 
-  const filteredCandidates = MOCK_CANDIDATES.filter(
+  const candidatePool = candidates && candidates.length > 0 ? candidates : MOCK_CANDIDATES;
+
+  const filteredCandidates = candidatePool.filter(
     (c) =>
       c.name.toLowerCase().includes(query.toLowerCase()) ||
       c.specialty.toLowerCase().includes(query.toLowerCase()) ||
-      c.tags.some((t) => t.toLowerCase().includes(query.toLowerCase()))
+      (c.department && c.department.toLowerCase().includes(query.toLowerCase())) ||
+      (c.tags && c.tags.some((t) => t.toLowerCase().includes(query.toLowerCase())))
   );
 
   const filteredVacancies = MOCK_VACANCIES.filter(
@@ -63,7 +68,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               <p className="text-xs text-neutral-400 px-2 py-1">No se encontraron aspirantes docentes</p>
             ) : (
               <div className="space-y-1">
-                {filteredCandidates.map((cand) => (
+                {filteredCandidates.slice(0, 15).map((cand) => (
                   <div
                     key={cand.id}
                     onClick={() => {
@@ -82,6 +87,11 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     </span>
                   </div>
                 ))}
+                {filteredCandidates.length > 15 && (
+                  <p className="text-[10px] text-center text-neutral-400 py-1 font-medium">
+                    Mostrando 15 de {filteredCandidates.length.toLocaleString()} candidatos coincidentes.
+                  </p>
+                )}
               </div>
             )}
           </div>

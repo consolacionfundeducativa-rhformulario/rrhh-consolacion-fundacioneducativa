@@ -395,6 +395,7 @@ export default function App() {
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
         onSelectCandidate={(cand) => handleOpenCandidateFullProfile(cand)}
+        candidates={candidates}
       />
 
       {/* Logout Modal */}
