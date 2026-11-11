@@ -31,6 +31,11 @@ import {
   batchSaveCandidatesToFirestore,
   BatchImportProgress
 } from '../../services/firebase';
+import {
+  batchUpsertCandidatesToSupabase,
+  isSupabaseConfigured
+} from '../../services/supabase';
+import { SupabaseConfigModal } from '../settings/SupabaseConfigModal';
 
 interface MassiveCsvImportModalProps {
   isOpen: boolean;
@@ -65,6 +70,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
   const [importResult, setImportResult] = useState<{
     successCount: number;
     errorCount: number;
+    errors: string[];
   } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -116,15 +122,20 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
     handleProcessText(SAMPLE_CSV_CONTENT, 'ejemplo_formulario_consolacion.csv');
   };
 
+  const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
+
   const handleStartImport = async () => {
     if (parsedCandidates.length === 0) return;
+
+    const useSupabase = isSupabaseConfigured();
+    const chunkSize = useSupabase ? 500 : 250;
 
     setIsImporting(true);
     setImportProgress({
       total: parsedCandidates.length,
       processed: 0,
       currentBatch: 0,
-      totalBatches: Math.ceil(parsedCandidates.length / 250),
+      totalBatches: Math.ceil(parsedCandidates.length / chunkSize),
       percentage: 0
     });
 
@@ -135,16 +146,36 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
         formRawData: c.raw
       }));
 
-      const res = await batchSaveCandidatesToFirestore(payload, (p) => {
-        setImportProgress(p);
-      });
+      let res: { successCount: number; errorCount: number; errors: string[] };
+
+      if (useSupabase) {
+        // Fast PostgreSQL batch ingestion in Supabase (no daily read/write quotas)
+        res = await batchUpsertCandidatesToSupabase(payload, (p) => {
+          setImportProgress({
+            total: p.total,
+            processed: p.processed,
+            currentBatch: Math.ceil(p.processed / chunkSize),
+            totalBatches: Math.ceil(p.total / chunkSize),
+            percentage: p.percentage,
+            currentCandidateName: p.currentName
+          });
+        });
+      } else {
+        // Fallback to Firestore
+        res = await batchSaveCandidatesToFirestore(payload, (p) => {
+          setImportProgress(p);
+        });
+      }
 
       setImportResult({
         successCount: res.successCount,
-        errorCount: res.errorCount
+        errorCount: res.errorCount,
+        errors: res.errors
       });
 
-      onSuccess(res.successCount);
+      if (res.successCount > 0) {
+        onSuccess(res.successCount);
+      }
     } catch (e) {
       console.error(e);
       setParseErrors([
@@ -179,12 +210,26 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                 <h3 className="text-xl sm:text-2xl font-black text-neutral-950 tracking-tight">
                   Importador Masivo CSV (hasta 5.000 filas)
                 </h3>
-                <span className="text-[10px] font-black uppercase tracking-wider text-purple-800 bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
-                  Google Forms & Drive Ready
-                </span>
+                {isSupabaseConfigured() ? (
+                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-300 flex items-center gap-1">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                    <span>Supabase PostgreSQL Activo</span>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setIsSupabaseModalOpen(true)}
+                    className="text-[10px] font-black uppercase tracking-wider text-amber-900 bg-amber-50 hover:bg-amber-100 px-2.5 py-0.5 rounded-md border border-amber-300 flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <Sparkles className="w-3 h-3 text-amber-600" />
+                    <span>Conectar Supabase (Sin Límites)</span>
+                  </button>
+                )}
               </div>
               <p className="text-xs sm:text-sm text-neutral-600 font-medium mt-0.5">
-                Procesamiento por lotes directos hacia Firebase Firestore con mapeo de 34 cabeceras oficiales.
+                {isSupabaseConfigured()
+                  ? 'Conectado a PostgreSQL en Supabase: importación directa sin topes de lectura o cuotas diarias.'
+                  : 'Procesamiento por lotes directos con mapeo completo de 34 cabeceras oficiales.'}
               </p>
             </div>
           </div>
@@ -461,40 +506,122 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
             </div>
           )}
 
-          {/* Step 4: Success Result Screen */}
+          {/* Step 4: Import Result Screen (Error, Warning or Success) */}
           {importResult && (
-            <div className="p-8 rounded-3xl bg-emerald-50 border-2 border-emerald-300 text-center space-y-4 my-2">
-              <div className="w-16 h-16 rounded-full bg-emerald-600 text-white flex items-center justify-center mx-auto shadow-lg shadow-emerald-600/30">
-                <CheckCircle2 className="w-9 h-9" />
-              </div>
-              <div className="space-y-1">
-                <h4 className="text-2xl font-black text-emerald-950">
-                  ¡Importación Masiva Completada con Éxito!
-                </h4>
-                <p className="text-sm text-emerald-800 max-w-md mx-auto">
-                  Se han registrado y sincronizado en Firebase Firestore{' '}
-                  <strong className="font-black">{importResult.successCount.toLocaleString()}</strong> expedientes
-                  docentes listos para consulta, baremación y selección.
-                </p>
-              </div>
+            <div>
+              {importResult.successCount === 0 ? (
+                /* Total Failure / Quota Exceeded Card */
+                <div className="p-8 rounded-3xl bg-rose-50 border-2 border-rose-300 text-center space-y-4 my-2">
+                  <div className="w-16 h-16 rounded-full bg-rose-600 text-white flex items-center justify-center mx-auto shadow-lg shadow-rose-600/30">
+                    <AlertTriangle className="w-9 h-9" />
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="text-2xl font-black text-rose-950">
+                      Error en la Importación Masiva
+                    </h4>
+                    <p className="text-sm text-rose-800 max-w-lg mx-auto">
+                      No se ha podido guardar ningún registro en Firebase Firestore (<strong>{importResult.errorCount.toLocaleString()} aspirantes rechazados</strong>).
+                    </p>
+                  </div>
 
-              <div className="pt-3 flex flex-wrap items-center justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="px-6 py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm shadow-md shadow-emerald-700/20 cursor-pointer transition-all flex items-center gap-2"
-                >
-                  <span>Ver Candidatos en el Directorio</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={resetAll}
-                  className="px-4 py-3 rounded-2xl bg-white hover:bg-neutral-100 text-emerald-900 border border-emerald-300 font-bold text-xs cursor-pointer transition-all"
-                >
-                  Importar otro archivo
-                </button>
-              </div>
+                  {/* Errors display */}
+                  {importResult.errors && importResult.errors.length > 0 && (
+                    <div className="text-left bg-white/90 p-4 rounded-2xl border border-rose-200 text-xs font-mono text-rose-900 max-h-40 overflow-y-auto space-y-1">
+                      <p className="font-bold text-rose-950 uppercase font-sans text-[11px]">
+                        Diagnóstico del servidor Firebase:
+                      </p>
+                      {importResult.errors.slice(0, 5).map((err, i) => (
+                        <p key={i} className="text-rose-700 break-words">• {err}</p>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={resetAll}
+                      className="px-6 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs transition-colors cursor-pointer"
+                    >
+                      Reintentar importación
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="px-5 py-2.5 rounded-xl bg-neutral-200 hover:bg-neutral-300 text-neutral-800 font-bold text-xs transition-colors cursor-pointer"
+                    >
+                      Cerrar
+                    </button>
+                  </div>
+                </div>
+              ) : importResult.errorCount > 0 ? (
+                /* Partial Import Card */
+                <div className="p-8 rounded-3xl bg-amber-50 border-2 border-amber-300 text-center space-y-4 my-2">
+                  <div className="w-16 h-16 rounded-full bg-amber-500 text-white flex items-center justify-center mx-auto shadow-lg shadow-amber-500/30">
+                    <AlertTriangle className="w-9 h-9" />
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="text-2xl font-black text-amber-950">
+                      Importación Parcial ({importResult.successCount.toLocaleString()} guardados)
+                    </h4>
+                    <p className="text-sm text-amber-800 max-w-lg mx-auto">
+                      Se han guardado con éxito <strong>{importResult.successCount.toLocaleString()}</strong> candidatos, pero{' '}
+                      <strong>{importResult.errorCount.toLocaleString()}</strong> no pudieron escribirse (posible límite de cuota diaria alcanzado).
+                    </p>
+                  </div>
+
+                  <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="px-6 py-2.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-bold text-xs transition-colors cursor-pointer"
+                    >
+                      Ver registros guardados en el Directorio
+                    </button>
+                    <button
+                      type="button"
+                      onClick={resetAll}
+                      className="px-5 py-2.5 rounded-xl bg-white border border-amber-300 text-amber-900 font-bold text-xs transition-colors cursor-pointer"
+                    >
+                      Probar de nuevo
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                /* Complete Success Card */
+                <div className="p-8 rounded-3xl bg-emerald-50 border-2 border-emerald-300 text-center space-y-4 my-2">
+                  <div className="w-16 h-16 rounded-full bg-emerald-600 text-white flex items-center justify-center mx-auto shadow-lg shadow-emerald-600/30">
+                    <CheckCircle2 className="w-9 h-9" />
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="text-2xl font-black text-emerald-950">
+                      ¡Importación Masiva Completada con Éxito!
+                    </h4>
+                    <p className="text-sm text-emerald-800 max-w-md mx-auto">
+                      Se han registrado y sincronizado en la base de datos{' '}
+                      <strong className="font-black">{importResult.successCount.toLocaleString()}</strong> expedientes
+                      docentes listos para consulta, baremación y selección.
+                    </p>
+                  </div>
+
+                  <div className="pt-3 flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="px-6 py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm shadow-md shadow-emerald-700/20 cursor-pointer transition-all flex items-center gap-2"
+                    >
+                      <span>Ver Candidatos en el Directorio</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={resetAll}
+                      className="px-4 py-3 rounded-2xl bg-white hover:bg-neutral-100 text-emerald-900 border border-emerald-300 font-bold text-xs cursor-pointer transition-all"
+                    >
+                      Importar otro archivo
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -532,7 +659,11 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                 ) : (
                   <>
                     <Database className="w-4 h-4 text-amber-300" />
-                    <span>Iniciar Importación a Firestore ({parsedCandidates.length.toLocaleString()})</span>
+                    <span>
+                      {isSupabaseConfigured()
+                        ? `Iniciar Importación en Supabase PostgreSQL (${parsedCandidates.length.toLocaleString()})`
+                        : `Iniciar Importación a Base de Datos (${parsedCandidates.length.toLocaleString()})`}
+                    </span>
                   </>
                 )}
               </button>
@@ -540,6 +671,12 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Supabase Interactive Config Modal */}
+      <SupabaseConfigModal
+        isOpen={isSupabaseModalOpen}
+        onClose={() => setIsSupabaseModalOpen(false)}
+      />
     </div>
   );
 };

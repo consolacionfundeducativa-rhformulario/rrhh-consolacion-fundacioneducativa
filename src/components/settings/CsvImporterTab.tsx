@@ -23,6 +23,10 @@ import {
   batchSaveCandidatesToFirestore,
   BatchImportProgress
 } from '../../services/firebase';
+import {
+  isSupabaseConfigured,
+  batchUpsertCandidatesToSupabase
+} from '../../services/supabase';
 
 interface CsvImporterTabProps {
   theme: ThemeConfig;
@@ -135,12 +139,56 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  // Execute Batch Import to Firestore
+  // Execute Batch Import to Supabase or Firestore
   const handleExecuteImport = async () => {
     if (parsedCandidates.length === 0) return;
 
     setIsImporting(true);
     setImportCompleted(false);
+
+    const payload = parsedCandidates.map((c) => ({
+      summary: c.summary,
+      detailed: c.detailed,
+      formRawData: c.raw
+    }));
+
+    const useSupabase = isSupabaseConfigured();
+
+    if (useSupabase) {
+      setImportProgress({
+        total: parsedCandidates.length,
+        processed: 0,
+        currentBatch: 1,
+        totalBatches: Math.ceil(parsedCandidates.length / 500),
+        percentage: 0
+      });
+
+      try {
+        const res = await batchUpsertCandidatesToSupabase(payload, (p) => {
+          setImportProgress({
+            total: p.total,
+            processed: p.processed,
+            currentBatch: Math.ceil(p.processed / 500),
+            totalBatches: Math.ceil(p.total / 500),
+            percentage: p.percentage
+          });
+        });
+
+        setSavedCount(res.successCount);
+        setImportCompleted(true);
+        setIsImporting(false);
+        window.dispatchEvent(new Event('supabase_candidates_updated'));
+        showToast(`¡Importación completada en Supabase PostgreSQL! ${res.successCount.toLocaleString()} candidatos insertados sin límites.`);
+        if (onCandidatesImported) {
+          onCandidatesImported();
+        }
+      } catch (err: any) {
+        setIsImporting(false);
+        showToast('Error durante la importación a Supabase: ' + (err.message || 'error desconocido'));
+      }
+      return;
+    }
+
     setImportProgress({
       total: parsedCandidates.length,
       processed: 0,
@@ -148,12 +196,6 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
       totalBatches: Math.ceil(parsedCandidates.length / 250),
       percentage: 0
     });
-
-    const payload = parsedCandidates.map((c) => ({
-      summary: c.summary,
-      detailed: c.detailed,
-      formRawData: c.raw
-    }));
 
     try {
       const res = await batchSaveCandidatesToFirestore(payload, (p) => {

@@ -81,6 +81,8 @@ import { AddDropdownItemModal } from './AddDropdownItemModal';
 import { ThemeSettingsTab } from './ThemeSettingsTab';
 import { BackupRestoreTab } from './BackupRestoreTab';
 import { CsvImporterTab } from './CsvImporterTab';
+import { SupabaseConfigModal } from './SupabaseConfigModal';
+import { isSupabaseConfigured } from '../../services/supabase';
 
 interface SettingsViewProps {
   theme: ThemeConfig;
@@ -96,6 +98,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSelectTheme,
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>('colegios');
+  const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
 
   // Tab 1: Colegios State (Synced with Firestore)
   const [schools, setSchools] = useState<SchoolRecord[]>(getSchoolsSettings());
@@ -580,6 +583,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <span className="font-mono font-black text-lg text-amber-900 block">Activo</span>
               <span className="text-[10px] font-bold text-amber-700 uppercase">Drive & Forms</span>
             </div>
+
+            {/* Supabase PostgreSQL Direct Configuration Badge/Button */}
+            <button
+              type="button"
+              onClick={() => setIsSupabaseModalOpen(true)}
+              className={`px-3.5 py-2 rounded-2xl border text-center min-w-[125px] transition-all cursor-pointer shadow-2xs hover:scale-102 ${
+                isSupabaseConfigured()
+                  ? 'bg-emerald-50 border-emerald-300 hover:bg-emerald-100 text-emerald-950'
+                  : 'bg-amber-50 border-amber-300 hover:bg-amber-100 text-amber-950'
+              }`}
+              title="Configurar conexión a Supabase (PostgreSQL)"
+            >
+              <div className="flex items-center justify-center gap-1.5">
+                <Database className="w-3.5 h-3.5 text-emerald-700" />
+                <span className="font-mono font-black text-sm block">
+                  {isSupabaseConfigured() ? 'PostgreSQL' : 'Conectar'}
+                </span>
+              </div>
+              <span className={`text-[10px] font-black uppercase ${isSupabaseConfigured() ? 'text-emerald-700' : 'text-amber-700'}`}>
+                {isSupabaseConfigured() ? 'Supabase Activo' : 'Supabase SQL'}
+              </span>
+            </button>
           </div>
         </div>
 
@@ -2583,6 +2608,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <span>{toastMessage}</span>
         </div>
       )}
+
+      {/* Supabase PostgreSQL Config Modal */}
+      <SupabaseConfigModal
+        isOpen={isSupabaseModalOpen}
+        onClose={() => setIsSupabaseModalOpen(false)}
+        onConnectionSuccess={() => showToast('¡Conexión con Supabase PostgreSQL establecida correctamente!')}
+      />
     </div>
   );
 };

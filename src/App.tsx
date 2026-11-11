@@ -39,6 +39,11 @@ import {
   deleteMultipleCandidatesFromFirestore,
   saveVacancyToFirestore,
 } from './services/firebase';
+import {
+  isSupabaseConfigured,
+  fetchCandidatesFromSupabase,
+  fetchVacanciesFromSupabase,
+} from './services/supabase';
 
 export default function App() {
   const { user, isAuthorized, loading: authLoading, logout } = useAuth();
@@ -66,28 +71,81 @@ export default function App() {
   const [vacancies, setVacancies] = useState<VacancyItem[]>([]);
 
   React.useEffect(() => {
-    // 1. Migrate / verify schools in Firestore
-    migrateSchoolsToFirestore().catch(console.error);
+    let unsubCandidates = () => {};
+    let unsubVacancies = () => {};
 
-    // 2. Ensure initial candidates are synchronized in Firestore
-    syncInitialCandidatesToFirestore().catch(console.error);
-
-    // 3. Real-time subscription to Candidates
-    const unsubCandidates = subscribeCandidates((liveCandidates, detailedMap) => {
-      setCandidates(liveCandidates);
-      if (detailedMap && Object.keys(detailedMap).length > 0) {
-        setCandidateDetailedMap(detailedMap);
+    const loadData = async () => {
+      // If Supabase is configured, prioritize PostgreSQL
+      if (isSupabaseConfigured()) {
+        try {
+          const [candRes, vacRes] = await Promise.all([
+            fetchCandidatesFromSupabase(),
+            fetchVacanciesFromSupabase(),
+          ]);
+          if (candRes.candidates.length > 0) {
+            setCandidates(candRes.candidates);
+            setCandidateDetailedMap(candRes.detailedMap);
+          }
+          if (vacRes.length > 0) {
+            setVacancies(vacRes);
+          }
+        } catch (e) {
+          console.warn('[Supabase initial load failed, falling back to Firestore]', e);
+        }
       }
-    });
 
-    // 3. Real-time subscription to Vacancies
-    const unsubVacancies = subscribeVacancies((liveVacancies) => {
-      setVacancies(liveVacancies);
-    });
+      // Keep Firestore synced as baseline
+      migrateSchoolsToFirestore().catch(console.error);
+      syncInitialCandidatesToFirestore().catch(console.error);
+
+      // Real-time subscription to Candidates (Firestore)
+      unsubCandidates = subscribeCandidates((liveCandidates, detailedMap) => {
+        // If Supabase is not configured or returned 0, use Firestore
+        if (!isSupabaseConfigured() || liveCandidates.length > 0) {
+          setCandidates(liveCandidates);
+          if (detailedMap && Object.keys(detailedMap).length > 0) {
+            setCandidateDetailedMap(detailedMap);
+          }
+        }
+      });
+
+      // Real-time subscription to Vacancies (Firestore)
+      unsubVacancies = subscribeVacancies((liveVacancies) => {
+        if (!isSupabaseConfigured() || liveVacancies.length > 0) {
+          setVacancies(liveVacancies);
+        }
+      });
+    };
+
+    loadData();
+
+    // Listen for Supabase connection changes and batch updates
+    const handleSupabaseEvent = async () => {
+      if (isSupabaseConfigured()) {
+        try {
+          const [candRes, vacRes] = await Promise.all([
+            fetchCandidatesFromSupabase(),
+            fetchVacanciesFromSupabase(),
+          ]);
+          setCandidates(candRes.candidates);
+          setCandidateDetailedMap(candRes.detailedMap);
+          if (vacRes.length > 0) {
+            setVacancies(vacRes);
+          }
+        } catch (e) {
+          console.error('[Supabase reload error]', e);
+        }
+      }
+    };
+
+    window.addEventListener('supabase_config_changed', handleSupabaseEvent);
+    window.addEventListener('supabase_candidates_updated', handleSupabaseEvent);
 
     return () => {
       unsubCandidates();
       unsubVacancies();
+      window.removeEventListener('supabase_config_changed', handleSupabaseEvent);
+      window.removeEventListener('supabase_candidates_updated', handleSupabaseEvent);
     };
   }, []);
 

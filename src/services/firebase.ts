@@ -23,6 +23,13 @@ import { SchoolRecord, INITIAL_SCHOOLS, FundacionSettings, INITIAL_FUNDACION_SET
 import { Candidate, CandidateDetailed, VacancyItem, InterviewEvent } from '../types';
 import { getSchoolsSettings, sanitizeSchoolRecord } from '../utils/fundacionStorage';
 import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
+import {
+  isSupabaseConfigured,
+  saveCandidateToSupabase,
+  deleteMultipleCandidatesFromSupabase,
+  saveVacancyToSupabase,
+  deleteVacancyFromSupabase
+} from './supabase';
 
 // 1. Initialize Firebase
 export const app = initializeApp(firebaseConfig);
@@ -518,6 +525,15 @@ export async function saveCandidateToFirestore(
 ): Promise<void> {
   const candidateId = candidate.id || `cand-${Date.now()}`;
   const collectionPath = `candidates/${candidateId}`;
+
+  if (isSupabaseConfigured()) {
+    try {
+      await saveCandidateToSupabase(candidate, detailed, formRawData);
+    } catch (supabaseErr) {
+      console.warn('[Supabase dual-sync warning]', supabaseErr);
+    }
+  }
+
   try {
     const rawPayload: FirestoreCandidateRecord = {
       summary: { ...candidate, id: candidateId },
@@ -534,6 +550,13 @@ export async function saveCandidateToFirestore(
 
 export async function deleteCandidateFromFirestore(candidateId: string): Promise<void> {
   const collectionPath = `candidates/${candidateId}`;
+  if (isSupabaseConfigured()) {
+    try {
+      await deleteMultipleCandidatesFromSupabase([candidateId]);
+    } catch (err) {
+      console.warn('[Supabase delete warning]', err);
+    }
+  }
   try {
     await deleteDoc(doc(db, 'candidates', candidateId));
   } catch (error) {
@@ -543,6 +566,13 @@ export async function deleteCandidateFromFirestore(candidateId: string): Promise
 
 export async function deleteMultipleCandidatesFromFirestore(candidateIds: string[]): Promise<void> {
   const collectionPath = 'candidates';
+  if (isSupabaseConfigured()) {
+    try {
+      await deleteMultipleCandidatesFromSupabase(candidateIds);
+    } catch (err) {
+      console.warn('[Supabase delete warning]', err);
+    }
+  }
   try {
     const batch = writeBatch(db);
     for (const id of candidateIds) {
@@ -580,6 +610,13 @@ export function subscribeVacancies(callback: (vacancies: VacancyItem[]) => void)
 export async function saveVacancyToFirestore(vacancy: VacancyItem): Promise<void> {
   const vacancyId = vacancy.id || `vac-${Date.now()}`;
   const collectionPath = `vacancies/${vacancyId}`;
+  if (isSupabaseConfigured()) {
+    try {
+      await saveVacancyToSupabase({ ...vacancy, id: vacancyId });
+    } catch (err) {
+      console.warn('[Supabase saveVacancy warning]', err);
+    }
+  }
   try {
     await setDoc(doc(db, 'vacancies', vacancyId), { ...vacancy, id: vacancyId });
   } catch (error) {
@@ -589,6 +626,13 @@ export async function saveVacancyToFirestore(vacancy: VacancyItem): Promise<void
 
 export async function deleteVacancyFromFirestore(vacancyId: string): Promise<void> {
   const collectionPath = `vacancies/${vacancyId}`;
+  if (isSupabaseConfigured()) {
+    try {
+      await deleteVacancyFromSupabase(vacancyId);
+    } catch (err) {
+      console.warn('[Supabase deleteVacancy warning]', err);
+    }
+  }
   try {
     await deleteDoc(doc(db, 'vacancies', vacancyId));
   } catch (error) {
@@ -1506,10 +1550,25 @@ export async function batchSaveCandidatesToFirestore(
     try {
       await batch.commit();
       successCount += chunk.length;
-    } catch (e) {
+    } catch (e: any) {
       console.error(`Error in batch ${b + 1}:`, e);
       errorCount += chunk.length;
-      errors.push(`Error en lote ${b + 1}: ${e instanceof Error ? e.message : String(e)}`);
+      const isQuota =
+        e?.code === 'resource-exhausted' ||
+        String(e?.message || '').toLowerCase().includes('quota') ||
+        String(e || '').toLowerCase().includes('quota');
+
+      const msg = isQuota
+        ? `Límite diario de cuota gratuita de Firebase excedido (20.000 escrituras/día agotadas en este proyecto de Google Cloud). Detalle: ${e?.message || e}`
+        : `Error en lote ${b + 1}: ${e instanceof Error ? e.message : String(e)}`;
+      errors.push(msg);
+
+      if (isQuota) {
+        // Stop subsequent batches immediately to prevent redundant errors and throttling
+        const remaining = (totalBatches - b - 1) * CHUNK_SIZE;
+        errorCount += Math.max(0, remaining);
+        break;
+      }
     }
 
     processed += chunk.length;

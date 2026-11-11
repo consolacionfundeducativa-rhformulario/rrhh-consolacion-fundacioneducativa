@@ -35,7 +35,7 @@ export const LoginView: React.FC = () => {
       {/* Background Architectural campus image subtle overlay */}
       <div className="absolute inset-0 pointer-events-none z-0">
         <img
-          src="/src/assets/images/banner_academic_architecture_1790836038929.jpg"
+          src="/assets/images/banner_academic_architecture_1790836038929.jpg"
           alt="Campus Consolación"
           className="w-full h-full object-cover object-center opacity-15 mix-blend-luminosity scale-105"
         />

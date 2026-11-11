@@ -1,0 +1,500 @@
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { Candidate, CandidateDetailed, VacancyItem, InterviewEvent } from '../types';
+import { SchoolRecord, INITIAL_SCHOOLS } from '../data/settingsMock';
+import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
+
+const STORAGE_URL_KEY = 'supabase_config_url';
+const STORAGE_KEY_KEY = 'supabase_config_anon_key';
+
+let cachedClient: SupabaseClient | null = null;
+let lastUrl = '';
+let lastKey = '';
+
+export function getSupabaseConfig(): { url: string; anonKey: string } {
+  let url = '';
+  let anonKey = '';
+
+  if (typeof window !== 'undefined') {
+    url = localStorage.getItem(STORAGE_URL_KEY) || '';
+    anonKey = localStorage.getItem(STORAGE_KEY_KEY) || '';
+  }
+
+  // Fallback to Vite env variables if not set in localStorage
+  if (!url) {
+    url = (import.meta.env.VITE_SUPABASE_URL as string) || '';
+  }
+  if (!anonKey) {
+    anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string) || '';
+  }
+
+  return { url: url.trim(), anonKey: anonKey.trim() };
+}
+
+export function setSupabaseConfig(url: string, anonKey: string): void {
+  if (typeof window !== 'undefined') {
+    localStorage.setItem(STORAGE_URL_KEY, url.trim());
+    localStorage.setItem(STORAGE_KEY_KEY, anonKey.trim());
+    cachedClient = null; // Invalidate cached client
+    window.dispatchEvent(new Event('supabase_config_changed'));
+  }
+}
+
+export function clearSupabaseConfig(): void {
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem(STORAGE_URL_KEY);
+    localStorage.removeItem(STORAGE_KEY_KEY);
+    cachedClient = null;
+    window.dispatchEvent(new Event('supabase_config_changed'));
+  }
+}
+
+export function isSupabaseConfigured(): boolean {
+  const { url, anonKey } = getSupabaseConfig();
+  return Boolean(url && anonKey && url.startsWith('http') && anonKey.length > 20);
+}
+
+export function getSupabaseClient(): SupabaseClient | null {
+  const { url, anonKey } = getSupabaseConfig();
+  if (!url || !anonKey || !url.startsWith('http')) {
+    return null;
+  }
+
+  if (cachedClient && lastUrl === url && lastKey === anonKey) {
+    return cachedClient;
+  }
+
+  try {
+    cachedClient = createClient(url, anonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+      },
+    });
+    lastUrl = url;
+    lastKey = anonKey;
+    return cachedClient;
+  } catch (err) {
+    console.error('[Supabase] Error al inicializar cliente:', err);
+    return null;
+  }
+}
+
+// ==============================================================================
+// TEST CONNECTION TO SUPABASE
+// ==============================================================================
+export async function testSupabaseConnection(): Promise<{
+  success: boolean;
+  message: string;
+  candidateCount?: number;
+}> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return {
+      success: false,
+      message: 'Faltan la URL o la Anon Key de Supabase. Configúralas en el panel de Ajustes.',
+    };
+  }
+
+  try {
+    const { count, error } = await client
+      .from('candidates')
+      .select('*', { count: 'exact', head: true });
+
+    if (error) {
+      if (error.code === '42P01') {
+        return {
+          success: false,
+          message:
+            'Conexión establecida con Supabase, pero la tabla "candidates" aún no existe. Ejecuta el script SQL en el SQL Editor de Supabase.',
+        };
+      }
+      return {
+        success: false,
+        message: `Error de Supabase: ${error.message} (${error.code})`,
+      };
+    }
+
+    return {
+      success: true,
+      message: `¡Conexión PostgreSQL exitosa! Base de datos lista con ${count ?? 0} candidatos registrados.`,
+      candidateCount: count ?? 0,
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      message: `Fallo de conexión de red o clave no válida: ${err?.message || String(err)}`,
+    };
+  }
+}
+
+// ==============================================================================
+// CANDIDATES SERVICE (PostgreSQL)
+// ==============================================================================
+export async function fetchCandidatesFromSupabase(): Promise<{
+  candidates: Candidate[];
+  detailedMap: Record<string, CandidateDetailed>;
+}> {
+  const client = getSupabaseClient();
+  if (!client) return { candidates: [], detailedMap: {} };
+
+  const { data, error } = await client
+    .from('candidates')
+    .select('*')
+    .order('updated_at', { ascending: false });
+
+  if (error || !data) {
+    console.error('[Supabase] Error al cargar candidatos:', error);
+    return { candidates: [], detailedMap: {} };
+  }
+
+  const candidates: Candidate[] = [];
+  const detailedMap: Record<string, CandidateDetailed> = {};
+
+  data.forEach((row: any) => {
+    const summary: Candidate = {
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      phone: row.phone || '',
+      specialty: row.specialty || '',
+      department: row.department || '',
+      stage: row.stage || 'revision',
+      stageLabel: row.stage_label || 'Revisión Curricular',
+      source: row.source || 'Portal Claustro',
+      experienceYears: Number(row.experience_years) || 0,
+      education: row.education || '',
+      bilingualLevel: row.bilingual_level || 'B2',
+      rating: Number(row.rating) || 4.5,
+      appliedDate: row.applied_date || '',
+      tags: Array.isArray(row.tags) ? row.tags : [],
+    };
+
+    candidates.push(summary);
+
+    if (row.detailed && Object.keys(row.detailed).length > 0) {
+      detailedMap[row.id] = {
+        ...getEmptyCandidateDetails(summary),
+        ...row.detailed,
+        id: row.id,
+      };
+    } else {
+      detailedMap[row.id] = getEmptyCandidateDetails(summary);
+    }
+  });
+
+  return { candidates, detailedMap };
+}
+
+export async function saveCandidateToSupabase(
+  candidate: Candidate,
+  detailed?: CandidateDetailed,
+  rawData?: Record<string, any>
+): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+
+  const payload = {
+    id: candidate.id,
+    name: candidate.name,
+    email: candidate.email,
+    phone: candidate.phone,
+    specialty: candidate.specialty,
+    department: candidate.department,
+    stage: candidate.stage,
+    stage_label: candidate.stageLabel,
+    source: candidate.source,
+    experience_years: candidate.experienceYears,
+    education: candidate.education,
+    bilingual_level: candidate.bilingualLevel,
+    rating: candidate.rating,
+    applied_date: candidate.appliedDate,
+    tags: candidate.tags || [],
+    detailed: detailed || {},
+    raw_data: rawData || {},
+    updated_at: new Date().toISOString(),
+  };
+
+  const { error } = await client.from('candidates').upsert(payload, { onConflict: 'id' });
+  if (error) {
+    throw new Error(`Error en Supabase: ${error.message}`);
+  }
+}
+
+export async function deleteMultipleCandidatesFromSupabase(ids: string[]): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || ids.length === 0) return;
+
+  const { error } = await client.from('candidates').delete().in('id', ids);
+  if (error) {
+    throw new Error(`Error eliminando candidatos en Supabase: ${error.message}`);
+  }
+}
+
+// ==============================================================================
+// MASSIVE INGESTION TO SUPABASE (HASTA 10.000 FILAS EN SEGUNDOS)
+// ==============================================================================
+export async function batchUpsertCandidatesToSupabase(
+  records: { summary: Candidate; detailed?: CandidateDetailed; formRawData?: Record<string, any> }[],
+  onProgress?: (progress: {
+    total: number;
+    processed: number;
+    percentage: number;
+    currentName?: string;
+  }) => void
+): Promise<{ successCount: number; errorCount: number; errors: string[] }> {
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('Supabase no está configurado. Añade la URL y la Anon Key.');
+  }
+
+  const BATCH_SIZE = 500; // PostgreSQL handles 500 rows per upsert effortlessly
+  const total = records.length;
+  let processed = 0;
+  let successCount = 0;
+  let errorCount = 0;
+  const errors: string[] = [];
+
+  for (let i = 0; i < total; i += BATCH_SIZE) {
+    const chunk = records.slice(i, i + BATCH_SIZE);
+    const rows = chunk.map((item) => ({
+      id: item.summary.id,
+      name: item.summary.name,
+      email: item.summary.email,
+      phone: item.summary.phone || '',
+      specialty: item.summary.specialty || '',
+      department: item.summary.department || '',
+      stage: item.summary.stage || 'revision',
+      stage_label: item.summary.stageLabel || 'Revisión Curricular',
+      source: item.summary.source || 'Portal Claustro',
+      experience_years: item.summary.experienceYears || 0,
+      education: item.summary.education || '',
+      bilingual_level: item.summary.bilingualLevel || 'B2',
+      rating: item.summary.rating || 4.5,
+      applied_date: item.summary.appliedDate || '',
+      tags: item.summary.tags || [],
+      detailed: item.detailed || {},
+      raw_data: item.formRawData || {},
+      updated_at: new Date().toISOString(),
+    }));
+
+    const { error } = await client.from('candidates').upsert(rows, { onConflict: 'id' });
+
+    if (error) {
+      console.error(`Error en lote Supabase ${i / BATCH_SIZE + 1}:`, error);
+      errorCount += chunk.length;
+      errors.push(`Error en bloque ${i + 1}-${i + chunk.length}: ${error.message}`);
+    } else {
+      successCount += chunk.length;
+    }
+
+    processed += chunk.length;
+    if (onProgress) {
+      onProgress({
+        total,
+        processed,
+        percentage: Math.min(100, Math.round((processed / total) * 100)),
+        currentName: chunk[chunk.length - 1]?.summary.name,
+      });
+    }
+
+    // Small yield for UI refresh
+    await new Promise((r) => setTimeout(r, 20));
+  }
+
+  return { successCount, errorCount, errors };
+}
+
+// ==============================================================================
+// SCHOOLS SERVICE (18 Sedes en Supabase)
+// ==============================================================================
+export async function fetchSchoolsFromSupabase(): Promise<SchoolRecord[]> {
+  const client = getSupabaseClient();
+  if (!client) return INITIAL_SCHOOLS;
+
+  const { data, error } = await client.from('schools').select('*').order('nombre');
+  if (error || !data || data.length === 0) {
+    return INITIAL_SCHOOLS;
+  }
+
+  return data.map((r: any) => ({
+    id: r.id,
+    codigo: r.codigo,
+    nombre: r.nombre,
+    ciudad: r.ciudad,
+    provincia: r.provincia,
+    comunidadAutonoma: r.comunidad_autonoma || '',
+    zona: r.zona || '',
+    direccion: r.direccion || '',
+    telefono: r.telefono || '',
+    tutorRrhhNombre: r.tutor_rrhh_nombre || '',
+    tutorRrhhEmail: r.tutor_rrhh_email || '',
+    etapasImpartidas: Array.isArray(r.etapas_impartidas) ? r.etapas_impartidas : [],
+    driveFolderUrl: r.drive_folder_url || '',
+    totalDocentes: Number(r.total_docentes) || 0,
+    activo: r.activo ?? true,
+  }));
+}
+
+export async function upsertSchoolsToSupabase(schools: SchoolRecord[]): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client || schools.length === 0) return;
+
+  const rows = schools.map((s) => ({
+    id: s.id || `sch-${s.codigo.toLowerCase()}`,
+    codigo: s.codigo,
+    nombre: s.nombre,
+    ciudad: s.ciudad,
+    provincia: s.provincia,
+    comunidad_autonoma: s.comunidadAutonoma,
+    zona: s.zona,
+    direccion: s.direccion,
+    telefono: s.telefono,
+    tutor_rrhh_nombre: s.tutorRrhhNombre,
+    tutor_rrhh_email: s.tutorRrhhEmail,
+    etapas_impartidas: s.etapasImpartidas,
+    drive_folder_url: s.driveFolderUrl,
+    total_docentes: s.totalDocentes,
+    activo: s.activo,
+    updated_at: new Date().toISOString(),
+  }));
+
+  const { error } = await client.from('schools').upsert(rows, { onConflict: 'id' });
+  if (error) {
+    console.error('[Supabase] Error guardando colegios:', error);
+  }
+}
+
+// ==============================================================================
+// VACANCIES SERVICE (PostgreSQL)
+// ==============================================================================
+export async function fetchVacanciesFromSupabase(): Promise<VacancyItem[]> {
+  const client = getSupabaseClient();
+  if (!client) return [];
+
+  const { data, error } = await client.from('vacancies').select('*').order('created_at', { ascending: false });
+  if (error || !data) {
+    console.error('[Supabase] Error al cargar vacantes:', error);
+    return [];
+  }
+
+  return data.map((r: any) => ({
+    id: r.id,
+    numRegistro: r.num_registro,
+    fechaRegistro: r.fecha_registro,
+    codigoColegio: r.codigo_colegio,
+    nombreColegio: r.nombre_colegio,
+    puestoVacante: r.puesto_vacante,
+    etapa: r.etapa,
+    nombreAsignatura: r.nombre_asignatura,
+    requiereMasterHabilitacion: r.requiere_master_habilitacion,
+    experienciaMinima: Number(r.experiencia_minima) || 0,
+    motivoVacante: r.motivo_vacante,
+    motivoCobertura: r.motivo_cobertura,
+    canalReclutamiento: r.canal_reclutamiento,
+    estadoProceso: r.estado_proceso,
+    prioridad: r.prioridad,
+    responsableSeleccion: r.responsable_seleccion,
+    totalCandidatos: Number(r.total_candidatos) || 0,
+    plazas: Number(r.plazas) || 1,
+    publicada: r.publicada ?? true,
+    fechaLimite: r.fecha_limite,
+    observaciones: r.observaciones,
+    candidateIds: Array.isArray(r.candidate_ids) ? r.candidate_ids : [],
+  }));
+}
+
+export async function saveVacancyToSupabase(vac: VacancyItem): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+
+  const payload = {
+    id: vac.id,
+    num_registro: vac.numRegistro,
+    fecha_registro: vac.fechaRegistro,
+    codigo_colegio: vac.codigoColegio,
+    nombre_colegio: vac.nombreColegio,
+    puesto_vacante: vac.puestoVacante,
+    etapa: vac.etapa,
+    nombre_asignatura: vac.nombreAsignatura,
+    requiere_master_habilitacion: vac.requiereMasterHabilitacion,
+    experiencia_minima: vac.experienciaMinima,
+    motivo_vacante: vac.motivoVacante,
+    motivo_cobertura: vac.motivoCobertura,
+    canal_reclutamiento: vac.canalReclutamiento,
+    estado_proceso: vac.estadoProceso,
+    prioridad: vac.prioridad,
+    responsable_seleccion: vac.responsableSeleccion,
+    total_candidatos: vac.totalCandidatos,
+    plazas: vac.plazas,
+    publicada: vac.publicada,
+    fecha_limite: vac.fechaLimite,
+    observaciones: vac.observaciones,
+    candidate_ids: vac.candidateIds || [],
+    updated_at: new Date().toISOString(),
+  };
+
+  const { error } = await client.from('vacancies').upsert(payload, { onConflict: 'id' });
+  if (error) {
+    throw new Error(`Error en Supabase: ${error.message}`);
+  }
+}
+
+export async function deleteVacancyFromSupabase(id: string): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+
+  const { error } = await client.from('vacancies').delete().eq('id', id);
+  if (error) {
+    throw new Error(`Error eliminando vacante en Supabase: ${error.message}`);
+  }
+}
+
+// ==============================================================================
+// SCRIPT DE GOOGLE FORMS A SUPABASE AUTOMÁTICO (Apps Script)
+// ==============================================================================
+export const GOOGLE_APPS_SCRIPT_SAMPLE = `/**
+ * Código para Google Apps Script (Extensiones > Apps Script en la hoja de cálculo de Google Forms).
+ * Envía cada nueva respuesta del formulario directamente a Supabase al instante.
+ */
+function onFormSubmit(e) {
+  var SUPABASE_URL = "https://TU-PROYECTO.supabase.co";
+  var SUPABASE_ANON_KEY = "TU-CLAVE-ANON-KEY";
+
+  var row = e.namedValues;
+  var dni = (row['DNI'] ? row['DNI'][0] : (row['DNI '] ? row['DNI '][0] : '')).trim();
+  var nombre = (row['Nombre'] ? row['Nombre'][0] : '').trim();
+  var apellidos = (row['Apellidos'] ? row['Apellidos'][0] : (row[' '] ? row[' '][0] : '')).trim();
+  var id = 'cand-' + (dni ? dni.toLowerCase().replace(/\\s/g, '') : Date.now());
+
+  var payload = {
+    id: id,
+    name: nombre + ' ' + apellidos,
+    email: (row['Email de contacto'] ? row['Email de contacto'][0] : '').trim(),
+    phone: (row['Teléfono de contacto'] ? row['Teléfono de contacto'][0] : '').trim(),
+    specialty: (row['1ª Titulación: Estudios de Grado/Licenciatura'] ? row['1ª Titulación: Estudios de Grado/Licenciatura'][0] : 'Docencia'),
+    department: (row['Etapa'] ? row['Etapa'][0] : 'Educación Primaria'),
+    stage: 'revision',
+    stage_label: 'Revisión Curricular',
+    source: 'Google Forms',
+    bilingual_level: (row['Nivel de Idiomas (acreditados) [Inglés]'] ? row['Nivel de Idiomas (acreditados) [Inglés]'][0] : 'B2'),
+    education: (row['1ª Titulación: Estudios de Grado/Licenciatura'] ? row['1ª Titulación: Estudios de Grado/Licenciatura'][0] : 'Grado'),
+    rating: 4.8,
+    applied_date: Utilities.formatDate(new Date(), "Europe/Madrid", "dd/MM/yyyy"),
+    raw_data: row,
+    updated_at: new Date().toISOString()
+  };
+
+  var options = {
+    method: 'post',
+    contentType: 'application/json',
+    headers: {
+      'apikey': SUPABASE_ANON_KEY,
+      'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
+      'Prefer': 'resolution=merge-duplicates'
+    },
+    payload: JSON.stringify(payload)
+  };
+
+  UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/candidates', options);
+}
+`;
