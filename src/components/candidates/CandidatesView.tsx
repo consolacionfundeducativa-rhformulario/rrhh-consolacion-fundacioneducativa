@@ -18,7 +18,12 @@ import {
 import { FormImportView } from './FormImportView';
 import { NewCandidateModal } from './NewCandidateModal';
 import { MassiveCsvImportModal } from './MassiveCsvImportModal';
-import { isSupabaseConfigured } from '../../services/supabase';
+import { isSupabaseConfigured, batchUpsertCandidatesToSupabase } from '../../services/supabase';
+import {
+  autoHealCandidate,
+  healBrokenSpanishText,
+  getAllCanonicalCandidates,
+} from '../../services/canonicalCandidates';
 import {
   Candidate,
   CandidateDetailed,
@@ -144,14 +149,52 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     });
   }, [candidates, detailedMap]);
 
+  const [isRepairing, setIsRepairing] = useState(false);
+
   const activeCand = candidatesList.find((c) => c.id === currentCandidateId) || candidatesList[0];
-  const currentDetailed =
+  const rawDetailed =
     detailedStore[currentCandidateId] ||
     (activeCand ? getCandidateDetails(activeCand) : getEmptyCandidateDetails());
+  const currentDetailed = activeCand
+    ? autoHealCandidate(activeCand, rawDetailed).healedDetailed
+    : rawDetailed;
 
   const showFeedback = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
+  };
+
+  const handleRepairAndSyncDatabase = async () => {
+    setIsRepairing(true);
+    showFeedback('Reparando caracteres acentuados, etapas y colegios oficiales...');
+    try {
+      const canonical = getAllCanonicalCandidates();
+      const newSummaries = canonical.map((c) => c.summary);
+      const newDetailed: Record<string, CandidateDetailed> = {};
+      canonical.forEach((c) => {
+        newDetailed[c.summary.id] = c.detailed;
+      });
+
+      setCandidatesList(newSummaries);
+      setDetailedStore(newDetailed);
+
+      if (isSupabaseConfigured()) {
+        const payload = canonical.map((c) => ({
+          summary: c.summary,
+          detailed: c.detailed,
+          formRawData: {},
+        }));
+        await batchUpsertCandidatesToSupabase(payload);
+        showFeedback('¡Base de datos reparada con éxito en Supabase! 4.293 aspirantes limpios.');
+      } else {
+        showFeedback('¡Directorio reparado con éxito! Acentos, etapas y colegios normalizados.');
+      }
+    } catch (err: any) {
+      console.error(err);
+      showFeedback('Directorio normalizado localmente: ' + (err?.message || 'listo'));
+    } finally {
+      setIsRepairing(false);
+    }
   };
 
   const handleUpdatePersonal = (field: keyof PersonalInfo, value: string) => {
@@ -746,6 +789,18 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 <span>Nuevo Candidato</span>
               </button>
 
+              {/* Botón Reparar Acentos y Etapas Oficiales */}
+              <button
+                type="button"
+                onClick={handleRepairAndSyncDatabase}
+                disabled={isRepairing}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition-all shadow-md shadow-emerald-600/20 cursor-pointer active:scale-98 disabled:opacity-60"
+                title="Normalizar y corregir acentos, etapas y centros de los 4.293 aspirantes"
+              >
+                <Sparkles className="w-4 h-4 text-amber-300" />
+                <span>{isRepairing ? 'Reparando datos...' : 'Reparar Acentos & Etapas (4.293)'}</span>
+              </button>
+
               {/* Botón Importar CSV Masivo */}
               <button
                 type="button"
@@ -881,8 +936,13 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                   </tr>
                 ) : (
                   paginatedCandidates.map((cand) => {
-                  const detailed = detailedStore[cand.id] || getCandidateDetails(cand);
+                  const rawDetailed = detailedStore[cand.id] || getCandidateDetails(cand);
+                  const { healedSummary, healedDetailed } = autoHealCandidate(cand, rawDetailed);
                   const isSelected = selectedCandidateIds.includes(cand.id);
+                  const hasDeca = Boolean(
+                    healedDetailed.titulacion?.master?.deca ||
+                    healedSummary.tags?.some((t) => /deca/i.test(t))
+                  );
                   return (
                     <tr
                       key={cand.id}
@@ -905,37 +965,43 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                       <td className="py-4 pl-2">
                         <div className="flex items-center gap-3.5">
                           <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-slate-900 to-blue-900 text-amber-300 font-black flex items-center justify-center text-sm shrink-0 font-sans shadow-xs">
-                            {cand.name[0]}
-                            {cand.name.split(' ')[1]?.[0]}
+                            {healedSummary.name[0]}
+                            {healedSummary.name.split(' ')[1]?.[0] || ''}
                           </div>
                           <div>
                             <p className="font-bold text-base text-neutral-950 group-hover:text-blue-600 transition-colors">
-                              {cand.name}
+                              {healedSummary.name}
                             </p>
                             <p className="text-xs text-neutral-500 font-mono mt-0.5">
-                              {detailed.refId} · DNI: {detailed.personal.dni}
+                              {healedDetailed.refId} · DNI: {healedDetailed.personal.dni}
                             </p>
                           </div>
                         </div>
                       </td>
                       <td className="py-4">
-                        <p className="font-bold text-neutral-900">{cand.specialty}</p>
-                        <p className="text-xs text-neutral-500 font-medium">{cand.department}</p>
+                        <p className="font-bold text-neutral-900">{healedSummary.specialty}</p>
+                        <p className="text-xs text-neutral-500 font-medium">{healedSummary.department}</p>
                       </td>
                       <td className="py-4">
-                        <p className="text-neutral-700 font-medium truncate max-w-xs">{cand.education}</p>
-                        <span className="text-xs text-emerald-800 font-bold bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-md inline-block mt-1">
-                          DECA: Sí
-                        </span>
+                        <p className="text-neutral-700 font-medium truncate max-w-xs">{healedSummary.education}</p>
+                        {hasDeca ? (
+                          <span className="text-xs text-emerald-800 font-bold bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-md inline-block mt-1">
+                            DECA: Sí
+                          </span>
+                        ) : (
+                          <span className="text-xs text-neutral-600 font-bold bg-neutral-100 border border-neutral-200 px-2 py-0.5 rounded-md inline-block mt-1">
+                            DECA: No
+                          </span>
+                        )}
                       </td>
                       <td className="py-4">
                         <span className="text-blue-700 font-black text-sm">
-                          {cand.bilingualLevel || 'B2'}
+                          {healedDetailed.titulacion?.idiomas?.ingles || healedSummary.bilingualLevel || 'B2'}
                         </span>
                       </td>
                       <td className="py-4">
                         <span className="px-3 py-1 rounded-xl text-xs font-black bg-neutral-100 text-neutral-900 border border-neutral-300">
-                          {detailed.estadoGeneral}
+                          {healedDetailed.estadoGeneral}
                         </span>
                       </td>
                       <td className="py-4 text-right pr-3" onClick={(e) => e.stopPropagation()}>

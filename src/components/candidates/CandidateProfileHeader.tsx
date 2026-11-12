@@ -22,6 +22,7 @@ import {
   FileText
 } from 'lucide-react';
 import { CandidateDetailed, CandidateStatus, ThemeConfig, Candidate } from '../../types';
+import { healBrokenSpanishText } from '../../services/canonicalCandidates';
 
 interface CandidateProfileHeaderProps {
   detailedData: CandidateDetailed;
@@ -120,8 +121,10 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
     window.open(folderUrl, '_blank');
   };
 
-  const fullName = `${detailedData.personal.nombre} ${detailedData.personal.apellidos}`;
-  const preferredSchool = detailedData.postulaA.colegiosInteres?.[0]?.split('(')[0]?.trim() || detailedData.personal.ciudad;
+  const fullName = healBrokenSpanishText(`${detailedData.personal.nombre} ${detailedData.personal.apellidos}`);
+  const preferredSchool = healBrokenSpanishText(
+    detailedData.postulaA.colegiosInteres?.[0]?.split('(')[0]?.trim() || detailedData.personal.ciudad
+  );
   const decaStatus = detailedData.titulacion.master?.deca;
   const englishLevel = detailedData.titulacion.idiomas?.ingles || 'B2';
   const valencianLevel = detailedData.titulacion.idiomas?.valenciano;

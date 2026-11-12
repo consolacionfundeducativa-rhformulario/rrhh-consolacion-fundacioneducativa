@@ -1,4 +1,5 @@
 import { CandidateDetailed, Candidate } from '../types';
+import canonicalRegistry from './canonicalRegistry.json';
 
 export const PROVINCIAS_ESPANA = [
   'Madrid', 'Barcelona', 'Valencia', 'Castellón', 'Alicante', 'Sevilla',
@@ -45,7 +46,30 @@ export function getCandidateDetails(candidate?: Candidate | null): CandidateDeta
     return DETAILED_CANDIDATES[candidate.id];
   }
 
-  // Generate fallback detailed data
+  // Canonical candidate lookup by DNI or Ref
+  const registry = canonicalRegistry as any;
+  const dni = ((candidate as any).dni || candidate.id || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+
+  const idMatch = (candidate.id || '').match(/[0-9]{7,8}[A-Za-z]/);
+  const cleanDni = dni || (idMatch ? idMatch[0].toUpperCase() : '');
+
+  if (cleanDni && registry?.byDni && registry.byDni[cleanDni]) {
+    return {
+      ...registry.byDni[cleanDni].detailed,
+      id: candidate.id,
+    };
+  }
+
+  // Fallback to ref number if available
+  const refMatch = (candidate.id || '').match(/\d+/);
+  if (refMatch && registry?.byRef && registry.byRef[refMatch[0]]) {
+    return {
+      ...registry.byRef[refMatch[0]].detailed,
+      id: candidate.id,
+    };
+  }
   const nameParts = (candidate.name || 'Candidato Docente').replace(/^(Dra\.|Dr\.|Prof\.)\s*/, '').split(' ');
   const nombre = nameParts[0] || 'Candidato';
   const apellidos = nameParts.slice(1).join(' ') || 'Docente';

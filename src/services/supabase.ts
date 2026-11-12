@@ -2,6 +2,7 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { Candidate, CandidateDetailed, VacancyItem, InterviewEvent } from '../types';
 import { SchoolRecord, INITIAL_SCHOOLS } from '../data/settingsMock';
 import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
+import { autoHealCandidate } from './canonicalCandidates';
 
 const STORAGE_URL_KEY = 'supabase_config_url';
 const STORAGE_KEY_KEY = 'supabase_config_anon_key';
@@ -244,7 +245,7 @@ export async function fetchCandidatesFromSupabase(): Promise<{
   const detailedMap: Record<string, CandidateDetailed> = {};
 
   allRows.forEach((row: any) => {
-    const summary: Candidate = {
+    const rawSummary: Candidate = {
       id: row.id,
       name: row.name,
       email: row.email,
@@ -262,17 +263,20 @@ export async function fetchCandidatesFromSupabase(): Promise<{
       tags: Array.isArray(row.tags) ? row.tags : [],
     };
 
-    candidates.push(summary);
+    const rawDetailed: CandidateDetailed =
+      row.detailed && Object.keys(row.detailed).length > 0
+        ? {
+            ...getEmptyCandidateDetails(rawSummary),
+            ...row.detailed,
+            id: row.id,
+          }
+        : getEmptyCandidateDetails(rawSummary);
 
-    if (row.detailed && Object.keys(row.detailed).length > 0) {
-      detailedMap[row.id] = {
-        ...getEmptyCandidateDetails(summary),
-        ...row.detailed,
-        id: row.id,
-      };
-    } else {
-      detailedMap[row.id] = getEmptyCandidateDetails(summary);
-    }
+    // Auto-heal accents, shifted columns (specialty, department, stages), and school preferences
+    const { healedSummary, healedDetailed } = autoHealCandidate(rawSummary, rawDetailed);
+
+    candidates.push(healedSummary);
+    detailedMap[row.id] = healedDetailed;
   });
 
   return { candidates, detailedMap };

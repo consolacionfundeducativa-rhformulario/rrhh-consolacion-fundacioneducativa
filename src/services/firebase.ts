@@ -23,6 +23,7 @@ import { SchoolRecord, INITIAL_SCHOOLS, FundacionSettings, INITIAL_FUNDACION_SET
 import { Candidate, CandidateDetailed, VacancyItem, InterviewEvent } from '../types';
 import { getSchoolsSettings, sanitizeSchoolRecord } from '../utils/fundacionStorage';
 import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
+import { autoHealCandidate } from './canonicalCandidates';
 import {
   isSupabaseConfigured,
   saveCandidateToSupabase,
@@ -474,7 +475,8 @@ export function parseFirestoreCandidateDoc(
     },
   };
 
-  return { summary, detailed };
+  const { healedSummary, healedDetailed } = autoHealCandidate(summary, detailed);
+  return { summary: healedSummary, detailed: healedDetailed };
 }
 
 export function subscribeCandidates(

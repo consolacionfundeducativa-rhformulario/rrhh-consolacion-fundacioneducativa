@@ -217,7 +217,7 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
               });
 
               return (
-                <label
+                <div
                   key={n.id}
                   onClick={() => handleToggleNivel(n.id)}
                   className={`flex items-center gap-3.5 p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
@@ -229,11 +229,15 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
                   <input
                     type="checkbox"
                     checked={isChecked}
-                    onChange={() => {}}
+                    onChange={(e) => {
+                      e.stopPropagation();
+                      handleToggleNivel(n.id);
+                    }}
+                    onClick={(e) => e.stopPropagation()}
                     className="rounded border-neutral-300 text-blue-600 focus:ring-blue-500 w-5 h-5 cursor-pointer"
                   />
-                  <span className="text-sm">{n.label}</span>
-                </label>
+                  <span className="text-sm select-none">{n.label}</span>
+                </div>
               );
             })}
           </div>
@@ -257,7 +261,7 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
               const isChecked = postulaA.colegiosInteres.some((item) => matchSchool(col, item));
 
               return (
-                <label
+                <div
                   key={col}
                   onClick={() => handleToggleColegio(col)}
                   className={`flex items-center gap-3 p-3 rounded-2xl border-2 cursor-pointer transition-all ${
@@ -269,11 +273,15 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
                   <input
                     type="checkbox"
                     checked={isChecked}
-                    onChange={() => {}}
+                    onChange={(e) => {
+                      e.stopPropagation();
+                      handleToggleColegio(col);
+                    }}
+                    onClick={(e) => e.stopPropagation()}
                     className="rounded border-neutral-300 text-emerald-600 focus:ring-emerald-500 w-5 h-5 cursor-pointer"
                   />
-                  <span className="text-xs sm:text-sm leading-snug">{col}</span>
-                </label>
+                  <span className="text-xs sm:text-sm leading-snug select-none">{col}</span>
+                </div>
               );
             })}
           </div>
