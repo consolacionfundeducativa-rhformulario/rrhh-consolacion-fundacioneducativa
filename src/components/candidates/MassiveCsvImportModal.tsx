@@ -25,7 +25,8 @@ import { ThemeConfig } from '../../types';
 import {
   parseDelimitedText,
   convertCsvRowsToCandidates,
-  ParsedCsvCandidate
+  ParsedCsvCandidate,
+  decodeCsvBuffer
 } from '../../utils/csvParser';
 import {
   batchSaveCandidatesToFirestore,
@@ -72,7 +73,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
     errorCount: number;
     errors: string[];
   } | null>(null);
-
+  const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
@@ -109,11 +110,29 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
     setFileName(file.name);
     const reader = new FileReader();
     reader.onload = (event) => {
-      const text = event.target?.result as string;
+      const buffer = event.target?.result as ArrayBuffer;
+      const text = decodeCsvBuffer(buffer);
       setRawText(text);
       handleProcessText(text, file.name);
     };
-    reader.readAsText(file, 'UTF-8');
+    reader.readAsArrayBuffer(file);
+  };
+
+  const handleLoadOfficialCsv = async () => {
+    setIsParsing(true);
+    setParseErrors([]);
+    setFileName('2026_Portal_de_empleo_revisado.csv');
+    try {
+      const resp = await fetch('/assets/aistudio/2026_Portal_de_empleo_revisado_9945c064.csv');
+      const buffer = await resp.arrayBuffer();
+      const text = decodeCsvBuffer(buffer);
+      setRawText(text);
+      handleProcessText(text, '2026_Portal_de_empleo_revisado.csv (4.406 aspirantes)');
+    } catch (err: any) {
+      console.error(err);
+      setParseErrors([`Error al cargar el archivo del sistema: ${err?.message || String(err)}`]);
+      setIsParsing(false);
+    }
   };
 
   const handleLoadSample = () => {
@@ -121,8 +140,6 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
     setRawText(SAMPLE_CSV_CONTENT);
     handleProcessText(SAMPLE_CSV_CONTENT, 'ejemplo_formulario_consolacion.csv');
   };
-
-  const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
 
   const handleStartImport = async () => {
     if (parsedCandidates.length === 0) return;
@@ -174,6 +191,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
       });
 
       if (res.successCount > 0) {
+        window.dispatchEvent(new Event('supabase_candidates_updated'));
         onSuccess(res.successCount);
       }
     } catch (e) {
@@ -276,14 +294,25 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleLoadSample}
-                  className="flex items-center gap-1.5 text-xs font-black text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-lg border border-purple-200 transition-all cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                  <span>Cargar datos de ejemplo reales (3 filas)</span>
-                </button>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={handleLoadOfficialCsv}
+                    className="flex items-center gap-1.5 text-xs font-black text-emerald-800 hover:text-emerald-950 bg-emerald-50 hover:bg-emerald-100 px-3.5 py-1.5 rounded-lg border border-emerald-300 transition-all cursor-pointer shadow-xs active:scale-98"
+                    title="Carga directamente el archivo oficial con 4.406 aspirantes docentes"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Cargar archivo 2026 (4.406 candidatos)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleLoadSample}
+                    className="flex items-center gap-1.5 text-xs font-semibold text-neutral-600 hover:text-neutral-900 bg-neutral-50 hover:bg-neutral-100 px-2.5 py-1.5 rounded-lg border border-neutral-200 transition-all cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Ejemplo (3 filas)</span>
+                  </button>
+                </div>
               </div>
 
               {inputMode === 'file' ? (

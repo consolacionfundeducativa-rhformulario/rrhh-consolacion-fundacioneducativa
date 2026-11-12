@@ -17,7 +17,8 @@ import { ThemeConfig } from '../../types';
 import {
   parseDelimitedText,
   convertCsvRowsToCandidates,
-  ParsedCsvCandidate
+  ParsedCsvCandidate,
+  decodeCsvBuffer
 } from '../../utils/csvParser';
 import {
   batchSaveCandidatesToFirestore,
@@ -94,10 +95,11 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
     setFile(selectedFile);
     const reader = new FileReader();
     reader.onload = (event) => {
-      const text = event.target?.result as string;
+      const buffer = event.target?.result as ArrayBuffer;
+      const text = decodeCsvBuffer(buffer);
       processCsvText(text, selectedFile.name, selectedFile.size);
     };
-    reader.readAsText(selectedFile, 'UTF-8');
+    reader.readAsArrayBuffer(selectedFile);
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -117,10 +119,11 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
     setFile(droppedFile);
     const reader = new FileReader();
     reader.onload = (event) => {
-      const text = event.target?.result as string;
+      const buffer = event.target?.result as ArrayBuffer;
+      const text = decodeCsvBuffer(buffer);
       processCsvText(text, droppedFile.name, droppedFile.size);
     };
-    reader.readAsText(droppedFile, 'UTF-8');
+    reader.readAsArrayBuffer(droppedFile);
   };
 
   const handleLoadSampleData = () => {

@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { FormImportView } from './FormImportView';
 import { NewCandidateModal } from './NewCandidateModal';
+import { MassiveCsvImportModal } from './MassiveCsvImportModal';
+import { isSupabaseConfigured } from '../../services/supabase';
 import {
   Candidate,
   CandidateDetailed,
@@ -76,6 +78,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const [selectedDepartment, setSelectedDepartment] = useState<string>('todos');
   const [selectedStage, setSelectedStage] = useState<string>('todas');
   const [isNewCandidateModalOpen, setIsNewCandidateModalOpen] = useState(false);
+  const [isMassiveImportModalOpen, setIsMassiveImportModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isDirectoryPrintModalOpen, setIsDirectoryPrintModalOpen] = useState(false);
@@ -298,12 +301,30 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   ];
 
   const filteredCandidates = candidatesList.filter((c) => {
+    const queryNorm = searchQuery.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const matchesSearch =
-      c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.specialty.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.department.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.email.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesDept = selectedDepartment === 'todos' || c.department === selectedDepartment;
+      !queryNorm ||
+      c.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(queryNorm) ||
+      c.specialty.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(queryNorm) ||
+      c.department.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(queryNorm) ||
+      c.email.toLowerCase().includes(queryNorm) ||
+      (c.city || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(queryNorm);
+
+    const matchesDept = (() => {
+      if (selectedDepartment === 'todos') return true;
+      const selNorm = selectedDepartment.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const candDeptNorm = (c.department || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (candDeptNorm === selNorm) return true;
+      if (selNorm.includes('infantil') && candDeptNorm.includes('infantil')) return true;
+      if (selNorm.includes('primaria') && candDeptNorm.includes('primaria')) return true;
+      if (selNorm.includes('secundaria') && (candDeptNorm.includes('secundaria') || candDeptNorm.includes('bachillerato'))) return true;
+      if (selNorm.includes('orientacion') && candDeptNorm.includes('orientacion')) return true;
+      if (selNorm.includes('pas') && candDeptNorm.includes('pas')) return true;
+      if (selNorm.includes('stem') && (candDeptNorm.includes('stem') || candDeptNorm.includes('tecnologia') || candDeptNorm.includes('ciencias'))) return true;
+      if (selNorm.includes('idiomas') && (candDeptNorm.includes('idiomas') || candDeptNorm.includes('ingles') || candDeptNorm.includes('frances'))) return true;
+      return candDeptNorm.includes(selNorm) || selNorm.includes(candDeptNorm);
+    })();
+
     const matchesStage = selectedStage === 'todas' || c.stage === selectedStage;
     return matchesSearch && matchesDept && matchesStage;
   });
@@ -685,10 +706,12 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 className="px-3 py-2.5 rounded-xl text-xs font-bold bg-neutral-100 text-neutral-800 border-2 border-neutral-200 focus:outline-none focus:border-blue-600 cursor-pointer"
               >
                 <option value="todos">Todos los Departamentos</option>
-                <option value="Secundaria y Bachillerato">Secundaria y Bachillerato</option>
-                <option value="Educación Primaria">Educación Primaria</option>
+                <option value="Educación Infantil/Primaria">Educación Infantil y Primaria</option>
                 <option value="Educación Infantil">Educación Infantil</option>
+                <option value="Educación Primaria">Educación Primaria</option>
+                <option value="Secundaria y Bachillerato">Secundaria y Bachillerato</option>
                 <option value="Departamento de Orientación">Departamento de Orientación</option>
+                <option value="PAS">PAS (Administración y Servicios)</option>
                 <option value="Área STEM & Nuevas Tecnologías">Área STEM & Nuevas Tecnologías</option>
                 <option value="Idiomas">Idiomas</option>
               </select>
@@ -723,6 +746,17 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 <span>Nuevo Candidato</span>
               </button>
 
+              {/* Botón Importar CSV Masivo */}
+              <button
+                type="button"
+                onClick={() => setIsMassiveImportModalOpen(true)}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-black transition-all shadow-md shadow-purple-600/20 cursor-pointer active:scale-98"
+                title="Importar hasta 5.000 candidatos por CSV a Supabase sin límites"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-amber-300" />
+                <span>Importación Masiva (4.000+)</span>
+              </button>
+
               {/* Botón de Imprimir Listado */}
               <button
                 type="button"
@@ -735,6 +769,38 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Banner si Supabase está activo y hay pocos registros */}
+          {isSupabaseConfigured() && candidatesList.length < 50 && (
+            <div className="mb-5 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border border-emerald-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
+              <div className="flex items-center gap-3.5">
+                <div className="p-3 rounded-xl bg-emerald-600 text-white shadow-xs shrink-0">
+                  <Sparkles className="w-5 h-5 text-amber-300" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-black text-emerald-950">
+                      Base de Datos Supabase PostgreSQL Conectada
+                    </p>
+                    <span className="text-[10px] font-black uppercase text-emerald-800 bg-white px-2 py-0.5 rounded border border-emerald-300">
+                      Capacidad Ilimitada
+                    </span>
+                  </div>
+                  <p className="text-xs text-emerald-800 mt-0.5">
+                    Actualmente hay {candidatesList.length} registros en la vista. Pulsa el botón para cargar los 4.406 aspirantes oficiales del portal en solo 3 segundos.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsMassiveImportModalOpen(true)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition-all shadow-md shadow-emerald-600/20 cursor-pointer active:scale-98 whitespace-nowrap"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-amber-300" />
+                <span>Cargar los 4.406 Candidatos Ahora</span>
+              </button>
+            </div>
+          )}
 
           {/* Barra de Acciones en Lote cuando hay selección */}
           {selectedCandidateIds.length > 0 && (
@@ -1296,6 +1362,17 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Massive CSV Import Modal */}
+      <MassiveCsvImportModal
+        isOpen={isMassiveImportModalOpen}
+        onClose={() => setIsMassiveImportModalOpen(false)}
+        theme={theme}
+        existingCount={candidatesList.length}
+        onSuccess={(count) => {
+          showFeedback(`¡Importación completada! Se han registrado ${count.toLocaleString()} aspirantes docentes en Supabase.`);
+        }}
+      />
 
       {/* Floating Action / Toast Feedback */}
       {toastMessage && (

@@ -52,18 +52,41 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
     'Otro',
   ];
 
-  const handleToggleNivel = (nivel: string) => {
-    const exists = postulaA.nivelesEducativos.includes(nivel);
-    const updated = exists
-      ? postulaA.nivelesEducativos.filter((n) => n !== nivel)
-      : [...postulaA.nivelesEducativos, nivel];
+  const matchSchool = (schoolName: string, item: string) => {
+    const normS = schoolName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+    const normI = item.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+    if (normS === normI) return true;
+    if (normI.length >= 4 && normS.includes(normI)) return true;
+    if (normS.length >= 4 && normI.includes(normS)) return true;
+    if ((normI.includes('vinaroz') || normI.includes('vinaros')) && (normS.includes('vinaros') || normS.includes('vinaroz'))) return true;
+    if ((normI.includes('vilareal') || normI.includes('villarreal')) && (normS.includes('vilareal') || normS.includes('villarreal'))) return true;
+    if ((normI.includes('ciudadela') || normI.includes('ciutadella')) && (normS.includes('ciutadella') || normS.includes('ciudadela'))) return true;
+    if (normI.includes('alcora') && normS.includes('alcora')) return true;
+    return false;
+  };
+
+  const handleToggleNivel = (nivelId: string) => {
+    const isCurrentlyChecked = postulaA.nivelesEducativos.some((item) => {
+      const itemNorm = item.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const optNorm = nivelId.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      return itemNorm === optNorm || itemNorm.includes(optNorm) || optNorm.includes(itemNorm);
+    });
+
+    const updated = isCurrentlyChecked
+      ? postulaA.nivelesEducativos.filter((item) => {
+          const itemNorm = item.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          const optNorm = nivelId.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          return itemNorm !== optNorm && !itemNorm.includes(optNorm) && !optNorm.includes(itemNorm);
+        })
+      : [...postulaA.nivelesEducativos, nivelId];
+
     onChange({ ...postulaA, nivelesEducativos: updated });
   };
 
   const handleToggleColegio = (col: string) => {
-    const exists = postulaA.colegiosInteres.includes(col);
-    const updated = exists
-      ? postulaA.colegiosInteres.filter((c) => c !== col)
+    const isCurrentlyChecked = postulaA.colegiosInteres.some((item) => matchSchool(col, item));
+    const updated = isCurrentlyChecked
+      ? postulaA.colegiosInteres.filter((item) => !matchSchool(col, item))
       : [...postulaA.colegiosInteres, col];
     onChange({ ...postulaA, colegiosInteres: updated });
   };
@@ -187,7 +210,12 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
 
           <div className="space-y-2.5">
             {nivelesOptions.map((n) => {
-              const isChecked = postulaA.nivelesEducativos.includes(n.id);
+              const optNorm = n.id.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+              const isChecked = postulaA.nivelesEducativos.some((item) => {
+                const itemNorm = item.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                return itemNorm === optNorm || itemNorm.includes(optNorm) || optNorm.includes(itemNorm);
+              });
+
               return (
                 <label
                   key={n.id}
@@ -226,11 +254,7 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
 
           <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
             {COLEGIOS_CONSOLACION.map((col) => {
-              const normCol = col.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
-              const isChecked = postulaA.colegiosInteres.some((item) => {
-                const normItem = item.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
-                return normItem === normCol || (normItem.length > 4 && normCol.includes(normItem));
-              });
+              const isChecked = postulaA.colegiosInteres.some((item) => matchSchool(col, item));
 
               return (
                 <label
@@ -257,11 +281,7 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
           {/* Localidades / Zonas adicionales indicadas por el candidato */}
           {(() => {
             const customList = postulaA.colegiosInteres.filter((item) => {
-              const normItem = item.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
-              return !COLEGIOS_CONSOLACION.some((col) => {
-                const normCol = col.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
-                return normCol === normItem || normCol.includes(normItem);
-              });
+              return !COLEGIOS_CONSOLACION.some((col) => matchSchool(col, item));
             });
 
             if (customList.length === 0) return null;

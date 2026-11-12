@@ -233,6 +233,8 @@ export interface Candidate {
   avatarUrl?: string;
   appliedDate: string;
   tags: string[];
+  city?: string;
+  province?: string;
   detailedData?: CandidateDetailed;
 }
 

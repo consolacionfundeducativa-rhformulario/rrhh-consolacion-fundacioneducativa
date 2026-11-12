@@ -17,7 +17,9 @@ import {
   setSupabaseConfig,
   clearSupabaseConfig,
   testSupabaseConnection,
-  isSupabaseConfigured
+  isSupabaseConfigured,
+  sanitizeSupabaseUrl,
+  sanitizeSupabaseKey
 } from '../../services/supabase';
 
 interface SupabaseConfigModalProps {
@@ -62,7 +64,12 @@ export const SupabaseConfigModal: React.FC<SupabaseConfigModalProps> = ({
       return;
     }
 
-    setSupabaseConfig(url.trim(), anonKey.trim());
+    const cleanUrl = sanitizeSupabaseUrl(url);
+    const cleanKey = sanitizeSupabaseKey(anonKey);
+
+    setUrl(cleanUrl);
+    setAnonKey(cleanKey);
+    setSupabaseConfig(cleanUrl, cleanKey);
     setIsTesting(true);
     setTestResult(null);
 
@@ -300,11 +307,22 @@ CREATE POLICY "Allow all admins" ON public.admins FOR ALL USING (true) WITH CHEC
                 type="text"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
+                onBlur={() => {
+                  if (url.trim()) {
+                    const cleaned = sanitizeSupabaseUrl(url);
+                    if (cleaned !== url) setUrl(cleaned);
+                  }
+                }}
                 placeholder="https://abcdefghijklm.supabase.co"
                 className="w-full px-4 py-3 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-emerald-600 text-xs sm:text-sm font-mono text-neutral-900 bg-white"
               />
+              {url.trim() && sanitizeSupabaseUrl(url) !== url.trim() && (
+                <p className="text-[11px] text-emerald-700 font-semibold mt-1">
+                  ✓ Se normalizará a: <code className="bg-emerald-50 px-1 py-0.5 rounded font-mono">{sanitizeSupabaseUrl(url)}</code>
+                </p>
+              )}
               <p className="text-[11px] text-neutral-500 mt-1">
-                La URL de tu proyecto en Supabase (termina en .supabase.co).
+                La URL de tu proyecto en Supabase (ej. <code>https://xyz.supabase.co</code>, sin /rest/v1 ni subdirectorios).
               </p>
             </div>
 

@@ -98,10 +98,9 @@ export default function App() {
       migrateSchoolsToFirestore().catch(console.error);
       syncInitialCandidatesToFirestore().catch(console.error);
 
-      // Real-time subscription to Candidates (Firestore)
+      // Real-time subscription to Candidates (Firestore only when Supabase is not configured)
       unsubCandidates = subscribeCandidates((liveCandidates, detailedMap) => {
-        // If Supabase is not configured or returned 0, use Firestore
-        if (!isSupabaseConfigured() || liveCandidates.length > 0) {
+        if (!isSupabaseConfigured()) {
           setCandidates(liveCandidates);
           if (detailedMap && Object.keys(detailedMap).length > 0) {
             setCandidateDetailedMap(detailedMap);
@@ -109,9 +108,9 @@ export default function App() {
         }
       });
 
-      // Real-time subscription to Vacancies (Firestore)
+      // Real-time subscription to Vacancies (Firestore only when Supabase is not configured)
       unsubVacancies = subscribeVacancies((liveVacancies) => {
-        if (!isSupabaseConfigured() || liveVacancies.length > 0) {
+        if (!isSupabaseConfigured()) {
           setVacancies(liveVacancies);
         }
       });

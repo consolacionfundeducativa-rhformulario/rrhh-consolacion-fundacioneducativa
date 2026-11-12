@@ -10,6 +10,52 @@ let cachedClient: SupabaseClient | null = null;
 let lastUrl = '';
 let lastKey = '';
 
+export function sanitizeSupabaseUrl(rawUrl: string): string {
+  if (!rawUrl) return '';
+  let url = rawUrl.trim();
+  url = url.replace(/^['"]|['"]$/g, '');
+
+  // 1. If user pasted Supabase dashboard URL:
+  // e.g. https://supabase.com/dashboard/project/xyz/... or https://app.supabase.com/project/xyz/...
+  const dashboardMatch = url.match(/(?:supabase\.com\/dashboard\/project|app\.supabase\.com\/project)\/([a-zA-Z0-9_-]+)/i);
+  if (dashboardMatch && dashboardMatch[1]) {
+    return `https://${dashboardMatch[1]}.supabase.co`;
+  }
+
+  // 2. Ensure protocol
+  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    url = `https://${url}`;
+  }
+
+  try {
+    const parsed = new URL(url);
+    // If hostname is supabase.com (e.g. dashboard URL without /dashboard in regex)
+    if (parsed.hostname.toLowerCase().includes('supabase.com')) {
+      const parts = parsed.pathname.split('/').filter(Boolean);
+      const projectIdx = parts.indexOf('project');
+      if (projectIdx !== -1 && parts[projectIdx + 1]) {
+        return `https://${parts[projectIdx + 1]}.supabase.co`;
+      }
+    }
+    // Return origin (scheme + host + port), completely stripping /rest/v1, trailing slashes, subpaths
+    return parsed.origin;
+  } catch {
+    // Fallback manual cleanup
+    url = url.replace(/\/+$/, '');
+    url = url.replace(/\/(rest|auth|storage|graphql)\/v\d+.*$/i, '');
+    url = url.replace(/\/+$/, '');
+    return url;
+  }
+}
+
+export function sanitizeSupabaseKey(rawKey: string): string {
+  if (!rawKey) return '';
+  let key = rawKey.trim();
+  key = key.replace(/^['"]|['"]$/g, '');
+  key = key.replace(/^Bearer\s+/i, '');
+  return key.trim();
+}
+
 export function getSupabaseConfig(): { url: string; anonKey: string } {
   let url = '';
   let anonKey = '';
@@ -27,14 +73,32 @@ export function getSupabaseConfig(): { url: string; anonKey: string } {
     anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string) || '';
   }
 
-  return { url: url.trim(), anonKey: anonKey.trim() };
+  const cleanUrl = sanitizeSupabaseUrl(url);
+  const cleanKey = sanitizeSupabaseKey(anonKey);
+
+  // Self-heal localStorage if it was stored with trailing slashes, /rest/v1, dashboard URLs, etc.
+  if (typeof window !== 'undefined') {
+    if (url && cleanUrl !== url) {
+      localStorage.setItem(STORAGE_URL_KEY, cleanUrl);
+    }
+    if (anonKey && cleanKey !== anonKey) {
+      localStorage.setItem(STORAGE_KEY_KEY, cleanKey);
+    }
+  }
+
+  return { url: cleanUrl, anonKey: cleanKey };
 }
 
 export function setSupabaseConfig(url: string, anonKey: string): void {
+  const cleanUrl = sanitizeSupabaseUrl(url);
+  const cleanKey = sanitizeSupabaseKey(anonKey);
+
   if (typeof window !== 'undefined') {
-    localStorage.setItem(STORAGE_URL_KEY, url.trim());
-    localStorage.setItem(STORAGE_KEY_KEY, anonKey.trim());
+    localStorage.setItem(STORAGE_URL_KEY, cleanUrl);
+    localStorage.setItem(STORAGE_KEY_KEY, cleanKey);
     cachedClient = null; // Invalidate cached client
+    lastUrl = '';
+    lastKey = '';
     window.dispatchEvent(new Event('supabase_config_changed'));
   }
 }
@@ -44,6 +108,8 @@ export function clearSupabaseConfig(): void {
     localStorage.removeItem(STORAGE_URL_KEY);
     localStorage.removeItem(STORAGE_KEY_KEY);
     cachedClient = null;
+    lastUrl = '';
+    lastKey = '';
     window.dispatchEvent(new Event('supabase_config_changed'));
   }
 }
@@ -108,6 +174,13 @@ export async function testSupabaseConnection(): Promise<{
             'Conexión establecida con Supabase, pero la tabla "candidates" aún no existe. Ejecuta el script SQL en el SQL Editor de Supabase.',
         };
       }
+      if (error.code === 'PGRST125') {
+        return {
+          success: false,
+          message:
+            'Error PGRST125 (Ruta URL no válida). La URL debe tener el formato https://[id-proyecto].supabase.co sin subrutas ni /rest/v1.',
+        };
+      }
       return {
         success: false,
         message: `Error de Supabase: ${error.message} (${error.code})`,
@@ -137,20 +210,40 @@ export async function fetchCandidatesFromSupabase(): Promise<{
   const client = getSupabaseClient();
   if (!client) return { candidates: [], detailedMap: {} };
 
-  const { data, error } = await client
-    .from('candidates')
-    .select('*')
-    .order('updated_at', { ascending: false });
+  const PAGE_SIZE = 1000;
+  let allRows: any[] = [];
+  let from = 0;
+  let keepGoing = true;
 
-  if (error || !data) {
-    console.error('[Supabase] Error al cargar candidatos:', error);
-    return { candidates: [], detailedMap: {} };
+  while (keepGoing) {
+    const to = from + PAGE_SIZE - 1;
+    const { data, error } = await client
+      .from('candidates')
+      .select('*')
+      .order('updated_at', { ascending: false })
+      .range(from, to);
+
+    if (error) {
+      console.error('[Supabase] Error al cargar candidatos:', error);
+      break;
+    }
+
+    if (!data || data.length === 0) {
+      keepGoing = false;
+    } else {
+      allRows = allRows.concat(data);
+      if (data.length < PAGE_SIZE) {
+        keepGoing = false;
+      } else {
+        from += PAGE_SIZE;
+      }
+    }
   }
 
   const candidates: Candidate[] = [];
   const detailedMap: Record<string, CandidateDetailed> = {};
 
-  data.forEach((row: any) => {
+  allRows.forEach((row: any) => {
     const summary: Candidate = {
       id: row.id,
       name: row.name,

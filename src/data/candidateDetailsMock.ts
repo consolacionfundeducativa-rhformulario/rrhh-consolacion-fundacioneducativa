@@ -9,25 +9,29 @@ export const PROVINCIAS_ESPANA = [
 
 export const COLEGIOS_CONSOLACION = [
   // ZONA LEVANTE (Provincia Castellón)
+  'Colegio "Puértolas Pardo" (L\'Alcora - Castellón)',
+  'Colegio Consolación (Benicarló - Castellón)',
+  'Colegio Consolación (Burriana - Castellón)',
   'Colegio Consolación (Castellón de la Plana)',
-  'Colegio Consolación (Villarreal)',
-  'Colegio Consolación (Burriana)',
-  'Colegio Consolación (Benicarló)',
-  'Colegio Consolación (Vinaròs)',
+  'Colegio Consolación (Nules - Castellón)',
+  'Colegio Consolación (Onda - Castellón)',
+  'Colegio Consolación (Vila-real - Castellón)',
+  'Colegio Consolación (Vinaròs - Castellón)',
   // ZONA MURCIA (incluye Caravaca y Espinardo)
+  'Colegio Consolación (Caravaca de la Cruz - Murcia)',
   'Colegio Consolación (Murcia - Espinardo)',
-  'Colegio Consolación (Caravaca de la Cruz)',
   // ZONA CENTRO (incluye Madrid, Quintanar de la Orden y Villacañas)
   'Colegio Ntra. Sra. de la Consolación (Madrid - Chamartín)',
+  'Sede Central Fundación Consolación (Madrid)',
   'Colegio Consolación (Quintanar de la Orden - Toledo)',
   'Colegio Consolación (Villacañas - Toledo)',
   // ZARAGOZA
   'Colegio Consolación (Zaragoza)',
   // MENORCA
-  'Colegio Consolación (Ciudadella - Menorca)',
+  'Colegio Consolación (Ciutadella - Menorca)',
   // TARRAGONA (incluye Reus y Tortosa)
-  'Colegio Consolación (Tortosa - Tarragona)',
-  'Colegio Consolación (Reus - Tarragona)'
+  'Colegio Consolación (Reus - Tarragona)',
+  'Colegio Consolación (Tortosa - Tarragona)'
 ];
 
 export const DETAILED_CANDIDATES: Record<string, CandidateDetailed> = {};
