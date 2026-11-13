@@ -18,7 +18,11 @@ import {
 import { FormImportView } from './FormImportView';
 import { NewCandidateModal } from './NewCandidateModal';
 import { MassiveCsvImportModal } from './MassiveCsvImportModal';
-import { isSupabaseConfigured, batchUpsertCandidatesToSupabase } from '../../services/supabase';
+import {
+  isSupabaseConfigured,
+  batchUpsertCandidatesToSupabase,
+  saveCandidateToSupabase,
+} from '../../services/supabase';
 import {
   autoHealCandidate,
   healBrokenSpanishText,
@@ -262,6 +266,9 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     const cand = candidatesList.find((c) => c.id === currentCandidateId);
     if (cand) {
       try {
+        if (isSupabaseConfigured()) {
+          await saveCandidateToSupabase(cand, updated);
+        }
         await saveCandidateToFirestore(cand, updated);
       } catch (e) {
         console.error(e);
@@ -291,8 +298,15 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     };
 
     try {
+      if (isSupabaseConfigured()) {
+        await saveCandidateToSupabase(summaryCand, currentDetailed);
+      }
       await saveCandidateToFirestore(summaryCand, currentDetailed);
-      showFeedback('Ficha del docente guardada correctamente en Firestore.');
+      showFeedback(
+        isSupabaseConfigured()
+          ? 'Ficha del docente guardada correctamente en Supabase y Firestore.'
+          : 'Ficha del docente guardada correctamente en Firestore.'
+      );
     } catch (e) {
       console.error(e);
       showFeedback('Ficha guardada localmente.');
@@ -1298,6 +1312,9 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 <TabTitulacion
                   titulacion={currentDetailed.titulacion}
                   onChange={handleUpdateTitulacion}
+                  candidateDetailed={currentDetailed}
+                  candidateSummary={activeCand}
+                  onSave={handleSaveData}
                 />
               )}
 

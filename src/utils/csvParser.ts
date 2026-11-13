@@ -298,14 +298,14 @@ export function convertCsvRowsToCandidates(
     colMap[n] = idx;
   });
 
-  const getCol = (row: string[], ...aliases: string[]): string => {
+  const getCol = (row: string[], ...aliases: string[]): string | undefined => {
     for (const a of aliases) {
       const na = normHeader(a);
-      if (colMap[na] !== undefined && row[colMap[na]] !== undefined) {
-        return row[colMap[na]].trim();
+      if (colMap[na] !== undefined) {
+        return (row[colMap[na]] ?? '').trim();
       }
     }
-    return '';
+    return undefined;
   };
 
   const candidates: ParsedCsvCandidate[] = [];
@@ -316,52 +316,55 @@ export function convertCsvRowsToCandidates(
     const row = rows[r];
     if (row.length === 0 || row.every((c) => !c.trim())) continue;
 
-    // Detect fields either by header name or positional fallback
-    // Headers: Marca temporal(0), DNI(1), Apellidos(2), Nombre(3), FechaNac(4), Tel(5), Email(6), Ciudad(7), Prov(8), ...
-    const timestamp = getCol(row, 'marcatemporal', 'fechaderegistro', 'fecharegistro') || row[0] || '';
-    const dni = getCol(row, 'dninie', 'dni', 'nie', 'nif', 'documento') || row[1] || '';
-    const apellidos = getCol(row, 'apellidos') || (row.length > 2 && !getCol(row, 'apellidos') ? row[2] : '');
-    const nombre = getCol(row, 'nombre') || (row.length > 3 ? row[3] : '');
-    const fechaNac = getCol(row, 'fechadenacimiento', 'fechanacimiento', 'fechanac') || (row.length > 4 ? row[4] : '');
-    const telefono = getCol(row, 'telefono', 'telefonodecontacto', 'movil') || (row.length > 5 ? row[5] : '');
-    const email = getCol(row, 'email', 'emaildecontacto', 'correo', 'correoelectronico') || (row.length > 6 ? row[6] : '');
-    const ciudad = getCol(row, 'localidad', 'ciudadderesidencia', 'ciudad', 'municipio') || (row.length > 7 ? row[7] : '');
-    const provincia = getCol(row, 'provincia') || (row.length > 8 ? row[8] : '');
+    // Detect if col 0 is "Nº registro" (38-column revised CSV export)
+    const hasRegCol = colMap['nregistro'] !== undefined || colMap['noregistro'] !== undefined || colMap['numeroderegistro'] !== undefined;
+    const offset = hasRegCol ? 1 : 0;
 
-    const tit1 = getCol(row, 'titulacion1', '1titulacionestudiosdegradolicenciatura', '1titulacion', 'titulacion') || (row.length > 9 ? row[9] : '');
-    const univ1 = getCol(row, 'universidad1', 'universidad1titulacion') || (row.length > 10 ? row[10] : '');
-    const anio1 = getCol(row, 'ano1', 'anodefinalizacion1titulacion') || (row.length > 11 ? row[11] : '');
+    const regNum = getCol(row, 'nregistro', 'noregistro', 'numeroderegistro') ?? (hasRegCol ? (row[0] || '') : '');
+    const timestamp = getCol(row, 'fechaderegistro', 'fecharegistro', 'marcatemporal') ?? (row[0 + offset] || '');
+    const dni = getCol(row, 'dninie', 'dni', 'nie', 'nif', 'documento') ?? (row[1 + offset] || '');
+    const apellidos = getCol(row, 'apellidos') ?? (row[2 + offset] || '');
+    const nombre = getCol(row, 'nombre') ?? (row[3 + offset] || '');
+    const fechaNac = getCol(row, 'fechadenacimiento', 'fechanacimiento', 'fechanac') ?? (row[4 + offset] || '');
+    const telefono = getCol(row, 'telefono', 'telefonodecontacto', 'movil') ?? (row[5 + offset] || '');
+    const email = getCol(row, 'email', 'emaildecontacto', 'correo', 'correoelectronico') ?? (row[6 + offset] || '');
+    const ciudad = getCol(row, 'localidad', 'ciudadderesidencia', 'ciudad', 'municipio') ?? (row[7 + offset] || '');
+    const provincia = getCol(row, 'provincia') ?? (row[8 + offset] || '');
 
-    const tit2 = getCol(row, 'titulacion2', '2titulacionopcionalestudiosdegradolicenciatura', '2titulacion') || (row.length > 12 ? row[12] : '');
-    const univ2 = getCol(row, 'universidad2', 'universidad2titulacion') || (row.length > 13 ? row[13] : '');
-    const anio2 = getCol(row, 'ano2', 'anodefinalizacion2titulacion') || (row.length > 14 ? row[14] : '');
+    const tit1 = getCol(row, 'titulacion1', '1titulacionestudiosdegradolicenciatura', '1titulacion', 'titulacion') ?? (row[9 + offset] || '');
+    const univ1 = getCol(row, 'universidad1', 'universidad1titulacion') ?? (row[10 + offset] || '');
+    const anio1 = getCol(row, 'ano1', 'anodefinalizacion1titulacion') ?? (row[11 + offset] || '');
 
-    const espInfantil = getCol(row, 'especialidadmaestroaeneducacioninfantil') || (row.length > 15 ? row[15] : '');
-    const espPrimaria = getCol(row, 'especialidadmaestroaeneducacionprimaria') || (row.length > 16 ? row[16] : '');
+    const tit2 = getCol(row, 'titulacion2', '2titulacionopcionalestudiosdegradolicenciatura', '2titulacion') ?? (row[12 + offset] || '');
+    const univ2 = getCol(row, 'universidad2', 'universidad2titulacion') ?? (row[13 + offset] || '');
+    const anio2 = getCol(row, 'ano2', 'anodefinalizacion2titulacion') ?? (row[14 + offset] || '');
 
-    const master = getCol(row, 'masterformacioncomplementaria', 'estudiosdemaster', 'master') || (row.length > 17 ? row[17] : '');
-    const univMaster = getCol(row, 'centrodelmasterformacion', 'universidaddelmaster') || (row.length > 18 ? row[18] : '');
-    const anioMaster = getCol(row, 'anomasterformacion', 'anodefinalizaciondelmaster') || (row.length > 19 ? row[19] : '');
+    const espInfantil = getCol(row, 'colp', 'especialidadmaestroaeneducacioninfantil') ?? (row[15 + offset] || '');
+    const espPrimaria = getCol(row, 'colq', 'especialidadmaestroaeneducacionprimaria') ?? (row[16 + offset] || '');
 
-    const decaStr = getCol(row, 'deca') || (row.length > 20 ? row[20] : '');
+    const master = getCol(row, 'masterformacioncomplementaria', 'estudiosdemaster', 'master') ?? (row[17 + offset] || '');
+    const univMaster = getCol(row, 'centrodelmasterformacion', 'universidaddelmaster') ?? (row[18 + offset] || '');
+    const anioMaster = getCol(row, 'anomasterformacion', 'anodefinalizaciondelmaster') ?? (row[19 + offset] || '');
+
+    const decaStr = getCol(row, 'colu', 'deca') ?? (row[20 + offset] || '');
     const deca = /s[ií]/i.test(decaStr);
 
-    const nivelIngles = getCol(row, 'niveldeidiomasacreditadosingles', 'ingles') || (row.length > 21 ? row[21] : '');
-    const nivelFrances = getCol(row, 'niveldeidiomasacreditadosfrances', 'frances') || (row.length > 22 ? row[22] : '');
-    const nivelCatalan = getCol(row, 'niveldeidiomasacreditadoscatalan', 'catalan') || (row.length > 23 ? row[23] : '');
-    const nivelValenciano = getCol(row, 'niveldeidiomasacreditadosvalenciano', 'valenciano') || (row.length > 24 ? row[24] : '');
+    const nivelIngles = getCol(row, 'colv', 'niveldeidiomasacreditadosingles', 'ingles') ?? (row[21 + offset] || '');
+    const nivelFrances = getCol(row, 'colw', 'niveldeidiomasacreditadosfrances', 'frances') ?? (row[22 + offset] || '');
+    const nivelCatalan = getCol(row, 'colx', 'niveldeidiomasacreditadoscatalan', 'catalan') ?? (row[23 + offset] || '');
+    const nivelValenciano = getCol(row, 'coly', 'niveldeidiomasacreditadosvalenciano', 'valenciano') ?? (row[24 + offset] || '');
 
-    const certIngles = getCol(row, 'acreditacioncentrodeidiomas', 'certificaciondelinglesentidadinstitutoorganizacionqueacreditaeltitulo', 'certificaciondelingles') || (row.length > 25 ? row[25] : '');
-    const capacitacion = getCol(row, 'certificadodecapacitacionparalaensenanzadeidiomas', 'capacitacion') || (row.length > 26 ? row[26] : '');
+    const certIngles = getCol(row, 'acreditacioncentrodeidiomas', 'certificaciondelinglesentidadinstitutoorganizacionqueacreditaeltitulo', 'certificaciondelingles') ?? (row[25 + offset] || '');
+    const capacitacion = getCol(row, 'otrosidiomas', 'certificadodecapacitacionparalaensenanzadeidiomas', 'capacitacion') ?? (row[26 + offset] || '');
 
-    const practicas = getCol(row, 'hasrealizadopracticascurricularesenalgunodenuestroscentros') || (row.length > 27 ? row[27] : '');
-    const centroPracticas = getCol(row, 'encasoafirmativoenlapreguntaanteriorporfavorindicaelcentro') || (row.length > 28 ? row[28] : '');
-    const vinculacion = getCol(row, 'vinculacionconlainstitucion', 'vinculacionconlafamiliaconsolacion') || (row.length > 29 ? row[29] : '');
+    const practicas = getCol(row, 'colab', 'hasrealizadopracticascurricularesenalgunodenuestroscentros') ?? (row[27 + offset] || '');
+    const centroPracticas = getCol(row, 'colac', 'encasoafirmativoenlapreguntaanteriorporfavorindicaelcentro') ?? (row[28 + offset] || '');
+    const vinculacion = getCol(row, 'vinculacionconlainstitucion', 'vinculacionconlafamiliaconsolacion') ?? (row[29 + offset] || '');
 
-    const etapa = getCol(row, 'etapaeducativadeinteres', 'etapa') || (row.length > 30 ? row[30] : 'Educación Primaria');
-    const colegiosInteres = getCol(row, 'localidadesdeinteres', 'colegiosdeinteres', 'colegiosinteres') || (row.length > 31 ? row[31] : '');
-    const vacanteEspecifica = getCol(row, 'nombredelavacantesiaplica', 'nombrevacante') || (row.length > 32 ? row[32] : '');
-    const comoConocio = getCol(row, 'comohasconocidalaoferta') || (row.length > 33 ? row[33] : '');
+    const etapa = getCol(row, 'etapaeducativadeinteres', 'etapa') ?? (row[30 + offset] || 'Educación Primaria');
+    const colegiosInteres = getCol(row, 'localidadesdeinteres', 'colegiosdeinteres', 'colegiosinteres') ?? (row[31 + offset] || '');
+    const vacanteEspecifica = getCol(row, 'colag', 'nombredelavacantesiaplica', 'nombrevacante') ?? (row[32 + offset] || '');
+    const comoConocio = getCol(row, 'colah', 'comohasconocidalaoferta') ?? (row[33 + offset] || '');
 
     // CV Drive URL: search in dedicated header or scan row for google drive link
     let cvUrl = getCol(row, 'enlacecv', 'micv', 'cv', 'curriculum') || '';
@@ -387,13 +390,15 @@ export function convertCsvRowsToCandidates(
       seenDnis.add(cleanDni);
     }
 
-    const refNum = String(startRefNumber + candidates.length).padStart(2, '0');
+    const parsedRegNum = regNum && /^\d+$/.test(regNum.trim()) ? regNum.trim() : '';
+    const refNum = parsedRegNum || String(startRefNumber + candidates.length).padStart(2, '0');
 
     // Tags
     const tags: string[] = ['Importación CSV'];
     if (deca) tags.push('DECA');
     if (nivelIngles) tags.push(`Inglés ${nivelIngles}`);
     if (nivelValenciano) tags.push(`Valenciano ${nivelValenciano}`);
+    if (nivelCatalan) tags.push(`Catalán ${nivelCatalan}`);
     if (/s[ií]/i.test(practicas)) tags.push('Prácticas Consolación');
 
     const etapaInfo = mapEtapaAndNiveles(etapa);
@@ -410,7 +415,7 @@ export function convertCsvRowsToCandidates(
       source: 'Portal Claustro',
       experienceYears: anio1 ? Math.max(1, new Date().getFullYear() - parseInt(anio1, 10)) : 3,
       education: cleanAccentedText(tit1) || 'Grado Universitario',
-      bilingualLevel: nivelIngles || 'B2',
+      bilingualLevel: nivelIngles || (nivelValenciano || nivelCatalan ? 'C1' : 'No especificado'),
       rating: 4.8,
       appliedDate: timestamp ? timestamp.split(' ')[0] : new Date().toLocaleDateString('es-ES'),
       tags,
@@ -452,8 +457,8 @@ export function convertCsvRowsToCandidates(
             }
           : undefined,
         especialidades: {
-          infantil: /s[ií]/i.test(espInfantil) || espInfantil.length > 0,
-          primaria: /s[ií]/i.test(espPrimaria) || espPrimaria.length > 0
+          infantil: /infantil/i.test(espInfantil) || /infantil/i.test(espPrimaria) || /s[ií]/i.test(espInfantil),
+          primaria: /primaria|audici[oó]n|pedagog[ií]a|ingl[eé]s|m[uú]sica|f[ií]sica|religi[oó]n|franc[eé]s/i.test(espPrimaria) || /s[ií]/i.test(espPrimaria)
         },
         master: {
           estudios: cleanAccentedText(master),
@@ -467,7 +472,7 @@ export function convertCsvRowsToCandidates(
           catalan: nivelCatalan,
           valenciano: nivelValenciano,
           certificacionIngles: cleanAccentedText(certIngles),
-          certificadoCapacitacion: /s[ií]|valenciano|ingles/i.test(capacitacion)
+          certificadoCapacitacion: /s[ií]|valencian|catal[aá]n|ingl[eé]s|capacitaci/i.test(capacitacion)
         }
       },
       postulaA: {
@@ -476,7 +481,7 @@ export function convertCsvRowsToCandidates(
         vinculacionConsolacion: cleanAccentedText(vinculacion),
         nivelesEducativos: etapaInfo.niveles,
         colegiosInteres: mapColegiosInteres(colegiosInteres),
-        vacanteEspecifica: cleanAccentedText(vacanteEspecifica || tit1),
+        vacanteEspecifica: cleanAccentedText(vacanteEspecifica),
         comoConocioOferta: cleanAccentedText(comoConocio),
         cvNombreArchivo: cvUrl ? `CV_${cleanNombre}_${cleanApellidos.replace(/\s+/g, '_')}.pdf` : '',
         cvTamano: 'Enlace Google Drive'

@@ -339,6 +339,7 @@ export default function App() {
             <ReportsView
               theme={currentTheme}
               candidates={candidates}
+              candidateDetailedMap={candidateDetailedMap}
               vacancies={vacancies}
               onBackToPanel={() => setCurrentNav('panel')}
               onOpenCandidateProfile={(candidateId) => {

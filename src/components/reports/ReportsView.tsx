@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   FileSpreadsheet,
   FileText,
@@ -39,7 +39,7 @@ import {
   Edit2,
   Trash2
 } from 'lucide-react';
-import { ThemeConfig, CandidateStatus, VacancyEtapa, Candidate, VacancyItem } from '../../types';
+import { ThemeConfig, Candidate, VacancyItem, CandidateDetailed } from '../../types';
 import {
   TAXONOMY_ZONAS,
   TAXONOMY_ETAPAS,
@@ -47,16 +47,14 @@ import {
   TAXONOMY_IDIOMAS,
   TAXONOMY_ESTADOS,
   SAVED_FILTER_TEMPLATES,
-  CANDIDATES_REPORT_DATA,
-  VACANCIES_REPORT_DATA,
   FUNNEL_STATS,
-  TIME_TO_HIRE_BY_ZONE,
   VACANCY_MOTIVES_PIE,
   CandidateReportRow,
   VacancyReportRow,
   FilterTemplate,
   mapCandidateToReportRow,
-  mapVacancyToReportRow
+  mapVacancyToReportRow,
+  schoolBelongsToZona
 } from '../../data/reportsMock';
 import { PrintPreviewModal } from './PrintPreviewModal';
 import { ScheduledReportModal } from './ScheduledReportModal';
@@ -68,16 +66,24 @@ interface ReportsViewProps {
   onBackToPanel?: () => void;
   onOpenCandidateProfile?: (candidateId: string) => void;
   candidates?: Candidate[];
+  candidateDetailedMap?: Record<string, CandidateDetailed>;
   vacancies?: VacancyItem[];
 }
 
 type MainMode = 'candidatos' | 'vacantes' | 'analitica';
+
+const normSearch = (s: string) =>
+  (s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
 
 export const ReportsView: React.FC<ReportsViewProps> = ({
   theme,
   onBackToPanel,
   onOpenCandidateProfile,
   candidates = [],
+  candidateDetailedMap = {},
   vacancies = [],
 }) => {
   // Main Mode: [Listados de Candidatos] | [Listados de Vacantes] | [Informes Gráficos y Analítica]
@@ -92,6 +98,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [selectedMaterias, setSelectedMaterias] = useState<string[]>([]);
   const [selectedEstados, setSelectedEstados] = useState<string[]>([]);
   const [selectedIdiomas, setSelectedIdiomas] = useState<string[]>([]);
+  const [onlyDeca, setOnlyDeca] = useState<boolean>(false);
+
+  // Pagination for 4,000+ records
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(25);
 
   // Selection for Batch Actions
   const [selectedCandidateIds, setSelectedCandidateIds] = useState<string[]>([]);
@@ -111,28 +122,35 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   // Saved templates list
   const [savedTemplates, setSavedTemplates] = useState<FilterTemplate[]>(SAVED_FILTER_TEMPLATES);
   const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
-  const [isFiltersExpanded, setIsFiltersExpanded] = useState(false);
+  const [isFiltersExpanded, setIsFiltersExpanded] = useState(true);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Editable lists state synchronized with live Firestore data
-  const [candidatesData, setCandidatesData] = useState<CandidateReportRow[]>(() => {
-    return candidates && candidates.length > 0 ? candidates.map(mapCandidateToReportRow) : [];
-  });
-  const [vacanciesData, setVacanciesData] = useState<VacancyReportRow[]>(() => {
-    return vacancies && vacancies.length > 0 ? vacancies.map(mapVacancyToReportRow) : [];
-  });
+  const [deletedCandidateIds, setDeletedCandidateIds] = useState<Set<string>>(new Set());
+  const [deletedVacancyIds, setDeletedVacancyIds] = useState<Set<string>>(new Set());
 
-  React.useEffect(() => {
-    setCandidatesData(candidates && candidates.length > 0 ? candidates.map(mapCandidateToReportRow) : []);
-  }, [candidates]);
+  // Compute full candidate & vacancy rows with memoization
+  const candidatesData = useMemo<CandidateReportRow[]>(() => {
+    if (!candidates || candidates.length === 0) return [];
+    return candidates
+      .filter((c) => !deletedCandidateIds.has(c.id))
+      .map((c) => mapCandidateToReportRow(c, candidateDetailedMap?.[c.id]));
+  }, [candidates, candidateDetailedMap, deletedCandidateIds]);
 
-  React.useEffect(() => {
-    setVacanciesData(vacancies && vacancies.length > 0 ? vacancies.map(mapVacancyToReportRow) : []);
-  }, [vacancies]);
+  const vacanciesData = useMemo<VacancyReportRow[]>(() => {
+    if (!vacancies || vacancies.length === 0) return [];
+    return vacancies
+      .filter((v) => !deletedVacancyIds.has(v.id))
+      .map(mapVacancyToReportRow);
+  }, [vacancies, deletedVacancyIds]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchQuery, selectedZonas, selectedEtapas, selectedMaterias, selectedEstados, selectedIdiomas, onlyDeca, activeMode]);
 
   const handleDeleteCandidate = (id: string) => {
-    setCandidatesData((prev) => prev.filter((c) => c.id !== id));
+    setDeletedCandidateIds((prev) => new Set(prev).add(id));
+    setSelectedCandidateIds((prev) => prev.filter((x) => x !== id));
     showToast('Aspirante eliminado correctamente del listado.');
   };
 
@@ -144,7 +162,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   };
 
   const handleDeleteVacancy = (id: string) => {
-    setVacanciesData((prev) => prev.filter((v) => v.id !== id));
+    setDeletedVacancyIds((prev) => new Set(prev).add(id));
     showToast('Convocatoria de vacante eliminada correctamente del listado.');
   };
 
@@ -183,6 +201,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     setSelectedMaterias(tmpl.filters.materias);
     setSelectedEstados(tmpl.filters.estados);
     setSelectedIdiomas(tmpl.filters.idiomas);
+    setOnlyDeca(Boolean(tmpl.filters.onlyDeca));
     showToast(`Plantilla aplicada: "${tmpl.name}"`);
   };
 
@@ -200,6 +219,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         materias: selectedMaterias,
         estados: selectedEstados,
         idiomas: selectedIdiomas,
+        onlyDeca,
       }
     };
 
@@ -216,48 +236,118 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     setSelectedMaterias([]);
     setSelectedEstados([]);
     setSelectedIdiomas([]);
+    setOnlyDeca(false);
     setSearchQuery('');
     setActiveTemplateId(null);
     showToast('Filtros restablecidos.');
   };
 
-  // Filter Candidates
-  const filteredCandidates = candidatesData.filter((cand) => {
-    const matchesSearch =
-      searchQuery === '' ||
-      cand.nombre.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      cand.dni.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      cand.refId.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      cand.asignatura.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      cand.colegioPreferente.toLowerCase().includes(searchQuery.toLowerCase());
+  // Filter Candidates (and prioritize displaying campuses matching the active zone filter)
+  const filteredCandidates = useMemo(() => {
+    const q = normSearch(searchQuery.trim());
+    const zoneOnlyIds = selectedZonas.filter((z) => z !== 'zona-sin-sede');
 
-    const matchesZona = selectedZonas.length === 0 || selectedZonas.includes(cand.zonaId);
-    const matchesEtapa = selectedEtapas.length === 0 || selectedEtapas.includes(cand.etapa);
-    const matchesMateria = selectedMaterias.length === 0 || selectedMaterias.includes(cand.materiaKey);
-    const matchesEstado = selectedEstados.length === 0 || selectedEstados.includes(cand.estado);
-    const matchesIdioma = selectedIdiomas.length === 0 || cand.idiomas.some((i) => selectedIdiomas.includes(i));
+    return candidatesData
+      .filter((cand) => {
+        const matchesSearch =
+          !q ||
+          normSearch(cand.nombre).includes(q) ||
+          normSearch(cand.dni).includes(q) ||
+          normSearch(cand.refId).includes(q) ||
+          normSearch(cand.asignatura).includes(q) ||
+          normSearch(cand.titulacionPrincipal).includes(q) ||
+          normSearch(cand.colegioPreferente).includes(q) ||
+          normSearch(cand.colegiosTodos.join(' ')).includes(q) ||
+          normSearch(cand.etapaLabel).includes(q) ||
+          normSearch(cand.email).includes(q);
 
-    return matchesSearch && matchesZona && matchesEtapa && matchesMateria && matchesEstado && matchesIdioma;
-  });
+        const matchesZona =
+          selectedZonas.length === 0 || cand.zonaIds.some((z) => selectedZonas.includes(z));
+        const matchesEtapa =
+          selectedEtapas.length === 0 || cand.etapas.some((e) => selectedEtapas.includes(e));
+        const matchesMateria =
+          selectedMaterias.length === 0 || cand.materiaKeys.some((m) => selectedMaterias.includes(m));
+        const matchesEstado =
+          selectedEstados.length === 0 || selectedEstados.includes(cand.estado);
+        const matchesIdioma =
+          selectedIdiomas.length === 0 || cand.idiomaKeys.some((i) => selectedIdiomas.includes(i));
+        const matchesDeca = !onlyDeca || cand.deca;
+
+        return (
+          matchesSearch &&
+          matchesZona &&
+          matchesEtapa &&
+          matchesMateria &&
+          matchesEstado &&
+          matchesIdioma &&
+          matchesDeca
+        );
+      })
+      .map((cand) => {
+        if (zoneOnlyIds.length > 0 && cand.colegiosTodos.length > 0) {
+          const matchingSchools = cand.colegiosTodos.filter((s) =>
+            zoneOnlyIds.some((z) => schoolBelongsToZona(s, z))
+          );
+          if (matchingSchools.length > 0) {
+            const otherCount = cand.colegiosTodos.length - matchingSchools.length;
+            const displayPref =
+              matchingSchools.length > 1
+                ? `${matchingSchools[0]} (+${matchingSchools.length - 1} en zona${otherCount > 0 ? `, +${otherCount} otras` : ''})`
+                : otherCount > 0
+                ? `${matchingSchools[0]} (+${otherCount} otras)`
+                : matchingSchools[0];
+            return {
+              ...cand,
+              colegioPreferente: displayPref,
+              colegiosTodos: [
+                ...matchingSchools,
+                ...cand.colegiosTodos.filter((s) => !matchingSchools.includes(s)),
+              ],
+            };
+          }
+        }
+        return cand;
+      });
+  }, [candidatesData, searchQuery, selectedZonas, selectedEtapas, selectedMaterias, selectedEstados, selectedIdiomas, onlyDeca]);
+
+  // Pagination for candidates list
+  const totalPages = Math.max(1, Math.ceil(filteredCandidates.length / pageSize));
+  const safePage = Math.min(Math.max(1, currentPage), totalPages);
+  const pageStart = (safePage - 1) * pageSize;
+  const pageEnd = Math.min(pageStart + pageSize, filteredCandidates.length);
+  const paginatedCandidates = useMemo(
+    () => filteredCandidates.slice(pageStart, pageEnd),
+    [filteredCandidates, pageStart, pageEnd]
+  );
 
   // Filter Vacancies
-  const filteredVacancies = vacanciesData.filter((vac) => {
-    const matchesSearch =
-      searchQuery === '' ||
-      vac.puesto.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      vac.codigo.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      vac.colegio.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (vac.candidatoFinalista && vac.candidatoFinalista.toLowerCase().includes(searchQuery.toLowerCase()));
+  const filteredVacancies = useMemo(() => {
+    const q = normSearch(searchQuery.trim());
+    return vacanciesData.filter((vac) => {
+      const matchesSearch =
+        !q ||
+        normSearch(vac.puesto).includes(q) ||
+        normSearch(vac.codigo).includes(q) ||
+        normSearch(vac.colegio).includes(q) ||
+        normSearch(vac.motivoCobertura).includes(q) ||
+        (vac.candidatoFinalista ? normSearch(vac.candidatoFinalista).includes(q) : false);
 
-    const matchesZona = selectedZonas.length === 0 || selectedZonas.includes(vac.zonaId);
-    const matchesEtapa = selectedEtapas.length === 0 || selectedEtapas.includes(vac.etapa);
+      const matchesZona =
+        selectedZonas.length === 0 || vac.zonaIds.some((z) => selectedZonas.includes(z));
+      const matchesEtapa =
+        selectedEtapas.length === 0 || selectedEtapas.includes(vac.etapa);
+      const matchesMateria =
+        selectedMaterias.length === 0 || vac.materiaKeys.some((m) => selectedMaterias.includes(m));
+      const matchesEstado =
+        selectedEstados.length === 0 || selectedEstados.includes(vac.estadoCategoria);
 
-    return matchesSearch && matchesZona && matchesEtapa;
-  });
+      return matchesSearch && matchesZona && matchesEtapa && matchesMateria && matchesEstado;
+    });
+  }, [vacanciesData, searchQuery, selectedZonas, selectedEtapas, selectedMaterias, selectedEstados]);
 
   // Batch Selection Handlers
   const handleToggleSelectAllCandidates = () => {
-    if (selectedCandidateIds.length === filteredCandidates.length) {
+    if (selectedCandidateIds.length === filteredCandidates.length && filteredCandidates.length > 0) {
       setSelectedCandidateIds([]);
     } else {
       setSelectedCandidateIds(filteredCandidates.map((c) => c.id));
@@ -272,10 +362,62 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     }
   };
 
-  // Export to Excel / CSV simulation
+  // Export to real Excel-compatible UTF-8 BOM CSV
   const handleExportCsv = () => {
-    const count = activeMode === 'candidatos' ? filteredCandidates.length : filteredVacancies.length;
-    showToast(`Generado y exportado archivo .CSV con ${count} registros para Microsoft Excel / Calc.`);
+    const escapeCsv = (val: string | number | boolean | undefined) => {
+      const str = String(val ?? '').replace(/"/g, '""');
+      return `"${str}"`;
+    };
+
+    if (activeMode === 'vacantes') {
+      const headers = ['Código', 'Colegio', 'Etapa', 'Puesto Vacante', 'Motivo Cobertura', 'Plazas', 'Postulantes', 'Estado', 'Fecha'];
+      const rows = filteredVacancies.map((v) =>
+        [v.codigo, v.colegio, v.etapa, v.puesto, v.motivoCobertura, v.plazas, v.candidatosTotal, v.estado, v.fechaPublicacion]
+          .map(escapeCsv)
+          .join(';')
+      );
+      const csvContent = '\uFEFF' + [headers.map(escapeCsv).join(';'), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `listado_vacantes_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exportado Excel (.CSV) con ${filteredVacancies.length} vacantes filtradas.`);
+    } else {
+      const sourceList =
+        selectedCandidateIds.length > 0
+          ? filteredCandidates.filter((c) => selectedCandidateIds.includes(c.id))
+          : filteredCandidates;
+      const headers = ['Ref', 'Nombre', 'DNI', 'Email', 'Teléfono', 'Etapas', 'Especialidad / Titulación', 'Sedes de Interés', 'Idiomas', 'DECA', 'Estado'];
+      const rows = sourceList.map((c) =>
+        [
+          c.refId,
+          c.nombre,
+          c.dni,
+          c.email,
+          c.telefono,
+          c.etapas.join(', '),
+          c.titulacionPrincipal,
+          c.colegiosTodos.join(' | ') || c.colegioPreferente,
+          c.idiomas.join(', '),
+          c.deca ? 'Sí' : 'No',
+          c.estado,
+        ]
+          .map(escapeCsv)
+          .join(';')
+      );
+      const csvContent = '\uFEFF' + [headers.map(escapeCsv).join(';'), ...rows].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `listado_candidatos_${new Date().toISOString().split('T')[0]}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Exportado Excel (.CSV) con ${sourceList.length.toLocaleString()} aspirantes filtrados.`);
+    }
   };
 
   // Print Open Handlers
@@ -287,7 +429,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const handleOpenCandidateDossier = () => {
     if (selectedCandidateIds.length === 1) {
-      const single = CANDIDATES_REPORT_DATA.find((c) => c.id === selectedCandidateIds[0]) || null;
+      const single = candidatesData.find((c) => c.id === selectedCandidateIds[0]) || null;
       setSingleCandidateForDossier(single);
       setPrintModalMode('dossier_individual');
     } else {
@@ -306,7 +448,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const candidatesForPrint = singleCandidateForDossier
     ? [singleCandidateForDossier]
     : selectedCandidateIds.length > 0
-    ? CANDIDATES_REPORT_DATA.filter((c) => selectedCandidateIds.includes(c.id))
+    ? (() => {
+        const inFiltered = filteredCandidates.filter((c) => selectedCandidateIds.includes(c.id));
+        return inFiltered.length > 0
+          ? inFiltered
+          : candidatesData.filter((c) => selectedCandidateIds.includes(c.id));
+      })()
     : filteredCandidates;
 
   const totalActiveFilterCount =
@@ -314,7 +461,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     selectedEtapas.length +
     selectedMaterias.length +
     selectedEstados.length +
-    selectedIdiomas.length;
+    selectedIdiomas.length +
+    (onlyDeca ? 1 : 0);
 
   return (
     <div className="space-y-6">
@@ -459,8 +607,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           2. PANEL DE FILTROS Y TAXONOMÍAS DINÁMICAS (Compacto y Desplegable)
          ========================================================================= */}
       <div className="bg-white p-4 sm:p-5 rounded-3xl border border-neutral-200 shadow-xs space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <SlidersHorizontal className="w-4 h-4 text-blue-600" />
             <h3 className="font-extrabold text-xs uppercase tracking-wider text-neutral-900">
               Filtros y Taxonomías
@@ -471,18 +619,25 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </span>
             ) : (
               <span className="text-[10px] text-neutral-400 font-medium hidden sm:inline">
-                (Sedes, Etapas, Materias, Idiomas y Estados)
+                (Sedes, Etapas, Materias, Idiomas, DECA y Estados)
               </span>
             )}
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-900 border border-emerald-200">
+              {activeMode === 'vacantes'
+                ? `${filteredVacancies.length} de ${vacanciesData.length} vacantes`
+                : `${filteredCandidates.length.toLocaleString()} de ${candidatesData.length.toLocaleString()} aspirantes`}
+            </span>
           </div>
 
           <div className="flex items-center gap-3">
-            {totalActiveFilterCount > 0 && (
+            {(totalActiveFilterCount > 0 || searchQuery.trim() !== '') && (
               <button
+                type="button"
                 onClick={handleResetFilters}
-                className="text-xs font-bold text-blue-600 hover:underline cursor-pointer"
+                className="text-xs font-bold text-rose-600 hover:underline cursor-pointer flex items-center gap-1"
               >
-                Limpiar filtros
+                <X className="w-3.5 h-3.5" />
+                <span>Limpiar filtros</span>
               </button>
             )}
 
@@ -581,16 +736,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
               {/* Idiomas y Estados en 2 columnas */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {/* Idiomas */}
+                {/* Idiomas y DECA */}
                 <div>
                   <span className="text-[10px] font-bold uppercase text-neutral-400 tracking-wider block mb-1.5">
-                    Idiomas Acreditados:
+                    Idiomas Acreditados y DECA:
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {TAXONOMY_IDIOMAS.map((tag) => {
                       const active = selectedIdiomas.includes(tag.id);
                       return (
                         <button
+                          type="button"
                           key={tag.id}
                           onClick={() => toggleTaxonomy('idioma', tag.id)}
                           className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-all cursor-pointer ${
@@ -603,6 +759,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         </button>
                       );
                     })}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTemplateId(null);
+                        setOnlyDeca(!onlyDeca);
+                      }}
+                      className={`px-2.5 py-0.5 rounded-md text-[10px] font-black border transition-all cursor-pointer flex items-center gap-1 ${
+                        onlyDeca
+                          ? 'bg-purple-700 text-white border-purple-800 shadow-2xs'
+                          : 'border-purple-200 bg-purple-50 text-purple-900 hover:bg-purple-100'
+                      }`}
+                    >
+                      <span>{onlyDeca ? '✓ ' : ''}Solo con DECA</span>
+                    </button>
                   </div>
                 </div>
 
@@ -734,9 +904,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       </td>
                     </tr>
                   ) : (
-                    filteredCandidates.map((cand) => {
+                    paginatedCandidates.map((cand) => {
                       const isSelected = selectedCandidateIds.includes(cand.id);
-                      const etapaTag = TAXONOMY_ETAPAS.find((t) => t.id === cand.etapa);
                       const estadoTag = TAXONOMY_ESTADOS.find((t) => t.id === cand.estado) || TAXONOMY_ESTADOS[0];
 
                       return (
@@ -784,30 +953,82 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                             </div>
                           </td>
 
-                          {/* Taxonomías: Etapa & Asignatura */}
+                          {/* Taxonomías: Etapas & Asignatura */}
                           <td className="py-2 px-3">
                             <div className="flex flex-col gap-0.5">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded border leading-none ${etapaTag?.colorBg} ${etapaTag?.colorText} ${etapaTag?.colorBorder}`}>
-                                  {cand.etapa}
-                                </span>
-                                <span className="text-[11px] font-semibold text-neutral-900 leading-tight">
+                              <div className="flex items-center gap-1 flex-wrap">
+                                {cand.etapas.map((et) => {
+                                  const eTag = TAXONOMY_ETAPAS.find((t) => t.id === et);
+                                  return (
+                                    <span
+                                      key={et}
+                                      className={`text-[9px] font-bold px-1.5 py-0.5 rounded border leading-none ${
+                                        eTag ? `${eTag.colorBg} ${eTag.colorText} ${eTag.colorBorder}` : 'bg-neutral-100 text-neutral-700 border-neutral-200'
+                                      }`}
+                                    >
+                                      {et}
+                                    </span>
+                                  );
+                                })}
+                                <span className="text-[11px] font-semibold text-neutral-900 leading-tight truncate max-w-[160px]" title={cand.asignatura}>
                                   {cand.asignatura}
                                 </span>
                               </div>
-                              <span className="text-[10px] text-neutral-400 font-normal truncate max-w-[180px]">
+                              <span className="text-[10px] text-neutral-400 font-normal truncate max-w-[200px]" title={cand.titulacionPrincipal}>
                                 {cand.titulacionPrincipal}
                               </span>
                             </div>
                           </td>
 
                           {/* Sede / Zona */}
-                          <td className="py-2 px-3">
-                            <div className="text-[11px] text-neutral-800 font-semibold leading-tight">
-                              <span className="block truncate max-w-[160px]">{cand.colegioPreferente.split('(')[0].trim()}</span>
-                              <span className="text-[10px] text-neutral-400 font-normal block">{cand.colegioPreferente.split('(')[1]?.replace(')', '')}</span>
-                            </div>
-                          </td>
+                          {(() => {
+                            const zoneOnlyIds = selectedZonas.filter((z) => z !== 'zona-sin-sede');
+                            const activeSchools =
+                              zoneOnlyIds.length > 0
+                                ? cand.colegiosTodos.filter((s) =>
+                                    zoneOnlyIds.some((z) => schoolBelongsToZona(s, z))
+                                  )
+                                : cand.colegiosTodos;
+                            const primary = activeSchools[0] || cand.colegioPreferente;
+                            const parenIdx = primary.indexOf('(');
+                            const mainTitle =
+                              parenIdx !== -1 ? primary.slice(0, parenIdx).trim() : primary;
+                            const mainSub =
+                              parenIdx !== -1
+                                ? primary.slice(parenIdx + 1).replace(/\)$/, '').trim()
+                                : '';
+                            const otherZoneCount = Math.max(
+                              0,
+                              cand.colegiosTodos.length - activeSchools.length
+                            );
+                            const subText =
+                              zoneOnlyIds.length > 0 && activeSchools.length > 0
+                                ? activeSchools.length > 1
+                                  ? `${mainSub ? `${mainSub} · ` : ''}${activeSchools.length} en zona${otherZoneCount > 0 ? ` (+${otherZoneCount} otras)` : ''}`
+                                  : otherZoneCount > 0
+                                  ? `${mainSub} (+${otherZoneCount} otras)`
+                                  : mainSub
+                                : cand.colegiosTodos.length > 1
+                                ? `${cand.colegiosTodos.length} centros seleccionados`
+                                : mainSub;
+                            return (
+                              <td
+                                className="py-2 px-3"
+                                title={
+                                  zoneOnlyIds.length > 0 && activeSchools.length > 0
+                                    ? `En zona seleccionada: ${activeSchools.join(', ')}${otherZoneCount > 0 ? ` | Otras sedes (${otherZoneCount})` : ''}`
+                                    : cand.colegiosTodos.join(', ') || cand.colegioPreferente
+                                }
+                              >
+                                <div className="text-[11px] text-neutral-800 font-semibold leading-tight">
+                                  <span className="block truncate max-w-[180px]">{mainTitle}</span>
+                                  <span className="text-[10px] text-neutral-400 font-normal block truncate max-w-[180px]">
+                                    {subText}
+                                  </span>
+                                </div>
+                              </td>
+                            );
+                          })()}
 
                           {/* Baremo / Estrellas */}
                           <td className="py-2 px-2.5 text-center whitespace-nowrap">
@@ -817,16 +1038,23 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                             </span>
                           </td>
 
-                          {/* Idiomas */}
+                          {/* Idiomas & DECA */}
                           <td className="py-2 px-2.5">
-                            <div className="flex flex-wrap gap-1">
+                            <div className="flex flex-wrap gap-1 max-w-[170px]">
                               {cand.idiomas.map((i) => (
-                                <span key={i} className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-200">
+                                <span
+                                  key={i}
+                                  className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${
+                                    i === 'Sin acreditar'
+                                      ? 'bg-neutral-50 text-neutral-400 border-neutral-200'
+                                      : 'bg-emerald-50 text-emerald-900 border-emerald-200'
+                                  }`}
+                                >
                                   {i}
                                 </span>
                               ))}
                               {cand.deca && (
-                                <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-purple-50 text-purple-900 border border-purple-200">
+                                <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-purple-100 text-purple-900 border border-purple-300">
                                   DECA
                                 </span>
                               )}
@@ -888,6 +1116,69 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </tbody>
               </table>
             </div>
+
+            {/* Pagination Footer */}
+            {filteredCandidates.length > 0 && (
+              <div className="px-5 py-3.5 border-t border-neutral-200 bg-neutral-50/70 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-3 text-neutral-600 font-medium">
+                  <span>
+                    Mostrando <strong className="text-neutral-950">{pageStart + 1}</strong>–
+                    <strong className="text-neutral-950">{pageEnd}</strong> de{' '}
+                    <strong className="text-blue-700">{filteredCandidates.length.toLocaleString()}</strong> aspirantes filtrados
+                  </span>
+                  <select
+                    value={pageSize}
+                    onChange={(e) => {
+                      setPageSize(Number(e.target.value));
+                      setCurrentPage(1);
+                    }}
+                    className="px-2 py-1 rounded-lg border border-neutral-300 bg-white text-neutral-800 font-bold text-xs cursor-pointer"
+                  >
+                    <option value={25}>25 por página</option>
+                    <option value={50}>50 por página</option>
+                    <option value={100}>100 por página</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setCurrentPage(1)}
+                    className="px-2.5 py-1 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-100 disabled:opacity-40 font-bold cursor-pointer"
+                  >
+                    «
+                  </button>
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    className="px-2.5 py-1 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-100 disabled:opacity-40 font-bold cursor-pointer"
+                  >
+                    Anterior
+                  </button>
+                  <span className="px-3 py-1 font-mono font-bold text-neutral-800">
+                    Pág. {safePage} / {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    className="px-2.5 py-1 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-100 disabled:opacity-40 font-bold cursor-pointer"
+                  >
+                    Siguiente
+                  </button>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setCurrentPage(totalPages)}
+                    className="px-2.5 py-1 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-100 disabled:opacity-40 font-bold cursor-pointer"
+                  >
+                    »
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1050,20 +1341,42 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* =========================================================================
           5. VISTA DE INFORMES GRÁFICOS Y ANALÍTICA (Funnel, Centros, Motivos)
          ========================================================================= */}
-      {activeMode === 'analitica' && (
+      {activeMode === 'analitica' && (() => {
+        const totalFilt = filteredCandidates.length;
+        const pctBase = Math.max(1, totalFilt);
+        const countProceso = filteredCandidates.filter((c) => c.estado === 'En Proceso').length;
+        const countEntrev = filteredCandidates.filter((c) => c.estado === 'Entrevistado').length;
+        const countApto = filteredCandidates.filter((c) => c.estado === 'Apto').length;
+        const countContrat = filteredCandidates.filter((c) => c.estado === 'Contratado').length;
+        const countDeca = filteredCandidates.filter((c) => c.deca).length;
+        const countBiling = filteredCandidates.filter((c) =>
+          c.idiomaKeys.some((k) => k === 'B2' || k === 'C1' || k === 'C2')
+        ).length;
+
+        const dynamicFunnel = totalFilt > 0 ? [
+          { stage: '1. Candidaturas Filtradas', count: totalFilt, pct: 100, color: 'bg-blue-600', text: `${totalFilt.toLocaleString()} CVs` },
+          { stage: '2. Con Inglés B2/C1/C2 Acreditado', count: countBiling, pct: Math.round((countBiling / pctBase) * 100), color: 'bg-indigo-600', text: `${countBiling.toLocaleString()} Docentes (${Math.round((countBiling / pctBase) * 100)}%)` },
+          { stage: '3. Con Acreditación DECA', count: countDeca, pct: Math.round((countDeca / pctBase) * 100), color: 'bg-amber-500', text: `${countDeca.toLocaleString()} Con DECA (${Math.round((countDeca / pctBase) * 100)}%)` },
+          { stage: '4. Entrevistados y En Valoración', count: countEntrev + countApto, pct: Math.round(((countEntrev + countApto) / pctBase) * 100), color: 'bg-purple-600', text: `${(countEntrev + countApto).toLocaleString()} Evaluados (${Math.round(((countEntrev + countApto) / pctBase) * 100)}%)` },
+          { stage: '5. Incorporados / Contratados', count: countContrat, pct: Math.round((countContrat / pctBase) * 100), color: 'bg-emerald-600', text: `${countContrat.toLocaleString()} Incorporados` },
+        ] : [
+          { stage: '1. Candidaturas Recibidas', count: FUNNEL_STATS.candidaturasRecibidas, pct: 100, color: 'bg-blue-600', text: '0 CVs' },
+        ];
+
+        return (
         <div className="space-y-6">
           {/* Top KPI row */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
             <div className="bg-white p-6 rounded-3xl border-2 border-neutral-200/90 shadow-xs flex items-center justify-between">
               <div>
                 <span className="text-xs font-black uppercase text-neutral-500 tracking-wider">
-                  Tiempo Medio de Resolución (Time-to-Hire)
+                  Aspirantes en Selección Filtrada
                 </span>
                 <span className="text-3xl sm:text-4xl font-black text-neutral-950 block mt-1 font-sans">
-                  18.5 días
+                  {totalFilt.toLocaleString()}
                 </span>
                 <span className="text-xs font-bold text-emerald-700">
-                  ↓ 3 días menos que el curso anterior
+                  {countProceso.toLocaleString()} en proceso · {filteredVacancies.length} vacantes
                 </span>
               </div>
               <div className="w-13 h-13 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center">
@@ -1074,13 +1387,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <div className="bg-white p-6 rounded-3xl border-2 border-neutral-200/90 shadow-xs flex items-center justify-between">
               <div>
                 <span className="text-xs font-black uppercase text-neutral-500 tracking-wider">
-                  Tasa de Conversión General
+                  Cobertura Bilingüe (B2 / C1 / C2)
                 </span>
                 <span className="text-3xl sm:text-4xl font-black text-neutral-950 block mt-1 font-sans">
-                  5.6 %
+                  {totalFilt > 0 ? `${Math.round((countBiling / pctBase) * 100)}%` : '0%'}
                 </span>
                 <span className="text-xs font-bold text-blue-700">
-                  De 10 candidaturas a 1 contratación
+                  {countBiling.toLocaleString()} aspirantes acreditados
                 </span>
               </div>
               <div className="w-13 h-13 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
@@ -1091,13 +1404,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <div className="bg-white p-6 rounded-3xl border-2 border-neutral-200/90 shadow-xs flex items-center justify-between">
               <div>
                 <span className="text-xs font-black uppercase text-neutral-500 tracking-wider">
-                  Aceptación de Oferta Docente
+                  Acreditación DECA en Filtrado
                 </span>
                 <span className="text-3xl sm:text-4xl font-black text-neutral-950 block mt-1 font-sans">
-                  94.2 %
+                  {totalFilt > 0 ? `${Math.round((countDeca / pctBase) * 100)}%` : '0%'}
                 </span>
                 <span className="text-xs font-bold text-purple-700">
-                  Alta afinidad con ideario educativo
+                  {countDeca.toLocaleString()} docentes con DECA vigente
                 </span>
               </div>
               <div className="w-13 h-13 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center">
@@ -1112,26 +1425,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
                 <div>
                   <h4 className="text-lg font-black text-neutral-950">
-                    Embudo de Selección Curricular (Recorrido)
+                    Distribución Curricular y Habilitaciones (En Vivo)
                   </h4>
                   <p className="text-xs text-neutral-500 font-medium">
-                    Ratio de conversión en cada fase del proceso de reclutamiento docente
+                    Calculado dinámicamente según los filtros y taxonomías activos
                   </p>
                 </div>
                 <span className="text-xs font-mono font-black text-blue-700 bg-blue-100 px-2.5 py-1 rounded-lg">
-                  10 Total
+                  {totalFilt.toLocaleString()} Total
                 </span>
               </div>
 
               {/* Visual Funnel Bars */}
               <div className="space-y-4 pt-2">
-                {[
-                  { stage: '1. Candidaturas Recibidas', count: FUNNEL_STATS.candidaturasRecibidas, pct: 100, color: 'bg-blue-600', text: '10 CVs' },
-                  { stage: '2. Preseleccionados (Criba Requisitos)', count: FUNNEL_STATS.preseleccionados, pct: 80, color: 'bg-indigo-600', text: '8 Docentes (80%)' },
-                  { stage: '3. Entrevistados y Pruebas Didácticas', count: FUNNEL_STATS.entrevistados, pct: 60, color: 'bg-amber-500', text: '6 Citados (60%)' },
-                  { stage: '4. Finalistas (Deliberación Dirección)', count: FUNNEL_STATS.finalistas, pct: 30, color: 'bg-purple-600', text: '3 Finalistas (30%)' },
-                  { stage: '5. Contratados e Incorporados', count: FUNNEL_STATS.contratados, pct: 10, color: 'bg-emerald-600', text: '1 Incorporación (10%)' },
-                ].map((step, idx) => (
+                {dynamicFunnel.map((step, idx) => (
                   <div key={idx} className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs font-black">
                       <span className="text-neutral-800">{step.stage}</span>
@@ -1253,43 +1560,57 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
             </div>
 
-            {/* Gráfico Comparativo por Centros/Zonas (Time-to-Hire) */}
+            {/* Gráfico Comparativo por Centros/Zonas (Dinámico) */}
             <div className="lg:col-span-12 bg-white p-6 sm:p-7 rounded-3xl border-2 border-neutral-200/90 shadow-xs space-y-5">
               <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
                 <div>
                   <h4 className="text-lg font-black text-neutral-950">
-                    Comparativa de Cobertura y Eficiencia por Zona Colegial
+                    Distribución de Aspirantes y Vacantes por Zona Colegial
                   </h4>
                   <p className="text-xs text-neutral-500 font-medium">
-                    Tiempo medio de incorporación y satisfacción del equipo directivo
+                    Recuento en tiempo real de candidatos disponibles según la zona geográfica seleccionada
                   </p>
                 </div>
                 <Building className="w-5 h-5 text-blue-600" />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                {TIME_TO_HIRE_BY_ZONE.map((z, idx) => (
-                  <div key={idx} className="p-4 rounded-2xl border-2 border-neutral-200 bg-neutral-50/60 space-y-2">
-                    <h5 className="font-black text-sm text-neutral-950">
-                      {z.zona}
-                    </h5>
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-2xl font-black text-blue-900 font-sans">
-                        {z.promedioDias}
-                      </span>
-                      <span className="text-xs text-neutral-500 font-bold">días media</span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs text-neutral-600 pt-1 border-t border-neutral-200">
-                      <span>{z.vacantesCubiertas} vacantes cubiertas</span>
-                      <span className="font-bold text-emerald-700">{z.satisfaccion} satisfacción</span>
-                    </div>
-                  </div>
-                ))}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                {TAXONOMY_ZONAS.map((z) => {
+                  const zoneCands = filteredCandidates.filter((c) => c.zonaIds.includes(z.id)).length;
+                  const zoneVacs = filteredVacancies.filter((v) => v.zonaIds.includes(z.id)).length;
+                  const zoneDeca = filteredCandidates.filter((c) => c.zonaIds.includes(z.id) && c.deca).length;
+                  return (
+                    <button
+                      type="button"
+                      key={z.id}
+                      onClick={() => {
+                        toggleTaxonomy('zona', z.id);
+                        setActiveMode('candidatos');
+                      }}
+                      className="text-left p-4 rounded-2xl border-2 border-neutral-200 hover:border-blue-400 bg-neutral-50/60 hover:bg-blue-50/30 transition-all space-y-2 cursor-pointer"
+                    >
+                      <h5 className="font-black text-xs text-neutral-950 truncate" title={z.name}>
+                        {z.name.split('(')[0].trim()}
+                      </h5>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-2xl font-black text-blue-900 font-sans">
+                          {zoneCands.toLocaleString()}
+                        </span>
+                        <span className="text-[11px] text-neutral-500 font-bold">aspirantes</span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px] text-neutral-600 pt-1 border-t border-neutral-200">
+                        <span>{zoneVacs} vacantes</span>
+                        <span className="font-bold text-purple-700">{zoneDeca} DECA</span>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Modal de Guardar Plantilla de Búsqueda */}
       {isSaveTemplateModalOpen && (

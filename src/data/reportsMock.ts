@@ -1,4 +1,6 @@
-import { CandidateStatus, VacancyEtapa, Candidate, VacancyItem } from '../types';
+import { CandidateStatus, VacancyEtapa, Candidate, VacancyItem, CandidateDetailed } from '../types';
+import { getCandidateDetails } from './candidateDetailsMock';
+import { autoHealCandidate } from '../services/canonicalCandidates';
 
 export interface TaxonomyTag {
   id: string;
@@ -16,6 +18,7 @@ export const TAXONOMY_ZONAS: TaxonomyTag[] = [
   { id: 'zona-zaragoza', name: 'ZARAGOZA', category: 'zona', colorBg: 'bg-violet-100', colorText: 'text-violet-900', colorBorder: 'border-violet-300' },
   { id: 'zona-menorca', name: 'MENORCA', category: 'zona', colorBg: 'bg-cyan-100', colorText: 'text-cyan-900', colorBorder: 'border-cyan-300' },
   { id: 'zona-tarragona', name: 'TARRAGONA (incluye Reus y Tortosa)', category: 'zona', colorBg: 'bg-rose-100', colorText: 'text-rose-900', colorBorder: 'border-rose-300' },
+  { id: 'zona-sin-sede', name: 'Sin sede seleccionada', category: 'zona', colorBg: 'bg-neutral-200', colorText: 'text-neutral-800', colorBorder: 'border-neutral-400' },
 ];
 
 export const TAXONOMY_ETAPAS: TaxonomyTag[] = [
@@ -30,18 +33,20 @@ export const TAXONOMY_ETAPAS: TaxonomyTag[] = [
 ];
 
 export const TAXONOMY_MATERIAS: TaxonomyTag[] = [
-  { id: 'mat-ciencias', name: 'Ciencias y Matemáticas', category: 'materia', colorBg: 'bg-blue-100', colorText: 'text-blue-900', colorBorder: 'border-blue-300' },
-  { id: 'mat-humanidades', name: 'Humanidades, Lengua e Historia', category: 'materia', colorBg: 'bg-amber-100', colorText: 'text-amber-900', colorBorder: 'border-amber-300' },
+  { id: 'mat-infprim', name: 'Magisterio Infantil y Primaria (Tutoría)', category: 'materia', colorBg: 'bg-teal-100', colorText: 'text-teal-900', colorBorder: 'border-teal-300' },
+  { id: 'mat-ciencias', name: 'Ciencias, Matemáticas y STEM', category: 'materia', colorBg: 'bg-blue-100', colorText: 'text-blue-900', colorBorder: 'border-blue-300' },
+  { id: 'mat-humanidades', name: 'Humanidades, Lengua, Historia y Religión', category: 'materia', colorBg: 'bg-amber-100', colorText: 'text-amber-900', colorBorder: 'border-amber-300' },
   { id: 'mat-idiomas', name: 'Idiomas Extranjeros (Inglés/Francés)', category: 'materia', colorBg: 'bg-emerald-100', colorText: 'text-emerald-900', colorBorder: 'border-emerald-300' },
-  { id: 'mat-orientacion', name: 'Orientación y Pedagogía', category: 'materia', colorBg: 'bg-purple-100', colorText: 'text-purple-900', colorBorder: 'border-purple-300' },
+  { id: 'mat-orientacion', name: 'Orientación, Psicología y Pedagogía (PT/AL)', category: 'materia', colorBg: 'bg-purple-100', colorText: 'text-purple-900', colorBorder: 'border-purple-300' },
   { id: 'mat-artistica', name: 'Artes, Música y Ed. Física', category: 'materia', colorBg: 'bg-orange-100', colorText: 'text-orange-900', colorBorder: 'border-orange-300' },
-  { id: 'mat-pas', name: 'Administración, Secretaría y Servicios', category: 'materia', colorBg: 'bg-cyan-100', colorText: 'text-cyan-900', colorBorder: 'border-cyan-300' },
+  { id: 'mat-pas', name: 'Administración, Secretaría y Servicios (PAS)', category: 'materia', colorBg: 'bg-cyan-100', colorText: 'text-cyan-900', colorBorder: 'border-cyan-300' },
 ];
 
 export const TAXONOMY_IDIOMAS: TaxonomyTag[] = [
   { id: 'B2', name: 'Inglés B2 First', category: 'idioma', colorBg: 'bg-blue-100', colorText: 'text-blue-900', colorBorder: 'border-blue-300' },
   { id: 'C1', name: 'Inglés C1 Advanced', category: 'idioma', colorBg: 'bg-emerald-100', colorText: 'text-emerald-900', colorBorder: 'border-emerald-300' },
   { id: 'C2', name: 'Inglés C2 Proficiency', category: 'idioma', colorBg: 'bg-purple-100', colorText: 'text-purple-900', colorBorder: 'border-purple-300' },
+  { id: 'FRANCES', name: 'Francés Acreditado', category: 'idioma', colorBg: 'bg-indigo-100', colorText: 'text-indigo-900', colorBorder: 'border-indigo-300' },
   { id: 'CAP_VAL', name: 'Capacitació Valenciano/Catalán', category: 'idioma', colorBg: 'bg-yellow-100', colorText: 'text-yellow-900', colorBorder: 'border-yellow-300' },
 ];
 
@@ -63,6 +68,7 @@ export interface FilterTemplate {
     materias: string[];
     estados: string[];
     idiomas: string[];
+    onlyDeca?: boolean;
   };
 }
 
@@ -70,7 +76,7 @@ export const SAVED_FILTER_TEMPLATES: FilterTemplate[] = [
   {
     id: 'tmpl-1',
     name: 'Docentes Secundaria y Bachillerato - Zona Centro',
-    description: 'Filtrado de docentes acreditados para ESO/Bachillerato en Madrid',
+    description: 'Filtrado de docentes acreditados para ESO/Bachillerato en Madrid y Castilla-La Mancha',
     filters: {
       etapas: ['SEC', 'BACH'],
       zonas: ['zona-centro'],
@@ -86,21 +92,22 @@ export const SAVED_FILTER_TEMPLATES: FilterTemplate[] = [
     filters: {
       etapas: ['PRIM'],
       zonas: [],
-      materias: ['mat-idiomas'],
+      materias: ['mat-idiomas', 'mat-infprim'],
       estados: ['En Proceso', 'Apto'],
       idiomas: ['C1', 'C2']
     }
   },
   {
     id: 'tmpl-3',
-    name: 'Bolsa de Aptos Disponibles (Sustituciones Urgentes)',
-    description: 'Candidatos con evaluación favorable pendientes de asignación',
+    name: 'Docentes con DECA y Capacitació - Zona Levante',
+    description: 'Candidatos para centros de Castellón con DECA y Valenciano/Catalán',
     filters: {
-      etapas: ['INF', 'PRIM', 'SEC', 'BACH', 'PAS'],
-      zonas: [],
+      etapas: ['INF', 'PRIM', 'SEC'],
+      zonas: ['zona-levante'],
       materias: [],
-      estados: ['Apto'],
-      idiomas: []
+      estados: [],
+      idiomas: ['CAP_VAL'],
+      onlyDeca: true
     }
   },
   {
@@ -125,59 +132,25 @@ export interface CandidateReportRow {
   email: string;
   telefono: string;
   etapa: VacancyEtapa;
+  etapas: VacancyEtapa[];
   etapaLabel: string;
   asignatura: string;
   materiaKey: string;
+  materiaKeys: string[];
   zonaId: string;
+  zonaIds: string[];
   colegioPreferente: string;
+  colegiosTodos: string[];
   puntuacion: number;
   estado: CandidateStatus;
   idiomas: string[];
+  idiomaKeys: string[];
   fechaInscripcion: string;
   titulacionPrincipal: string;
   masterDocente: boolean;
   experienciaAnios: number;
   deca: boolean;
 }
-
-const REPORT_NAMES_POOL = [
-  'Elena Ramos Morales', 'Marcos Valenzuela Soria', 'Sofía Navarro Beltrán', 'David Ortiz Cárdenas',
-  'Lucía Méndez Garrido', 'Guillermo Sanz Piquer', 'Carmen Blanco Ruiz', 'Alejandro Gómez Navarro',
-  'Ana Belén Torres Pastor', 'Javier Jimeno Herrero', 'Beatriz Pastor Gil', 'Carlos Valls Monzó',
-  'María Dolores Giner', 'Vicente Martí Albiol', 'Pilar Sanchis Blasco', 'Fernando Almerich',
-  'Teresa Carceller', 'Joaquín Sorolla Benítez', 'Inmaculada Conesa', 'Santiago Ruiz Picasso',
-  'Cristina Vidal Sastre', 'Alberto Blasco Pla', 'Nuria Benlloch Font', 'Enrique Doménech',
-  'Rosa María Morant', 'Salvador Gascó Marco', 'Amparo Estelles', 'Francisco Javier Piquer',
-  'Dolores Cerdà', 'José Vicente Navarro', 'Montserrat Costa', 'Rafael Albiach',
-  'Carmen Rosa Pastor', 'Miguel Ángel Soriano', 'Purificación Martí', 'Tomás Beltrán'
-];
-
-const REPORT_ETAPAS_CONFIG: Array<{ etapa: VacancyEtapa; label: string; materia: string; asig: string; tit: string; master: boolean }> = [
-  { etapa: 'SEC', label: 'Secundaria', materia: 'mat-ciencias', asig: 'Matemáticas y Física', tit: 'Grado en Matemáticas + Máster', master: true },
-  { etapa: 'BACH', label: 'Bachillerato', materia: 'mat-humanidades', asig: 'Lengua Castellana y Literatura', tit: 'Lic. en Filología Hispánica + Máster', master: true },
-  { etapa: 'PRIM', label: 'Primaria', materia: 'mat-idiomas', asig: 'Educación Primaria Bilingüe & Science', tit: 'Grado en Magisterio Primaria Mención Inglés', master: false },
-  { etapa: 'SEC', label: 'Secundaria', materia: 'mat-orientacion', asig: 'Orientación Educativa y Psicopedagogía', tit: 'Licenciatura en Psicología + Máster', master: true },
-  { etapa: 'INF', label: 'Infantil', materia: 'mat-artistica', asig: 'Tutoría de Educación Infantil (0-6 años)', tit: 'Grado en Maestro de Educación Infantil', master: false },
-  { etapa: 'SEC', label: 'Secundaria', materia: 'mat-ciencias', asig: 'Tecnología, Programación, IA y Robótica', tit: 'Grado en Ingeniería Informática + Máster', master: true },
-  { etapa: 'PRIM', label: 'Primaria', materia: 'mat-humanidades', asig: 'Tutoría de Educación Primaria (Troncales)', tit: 'Grado en Magisterio Primaria', master: false },
-  { etapa: 'PAS', label: 'Personal PAS', materia: 'mat-pas', asig: 'Administración, Secretaría y Finanzas', tit: 'Grado en ADE + Gestión Escolar', master: false },
-  { etapa: 'CFGM', label: 'Ciclos Form. Grado Medio', materia: 'mat-ciencias', asig: 'Cuidados Auxiliares / Sanidad (Tortosa)', tit: 'Titulación FP Grado Medio & Sanidad', master: false },
-  { etapa: 'FP', label: 'Formación Profesional', materia: 'mat-pas', asig: 'Sistemas Microinformáticos y Redes (Reus)', tit: 'Técnico Superior / Grado en FP', master: false },
-];
-
-const REPORT_ZONAS_CONFIG = [
-  { zonaId: 'zona-centro', colegio: 'Colegio Ntra. Sra. de la Consolación (Madrid)' },
-  { zonaId: 'zona-levante', colegio: 'Colegio Consolación (Castellón)' },
-  { zonaId: 'zona-levante', colegio: 'Colegio Consolación (Villarreal)' },
-  { zonaId: 'zona-levante', colegio: 'Colegio Consolación (Burriana)' },
-  { zonaId: 'zona-cataluna', colegio: 'Colegio Consolación (Tortosa)' },
-  { zonaId: 'zona-cataluna', colegio: 'Colegio Consolación (Reus)' },
-  { zonaId: 'zona-mancha', colegio: 'Colegio Consolación (Villacañas)' },
-];
-
-const REPORT_ESTADOS_CONFIG: CandidateStatus[] = [
-  'Apto', 'En Proceso', 'Entrevistado', 'Contratado', 'En Proceso', 'Apto', 'Entrevistado', 'Descartado'
-];
 
 export const CANDIDATES_REPORT_DATA: CandidateReportRow[] = [];
 
@@ -186,7 +159,9 @@ export interface VacancyReportRow {
   codigo: string;
   colegio: string;
   zonaId: string;
+  zonaIds: string[];
   etapa: VacancyEtapa;
+  materiaKeys: string[];
   puesto: string;
   motivoCobertura: string;
   diasAbierta: number;
@@ -194,8 +169,9 @@ export interface VacancyReportRow {
   candidatosTotal: number;
   candidatoFinalista?: string;
   estado: string;
+  estadoCategoria: CandidateStatus;
   fechaPublicacion: string;
-  timeToHireEstimado: number; // en días
+  timeToHireEstimado: number;
 }
 
 export const VACANCIES_REPORT_DATA: VacancyReportRow[] = [];
@@ -225,65 +201,352 @@ export const VACANCY_MOTIVES_PIE = [
   { motivo: 'Relevo / Reducción', porcentaje: 6, count: 1, color: '#06b6d4' }
 ];
 
-export const mapCandidateToReportRow = (cand: Candidate): CandidateReportRow => {
-  const stageUpper = (cand.stageLabel || '').toUpperCase();
-  let etapa: VacancyEtapa = 'SEC';
-  if (stageUpper.includes('INF') || stageUpper.includes('0-3')) etapa = 'INF';
-  else if (stageUpper.includes('PRIM')) etapa = 'PRIM';
-  else if (stageUpper.includes('BACH')) etapa = 'BACH';
-  else if (stageUpper.includes('PAS')) etapa = 'PAS';
-  else if (stageUpper.includes('FP') || stageUpper.includes('CICL')) etapa = 'FP';
+// ==============================================================================
+// TAXONOMY RESOLUTION HELPERS
+// ==============================================================================
+function normText(s: string): string {
+  return (s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+}
 
-  const dni = cand.detailedData?.personal?.dni || '—';
-  const refId = `Ref: ${cand.id.slice(-4).toUpperCase()}/2026`;
+export function schoolBelongsToZona(schoolName: string, zonaId: string): boolean {
+  const str = normText(schoolName);
+  if (!str) return false;
+  switch (zonaId) {
+    case 'zona-levante':
+      return /alcora|puertolas|benicarlo|burriana|castellon|castello|nules|onda|vila-real|vilareal|villarreal|vinaros|vinaroz|levante/.test(
+        str
+      );
+    case 'zona-murcia':
+      return /caravaca|espinardo|murcia/.test(str);
+    case 'zona-centro':
+      return /madrid|chamartin|sede central|quintanar|villacanas|toledo|centro/.test(str);
+    case 'zona-zaragoza':
+      return /zaragoza|aragon/.test(str);
+    case 'zona-menorca':
+      return /ciutadella|ciudadela|menorca|baleares|balears/.test(str);
+    case 'zona-tarragona':
+      return /reus|tortosa|tarragona/.test(str);
+    default:
+      return false;
+  }
+}
+
+export function resolveZonaIdsFromStrings(texts: string[], fallbackLocation = ''): string[] {
+  const combined = normText(texts.join(' | '));
+  const zones = new Set<string>();
+
+  const matchZonas = (str: string) => {
+    if (schoolBelongsToZona(str, 'zona-levante')) zones.add('zona-levante');
+    if (schoolBelongsToZona(str, 'zona-murcia')) zones.add('zona-murcia');
+    if (schoolBelongsToZona(str, 'zona-centro')) zones.add('zona-centro');
+    if (schoolBelongsToZona(str, 'zona-zaragoza')) zones.add('zona-zaragoza');
+    if (schoolBelongsToZona(str, 'zona-menorca')) zones.add('zona-menorca');
+    if (schoolBelongsToZona(str, 'zona-tarragona')) zones.add('zona-tarragona');
+  };
+
+  matchZonas(combined);
+
+  // Only inspect fallbackLocation if caller explicitly passed fallbackLocation
+  if (zones.size === 0 && fallbackLocation) {
+    const fb = normText(fallbackLocation);
+    matchZonas(fb);
+    if (zones.size === 0) {
+      if (/valencia|alicante/.test(fb)) zones.add('zona-levante');
+      else if (/barcelona|lleida|lerida|girona|catalun/.test(fb)) zones.add('zona-tarragona');
+      else if (/ciudad real|cuenca|guadalajara|albacete|segovia|avila/.test(fb)) zones.add('zona-centro');
+    }
+  }
+
+  return Array.from(zones);
+}
+
+export function resolveEtapasForCandidate(
+  cand: Candidate,
+  detailed?: CandidateDetailed
+): VacancyEtapa[] {
+  const etapas = new Set<VacancyEtapa>();
+  const sources = [
+    ...(detailed?.postulaA?.nivelesEducativos || []),
+    cand.department || '',
+  ];
+  const combined = normText(sources.join(' | '));
+
+  if (/0-3|aula infantil/.test(combined)) etapas.add('AULA_03');
+  if (/infantil/.test(combined)) etapas.add('INF');
+  if (/primaria/.test(combined)) etapas.add('PRIM');
+  if (/secundaria|\beso\b/.test(combined)) etapas.add('SEC');
+  if (/bachillerato/.test(combined)) etapas.add('BACH');
+  if (/cfgm|grado medio/.test(combined)) etapas.add('CFGM');
+  if (/\bfp\b|formacion profesional|ciclo/.test(combined)) etapas.add('FP');
+  if (/\bpas\b|administracion y servicios|secretaria|recepcion|mantenimiento|limpieza/.test(combined)) {
+    etapas.add('PAS');
+  }
+
+  // If department is Orientación and no specific levels came in, cover Infantil/Primaria/Secundaria
+  if (etapas.size === 0 && /orientacion/.test(combined)) {
+    etapas.add('INF');
+    etapas.add('PRIM');
+    etapas.add('SEC');
+  }
+
+  // Fallback check on specialty/education
+  if (etapas.size === 0) {
+    const eduNorm = normText(`${cand.specialty} ${cand.education}`);
+    if (/infantil/.test(eduNorm)) etapas.add('INF');
+    if (/primaria/.test(eduNorm)) etapas.add('PRIM');
+    if (/pas|administracion|secretaria/.test(eduNorm)) etapas.add('PAS');
+  }
+
+  if (etapas.size === 0) {
+    etapas.add('SEC');
+  }
+
+  return Array.from(etapas);
+}
+
+export function resolveMateriaKeysFromTexts(texts: string[], etapas: VacancyEtapa[]): string[] {
+  const combined = normText(texts.join(' | '));
+  const keys = new Set<string>();
+
+  if (
+    /matematic|fisic|quimic|biolog|geolog|ambient|ingenier|tecnolog|informatic|robotic|estadistic|arquitect|\bstem\b|sanidad|enfermer|farmac|nutricion|veterinar|ciencias naturales|naturales/.test(
+      combined
+    )
+  ) {
+    keys.add('mat-ciencias');
+  }
+
+  if (
+    /filologia hisp|lengua castellana|literatura|historia|geografia|filosofia|humanidades|clasic|latin|griego|periodismo|comunicacion|derecho|religion|teologia|politica|sociologia|ciencias sociales/.test(
+      combined
+    )
+  ) {
+    keys.add('mat-humanidades');
+  }
+
+  if (
+    /ingles|english|frances|francais|aleman|idioma|lengua extranjera|lenguas extranjeras|traduccion|filologia moderna|estudios ingleses|\bele\b|bilingu|mencion ingles|clil/.test(
+      combined
+    )
+  ) {
+    keys.add('mat-idiomas');
+  }
+
+  if (
+    /orientacion|psicolog|psicopedagog|pedagog|logoped|trabajo social|educacion social|audicion y lenguaje|pedagogia terapeutica|\bpt\b|\bal\b|integracion social|diversidad/.test(
+      combined
+    )
+  ) {
+    keys.add('mat-orientacion');
+  }
+
+  if (
+    /bellas artes|\barte\b|musica|conservatorio|educacion fisica|actividad fisica|cafyd|deporte|psicomotricidad|dibujo|plastica|diseno|audiovisual|teatro|danza/.test(
+      combined
+    )
+  ) {
+    keys.add('mat-artistica');
+  }
+
+  if (
+    /\bpas\b|administracion y direccion|\bade\b|finanzas|contabilidad|economia|turismo|secretaria|recepcion|conserjeria|mantenimiento|limpieza|comedor|cocina|auxiliar|relaciones laborales|recursos humanos|gestion escolar/.test(
+      combined
+    )
+  ) {
+    keys.add('mat-pas');
+  }
+
+  if (/maestro|magisterio|educacion infantil|educacion primaria/.test(combined)) {
+    keys.add('mat-infprim');
+  }
+
+  if (keys.size === 0) {
+    if (etapas.includes('PAS')) keys.add('mat-pas');
+    else if (etapas.includes('INF') || etapas.includes('PRIM') || etapas.includes('AULA_03')) {
+      keys.add('mat-infprim');
+    } else {
+      keys.add('mat-humanidades');
+    }
+  }
+
+  return Array.from(keys);
+}
+
+export const mapCandidateToReportRow = (
+  cand: Candidate,
+  detailedInput?: CandidateDetailed
+): CandidateReportRow => {
+  const baseDetailed = detailedInput || cand.detailedData || getCandidateDetails(cand);
+  const { healedSummary, healedDetailed } = autoHealCandidate(cand, baseDetailed);
+
+  const etapas = resolveEtapasForCandidate(healedSummary, healedDetailed);
+  const etapaPrincipal = etapas[0] || 'SEC';
+
+  const colegiosTodos = (healedDetailed.postulaA?.colegiosInteres || []).filter(
+    (c) => c && !/^(otros|educacion|orientacion|sin sede)/i.test(normText(c))
+  );
+
+  const matchedZonas = colegiosTodos.length > 0 ? resolveZonaIdsFromStrings(colegiosTodos) : [];
+  const zonaIds = matchedZonas.length > 0 ? matchedZonas : ['zona-sin-sede'];
+  const zonaIdPrincipal = zonaIds[0];
+
+  const materiaKeys = resolveMateriaKeysFromTexts(
+    [
+      healedSummary.specialty,
+      healedSummary.education,
+      healedDetailed.titulacion?.primeraTitulacion?.estudios || '',
+      healedDetailed.titulacion?.segundaTitulacion?.estudios || '',
+      healedDetailed.titulacion?.master?.estudios || '',
+      healedDetailed.postulaA?.vacanteEspecifica || '',
+      healedSummary.department,
+    ],
+    etapas
+  );
+
+  const deca = Boolean(healedDetailed.titulacion?.master?.deca);
+  const idObj = healedDetailed.titulacion?.idiomas;
+
+  const idiomasDisplay: string[] = [];
+  const idiomaKeys = new Set<string>();
+
+  const inglesLevel = (idObj?.ingles || '').trim().toUpperCase();
+  if (/^(A1|A2|B1|B2|C1|C2)$/.test(inglesLevel)) {
+    idiomasDisplay.push(`Inglés ${inglesLevel}`);
+    if (inglesLevel === 'B2' || inglesLevel === 'C1' || inglesLevel === 'C2') {
+      idiomaKeys.add(inglesLevel);
+    }
+  } else if (healedSummary.bilingualLevel && /^(B2|C1|C2)$/i.test(healedSummary.bilingualLevel.trim())) {
+    const lvl = healedSummary.bilingualLevel.trim().toUpperCase();
+    idiomasDisplay.push(`Inglés ${lvl}`);
+    idiomaKeys.add(lvl);
+  }
+
+  const francesLevel = (idObj?.frances || '').trim().toUpperCase();
+  if (/^(A1|A2|B1|B2|C1|C2)$/.test(francesLevel)) {
+    idiomasDisplay.push(`Francés ${francesLevel}`);
+    idiomaKeys.add('FRANCES');
+  }
+
+  const valLevel = (idObj?.valenciano || '').trim().toUpperCase();
+  if (/^(A1|A2|B1|B2|C1|C2)$/.test(valLevel)) {
+    idiomasDisplay.push(`Val. ${valLevel}`);
+    if (valLevel === 'C1' || valLevel === 'C2') idiomaKeys.add('CAP_VAL');
+  }
+
+  const catLevel = (idObj?.catalan || '').trim().toUpperCase();
+  if (/^(A1|A2|B1|B2|C1|C2)$/.test(catLevel)) {
+    idiomasDisplay.push(`Cat. ${catLevel}`);
+    if (catLevel === 'C1' || catLevel === 'C2') idiomaKeys.add('CAP_VAL');
+  }
+
+  if (idObj?.certificadoCapacitacion) {
+    idiomaKeys.add('CAP_VAL');
+    if (!idiomasDisplay.some((x) => x.includes('Val.') || x.includes('Cat.'))) {
+      idiomasDisplay.push('Capacitación');
+    }
+  }
+
+  if (idiomasDisplay.length === 0) {
+    idiomasDisplay.push('Sin acreditar');
+  }
+
   const estado: CandidateStatus =
-    cand.stage === 'contratado'
+    healedSummary.stage === 'contratado'
       ? 'Contratado'
-      : cand.stage === 'descartado'
+      : healedSummary.stage === 'descartado'
       ? 'Descartado'
-      : cand.stage === 'entrevista'
+      : healedSummary.stage === 'oferta'
+      ? 'Apto'
+      : healedSummary.stage === 'entrevista' || healedSummary.stage === 'simulacion'
       ? 'Entrevistado'
-      : 'En Proceso';
+      : healedDetailed.estadoGeneral || 'En Proceso';
+
+  const locCiudad = healedDetailed.personal?.ciudad || healedSummary.city || '';
+  const locProvincia = healedDetailed.personal?.provincia || healedSummary.province || '';
+  const locLabel = [locCiudad, locProvincia].filter(Boolean).join(' - ');
+
+  const colegioPreferente =
+    colegiosTodos.length > 1
+      ? `${colegiosTodos[0]} (+${colegiosTodos.length - 1})`
+      : colegiosTodos[0] ||
+        (locLabel ? `Sin sede seleccionada (${locLabel})` : 'Sin sede seleccionada');
+
+  const dni = healedDetailed.personal?.dni || '—';
+  const refId = healedDetailed.refId || `Ref: ${healedSummary.id.slice(-4).toUpperCase()}/2026`;
+  const hasMaster = Boolean((healedDetailed.titulacion?.master?.estudios || '').trim());
 
   return {
-    id: cand.id,
+    id: healedSummary.id,
     refId,
-    nombre: cand.name,
+    nombre: healedSummary.name,
     dni,
-    email: cand.email,
-    telefono: cand.phone,
-    etapa,
-    etapaLabel: cand.stageLabel || 'Docente',
-    asignatura: cand.specialty || 'General',
-    materiaKey: 'mat-ciencias',
-    zonaId: 'zona-centro',
-    colegioPreferente: cand.department || 'Colegio Consolación',
-    puntuacion: cand.rating || 0,
+    email: healedSummary.email,
+    telefono: healedSummary.phone,
+    etapa: etapaPrincipal,
+    etapas,
+    etapaLabel: etapas.join(', '),
+    asignatura: healedSummary.specialty || 'General',
+    materiaKey: materiaKeys[0] || 'mat-humanidades',
+    materiaKeys,
+    zonaId: zonaIdPrincipal,
+    zonaIds,
+    colegioPreferente,
+    colegiosTodos,
+    puntuacion: healedSummary.rating || 0,
     estado,
-    idiomas: cand.bilingualLevel ? [cand.bilingualLevel] : ['B2'],
-    fechaInscripcion: cand.appliedDate || new Date().toLocaleDateString('es-ES'),
-    titulacionPrincipal: cand.education || 'Titulación Universitaria',
-    masterDocente: true,
-    experienciaAnios: cand.experienceYears || 0,
-    deca: false,
+    idiomas: idiomasDisplay,
+    idiomaKeys: Array.from(idiomaKeys),
+    fechaInscripcion: healedSummary.appliedDate || new Date().toLocaleDateString('es-ES'),
+    titulacionPrincipal:
+      healedDetailed.titulacion?.primeraTitulacion?.estudios ||
+      healedSummary.education ||
+      'Titulación Universitaria',
+    masterDocente: hasMaster,
+    experienciaAnios: healedSummary.experienceYears || 0,
+    deca,
   };
 };
 
 export const mapVacancyToReportRow = (vac: VacancyItem): VacancyReportRow => {
+  const resolvedZonas = resolveZonaIdsFromStrings([vac.nombreColegio || '', vac.codigoColegio || '']);
+  const zonaIds = resolvedZonas.length > 0 ? resolvedZonas : ['zona-sin-sede'];
+  const zonaIdPrincipal = zonaIds[0];
+
+  const materiaKeys = resolveMateriaKeysFromTexts(
+    [vac.puestoVacante, vac.nombreAsignatura, vac.subcategoriaPas || '', vac.observaciones || ''],
+    [vac.etapa]
+  );
+
+  const stNorm = normText(vac.estadoProceso);
+  const estadoCategoria: CandidateStatus = stNorm.includes('descart')
+    ? 'Descartado'
+    : stNorm.includes('cerrada') || stNorm.includes('incorporaci')
+    ? 'Contratado'
+    : stNorm.includes('apto')
+    ? 'Apto'
+    : stNorm.includes('entrevista') || stNorm.includes('finalista') || stNorm.includes('decision')
+    ? 'Entrevistado'
+    : 'En Proceso';
+
   return {
     id: vac.id,
     codigo: vac.numRegistro || vac.id,
     colegio: vac.nombreColegio || 'Colegio Consolación',
-    zonaId: 'zona-levante',
+    zonaId: zonaIdPrincipal,
+    zonaIds,
     etapa: vac.etapa,
+    materiaKeys,
     puesto: vac.puestoVacante,
     motivoCobertura: vac.motivoCobertura || 'Externa',
     diasAbierta: 1,
     plazas: vac.plazas || 1,
     candidatosTotal: vac.totalCandidatos || vac.candidateIds?.length || 0,
     estado: vac.estadoProceso,
+    estadoCategoria,
     fechaPublicacion: vac.fechaRegistro || 'Hoy',
     timeToHireEstimado: 30,
   };
 };
-

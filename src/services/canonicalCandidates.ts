@@ -9,51 +9,133 @@ import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
 import { isSupabaseConfigured, getSupabaseClient, batchUpsertCandidatesToSupabase } from './supabase';
 
 /**
- * Heals broken Spanish accented characters and replacement symbols (Mojibake / \uFFFD).
+ * Heals broken Spanish accented characters, replacement symbols (Mojibake / \uFFFD)
+ * and missing orthographic accents in names, degrees, and geographic locations.
  */
 export function healBrokenSpanishText(str: string): string {
   if (!str) return '';
   return str
-    .replace(/Mart[\uFFFD]nez/gi, 'Martínez')
-    .replace(/Fern[\uFFFD]ndez/gi, 'Fernández')
-    .replace(/Hern[\uFFFD]ndez/gi, 'Hernández')
-    .replace(/Nicol[\uFFFD]s/gi, 'Nicolás')
-    .replace(/Garc[\uFFFD]a/gi, 'García')
-    .replace(/Gonz[\uFFFD]lez/gi, 'González')
-    .replace(/Rodr[\uFFFD]guez/gi, 'Rodríguez')
-    .replace(/S[\uFFFD]nchez/gi, 'Sánchez')
-    .replace(/Jim[\uFFFD]nez/gi, 'Jiménez')
-    .replace(/P[\uFFFD]rez/gi, 'Pérez')
-    .replace(/G[\uFFFD]mez/gi, 'Gómez')
-    .replace(/L[\uFFFD]pez/gi, 'López')
-    .replace(/D[\uFFFD]az/gi, 'Díaz')
-    .replace(/[\uFFFD]lvarez/gi, 'Álvarez')
-    .replace(/Alv[\uFFFD]rez/gi, 'Álvarez')
-    .replace(/Mu[\uFFFD]oz/gi, 'Muñoz')
-    .replace(/Pe[\uFFFD]a/gi, 'Peña')
-    .replace(/N[\uFFFD][\uFFFD]ez/gi, 'Núñez')
-    .replace(/Nu[\uFFFD]ez/gi, 'Núñez')
-    .replace(/Castell[\uFFFD]n/gi, 'Castellón')
-    .replace(/Benicarl[\uFFFD]/gi, 'Benicarló')
-    .replace(/Vinar[\uFFFD]s/gi, 'Vinaròs')
-    .replace(/Vinar[\uFFFD]z/gi, 'Vinaròs')
-    .replace(/Educaci[\uFFFD]n/gi, 'Educación')
-    .replace(/Titulaci[\uFFFD]n/gi, 'Titulación')
-    .replace(/Poblaci[\uFFFD]n/gi, 'Población')
-    .replace(/Orientaci[\uFFFD]n/gi, 'Orientación')
-    .replace(/Direcci[\uFFFD]n/gi, 'Dirección')
-    .replace(/Valoraci[\uFFFD]n/gi, 'Valoración')
-    .replace(/Psicolog[\uFFFD]a/gi, 'Psicología')
-    .replace(/Pedagog[\uFFFD]a/gi, 'Pedagogía')
-    .replace(/Filolog[\uFFFD]a/gi, 'Filología')
-    .replace(/Ingl[\uFFFD]s/gi, 'Inglés')
-    .replace(/Franc[\uFFFD]s/gi, 'Francés')
-    .replace(/Catal[\uFFFD]n/gi, 'Catalán')
-    .replace(/Pr[\uFFFD]cticas/gi, 'Prácticas')
-    .replace(/Pu[\uFFFD]rtolas/gi, 'Puértolas')
-    .replace(/\bS[\uFFFD]\b/g, 'Sí')
-    .replace(/\b[\uFFFD]\b/g, 'Sí')
-    .replace(/[\uFFFD]/g, '');
+    // Replacement chars & mojibake
+    .replace(/[\uFFFD]/g, '')
+    // Common first names
+    .replace(/\bMaria\b/g, 'María')
+    .replace(/\bMARIA\b/g, 'MARÍA')
+    .replace(/\bJose\b/g, 'José')
+    .replace(/\bJOSE\b/g, 'JOSÉ')
+    .replace(/\bLucia\b/g, 'Lucía')
+    .replace(/\bLUCIA\b/g, 'LUCÍA')
+    .replace(/\bSofia\b/g, 'Sofía')
+    .replace(/\bSOFIA\b/g, 'SOFÍA')
+    .replace(/\bRuben\b/g, 'Rubén')
+    .replace(/\bRUBEN\b/g, 'RUBÉN')
+    .replace(/\bAngel\b/g, 'Ángel')
+    .replace(/\bANGEL\b/g, 'ÁNGEL')
+    .replace(/\bAlvaro\b/g, 'Álvaro')
+    .replace(/\bALVARO\b/g, 'ÁLVARO')
+    .replace(/\bOscar\b/g, 'Óscar')
+    .replace(/\bOSCAR\b/g, 'ÓSCAR')
+    .replace(/\bVictor\b/g, 'Víctor')
+    .replace(/\bVICTOR\b/g, 'VÍCTOR')
+    .replace(/\bJesus\b/g, 'Jesús')
+    .replace(/\bJESUS\b/g, 'JESÚS')
+    .replace(/\bIvan\b/g, 'Iván')
+    .replace(/\bIVAN\b/g, 'IVÁN')
+    .replace(/\bInes\b/g, 'Inés')
+    .replace(/\bINES\b/g, 'INÉS')
+    .replace(/\bRamon\b/g, 'Ramón')
+    .replace(/\bRAMON\b/g, 'RAMÓN')
+    .replace(/\bAdrian\b/g, 'Adrián')
+    .replace(/\bADRIAN\b/g, 'ADRIÁN')
+    .replace(/\bCesar\b/g, 'César')
+    .replace(/\bCESAR\b/g, 'CÉSAR')
+    .replace(/\bHector\b/g, 'Héctor')
+    .replace(/\bHECTOR\b/g, 'HÉCTOR')
+    .replace(/\bRaul\b/g, 'Raúl')
+    .replace(/\bRAUL\b/g, 'RAÚL')
+    .replace(/\bBelen\b/g, 'Belén')
+    .replace(/\bBELEN\b/g, 'BELÉN')
+    .replace(/\bRocio\b/g, 'Rocío')
+    .replace(/\bROCIO\b/g, 'ROCÍO')
+    .replace(/\bMonica\b/g, 'Mónica')
+    .replace(/\bMONICA\b/g, 'MÓNICA')
+    .replace(/\bVeronica\b/g, 'Verónica')
+    .replace(/\bVERONICA\b/g, 'VERÓNICA')
+    .replace(/\bJoaquin\b/g, 'Joaquín')
+    .replace(/\bTomas\b/g, 'Tomás')
+    .replace(/\bAndres\b/g, 'Andrés')
+    .replace(/\bMartin\b/g, 'Martín')
+    .replace(/\bAgustin\b/g, 'Agustín')
+    .replace(/\bSebastian\b/g, 'Sebastián')
+    // Surnames
+    .replace(/\bGarcia\b/g, 'García')
+    .replace(/\bGARCIA\b/g, 'GARCÍA')
+    .replace(/\bMartinez\b/g, 'Martínez')
+    .replace(/\bMARTINEZ\b/g, 'MARTÍNEZ')
+    .replace(/\bFernandez\b/g, 'Fernández')
+    .replace(/\bFERNANDEZ\b/g, 'FERNÁNDEZ')
+    .replace(/\bRodriguez\b/g, 'Rodríguez')
+    .replace(/\bRODRIGUEZ\b/g, 'RODRÍGUEZ')
+    .replace(/\bGonzalez\b/g, 'González')
+    .replace(/\bGONZALEZ\b/g, 'GONZÁLEZ')
+    .replace(/\bSanchez\b/g, 'Sánchez')
+    .replace(/\bSANCHEZ\b/g, 'SÁNCHEZ')
+    .replace(/\bLopez\b/g, 'López')
+    .replace(/\bLOPEZ\b/g, 'LÓPEZ')
+    .replace(/\bDiaz\b/g, 'Díaz')
+    .replace(/\bDIAZ\b/g, 'DÍAZ')
+    .replace(/\bPerez\b/g, 'Pérez')
+    .replace(/\bPEREZ\b/g, 'PÉREZ')
+    .replace(/\bGomez\b/g, 'Gómez')
+    .replace(/\bGOMEZ\b/g, 'GÓMEZ')
+    .replace(/\bAlvarez\b/g, 'Álvarez')
+    .replace(/\bALVAREZ\b/g, 'ÁLVAREZ')
+    .replace(/\bJimenez\b/g, 'Jiménez')
+    .replace(/\bJIMENEZ\b/g, 'JIMÉNEZ')
+    .replace(/\bHernandez\b/g, 'Hernández')
+    .replace(/\bHERNANDEZ\b/g, 'HERNÁNDEZ')
+    .replace(/\bMunoz\b/g, 'Muñoz')
+    .replace(/\bMUNOZ\b/g, 'MUÑOZ')
+    .replace(/\bNunez\b/g, 'Núñez')
+    .replace(/\bNUNEZ\b/g, 'NÚÑEZ')
+    .replace(/\bPena\b/g, 'Peña')
+    .replace(/\bPENA\b/g, 'PEÑA')
+    // Academic & geographic
+    .replace(/\bEducacion\b/gi, 'Educación')
+    .replace(/\bTitulacion\b/gi, 'Titulación')
+    .replace(/\bMaster\b/g, 'Máster')
+    .replace(/\bMASTER\b/g, 'MÁSTER')
+    .replace(/\bPedagogia\b/gi, 'Pedagogía')
+    .replace(/\bPsicologia\b/gi, 'Psicología')
+    .replace(/\bFilologia\b/gi, 'Filología')
+    .replace(/\bMatematicas\b/gi, 'Matemáticas')
+    .replace(/\bFisica\b/gi, 'Física')
+    .replace(/\bQuimica\b/gi, 'Química')
+    .replace(/\bMusica\b/gi, 'Música')
+    .replace(/\bBiologia\b/gi, 'Biología')
+    .replace(/\bGeologia\b/gi, 'Geología')
+    .replace(/\bFilosofia\b/gi, 'Filosofía')
+    .replace(/\bIngles\b/gi, 'Inglés')
+    .replace(/\bFrances\b/gi, 'Francés')
+    .replace(/\bCatalan\b/gi, 'Catalán')
+    .replace(/\bValenciano\b/gi, 'Valenciano')
+    .replace(/\bCastellon\b/gi, 'Castellón')
+    .replace(/\bBenicarlo\b/gi, 'Benicarló')
+    .replace(/\bVinaros\b/gi, 'Vinaròs')
+    .replace(/\bAutonoma\b/gi, 'Autónoma')
+    .replace(/\bPolitecnica\b/gi, 'Politécnica')
+    .replace(/\bAlcala\b/gi, 'Alcalá')
+    .replace(/\bLeon\b/gi, 'León')
+    .replace(/\bCadiz\b/gi, 'Cádiz')
+    .replace(/\bMalaga\b/gi, 'Málaga')
+    .replace(/\bJaen\b/gi, 'Jaén')
+    .replace(/\bCordoba\b/gi, 'Córdoba')
+    .replace(/\bAlmeria\b/gi, 'Almería')
+    .replace(/\bCaceres\b/gi, 'Cáceres')
+    .replace(/\bAvila\b/gi, 'Ávila')
+    .replace(/\bA Coruna\b/gi, 'A Coruña')
+    .replace(/\bSi\b/g, 'Sí')
+    .replace(/Purtolas/gi, 'Puértolas')
+    .replace(/Puertolas/gi, 'Puértolas');
 }
 
 /**
@@ -130,15 +212,42 @@ export function autoHealCandidate(
       },
       titulacion: {
         ...(detailed?.titulacion || canonical.detailed.titulacion),
-        primeraTitulacion: canonical.detailed.titulacion.primeraTitulacion,
+        primeraTitulacion: {
+          ...canonical.detailed.titulacion.primeraTitulacion,
+          documentoAdjunto: detailed?.titulacion?.primeraTitulacion?.documentoAdjunto,
+        },
+        segundaTitulacion:
+          canonical.detailed.titulacion.segundaTitulacion ||
+          (detailed?.titulacion?.segundaTitulacion &&
+          !/^\d{4}$/.test((detailed.titulacion.segundaTitulacion.estudios || '').trim())
+            ? detailed.titulacion.segundaTitulacion
+            : undefined),
+        especialidades: canonical.detailed.titulacion.especialidades,
         master: {
-          ...(detailed?.titulacion?.master || canonical.detailed.titulacion.master),
-          deca: canonical.detailed.titulacion.master?.deca ?? detailed?.titulacion?.master?.deca ?? false,
+          ...canonical.detailed.titulacion.master,
+          deca:
+            canonical.detailed.titulacion.master?.deca ||
+            detailed?.titulacion?.master?.deca ||
+            false,
+          documentoAdjunto: detailed?.titulacion?.master?.documentoAdjunto,
+          decaDocumentoAdjunto: detailed?.titulacion?.master?.decaDocumentoAdjunto,
         },
         idiomas: {
-          ...(detailed?.titulacion?.idiomas || canonical.detailed.titulacion.idiomas),
-          ingles: canonical.detailed.titulacion.idiomas?.ingles || detailed?.titulacion?.idiomas?.ingles || 'B2',
-          valenciano: canonical.detailed.titulacion.idiomas?.valenciano || detailed?.titulacion?.idiomas?.valenciano || '',
+          ...canonical.detailed.titulacion.idiomas,
+          ingles: canonical.detailed.titulacion.idiomas?.ingles || '',
+          frances: canonical.detailed.titulacion.idiomas?.frances || '',
+          catalan: canonical.detailed.titulacion.idiomas?.catalan || '',
+          valenciano: canonical.detailed.titulacion.idiomas?.valenciano || '',
+          certificacionIngles:
+            canonical.detailed.titulacion.idiomas?.certificacionIngles ||
+            detailed?.titulacion?.idiomas?.certificacionIngles ||
+            '',
+          certificadoCapacitacion:
+            canonical.detailed.titulacion.idiomas?.certificadoCapacitacion ??
+            detailed?.titulacion?.idiomas?.certificadoCapacitacion ??
+            false,
+          certificacionInglesDoc: detailed?.titulacion?.idiomas?.certificacionInglesDoc,
+          capacitacionDoc: detailed?.titulacion?.idiomas?.capacitacionDoc,
         },
       },
       postulaA: {
