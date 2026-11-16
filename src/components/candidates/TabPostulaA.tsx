@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   Briefcase,
   School,
@@ -7,8 +7,9 @@ import {
   CheckCircle,
   Eye,
   Trash2,
-  ExternalLink,
-  Sparkles
+  Check,
+  Search,
+  X
 } from 'lucide-react';
 import { PostulaAInfo } from '../../types';
 import { COLEGIOS_CONSOLACION } from '../../data/candidateDetailsMock';
@@ -22,6 +23,8 @@ interface TabPostulaAProps {
 export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) => {
   const [showCvPreview, setShowCvPreview] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [schoolSearch, setSchoolSearch] = useState('');
+  const cvFileRef = useRef<HTMLInputElement>(null);
 
   const nivelesOptions = [
     { id: 'Infantil', label: 'Educación Infantil (0-6 años)' },
@@ -53,14 +56,34 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
   ];
 
   const matchSchool = (schoolName: string, item: string) => {
-    const normS = schoolName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
-    const normI = item.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+    const normS = schoolName
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]/g, '');
+    const normI = item
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]/g, '');
     if (normS === normI) return true;
     if (normI.length >= 4 && normS.includes(normI)) return true;
     if (normS.length >= 4 && normI.includes(normS)) return true;
-    if ((normI.includes('vinaroz') || normI.includes('vinaros')) && (normS.includes('vinaros') || normS.includes('vinaroz'))) return true;
-    if ((normI.includes('vilareal') || normI.includes('villarreal')) && (normS.includes('vilareal') || normS.includes('villarreal'))) return true;
-    if ((normI.includes('ciudadela') || normI.includes('ciutadella')) && (normS.includes('ciutadella') || normS.includes('ciudadela'))) return true;
+    if (
+      (normI.includes('vinaroz') || normI.includes('vinaros')) &&
+      (normS.includes('vinaros') || normS.includes('vinaroz'))
+    )
+      return true;
+    if (
+      (normI.includes('vilareal') || normI.includes('villarreal')) &&
+      (normS.includes('vilareal') || normS.includes('villarreal'))
+    )
+      return true;
+    if (
+      (normI.includes('ciudadela') || normI.includes('ciutadella')) &&
+      (normS.includes('ciutadella') || normS.includes('ciudadela'))
+    )
+      return true;
     if (normI.includes('alcora') && normS.includes('alcora')) return true;
     return false;
   };
@@ -76,7 +99,9 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
       ? postulaA.nivelesEducativos.filter((item) => {
           const itemNorm = item.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
           const optNorm = nivelId.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-          return itemNorm !== optNorm && !itemNorm.includes(optNorm) && !optNorm.includes(itemNorm);
+          return (
+            itemNorm !== optNorm && !itemNorm.includes(optNorm) && !optNorm.includes(itemNorm)
+          );
         })
       : [...postulaA.nivelesEducativos, nivelId];
 
@@ -104,86 +129,254 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
     }
   };
 
+  const handleSelectCvFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    onChange({
+      ...postulaA,
+      cvNombreArchivo: file.name,
+      cvTamano: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
+    });
+  };
+
+  const filteredSchools = COLEGIOS_CONSOLACION.filter((col) => {
+    if (!schoolSearch.trim()) return true;
+    const q = schoolSearch.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return col.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q);
+  });
+
+  const customSchools = postulaA.colegiosInteres.filter(
+    (item) => !COLEGIOS_CONSOLACION.some((col) => matchSchool(col, item))
+  );
+
   return (
-    <div className="bg-white rounded-3xl border border-neutral-200/90 shadow-sm p-6 sm:p-8 space-y-8">
-      {/* Header */}
-      <div className="pb-4 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <span className="text-xs font-semibold text-amber-700">
-            Paso 3 de 5 · Disponibilidad, etapas y colegios de interés
-          </span>
-          <h3 className="text-xl font-bold text-neutral-950 mt-0.5">
-            Preferencia de postulación y centros
-          </h3>
-          <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
-            Etapas educativas seleccionadas, colegios de interés, prácticas y currículum adjunto.
-          </p>
+    <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs p-6 sm:p-8 space-y-8">
+      {/* Cabecera */}
+      <div className="pb-5 border-b border-neutral-100">
+        <span className="text-xs font-semibold text-amber-700">
+          Paso 3 de 5 · Disponibilidad, etapas y colegios de interés
+        </span>
+        <h3 className="text-xl font-bold text-neutral-950 mt-0.5">
+          Preferencia de postulación y centros
+        </h3>
+        <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
+          Etapas educativas, colegios elegidos, vinculación previa y currículum adjunto.
+        </p>
+      </div>
+
+      {/* 1. ETAPAS EDUCATIVAS Y COLEGIOS DE INTERÉS */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 pb-6 border-b border-neutral-100">
+        {/* Etapas Educativas */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 shrink-0">
+                <Briefcase className="w-4 h-4" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-neutral-950">
+                  Etapas educativas a las que opta
+                </h4>
+                <p className="text-xs text-neutral-500">Selección múltiple</p>
+              </div>
+            </div>
+            <span className="text-xs font-semibold text-blue-700 tabular-nums">
+              {postulaA.nivelesEducativos.length} seleccionadas
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            {nivelesOptions.map((n) => {
+              const optNorm = n.id.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+              const isChecked = postulaA.nivelesEducativos.some((item) => {
+                const itemNorm = item.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                return (
+                  itemNorm === optNorm || itemNorm.includes(optNorm) || optNorm.includes(itemNorm)
+                );
+              });
+
+              return (
+                <button
+                  type="button"
+                  key={n.id}
+                  onClick={() => handleToggleNivel(n.id)}
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-left transition-all cursor-pointer ${
+                    isChecked
+                      ? 'bg-blue-50 border-blue-400 text-blue-950 font-semibold'
+                      : 'bg-neutral-50/70 border-neutral-200 text-neutral-800 hover:bg-neutral-100 font-medium'
+                  }`}
+                >
+                  <span
+                    className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                      isChecked
+                        ? 'bg-blue-600 border-blue-600 text-white'
+                        : 'border-neutral-300 bg-white'
+                    }`}
+                  >
+                    {isChecked && <Check className="w-3 h-3" />}
+                  </span>
+                  <span className="text-sm">{n.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Colegios de interés */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
+                <School className="w-4 h-4" />
+              </div>
+              <div>
+                <h4 className="text-sm font-bold text-neutral-950">
+                  Colegios de interés y zonas
+                </h4>
+                <p className="text-xs text-neutral-500">Centros elegidos por el aspirante</p>
+              </div>
+            </div>
+            <span className="text-xs font-semibold text-emerald-700 tabular-nums">
+              {postulaA.colegiosInteres.length} centros
+            </span>
+          </div>
+
+          <div className="relative">
+            <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-2.5" />
+            <input
+              type="text"
+              value={schoolSearch}
+              onChange={(e) => setSchoolSearch(e.target.value)}
+              placeholder="Buscar colegio o localidad..."
+              className="w-full pl-9 pr-8 py-2 text-xs font-medium rounded-xl border border-neutral-200 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-emerald-600"
+            />
+            {schoolSearch && (
+              <button
+                type="button"
+                onClick={() => setSchoolSearch('')}
+                className="absolute right-2.5 top-2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+            {filteredSchools.map((col) => {
+              const isChecked = postulaA.colegiosInteres.some((item) => matchSchool(col, item));
+              return (
+                <button
+                  type="button"
+                  key={col}
+                  onClick={() => handleToggleColegio(col)}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                    isChecked
+                      ? 'bg-emerald-50 border-emerald-400 text-emerald-950 font-semibold'
+                      : 'bg-neutral-50/70 border-neutral-200 text-neutral-800 hover:bg-neutral-100 font-medium'
+                  }`}
+                >
+                  <span
+                    className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
+                      isChecked
+                        ? 'bg-emerald-600 border-emerald-600 text-white'
+                        : 'border-neutral-300 bg-white'
+                    }`}
+                  >
+                    {isChecked && <Check className="w-3 h-3" />}
+                  </span>
+                  <span className="text-xs sm:text-sm leading-snug">{col}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {customSchools.length > 0 && (
+            <div className="pt-2 border-t border-neutral-100 space-y-1.5">
+              <span className="text-xs font-semibold text-neutral-600 block">
+                Otras localidades indicadas ({customSchools.length})
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {customSchools.map((loc) => (
+                  <button
+                    type="button"
+                    key={loc}
+                    onClick={() => handleToggleColegio(loc)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-medium border border-emerald-200 cursor-pointer"
+                    title="Quitar localidad"
+                  >
+                    <span>{loc}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* BLOQUE 1: PRÁCTICAS & VINCULACIÓN CONSOLACIÓN */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 rounded-3xl bg-amber-50/40 border-2 border-amber-100">
-        {/* Prácticas Curriculares (Radio Sí / No) */}
-        <div>
-          <label className="block text-xs sm:text-sm font-black text-neutral-800 uppercase tracking-wider mb-2.5">
-            ¿Has realizado prácticas curriculares en alguno de nuestros centros? *
+      {/* 2. PRÁCTICAS, VINCULACIÓN Y VACANTE */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-6 border-b border-neutral-100">
+        {/* Prácticas curriculares */}
+        <div className="space-y-3">
+          <label className="block text-xs font-semibold text-neutral-700">
+            ¿Ha realizado prácticas curriculares en alguno de nuestros centros?
           </label>
-          <div className="flex items-center gap-4">
-            <label className="flex items-center gap-3 p-4 rounded-2xl border-2 border-amber-200 bg-white hover:bg-amber-50 cursor-pointer flex-1 transition-all shadow-2xs">
-              <input
-                type="radio"
-                name="practicas"
-                checked={postulaA.practicasCurriculares === true}
-                onChange={() => onChange({ ...postulaA, practicasCurriculares: true })}
-                className="w-5 h-5 text-amber-600 focus:ring-amber-500"
-              />
-              <span className="text-sm font-black text-neutral-950">Sí, he realizado prácticas</span>
-            </label>
-
-            <label className="flex items-center gap-3 p-4 rounded-2xl border-2 border-amber-200 bg-white hover:bg-amber-50 cursor-pointer flex-1 transition-all shadow-2xs">
-              <input
-                type="radio"
-                name="practicas"
-                checked={postulaA.practicasCurriculares === false}
-                onChange={() =>
-                  onChange({
-                    ...postulaA,
-                    practicasCurriculares: false,
-                    centroPracticas: '',
-                  })
-                }
-                className="w-5 h-5 text-amber-600 focus:ring-amber-500"
-              />
-              <span className="text-sm font-black text-neutral-950">No</span>
-            </label>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => onChange({ ...postulaA, practicasCurriculares: true })}
+              className={`py-2.5 px-4 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                postulaA.practicasCurriculares === true
+                  ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
+                  : 'bg-neutral-50 text-neutral-800 border-neutral-200 hover:bg-neutral-100'
+              }`}
+            >
+              Sí, realizó prácticas
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                onChange({
+                  ...postulaA,
+                  practicasCurriculares: false,
+                  centroPracticas: '',
+                })
+              }
+              className={`py-2.5 px-4 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                postulaA.practicasCurriculares === false
+                  ? 'bg-neutral-800 text-white border-neutral-800 shadow-2xs'
+                  : 'bg-neutral-50 text-neutral-800 border-neutral-200 hover:bg-neutral-100'
+              }`}
+            >
+              No
+            </button>
           </div>
 
-          {/* Campo texto condicional si marca Sí */}
           {postulaA.practicasCurriculares && (
-            <div className="mt-4 p-4 rounded-2xl bg-amber-100/60 border-2 border-amber-300 animate-in fade-in slide-in-from-top-1">
-              <label className="block text-xs sm:text-sm font-black text-amber-950 uppercase tracking-wider mb-1.5">
-                Indique el centro de prácticas y curso escolar *
+            <div className="pt-1">
+              <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                Centro de prácticas y curso escolar
               </label>
               <input
                 type="text"
                 value={postulaA.centroPracticas || ''}
                 onChange={(e) => onChange({ ...postulaA, centroPracticas: e.target.value })}
-                placeholder="Ej. Colegio Consolación Castellón (Curso 2024/25, Tutor: D. Roberto)"
-                className="w-full px-4 py-3 text-sm sm:text-base font-bold rounded-xl border border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white text-neutral-950"
+                placeholder="Ej. Colegio Consolación Castellón (Curso 2024/25)"
+                className="w-full px-3.5 py-2 text-sm font-medium rounded-xl border border-amber-300 focus:outline-none focus:border-amber-600 bg-amber-50/40 text-neutral-950"
               />
             </div>
           )}
         </div>
 
-        {/* Vinculación con la familia Consolación */}
+        {/* Vinculación Consolación */}
         <div>
-          <label className="block text-xs sm:text-sm font-black text-neutral-800 uppercase tracking-wider mb-2.5">
-            Vinculación con la familia Consolación *
+          <label className="block text-xs font-semibold text-neutral-700 mb-2">
+            Vinculación con la familia Consolación
           </label>
           <select
             value={postulaA.vinculacionConsolacion}
             onChange={(e) => onChange({ ...postulaA, vinculacionConsolacion: e.target.value })}
-            className="w-full px-4 py-3.5 text-sm sm:text-base font-bold rounded-2xl border-2 border-amber-200 focus:outline-none focus:border-amber-600 bg-white text-neutral-950"
+            className="w-full px-3.5 py-2.5 text-sm font-medium rounded-xl border border-neutral-300 focus:outline-none focus:border-amber-600 bg-white text-neutral-950 cursor-pointer"
           >
             {vinculacionOptions.map((v) => (
               <option key={v} value={v}>
@@ -191,149 +384,20 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
               </option>
             ))}
           </select>
-          <p className="text-xs text-neutral-600 font-medium mt-2">
-            Criterio valorable en la baremación de arraigo con el proyecto institucional.
+          <p className="text-xs text-neutral-500 mt-1.5">
+            Criterio valorable en el arraigo con el proyecto educativo.
           </p>
         </div>
-      </div>
 
-      {/* BLOQUE 2: ETAPAS EDUCATIVAS Y COLEGIOS DE INTERÉS */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Etapas / Niveles Educativos */}
-        <div className="p-6 rounded-3xl bg-neutral-50 border-2 border-neutral-200">
-          <label className="block text-xs sm:text-sm font-black text-neutral-900 uppercase tracking-wider mb-3.5 flex items-center justify-between">
-            <span>Etapa / Niveles educativos a los que opta *</span>
-            <span className="text-xs text-blue-600 font-bold bg-blue-50 px-2 py-0.5 rounded">Selección múltiple</span>
-          </label>
-
-          <div className="space-y-2.5">
-            {nivelesOptions.map((n) => {
-              const optNorm = n.id.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-              const isChecked = postulaA.nivelesEducativos.some((item) => {
-                const itemNorm = item.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-                return itemNorm === optNorm || itemNorm.includes(optNorm) || optNorm.includes(itemNorm);
-              });
-
-              return (
-                <div
-                  key={n.id}
-                  onClick={() => handleToggleNivel(n.id)}
-                  className={`flex items-center gap-3.5 p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
-                    isChecked
-                      ? 'bg-blue-50 border-blue-400 text-blue-950 font-black shadow-xs'
-                      : 'bg-white border-neutral-200 text-neutral-800 hover:bg-neutral-100/70 font-semibold'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={isChecked}
-                    onChange={(e) => {
-                      e.stopPropagation();
-                      handleToggleNivel(n.id);
-                    }}
-                    onClick={(e) => e.stopPropagation()}
-                    className="rounded border-neutral-300 text-blue-600 focus:ring-blue-500 w-5 h-5 cursor-pointer"
-                  />
-                  <span className="text-sm select-none">{n.label}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Colegios de interés / Zonas */}
-        <div className="p-6 rounded-3xl bg-neutral-50 border-2 border-neutral-200 space-y-3">
-          <label className="block text-xs sm:text-sm font-black text-neutral-900 uppercase tracking-wider mb-1 flex items-center justify-between">
-            <span>Colegio(s) de interés / ZONAS *</span>
-            <span className="text-xs text-emerald-700 font-bold bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200">
-              {postulaA.colegiosInteres.length} centros / zonas indicadas
-            </span>
-          </label>
-
-          <p className="text-xs text-neutral-500 font-medium">
-            Centros oficiales de la Fundación y localidades de preferencia geográfica seleccionadas por el candidato:
-          </p>
-
-          <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
-            {COLEGIOS_CONSOLACION.map((col) => {
-              const isChecked = postulaA.colegiosInteres.some((item) => matchSchool(col, item));
-
-              return (
-                <div
-                  key={col}
-                  onClick={() => handleToggleColegio(col)}
-                  className={`flex items-center gap-3 p-3 rounded-2xl border-2 cursor-pointer transition-all ${
-                    isChecked
-                      ? 'bg-emerald-50 border-emerald-400 text-emerald-950 font-black shadow-xs'
-                      : 'bg-white border-neutral-200 text-neutral-800 hover:bg-neutral-100/70 font-semibold'
-                  }`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={isChecked}
-                    onChange={(e) => {
-                      e.stopPropagation();
-                      handleToggleColegio(col);
-                    }}
-                    onClick={(e) => e.stopPropagation()}
-                    className="rounded border-neutral-300 text-emerald-600 focus:ring-emerald-500 w-5 h-5 cursor-pointer"
-                  />
-                  <span className="text-xs sm:text-sm leading-snug select-none">{col}</span>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Localidades / Zonas adicionales indicadas por el candidato */}
-          {(() => {
-            const customList = postulaA.colegiosInteres.filter((item) => {
-              return !COLEGIOS_CONSOLACION.some((col) => matchSchool(col, item));
-            });
-
-            if (customList.length === 0) return null;
-
-            return (
-              <div className="pt-3 border-t border-neutral-200">
-                <span className="text-[11px] font-black uppercase text-emerald-900 tracking-wider block mb-2">
-                  Localidades / Zonas adicionales indicadas ({customList.length}):
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {customList.map((loc) => (
-                    <span
-                      key={loc}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-100 text-emerald-950 font-bold text-xs border border-emerald-300 shadow-2xs"
-                    >
-                      <span>{loc}</span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleToggleColegio(loc);
-                        }}
-                        className="text-emerald-700 hover:text-rose-600 font-bold cursor-pointer text-sm"
-                        title="Eliminar esta zona"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            );
-          })()}
-        </div>
-      </div>
-
-      {/* BLOQUE 3: VACANTE ESPECÍFICA & CÓMO CONOCIÓ LA OFERTA */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6 rounded-3xl bg-neutral-50 border-2 border-neutral-200">
+        {/* Vacante específica */}
         <div>
-          <label className="block text-xs sm:text-sm font-black text-neutral-800 uppercase tracking-wider mb-2">
-            Nombre de la vacante específica a la que aplica
+          <label className="block text-xs font-semibold text-neutral-700 mb-2">
+            Vacante específica a la que aplica
           </label>
           <select
             value={postulaA.vacanteEspecifica}
             onChange={(e) => onChange({ ...postulaA, vacanteEspecifica: e.target.value })}
-            className="w-full px-4 py-3 text-sm sm:text-base font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-amber-600 bg-white text-neutral-950"
+            className="w-full px-3.5 py-2.5 text-sm font-medium rounded-xl border border-neutral-300 focus:outline-none focus:border-amber-600 bg-white text-neutral-950 cursor-pointer"
           >
             <option value="">Candidatura espontánea / Bolsa general</option>
             {MOCK_VACANCIES.map((v) => (
@@ -344,14 +408,15 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
           </select>
         </div>
 
+        {/* Cómo conoció la oferta */}
         <div>
-          <label className="block text-xs sm:text-sm font-black text-neutral-800 uppercase tracking-wider mb-2">
-            ¿Cómo has conocido la oferta? *
+          <label className="block text-xs font-semibold text-neutral-700 mb-2">
+            ¿Cómo conoció la oferta?
           </label>
           <select
             value={postulaA.comoConocioOferta}
             onChange={(e) => onChange({ ...postulaA, comoConocioOferta: e.target.value })}
-            className="w-full px-4 py-3 text-sm sm:text-base font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-amber-600 bg-white text-neutral-950"
+            className="w-full px-3.5 py-2.5 text-sm font-medium rounded-xl border border-neutral-300 focus:outline-none focus:border-amber-600 bg-white text-neutral-950 cursor-pointer"
           >
             {fuentesOptions.map((f) => (
               <option key={f} value={f}>
@@ -362,148 +427,129 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
         </div>
       </div>
 
-      {/* BLOQUE 4: SUBIR / VER MI CV */}
-      <div className="p-6 rounded-3xl bg-blue-50/40 border-2 border-blue-200">
-        <div className="flex items-center justify-between pb-4 mb-4 border-b border-blue-200">
-          <div className="flex items-center gap-2.5">
-            <FileText className="w-5 h-5 text-blue-700" />
-            <h4 className="text-base font-black text-blue-950">
-              Curriculum Vitae Adjunto (PDF)
+      {/* 3. CURRÍCULUM VITAE Y COMENTARIOS */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* CV adjunto (7 cols) */}
+        <div className="lg:col-span-7 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-sm font-bold text-neutral-950 flex items-center gap-2">
+              <FileText className="w-4 h-4 text-blue-600" />
+              <span>Currículum Vitae adjunto</span>
             </h4>
+            {postulaA.cvNombreArchivo && (
+              <span className="text-xs font-semibold text-emerald-700 inline-flex items-center gap-1">
+                <CheckCircle className="w-3.5 h-3.5" />
+                <span>Disponible ({postulaA.cvTamano || 'PDF'})</span>
+              </span>
+            )}
           </div>
-          {postulaA.cvNombreArchivo && (
-            <span className="text-xs sm:text-sm font-mono text-emerald-800 bg-emerald-100 px-3 py-1 rounded-xl border border-emerald-300 font-black flex items-center gap-1.5">
-              <CheckCircle className="w-4 h-4 text-emerald-600" />
-              CV Cargado ({postulaA.cvTamano || '1.4 MB'})
-            </span>
+
+          <input
+            type="file"
+            ref={cvFileRef}
+            onChange={handleSelectCvFile}
+            accept=".pdf,.doc,.docx"
+            className="hidden"
+          />
+
+          {postulaA.cvNombreArchivo ? (
+            <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 flex items-center justify-center font-mono font-bold text-xs shrink-0">
+                  PDF
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-neutral-950 truncate">
+                    {postulaA.cvNombreArchivo}
+                  </p>
+                  <p className="text-xs text-neutral-500">
+                    {postulaA.cvTamano || '1.4 MB'} · Archivo del aspirante
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowCvPreview(!showCvPreview)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-blue-50 border border-neutral-200 text-blue-700 text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  <span>{showCvPreview ? 'Ocultar resumen' : 'Ver resumen'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChange({ ...postulaA, cvNombreArchivo: undefined })}
+                  className="p-1.5 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                  title="Quitar CV"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={handleDropFile}
+              className={`border-2 border-dashed rounded-2xl p-6 text-center transition-colors ${
+                isDragging
+                  ? 'border-blue-500 bg-blue-50'
+                  : 'border-neutral-300 hover:border-blue-400 bg-neutral-50/50'
+              }`}
+            >
+              <UploadCloud className="w-8 h-8 text-blue-600 mx-auto mb-2" />
+              <p className="text-sm font-semibold text-neutral-900">
+                Arrastra un archivo PDF aquí o selecciónalo
+              </p>
+              <p className="text-xs text-neutral-500 mt-0.5">PDF o DOCX hasta 10 MB</p>
+              <button
+                type="button"
+                onClick={() => cvFileRef.current?.click()}
+                className="mt-3 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+              >
+                Seleccionar archivo
+              </button>
+            </div>
+          )}
+
+          {showCvPreview && postulaA.cvNombreArchivo && (
+            <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 text-xs text-neutral-700 space-y-2">
+              <div className="flex items-center justify-between pb-2 border-b border-neutral-200">
+                <span className="font-semibold text-neutral-950">
+                  Resumen del archivo · {postulaA.cvNombreArchivo}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowCvPreview(false)}
+                  className="text-neutral-500 hover:text-neutral-900 font-semibold cursor-pointer"
+                >
+                  Cerrar
+                </button>
+              </div>
+              <p>
+                Expediente curricular vinculado a la candidatura en Colegios Consolación. Para visualizar el PDF completo original utiliza el enlace de Google Drive en la cabecera.
+              </p>
+            </div>
           )}
         </div>
 
-        {postulaA.cvNombreArchivo ? (
-          <div className="bg-white rounded-2xl p-5 border-2 border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center font-mono font-black text-sm shrink-0 border border-rose-200">
-                PDF
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm sm:text-base font-bold text-neutral-950 truncate">
-                  {postulaA.cvNombreArchivo}
-                </p>
-                <p className="text-xs text-neutral-500 font-medium">
-                  {postulaA.cvTamano || '1.4 MB'} · Formato oficial normalizado
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setShowCvPreview(!showCvPreview)}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 border-blue-200 hover:bg-blue-50 text-blue-700 text-xs sm:text-sm font-black transition-colors"
-              >
-                <Eye className="w-4 h-4" />
-                <span>{showCvPreview ? 'Ocultar Visor' : 'Ver CV en Pantalla'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onChange({ ...postulaA, cvNombreArchivo: undefined })}
-                className="p-2.5 rounded-xl text-rose-600 hover:bg-rose-50 transition-colors"
-                title="Eliminar y reemplazar CV"
-              >
-                <Trash2 className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-        ) : (
-          /* Drag & Drop Area */
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={handleDropFile}
-            className={`border-3 border-dashed rounded-3xl p-10 text-center transition-colors ${
-              isDragging
-                ? 'border-blue-500 bg-blue-100/50'
-                : 'border-neutral-300 hover:border-blue-400 bg-white'
-            }`}
-          >
-            <UploadCloud className="w-10 h-10 text-blue-500 mx-auto mb-3" />
-            <p className="text-sm sm:text-base font-bold text-neutral-900">
-              Arrastra y suelta tu Curriculum Vitae en PDF aquí
-            </p>
-            <p className="text-xs text-neutral-500 font-medium mt-1">
-              o haz clic para explorar archivos (PDF, DOCX hasta 10MB)
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                onChange({
-                  ...postulaA,
-                  cvNombreArchivo: 'CV_Elena_Ramos_2026.pdf',
-                  cvTamano: '1.4 MB',
-                });
-              }}
-              className="mt-5 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold rounded-xl transition-colors shadow-sm"
-            >
-              Seleccionar archivo PDF
-            </button>
-          </div>
-        )}
-
-        {/* Visor simulado de CV en PDF */}
-        {showCvPreview && postulaA.cvNombreArchivo && (
-          <div className="mt-5 p-6 rounded-2xl bg-neutral-900 text-white animate-in fade-in duration-200">
-            <div className="flex items-center justify-between pb-3 border-b border-neutral-700 text-xs sm:text-sm">
-              <span className="font-mono text-amber-300 font-bold flex items-center gap-2">
-                <FileText className="w-4 h-4" />
-                Visor de CV · {postulaA.cvNombreArchivo}
-              </span>
-              <button
-                onClick={() => setShowCvPreview(false)}
-                className="text-neutral-400 hover:text-white font-bold"
-              >
-                Cerrar Visor
-              </button>
-            </div>
-            <div className="p-6 my-4 bg-white text-neutral-950 rounded-xl shadow-inner max-h-80 overflow-y-auto text-xs sm:text-sm space-y-4 font-sans">
-              <div className="border-b pb-3">
-                <h5 className="font-black text-lg text-neutral-950">CURRICULUM VITAE DOCENTE</h5>
-                <p className="text-xs text-neutral-500">Expediente oficial presentado a la orden Colegios Consolación</p>
-              </div>
-              <div>
-                <p className="font-bold text-neutral-900">1. Resumen Profesional:</p>
-                <p className="text-neutral-700 leading-relaxed text-xs sm:text-sm">
-                  Docente con vocación formativa y amplia experiencia en metodologías activas y trabajo cooperativo. Especialista en didáctica competencial, atención a la diversidad e integración de tecnologías de la información en el aula.
-                </p>
-              </div>
-              <div>
-                <p className="font-bold text-neutral-900">2. Acreditaciones Oficiales:</p>
-                <p className="text-neutral-700 text-xs sm:text-sm">
-                  • Máster Universitario de Profesorado · Especialidad Acreditada<br />
-                  • Declaración Eclesiástica de Competencia Académica (DECA) en vigor<br />
-                  • Certificado C1 Cambridge Assessment English
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* BLOQUE 5: COMENTARIOS DEL CANDIDATO */}
-      <div className="p-6 rounded-3xl bg-neutral-50 border-2 border-neutral-200 space-y-4">
-        <label className="block text-xs sm:text-sm font-black text-neutral-800 uppercase tracking-wider">
-          Comentarios / Notas adicionales del candidato
-        </label>
-        <textarea
-          rows={4}
-          placeholder="Escribe aquí los comentarios recibidos del formulario..."
-          value={postulaA.comentarios || ''}
-          onChange={(e) => onChange({ ...postulaA, comentarios: e.target.value })}
-          className="w-full px-4 py-3 text-sm font-medium rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-amber-600 bg-white text-neutral-950"
-        />
+        {/* Comentarios (5 cols) */}
+        <div className="lg:col-span-5 space-y-2">
+          <label className="block text-sm font-bold text-neutral-950">
+            Comentarios o notas adicionales
+          </label>
+          <textarea
+            rows={5}
+            placeholder="Añade notas o comentarios recibidos en el formulario..."
+            value={postulaA.comentarios || ''}
+            onChange={(e) => onChange({ ...postulaA, comentarios: e.target.value })}
+            className="w-full px-3.5 py-2.5 text-sm font-medium rounded-xl border border-neutral-300 focus:outline-none focus:border-amber-600 bg-white text-neutral-950"
+          />
+        </div>
       </div>
     </div>
   );

@@ -20,7 +20,7 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { SchoolRecord, INITIAL_SCHOOLS, FundacionSettings, INITIAL_FUNDACION_SETTINGS } from '../data/settingsMock';
-import { Candidate, CandidateDetailed, VacancyItem, InterviewEvent } from '../types';
+import { Candidate, CandidateDetailed, VacancyItem, InterviewEvent, ArchiveRecordCandidate, ArchiveRecordVacancy } from '../types';
 import { getSchoolsSettings, sanitizeSchoolRecord } from '../utils/fundacionStorage';
 import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
 import { autoHealCandidate } from './canonicalCandidates';
@@ -1473,15 +1473,18 @@ export const OFFICIAL_CSV_CANDIDATES: { summary: Candidate; detailed: CandidateD
 export async function syncInitialCandidatesToFirestore(): Promise<void> {
   const collectionPath = 'candidates';
   try {
-    const snap = await getDocs(collection(db, collectionPath));
-    if (snap.empty) {
+    const [snap, archivedSnap] = await Promise.all([
+      getDocs(collection(db, collectionPath)),
+      getDocs(collection(db, 'archived_candidates')),
+    ]);
+    if (snap.empty && archivedSnap.empty) {
       console.log('[Firebase] Colección de candidatos vacía. Sincronizando candidatos oficiales...');
       for (const item of OFFICIAL_CSV_CANDIDATES) {
         await saveCandidateToFirestore(item.summary, item.detailed, item.raw);
       }
       console.log(`[Firebase] ${OFFICIAL_CSV_CANDIDATES.length} candidatos sincronizados con éxito en Firestore.`);
     } else {
-      console.log(`[Firebase] ${snap.size} candidatos ya presentes en Firestore.`);
+      console.log(`[Firebase] ${snap.size} candidatos activos y ${archivedSnap.size} archivados en Firestore.`);
     }
   } catch (error) {
     console.error('[Firebase] Error al verificar/sincronizar candidatos en Firestore:', error);
@@ -1591,3 +1594,84 @@ export async function batchSaveCandidatesToFirestore(
 
   return { successCount, errorCount, errors };
 }
+
+// ==========================================
+// 11. ARCHIVE (Archivo e Histórico) Firestore Service
+// ==========================================
+
+export function subscribeArchivedCandidates(
+  callback: (records: ArchiveRecordCandidate[]) => void
+): () => void {
+  const collectionPath = 'archived_candidates';
+  return onSnapshot(
+    collection(db, collectionPath),
+    (snapshot) => {
+      const records: ArchiveRecordCandidate[] = [];
+      snapshot.forEach((docSnap) => {
+        records.push({ ...(docSnap.data() as ArchiveRecordCandidate), id: docSnap.id });
+      });
+      callback(records);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, collectionPath);
+    }
+  );
+}
+
+export async function saveArchivedCandidateToFirestore(record: ArchiveRecordCandidate): Promise<void> {
+  const collectionPath = `archived_candidates/${record.id}`;
+  try {
+    const payload = cleanFirestorePayload(record);
+    await setDoc(doc(db, 'archived_candidates', record.id), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, collectionPath);
+  }
+}
+
+export async function deleteArchivedCandidateFromFirestore(recordId: string): Promise<void> {
+  const collectionPath = `archived_candidates/${recordId}`;
+  try {
+    await deleteDoc(doc(db, 'archived_candidates', recordId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, collectionPath);
+  }
+}
+
+export function subscribeArchivedVacancies(
+  callback: (records: ArchiveRecordVacancy[]) => void
+): () => void {
+  const collectionPath = 'archived_vacancies';
+  return onSnapshot(
+    collection(db, collectionPath),
+    (snapshot) => {
+      const records: ArchiveRecordVacancy[] = [];
+      snapshot.forEach((docSnap) => {
+        records.push({ ...(docSnap.data() as ArchiveRecordVacancy), id: docSnap.id });
+      });
+      callback(records);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, collectionPath);
+    }
+  );
+}
+
+export async function saveArchivedVacancyToFirestore(record: ArchiveRecordVacancy): Promise<void> {
+  const collectionPath = `archived_vacancies/${record.id}`;
+  try {
+    const payload = cleanFirestorePayload(record);
+    await setDoc(doc(db, 'archived_vacancies', record.id), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, collectionPath);
+  }
+}
+
+export async function deleteArchivedVacancyFromFirestore(recordId: string): Promise<void> {
+  const collectionPath = `archived_vacancies/${recordId}`;
+  try {
+    await deleteDoc(doc(db, 'archived_vacancies', recordId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, collectionPath);
+  }
+}
+

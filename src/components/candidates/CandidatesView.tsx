@@ -14,19 +14,18 @@ import {
   UserPlus,
   Save,
   Building2,
-  CheckCircle2
+  Archive,
+  X
 } from 'lucide-react';
 import { FormImportView } from './FormImportView';
 import { NewCandidateModal } from './NewCandidateModal';
 import { MassiveCsvImportModal } from './MassiveCsvImportModal';
 import {
   isSupabaseConfigured,
-  batchUpsertCandidatesToSupabase,
   saveCandidateToSupabase,
 } from '../../services/supabase';
 import {
   autoHealCandidate,
-  getAllCanonicalCandidates,
 } from '../../services/canonicalCandidates';
 import {
   Candidate,
@@ -37,9 +36,15 @@ import {
   TitulacionInfo,
   PostulaAInfo,
   AdministracionInfo,
-  ValoracionInfo
+  ValoracionInfo,
+  MotivoArchivoCandidato
 } from '../../types';
 import { getCandidateDetails, getEmptyCandidateDetails } from '../../data/candidateDetailsMock';
+import {
+  CURSOS_ESCOLARES,
+  ANIOS_NATURALES,
+  MOTIVOS_CANDIDATOS_CONFIG
+} from '../../data/archiveMock';
 import { CandidateProfileHeader } from './CandidateProfileHeader';
 import { TabPersonal } from './TabPersonal';
 import { TabTitulacion } from './TabTitulacion';
@@ -60,6 +65,13 @@ interface CandidatesViewProps {
   onBackToPanel: () => void;
   selectedCandidateId?: string;
   onDeleteCandidates?: (candidateIds: string[]) => void;
+  onArchiveCandidates?: (
+    items: Array<{ candidate: Candidate; detailed?: CandidateDetailed }>,
+    cursoEscolar: string,
+    anioNatural: number,
+    motivo: MotivoArchivoCandidato,
+    observaciones: string
+  ) => Promise<void> | void;
 }
 
 export const CandidatesView: React.FC<CandidatesViewProps> = ({
@@ -69,6 +81,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   onBackToPanel,
   selectedCandidateId,
   onDeleteCandidates,
+  onArchiveCandidates,
 }) => {
   // Candidate Selection State
   const [candidatesList, setCandidatesList] = useState<Candidate[]>(candidates);
@@ -76,6 +89,15 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const [selectedCandidateIds, setSelectedCandidateIds] = useState<string[]>([]);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [candidatesToDelete, setCandidatesToDelete] = useState<string[]>([]);
+
+  // Archive Modal State
+  const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
+  const [candidatesToArchive, setCandidatesToArchive] = useState<Candidate[]>([]);
+  const [archiveCurso, setArchiveCurso] = useState<string>('2026/27');
+  const [archiveAnio, setArchiveAnio] = useState<number>(2026);
+  const [archiveMotivo, setArchiveMotivo] = useState<MotivoArchivoCandidato>('descartado_criba');
+  const [archiveObservaciones, setArchiveObservaciones] = useState<string>('');
+  const [isArchiving, setIsArchiving] = useState<boolean>(false);
 
   const [currentCandidateId, setCurrentCandidateId] = useState<string>(
     selectedCandidateId || candidates[0]?.id || ''
@@ -155,8 +177,6 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     });
   }, [candidates, detailedMap]);
 
-  const [isRepairing, setIsRepairing] = useState(false);
-
   const activeCand = candidatesList.find((c) => c.id === currentCandidateId) || candidatesList[0];
   const rawDetailed =
     detailedStore[currentCandidateId] ||
@@ -170,37 +190,74 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleRepairAndSyncDatabase = async () => {
-    setIsRepairing(true);
-    showFeedback('Reparando caracteres acentuados, etapas y colegios oficiales...');
-    try {
-      const canonical = getAllCanonicalCandidates();
-      const newSummaries = canonical.map((c) => c.summary);
-      const newDetailed: Record<string, CandidateDetailed> = {};
-      canonical.forEach((c) => {
-        newDetailed[c.summary.id] = c.detailed;
-      });
+  const handleExportSpreadsheet = () => {
+    const sourceList =
+      selectedCandidateIds.length > 0
+        ? filteredCandidates.filter((c) => selectedCandidateIds.includes(c.id))
+        : filteredCandidates;
 
-      setCandidatesList(newSummaries);
-      setDetailedStore(newDetailed);
-
-      if (isSupabaseConfigured()) {
-        const payload = canonical.map((c) => ({
-          summary: c.summary,
-          detailed: c.detailed,
-          formRawData: {},
-        }));
-        await batchUpsertCandidatesToSupabase(payload);
-        showFeedback('¡Base de datos reparada con éxito en Supabase! 4.293 aspirantes limpios.');
-      } else {
-        showFeedback('¡Directorio reparado con éxito! Acentos, etapas y colegios normalizados.');
-      }
-    } catch (err: any) {
-      console.error(err);
-      showFeedback('Directorio normalizado localmente: ' + (err?.message || 'listo'));
-    } finally {
-      setIsRepairing(false);
+    if (sourceList.length === 0) {
+      showFeedback('No hay candidatos para exportar con los filtros actuales.');
+      return;
     }
+
+    const escapeCsv = (val: string | number | boolean | undefined) => {
+      const str = String(val ?? '').replace(/"/g, '""');
+      return `"${str}"`;
+    };
+
+    const headers = [
+      'Ref',
+      'Nombre y apellidos',
+      'DNI / NIE',
+      'Email',
+      'Teléfono',
+      'Ciudad',
+      'Provincia',
+      'Especialidad / Titulación',
+      'Departamento / Etapa',
+      'Colegios de interés',
+      'Nivel Inglés',
+      'DECA',
+      'Fase actual',
+    ];
+
+    const rows = sourceList.map((cand) => {
+      const rawDet = detailedStore[cand.id] || getCandidateDetails(cand);
+      const { healedSummary, healedDetailed } = autoHealCandidate(cand, rawDet);
+      const cleanSchools = getCleanSchools(healedDetailed.postulaA?.colegiosInteres);
+
+      return [
+        healedDetailed.refId || '',
+        healedSummary.name,
+        healedDetailed.personal?.dni || '',
+        healedDetailed.personal?.email || healedSummary.email || '',
+        healedDetailed.personal?.telefono || healedSummary.phone || '',
+        healedDetailed.personal?.ciudad || healedSummary.city || '',
+        healedDetailed.personal?.provincia || healedSummary.province || '',
+        healedSummary.specialty,
+        healedSummary.department,
+        cleanSchools.join(' | ') || 'Sin sede seleccionada',
+        healedDetailed.titulacion?.idiomas?.ingles || healedSummary.bilingualLevel || '',
+        healedDetailed.titulacion?.master?.deca ? 'Sí' : 'No',
+        healedDetailed.estadoGeneral || healedSummary.stageLabel || '',
+      ]
+        .map(escapeCsv)
+        .join(';');
+    });
+
+    const csvContent = '\uFEFF' + [headers.map(escapeCsv).join(';'), ...rows].join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `candidatos_consolacion_${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+
+    showFeedback(
+      `Hoja de cálculo exportada con ${sourceList.length.toLocaleString('es-ES')} aspirantes.`
+    );
   };
 
   const handleUpdatePersonal = (field: keyof PersonalInfo, value: string) => {
@@ -507,6 +564,76 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     } catch (e) {
       console.error(e);
       showFeedback('Error al eliminar candidatos de Firestore.');
+    }
+  };
+
+  const openArchiveModal = (items: Candidate[]) => {
+    if (items.length === 0) return;
+    setCandidatesToArchive(items);
+    if (items.length === 1) {
+      const det = detailedStore[items[0].id] || getCandidateDetails(items[0]);
+      if (det.estadoGeneral === 'Contratado' || items[0].stage === 'contratado') {
+        setArchiveMotivo('contratado_historico');
+      } else {
+        setArchiveMotivo('descartado_criba');
+      }
+    } else {
+      setArchiveMotivo('descartado_criba');
+    }
+    setArchiveObservaciones('');
+    setIsArchiveModalOpen(true);
+  };
+
+  const handleConfirmArchive = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (candidatesToArchive.length === 0 || isArchiving) return;
+
+    setIsArchiving(true);
+    const archivedIds = new Set(candidatesToArchive.map((c) => c.id));
+    const itemsToArchive = candidatesToArchive.map((cand) => {
+      const rawDet = detailedStore[cand.id] || getCandidateDetails(cand);
+      const { healedSummary, healedDetailed } = autoHealCandidate(cand, rawDet);
+      return { candidate: healedSummary, detailed: healedDetailed };
+    });
+
+    const remaining = candidatesList.filter((c) => !archivedIds.has(c.id));
+    setCandidatesList(remaining);
+    setSelectedCandidateIds((prev) => prev.filter((id) => !archivedIds.has(id)));
+
+    if (archivedIds.has(currentCandidateId)) {
+      setCurrentCandidateId(remaining[0]?.id || '');
+      if (viewMode === 'profile') {
+        setViewMode('directory');
+      }
+    }
+
+    setIsArchiveModalOpen(false);
+    setCandidatesToArchive([]);
+    const motivoLabel = MOTIVOS_CANDIDATOS_CONFIG[archiveMotivo]?.label || archiveMotivo;
+
+    try {
+      if (onArchiveCandidates) {
+        await onArchiveCandidates(
+          itemsToArchive,
+          archiveCurso,
+          archiveAnio,
+          archiveMotivo,
+          archiveObservaciones
+        );
+      } else {
+        await deleteMultipleCandidatesFromFirestore(Array.from(archivedIds));
+      }
+      showFeedback(
+        itemsToArchive.length === 1
+          ? `${itemsToArchive[0].candidate.name} archivado/a en Archivo e Histórico (${motivoLabel}).`
+          : `${itemsToArchive.length} candidatos archivados en Archivo e Histórico (${motivoLabel}).`
+      );
+    } catch (err) {
+      console.error('Error al archivar candidatos:', err);
+      showFeedback('Error al mover los expedientes a Archivo e Histórico.');
+    } finally {
+      setArchiveObservaciones('');
+      setIsArchiving(false);
     }
   };
 
@@ -869,13 +996,12 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
               <button
                 type="button"
-                onClick={handleRepairAndSyncDatabase}
-                disabled={isRepairing}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
-                title="Normalizar acentos, etapas y colegios del directorio"
+                onClick={handleExportSpreadsheet}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+                title="Descargar el listado actual compatible con Excel y Google Sheets"
               >
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>{isRepairing ? 'Normalizando...' : 'Normalizar datos'}</span>
+                <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                <span>Exportar a Hoja de cálculo</span>
               </button>
 
               <button
@@ -934,6 +1060,18 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               </div>
 
               <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const selectedItems = candidatesList.filter((c) => selectedCandidateIds.includes(c.id));
+                    openArchiveModal(selectedItems);
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                >
+                  <Archive className="w-3.5 h-3.5" />
+                  <span>Archivar ({selectedCandidateIds.length})</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => openDeleteModal(selectedCandidateIds)}
@@ -1072,9 +1210,18 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                         <div className="inline-flex items-center justify-end gap-1.5">
                           <button
                             type="button"
+                            onClick={() => openArchiveModal([cand])}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                            title="Archivar candidato y enviar al histórico"
+                          >
+                            <Archive className="w-3.5 h-3.5" />
+                            <span>Archivar</span>
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => openDeleteModal([cand.id])}
                             className="p-1.5 text-neutral-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                            title="Eliminar candidato"
+                            title="Eliminar candidato definitivamente"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1238,12 +1385,13 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
           <CandidateProfileHeader
             detailedData={currentDetailed}
             theme={theme}
-            allCandidates={candidates}
+            allCandidates={candidatesList}
             onSelectCandidateById={(id) => setCurrentCandidateId(id)}
             onBackToList={() => setViewMode('directory')}
             onUpdateStatus={handleUpdateGeneralStatus}
             onSaveData={handleSaveData}
             onOpenPrintModal={openPrintForSection}
+            onArchiveCandidate={() => activeCand && openArchiveModal([activeCand])}
           />
 
           {/* 2. BARRA LIMPIA CON COLORES DE LOS 5 MÓDULOS DEL EXPEDIENTE */}
@@ -1331,15 +1479,13 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
             )}
 
             {activeTab === 5 && (
-              <div className="bg-white rounded-3xl border border-neutral-200/90 shadow-sm p-6 sm:p-8">
-                <TabValoracion
-                  valoracion={currentDetailed.valoracion}
-                  onChange={handleUpdateValoracion}
-                  theme={theme}
-                  candidate={currentDetailed}
-                  onOpenPrintModal={openPrintForSection}
-                />
-              </div>
+              <TabValoracion
+                valoracion={currentDetailed.valoracion}
+                onChange={handleUpdateValoracion}
+                theme={theme}
+                candidate={currentDetailed}
+                onOpenPrintModal={openPrintForSection}
+              />
             )}
           </div>
 
@@ -1445,6 +1591,174 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 <span>Sí, Eliminar Definitivamente ({candidatesToDelete.length})</span>
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal para Archivar Candidato(s) y Enviar al Histórico */}
+      {isArchiveModalOpen && (
+        <div className="fixed inset-0 z-50 bg-neutral-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-neutral-200 space-y-5 animate-in fade-in zoom-in-95 duration-200 my-8">
+            <div className="flex items-start justify-between gap-4 border-b border-neutral-100 pb-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-2xl bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center shrink-0">
+                  <Archive className="w-6 h-6 text-amber-700" />
+                </div>
+                <div>
+                  <h3 className="text-lg sm:text-xl font-bold text-neutral-950">
+                    {candidatesToArchive.length === 1
+                      ? `Archivar a ${candidatesToArchive[0].name}`
+                      : `Archivar ${candidatesToArchive.length} candidatos`}
+                  </h3>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    Desaparecerán del directorio activo de Candidatos y pasarán a Archivo e Histórico según el motivo seleccionado.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsArchiveModalOpen(false);
+                  setCandidatesToArchive([]);
+                }}
+                className="p-2 rounded-xl text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer"
+                aria-label="Cerrar modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmArchive} className="space-y-5">
+              {/* Resumen de candidatos si hay varios o detalle del único candidato */}
+              <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 max-h-36 overflow-y-auto space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 block">
+                  {candidatesToArchive.length === 1 ? 'Expediente a archivar:' : `Expedientes seleccionados (${candidatesToArchive.length}):`}
+                </span>
+                {candidatesToArchive.map((cand) => (
+                  <div key={cand.id} className="flex items-center justify-between gap-2 text-xs py-1 border-b border-neutral-200/60 last:border-none">
+                    <span className="font-semibold text-neutral-900 truncate">{cand.name}</span>
+                    <span className="text-neutral-500 truncate">{cand.specialty} · {cand.department}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Motivo de archivo */}
+              <div className="space-y-2.5">
+                <label className="text-xs font-bold uppercase tracking-wider text-neutral-700 block">
+                  Motivo de archivo
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {(Object.entries(MOTIVOS_CANDIDATOS_CONFIG) as [
+                    MotivoArchivoCandidato,
+                    typeof MOTIVOS_CANDIDATOS_CONFIG[MotivoArchivoCandidato]
+                  ][]).map(([key, cfg]) => {
+                    const isSelectedMotivo = archiveMotivo === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setArchiveMotivo(key)}
+                        className={`text-left p-3 rounded-xl border transition-all cursor-pointer ${
+                          isSelectedMotivo
+                            ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-500/20'
+                            : 'bg-white border-neutral-200 hover:border-amber-300 hover:bg-amber-50/30'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`text-xs font-bold ${isSelectedMotivo ? 'text-amber-950' : 'text-neutral-900'}`}>
+                            {cfg.label}
+                          </span>
+                          <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
+                            isSelectedMotivo ? 'border-amber-600 bg-amber-600' : 'border-neutral-300 bg-white'
+                          }`}>
+                            {isSelectedMotivo && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-neutral-500 mt-1 leading-snug">
+                          {cfg.desc}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Curso escolar y Año natural */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-semibold text-neutral-700 block mb-1.5">
+                    Curso escolar
+                  </label>
+                  <select
+                    value={archiveCurso}
+                    onChange={(e) => setArchiveCurso(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white focus:outline-none focus:border-amber-500 text-sm font-medium text-neutral-900 cursor-pointer"
+                  >
+                    {CURSOS_ESCOLARES.map((curso) => (
+                      <option key={curso} value={curso}>
+                        Curso {curso}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-neutral-700 block mb-1.5">
+                    Año natural
+                  </label>
+                  <select
+                    value={archiveAnio}
+                    onChange={(e) => setArchiveAnio(Number(e.target.value))}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white focus:outline-none focus:border-amber-500 text-sm font-medium text-neutral-900 cursor-pointer"
+                  >
+                    {ANIOS_NATURALES.map((anio) => (
+                      <option key={anio} value={anio}>
+                        {anio}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Observaciones */}
+              <div>
+                <label className="text-xs font-semibold text-neutral-700 block mb-1.5">
+                  Observaciones (opcional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={archiveObservaciones}
+                  onChange={(e) => setArchiveObservaciones(e.target.value)}
+                  placeholder="Añade una nota sobre la entrevista, motivos de cierre o disponibilidad futura..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white focus:outline-none focus:border-amber-500 text-sm text-neutral-900 resize-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsArchiveModalOpen(false);
+                    setCandidatesToArchive([]);
+                  }}
+                  className="px-5 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 font-semibold text-xs sm:text-sm cursor-pointer transition-colors"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isArchiving}
+                  className="px-6 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-xs cursor-pointer transition-colors"
+                >
+                  <Archive className="w-4 h-4" />
+                  <span>
+                    {isArchiving
+                      ? 'Archivando...'
+                      : `Confirmar y Archivar (${candidatesToArchive.length})`}
+                  </span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

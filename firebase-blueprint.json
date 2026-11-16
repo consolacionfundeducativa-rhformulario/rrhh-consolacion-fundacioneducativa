@@ -119,6 +119,54 @@
         "lastLogin": { "type": "string" }
       },
       "required": ["email", "role"]
+    },
+    "ArchivedCandidate": {
+      "title": "ArchivedCandidate",
+      "description": "Expediente histórico de candidato archivado según curso y motivo",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "candidateId": { "type": "string" },
+        "candidateName": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "specialty": { "type": "string" },
+        "department": { "type": "string" },
+        "cursoEscolar": { "type": "string" },
+        "anioNatural": { "type": "number" },
+        "fechaArchivo": { "type": "string" },
+        "motivoArchivo": { "type": "string" },
+        "motivoLabel": { "type": "string" },
+        "observaciones": { "type": "string" },
+        "colegioPreferente": { "type": "string" },
+        "puntuacion": { "type": "number" },
+        "originalCandidate": { "type": "object" },
+        "originalDetailed": { "type": "object" }
+      },
+      "required": ["id", "candidateId", "candidateName", "motivoArchivo", "cursoEscolar"]
+    },
+    "ArchivedVacancy": {
+      "title": "ArchivedVacancy",
+      "description": "Registro histórico de vacante archivada según curso y motivo",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "vacancyId": { "type": "string" },
+        "codigoConvocatoria": { "type": "string" },
+        "puestoVacante": { "type": "string" },
+        "colegio": { "type": "string" },
+        "etapa": { "type": "string" },
+        "asignatura": { "type": "string" },
+        "cursoEscolar": { "type": "string" },
+        "anioNatural": { "type": "number" },
+        "fechaArchivo": { "type": "string" },
+        "motivoArchivo": { "type": "string" },
+        "motivoLabel": { "type": "string" },
+        "postulantesHistoricos": { "type": "number" },
+        "observaciones": { "type": "string" },
+        "originalVacancy": { "type": "object" }
+      },
+      "required": ["id", "vacancyId", "codigoConvocatoria", "puestoVacante", "motivoArchivo", "cursoEscolar"]
     }
   },
   "firestore": {
@@ -145,6 +193,14 @@
     "/admins/{adminId}": {
       "schema": "UserAdmin",
       "description": "Usuarios administradores autorizados de la Fundación"
+    },
+    "/archived_candidates/{recordId}": {
+      "schema": "ArchivedCandidate",
+      "description": "Archivo histórico de candidatos clasificado por curso y motivo"
+    },
+    "/archived_vacancies/{recordId}": {
+      "schema": "ArchivedVacancy",
+      "description": "Archivo histórico de vacantes clasificado por curso y motivo"
     }
   }
 }

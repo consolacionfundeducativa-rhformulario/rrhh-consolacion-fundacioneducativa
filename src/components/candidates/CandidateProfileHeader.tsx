@@ -19,7 +19,8 @@ import {
   GraduationCap,
   Briefcase,
   MapPin,
-  FileText
+  FileText,
+  Archive
 } from 'lucide-react';
 import { CandidateDetailed, CandidateStatus, ThemeConfig, Candidate } from '../../types';
 import { healBrokenSpanishText } from '../../services/canonicalCandidates';
@@ -33,6 +34,7 @@ interface CandidateProfileHeaderProps {
   onUpdateStatus: (newStatus: CandidateStatus) => void;
   onSaveData: () => void;
   onOpenPrintModal?: (section?: 'all' | 'personal' | 'titulacion' | 'postulaA' | 'administracion' | 'valoracion') => void;
+  onArchiveCandidate?: () => void;
 }
 
 export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
@@ -44,6 +46,7 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
   onUpdateStatus,
   onSaveData,
   onOpenPrintModal,
+  onArchiveCandidate,
 }) => {
   const [driveNotification, setDriveNotification] = useState(false);
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
@@ -354,6 +357,18 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
             <Printer className="w-4 h-4 text-amber-100" />
             <span>Imprimir dossier</span>
           </button>
+
+          {onArchiveCandidate && (
+            <button
+              type="button"
+              onClick={onArchiveCandidate}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title="Archivar candidato en Archivo e Histórico"
+            >
+              <Archive className="w-4 h-4 text-amber-700" />
+              <span>Archivar</span>
+            </button>
+          )}
 
           <div className="relative">
             <button

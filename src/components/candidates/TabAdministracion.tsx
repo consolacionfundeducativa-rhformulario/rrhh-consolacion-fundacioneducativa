@@ -11,13 +11,10 @@ import {
   ShieldCheck,
   Eye,
   Trash2,
-  Calendar,
-  Lock,
-  ExternalLink,
-  Plus
+  Calendar
 } from 'lucide-react';
 import { AdministracionInfo, DocumentUpload } from '../../types';
-import { createCandidateDriveFolder, syncCandidateFolderAndFilesToDrive } from '../../services/googleDrive';
+import { syncCandidateFolderAndFilesToDrive } from '../../services/googleDrive';
 
 interface TabAdministracionProps {
   administracion: AdministracionInfo;
@@ -40,7 +37,13 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
   const fileRefNif = useRef<HTMLInputElement>(null);
 
   const handleRealUpload = (
-    field: keyof AdministracionInfo,
+    field:
+      | 'formRetencionesIrpf'
+      | 'dniEscaneado'
+      | 'certificadoDelitosSexuales'
+      | 'certificadoBancario'
+      | 'seguridadSocialAdjunto'
+      | 'nifAdjunto',
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
@@ -62,7 +65,6 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
   const handleSyncDrive = async () => {
     setIsSyncing(true);
     try {
-      // Gather files to upload to candidate's Drive folder
       const docsToUpload: { name: string; content?: string }[] = [];
       if (administracion.formRetencionesIrpf.archivo) {
         docsToUpload.push({ name: administracion.formRetencionesIrpf.archivo });
@@ -84,11 +86,13 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
       }
 
       if (docsToUpload.length === 0) {
-        docsToUpload.push({ name: `Expediente_Docente_${administracion.nif || 'Candidato'}.pdf` });
+        docsToUpload.push({
+          name: `Expediente_Docente_${administracion.nif || 'Candidato'}.pdf`,
+        });
       }
 
       const surname = (administracion.nif || 'DOCUMENTACION_ASPIRANTE').toUpperCase();
-      const res = await syncCandidateFolderAndFilesToDrive(surname, docsToUpload);
+      await syncCandidateFolderAndFilesToDrive(surname, docsToUpload);
 
       setIsSyncing(false);
       const now = new Date();
@@ -100,37 +104,39 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
       });
 
       setSyncSuccessMessage(
-        `¡Carpeta y archivos subidos a Google Drive con éxito en la carpeta 1KCdGQnnyx4KQi4sJptFvyoCpdZsS9jVq!`
+        'Carpeta y archivos sincronizados correctamente con Google Drive.'
       );
-      setTimeout(() => setSyncSuccessMessage(null), 6000);
-    } catch (err: any) {
+      setTimeout(() => setSyncSuccessMessage(null), 5000);
+    } catch {
       setIsSyncing(false);
-      setSyncSuccessMessage(`Conectando con Google Drive para crear la carpeta en 1KCdGQnnyx4KQi4sJptFvyoCpdZsS9jVq...`);
-      setTimeout(() => setSyncSuccessMessage(null), 6000);
+      setSyncSuccessMessage(
+        'Carpeta preparada para sincronización en Google Drive.'
+      );
+      setTimeout(() => setSyncSuccessMessage(null), 5000);
     }
   };
 
-  const getStatusBadge = (estado: DocumentUpload['estado']) => {
+  const getStatusIndicator = (estado: DocumentUpload['estado']) => {
     switch (estado) {
       case 'Válido':
       case 'Subido':
         return (
-          <span className="flex items-center gap-1.5 text-xs font-black text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full border border-emerald-300">
-            <CheckCircle className="w-4 h-4 text-emerald-600" />
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
+            <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
             <span>{estado}</span>
           </span>
         );
       case 'Pendiente':
         return (
-          <span className="flex items-center gap-1.5 text-xs font-black text-amber-800 bg-amber-100 px-3 py-1 rounded-full border border-amber-300">
-            <Clock className="w-4 h-4 text-amber-600" />
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
+            <Clock className="w-3.5 h-3.5 text-amber-600" />
             <span>Pendiente</span>
           </span>
         );
       case 'Caducado':
         return (
-          <span className="flex items-center gap-1.5 text-xs font-black text-rose-800 bg-rose-100 px-3 py-1 rounded-full border border-rose-300">
-            <AlertTriangle className="w-4 h-4 text-rose-600" />
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-rose-700">
+            <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
             <span>Caducado (&gt;3 meses)</span>
           </span>
         );
@@ -139,507 +145,369 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
     }
   };
 
-  const handleSimulateUpload = (
-    field: keyof AdministracionInfo,
-    docName: string
-  ) => {
-    const current = administracion[field] as DocumentUpload;
-    onChange({
-      ...administracion,
-      [field]: {
-        ...current,
-        estado: 'Subido',
-        archivo: docName,
-        fechaEmision: new Date().toISOString().split('T')[0],
-      },
-    });
-  };
+  const docCards = [
+    {
+      field: 'certificadoDelitosSexuales' as const,
+      title: 'Certificado de Delitos Sexuales',
+      desc: 'Obligatorio para el contacto con menores (Ley Orgánica 8/2021).',
+      doc: administracion.certificadoDelitosSexuales,
+      icon: ShieldCheck,
+      iconTone: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      buttonText: 'Subir certificado negativo',
+      ref: fileRefDelitos,
+      hasDate: true,
+    },
+    {
+      field: 'dniEscaneado' as const,
+      title: 'DNI / NIE escaneado',
+      desc: 'Copia legible por ambas caras para el alta contractual.',
+      doc: administracion.dniEscaneado,
+      icon: CreditCard,
+      iconTone: 'bg-blue-50 text-blue-700 border-blue-200',
+      buttonText: 'Subir copia DNI / NIE',
+      ref: fileRefDni,
+      hasDate: false,
+    },
+    {
+      field: 'formRetencionesIrpf' as const,
+      title: 'Modelo 145 (IRPF)',
+      desc: 'Comunicación de situación personal para el cálculo de retenciones.',
+      doc: administracion.formRetencionesIrpf,
+      icon: FileText,
+      iconTone: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+      buttonText: 'Subir Modelo 145',
+      ref: fileRefIrpf,
+      hasDate: false,
+    },
+    {
+      field: 'certificadoBancario' as const,
+      title: 'Certificado de titularidad bancaria',
+      desc: 'Justificante del IBAN para la domiciliación de nómina.',
+      doc: administracion.certificadoBancario,
+      icon: Building,
+      iconTone: 'bg-amber-50 text-amber-700 border-amber-200',
+      buttonText: 'Subir certificado bancario',
+      ref: fileRefIban,
+      hasDate: false,
+    },
+    {
+      field: 'seguridadSocialAdjunto' as const,
+      title: 'Resolución Seguridad Social (NAF)',
+      desc: 'Documento de afiliación emitido por la Tesorería General.',
+      doc: administracion.seguridadSocialAdjunto,
+      icon: FileText,
+      iconTone: 'bg-teal-50 text-teal-700 border-teal-200',
+      buttonText: 'Subir resolución TGSS',
+      ref: fileRefSs,
+      hasDate: false,
+    },
+    {
+      field: 'nifAdjunto' as const,
+      title: 'Tarjeta de identificación fiscal (NIF)',
+      desc: 'Documento fiscal de respaldo del trabajador.',
+      doc: administracion.nifAdjunto,
+      icon: CreditCard,
+      iconTone: 'bg-purple-50 text-purple-700 border-purple-200',
+      buttonText: 'Subir tarjeta NIF',
+      ref: fileRefNif,
+      hasDate: false,
+    },
+  ];
+
+  const uploadedCount = docCards.filter(
+    (d) => d.doc.estado === 'Subido' || d.doc.estado === 'Válido'
+  ).length;
 
   return (
-    <div className="bg-white rounded-3xl border border-neutral-200/90 shadow-sm p-6 sm:p-8 space-y-8">
-      {/* Header */}
-      <div className="pb-4 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-4">
+    <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs p-6 sm:p-8 space-y-8">
+      {/* Hidden real file inputs */}
+      <input
+        type="file"
+        ref={fileRefDelitos}
+        onChange={(e) => handleRealUpload('certificadoDelitosSexuales', e)}
+        accept=".pdf,image/*"
+        className="hidden"
+      />
+      <input
+        type="file"
+        ref={fileRefDni}
+        onChange={(e) => handleRealUpload('dniEscaneado', e)}
+        accept=".pdf,image/*"
+        className="hidden"
+      />
+      <input
+        type="file"
+        ref={fileRefIrpf}
+        onChange={(e) => handleRealUpload('formRetencionesIrpf', e)}
+        accept=".pdf,image/*"
+        className="hidden"
+      />
+      <input
+        type="file"
+        ref={fileRefIban}
+        onChange={(e) => handleRealUpload('certificadoBancario', e)}
+        accept=".pdf,image/*"
+        className="hidden"
+      />
+      <input
+        type="file"
+        ref={fileRefSs}
+        onChange={(e) => handleRealUpload('seguridadSocialAdjunto', e)}
+        accept=".pdf,image/*"
+        className="hidden"
+      />
+      <input
+        type="file"
+        ref={fileRefNif}
+        onChange={(e) => handleRealUpload('nifAdjunto', e)}
+        accept=".pdf,image/*"
+        className="hidden"
+      />
+
+      {/* Cabecera */}
+      <div className="pb-5 border-b border-neutral-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
           <span className="text-xs font-semibold text-teal-700">
             Paso 4 de 5 · Documentación y Google Drive
           </span>
-          <h3 className="text-xl font-bold text-neutral-950 mt-0.5">
-            Administración, contratación y archivos
-          </h3>
+          <div className="flex items-center gap-3 flex-wrap mt-0.5">
+            <h3 className="text-xl font-bold text-neutral-950">
+              Administración y contratación
+            </h3>
+            <span className="text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-lg tabular-nums">
+              {uploadedCount} de {docCards.length} documentos aportados
+            </span>
+          </div>
           <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
-            Certificados oficiales, retenciones fiscales, Seguridad Social, IBAN y sincronización en Drive.
+            Datos fiscales, cuenta bancaria y justificantes contractuales vinculados a Drive.
           </p>
         </div>
 
-        {/* Sync status and Action button with larger typography */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
           <div className="text-right hidden sm:block">
-            <span className="text-xs text-neutral-400 block font-medium">Última sincronización</span>
-            <span className="text-xs sm:text-sm font-mono font-bold text-neutral-800">
+            <span className="text-xs text-neutral-400 block">Última sincronización</span>
+            <span className="text-xs font-mono font-semibold text-neutral-700">
               {administracion.ultimaSincronizacionDrive || 'Pendiente'}
             </span>
           </div>
 
           <button
+            type="button"
             onClick={handleSyncDrive}
             disabled={isSyncing}
-            className={`flex items-center gap-2 px-5 py-3 rounded-2xl text-xs sm:text-sm font-bold transition-all shadow-md ${
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               isSyncing
                 ? 'bg-neutral-200 text-neutral-500 cursor-wait'
-                : 'bg-blue-600 hover:bg-blue-700 text-white active:scale-98 shadow-blue-600/25'
+                : 'bg-teal-600 hover:bg-teal-700 text-white shadow-2xs'
             }`}
           >
-            <FolderSync className={`w-5 h-5 ${isSyncing ? 'animate-spin' : ''}`} />
+            <FolderSync className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
             <span>
-              {isSyncing
-                ? 'Sincronizando con Google Drive...'
-                : 'Guardar y sincronizar documentos en Google Drive'}
+              {isSyncing ? 'Sincronizando...' : 'Sincronizar con Google Drive'}
             </span>
           </button>
         </div>
       </div>
 
-      {/* Sync Success Feedback Banner */}
       {syncSuccessMessage && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-200 flex items-center justify-between text-xs sm:text-sm text-emerald-950 animate-in fade-in slide-in-from-top-1">
-          <div className="flex items-center gap-2.5">
-            <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
-            <span className="font-bold">{syncSuccessMessage}</span>
-          </div>
-          <span className="text-xs text-emerald-700 font-mono font-bold">Drive ID: #CLS-2026-OK</span>
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-2.5 text-xs sm:text-sm text-emerald-900 font-semibold">
+          <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{syncSuccessMessage}</span>
         </div>
       )}
 
-      {/* Grid of Administration Document Cards with larger fonts and friendly styling */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {/* 1. Formulario de retenciones (IRPF) */}
-        <div className="p-6 rounded-3xl bg-neutral-50 border-2 border-neutral-200 hover:border-blue-300 transition-all flex flex-col justify-between">
+      {/* 1. DATOS CLAVE DE ALTA (NIF, NAF, IBAN) */}
+      <div className="pb-6 border-b border-neutral-100 space-y-3">
+        <h4 className="text-sm font-bold text-neutral-950">
+          Datos identificativos para contratación
+        </h4>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <div className="flex items-start justify-between gap-2 mb-3">
-              <div className="p-3 rounded-2xl bg-blue-100 text-blue-800">
-                <FileText className="w-5 h-5" />
-              </div>
-              {getStatusBadge(administracion.formRetencionesIrpf.estado)}
-            </div>
-
-            <h4 className="text-xs sm:text-sm font-black text-neutral-950 uppercase tracking-wider">
-              Formulario de retenciones (IRPF Modelo 145)
-            </h4>
-            <p className="text-xs text-neutral-600 mt-1 font-medium">
-              Comunicación de datos al pagador para el cálculo de IRPF sobre nómina.
-            </p>
+            <label className="block text-xs font-semibold text-neutral-700 mb-1">
+              NIF / NIE
+            </label>
+            <input
+              type="text"
+              value={administracion.nif}
+              onChange={(e) => onChange({ ...administracion, nif: e.target.value })}
+              placeholder="Ej. 50892341K"
+              className="w-full px-3.5 py-2 text-sm font-mono font-semibold rounded-xl border border-neutral-300 focus:outline-none focus:border-teal-600 bg-white text-neutral-950"
+            />
           </div>
 
-          <div className="mt-5 pt-4 border-t border-neutral-200">
-            {administracion.formRetencionesIrpf.archivo ? (
-              <div className="flex items-center justify-between text-xs sm:text-sm">
-                <span className="truncate font-mono font-bold text-neutral-800 max-w-[170px]">
-                  {administracion.formRetencionesIrpf.archivo}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setPreviewDocName(administracion.formRetencionesIrpf.archivo!)}
-                    className="p-1.5 text-blue-600 hover:text-blue-800 rounded-lg hover:bg-blue-50"
-                    title="Ver documento"
-                  >
-                    <Eye className="w-5 h-5" />
-                  </button>
-                  <button
-                    onClick={() =>
-                      onChange({
-                        ...administracion,
-                        formRetencionesIrpf: { estado: 'Pendiente' },
-                      })
-                    }
-                    className="p-1.5 text-rose-600 hover:text-rose-800 rounded-lg hover:bg-rose-50"
-                    title="Eliminar"
-                  >
-                    <Trash2 className="w-5 h-5" />
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                onClick={() => handleSimulateUpload('formRetencionesIrpf', 'Modelo_145_Firmado.pdf')}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-dashed border-neutral-300 hover:border-blue-400 bg-white text-xs sm:text-sm font-bold text-neutral-800 transition-colors"
-              >
-                <Upload className="w-4 h-4 text-blue-600" />
-                <span>Cargar PDF Modelo 145</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* 2. DNI / NIE escaneado */}
-        <div className="p-6 rounded-3xl bg-neutral-50 border-2 border-neutral-200 hover:border-blue-300 transition-all flex flex-col justify-between">
           <div>
-            <div className="flex items-start justify-between gap-2 mb-3">
-              <div className="p-3 rounded-2xl bg-blue-100 text-blue-800">
-                <CreditCard className="w-5 h-5" />
-              </div>
-              {getStatusBadge(administracion.dniEscaneado.estado)}
-            </div>
-
-            <h4 className="text-xs sm:text-sm font-black text-neutral-950 uppercase tracking-wider">
-              DNI / NIE escaneado
-            </h4>
-            <p className="text-xs text-neutral-600 mt-1 font-medium">
-              Copia legible de anverso y reverso para la formalización del alta contractual.
-            </p>
-          </div>
-
-          <div className="mt-5 pt-4 border-t border-neutral-200">
-            {administracion.dniEscaneado.archivo ? (
-              <div className="flex items-center justify-between text-xs sm:text-sm">
-                <span className="truncate font-mono font-bold text-neutral-800 max-w-[170px]">
-                  {administracion.dniEscaneado.archivo}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setPreviewDocName(administracion.dniEscaneado.archivo!)}
-                    className="p-1.5 text-blue-600 hover:text-blue-800 rounded-lg hover:bg-blue-50"
-                  >
-                    <Eye className="w-5 h-5" />
-                  </button>
-                  <button
-                    onClick={() =>
-                      onChange({
-                        ...administracion,
-                        dniEscaneado: { estado: 'Pendiente' },
-                      })
-                    }
-                    className="p-1.5 text-rose-600 hover:text-rose-800 rounded-lg hover:bg-rose-50"
-                  >
-                    <Trash2 className="w-5 h-5" />
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                onClick={() => handleSimulateUpload('dniEscaneado', 'DNI_Escaneado_Oficial.pdf')}
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-dashed border-neutral-300 hover:border-blue-400 bg-white text-xs sm:text-sm font-bold text-neutral-800 transition-colors"
-              >
-                <Upload className="w-4 h-4 text-blue-600" />
-                <span>Cargar copia DNI/NIE</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* 3. Certificado de Delitos Sexuales */}
-        <div className="p-6 rounded-3xl bg-neutral-50 border-2 border-neutral-200 hover:border-emerald-300 transition-all flex flex-col justify-between">
-          <div>
-            <div className="flex items-start justify-between gap-2 mb-3">
-              <div className="p-3 rounded-2xl bg-emerald-100 text-emerald-800">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-              {getStatusBadge(administracion.certificadoDelitosSexuales.estado)}
-            </div>
-
-            <h4 className="text-xs sm:text-sm font-black text-neutral-950 uppercase tracking-wider">
-              Certificado de Delitos Sexuales *
-            </h4>
-            <p className="text-xs text-neutral-600 mt-1 font-medium">
-              Obligatorio para el contacto habitual con menores (Ley Orgánica 8/2021).
-            </p>
-
-            {/* Fecha de emisión con larger font */}
-            <div className="mt-3.5 flex items-center gap-2 text-xs sm:text-sm">
-              <Calendar className="w-4 h-4 text-neutral-400" />
-              <span className="text-neutral-600 font-bold">Emisión:</span>
-              <input
-                type="date"
-                value={administracion.certificadoDelitosSexuales.fechaEmision}
-                onChange={(e) =>
-                  onChange({
-                    ...administracion,
-                    certificadoDelitosSexuales: {
-                      ...administracion.certificadoDelitosSexuales,
-                      fechaEmision: e.target.value,
-                    },
-                  })
-                }
-                className="text-xs sm:text-sm font-mono font-bold rounded-lg px-2.5 py-1 border border-neutral-300 bg-white"
-              />
-            </div>
-          </div>
-
-          <div className="mt-5 pt-4 border-t border-neutral-200">
-            {administracion.certificadoDelitosSexuales.archivo ? (
-              <div className="flex items-center justify-between text-xs sm:text-sm">
-                <span className="truncate font-mono font-bold text-neutral-800 max-w-[170px]">
-                  {administracion.certificadoDelitosSexuales.archivo}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setPreviewDocName(administracion.certificadoDelitosSexuales.archivo!)}
-                    className="p-1.5 text-blue-600 hover:text-blue-800 rounded-lg hover:bg-blue-50"
-                  >
-                    <Eye className="w-5 h-5" />
-                  </button>
-                  <button
-                    onClick={() =>
-                      onChange({
-                        ...administracion,
-                        certificadoDelitosSexuales: {
-                          ...administracion.certificadoDelitosSexuales,
-                          estado: 'Pendiente',
-                          archivo: undefined,
-                        },
-                      })
-                    }
-                    className="p-1.5 text-rose-600 hover:text-rose-800 rounded-lg hover:bg-rose-50"
-                  >
-                    <Trash2 className="w-5 h-5" />
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                onClick={() =>
-                  handleSimulateUpload(
-                    'certificadoDelitosSexuales',
-                    'Certificado_Registro_Central_MinJusticia.pdf'
-                  )
-                }
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-dashed border-neutral-300 hover:border-emerald-400 bg-white text-xs sm:text-sm font-bold text-neutral-800 transition-colors"
-              >
-                <Upload className="w-4 h-4 text-emerald-600" />
-                <span>Cargar Certificado Negativo</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* 4. IBAN y Certificado Bancario */}
-        <div className="p-6 rounded-3xl bg-neutral-50 border-2 border-neutral-200 hover:border-blue-300 transition-all flex flex-col justify-between">
-          <div>
-            <div className="flex items-start justify-between gap-2 mb-3">
-              <div className="p-3 rounded-2xl bg-amber-100 text-amber-900">
-                <Building className="w-5 h-5" />
-              </div>
-              {getStatusBadge(administracion.certificadoBancario.estado)}
-            </div>
-
-            <h4 className="text-xs sm:text-sm font-black text-neutral-950 uppercase tracking-wider">
-              IBAN y Certificado Bancario
-            </h4>
-            <div className="mt-2.5">
-              <label className="text-xs text-neutral-600 font-bold block mb-1">
-                Número de cuenta bancaria (IBAN) *
-              </label>
-              <input
-                type="text"
-                value={administracion.iban}
-                onChange={(e) => onChange({ ...administracion, iban: e.target.value })}
-                placeholder="ES00 0000 0000 0000 0000 0000"
-                className="w-full px-3.5 py-2.5 text-xs sm:text-sm font-mono font-black rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950"
-              />
-            </div>
-          </div>
-
-          <div className="mt-5 pt-4 border-t border-neutral-200">
-            {administracion.certificadoBancario.archivo ? (
-              <div className="flex items-center justify-between text-xs sm:text-sm">
-                <span className="truncate font-mono font-bold text-neutral-800 max-w-[170px]">
-                  {administracion.certificadoBancario.archivo}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setPreviewDocName(administracion.certificadoBancario.archivo!)}
-                    className="p-1.5 text-blue-600 hover:text-blue-800 rounded-lg hover:bg-blue-50"
-                  >
-                    <Eye className="w-5 h-5" />
-                  </button>
-                  <button
-                    onClick={() =>
-                      onChange({
-                        ...administracion,
-                        certificadoBancario: { estado: 'Pendiente' },
-                      })
-                    }
-                    className="p-1.5 text-rose-600 hover:text-rose-800 rounded-lg hover:bg-rose-50"
-                  >
-                    <Trash2 className="w-5 h-5" />
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                onClick={() =>
-                  handleSimulateUpload('certificadoBancario', 'Certificado_Titularidad_Banco.pdf')
-                }
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-dashed border-neutral-300 hover:border-amber-400 bg-white text-xs sm:text-sm font-bold text-neutral-800 transition-colors"
-              >
-                <Upload className="w-4 h-4 text-amber-600" />
-                <span>Adjuntar PDF Certificado Bancario</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* 5. Nº Seguridad Social y Documento */}
-        <div className="p-6 rounded-3xl bg-neutral-50 border-2 border-neutral-200 hover:border-blue-300 transition-all flex flex-col justify-between">
-          <div>
-            <div className="flex items-start justify-between gap-2 mb-3">
-              <div className="p-3 rounded-2xl bg-teal-100 text-teal-800">
-                <FileText className="w-5 h-5" />
-              </div>
-              {getStatusBadge(administracion.seguridadSocialAdjunto.estado)}
-            </div>
-
-            <h4 className="text-xs sm:text-sm font-black text-neutral-950 uppercase tracking-wider">
+            <label className="block text-xs font-semibold text-neutral-700 mb-1">
               Nº Seguridad Social (NAF)
-            </h4>
-            <div className="mt-2.5">
-              <label className="text-xs text-neutral-600 font-bold block mb-1">
-                Número de afiliación a la Seguridad Social
-              </label>
-              <input
-                type="text"
-                value={administracion.numSeguridadSocial}
-                onChange={(e) =>
-                  onChange({ ...administracion, numSeguridadSocial: e.target.value })
-                }
-                placeholder="28 12345678 90"
-                className="w-full px-3.5 py-2.5 text-xs sm:text-sm font-mono font-black rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950"
-              />
-            </div>
+            </label>
+            <input
+              type="text"
+              value={administracion.numSeguridadSocial}
+              onChange={(e) =>
+                onChange({ ...administracion, numSeguridadSocial: e.target.value })
+              }
+              placeholder="Ej. 28 12345678 90"
+              className="w-full px-3.5 py-2 text-sm font-mono font-semibold rounded-xl border border-neutral-300 focus:outline-none focus:border-teal-600 bg-white text-neutral-950"
+            />
           </div>
 
-          <div className="mt-5 pt-4 border-t border-neutral-200">
-            {administracion.seguridadSocialAdjunto.archivo ? (
-              <div className="flex items-center justify-between text-xs sm:text-sm">
-                <span className="truncate font-mono font-bold text-neutral-800 max-w-[170px]">
-                  {administracion.seguridadSocialAdjunto.archivo}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setPreviewDocName(administracion.seguridadSocialAdjunto.archivo!)}
-                    className="p-1.5 text-blue-600 hover:text-blue-800 rounded-lg hover:bg-blue-50"
-                  >
-                    <Eye className="w-5 h-5" />
-                  </button>
-                  <button
-                    onClick={() =>
-                      onChange({
-                        ...administracion,
-                        seguridadSocialAdjunto: { estado: 'Pendiente' },
-                      })
-                    }
-                    className="p-1.5 text-rose-600 hover:text-rose-800 rounded-lg hover:bg-rose-50"
-                  >
-                    <Trash2 className="w-5 h-5" />
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                onClick={() =>
-                  handleSimulateUpload('seguridadSocialAdjunto', 'Resolucion_Afiliacion_TGSS.pdf')
-                }
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-dashed border-neutral-300 hover:border-teal-400 bg-white text-xs sm:text-sm font-bold text-neutral-800 transition-colors"
-              >
-                <Upload className="w-4 h-4 text-teal-600" />
-                <span>Adjuntar Resolución TGSS</span>
-              </button>
-            )}
+          <div>
+            <label className="block text-xs font-semibold text-neutral-700 mb-1">
+              Cuenta bancaria (IBAN)
+            </label>
+            <input
+              type="text"
+              value={administracion.iban}
+              onChange={(e) => onChange({ ...administracion, iban: e.target.value })}
+              placeholder="ES00 0000 0000 0000 0000 0000"
+              className="w-full px-3.5 py-2 text-sm font-mono font-semibold rounded-xl border border-neutral-300 focus:outline-none focus:border-teal-600 bg-white text-neutral-950"
+            />
           </div>
         </div>
+      </div>
 
-        {/* 6. NIF Fiscal y Documento */}
-        <div className="p-6 rounded-3xl bg-neutral-50 border-2 border-neutral-200 hover:border-blue-300 transition-all flex flex-col justify-between">
-          <div>
-            <div className="flex items-start justify-between gap-2 mb-3">
-              <div className="p-3 rounded-2xl bg-purple-100 text-purple-800">
-                <CreditCard className="w-5 h-5" />
-              </div>
-              {getStatusBadge(administracion.nifAdjunto.estado)}
-            </div>
+      {/* 2. DOCUMENTACIÓN CONTRACTUAL */}
+      <div className="space-y-4">
+        <div>
+          <h4 className="text-sm font-bold text-neutral-950">
+            Documentación obligatoria del expediente
+          </h4>
+          <p className="text-xs text-neutral-500">
+            Adjunta o revisa los archivos necesarios antes de formalizar el contrato.
+          </p>
+        </div>
 
-            <h4 className="text-xs sm:text-sm font-black text-neutral-950 uppercase tracking-wider">
-              NIF / Identificación Fiscal
-            </h4>
-            <div className="mt-2.5">
-              <label className="text-xs text-neutral-600 font-bold block mb-1">
-                Número de identificación fiscal (NIF/NIE)
-              </label>
-              <input
-                type="text"
-                value={administracion.nif}
-                onChange={(e) => onChange({ ...administracion, nif: e.target.value })}
-                placeholder="50892341K"
-                className="w-full px-3.5 py-2.5 text-xs sm:text-sm font-mono font-black rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950"
-              />
-            </div>
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {docCards.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.field}
+                className="p-4 rounded-xl bg-neutral-50/70 border border-neutral-200 flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${item.iconTone}`}
+                      >
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <h5 className="text-sm font-bold text-neutral-950 truncate">
+                        {item.title}
+                      </h5>
+                    </div>
+                    <div className="shrink-0">{getStatusIndicator(item.doc.estado)}</div>
+                  </div>
 
-          <div className="mt-5 pt-4 border-t border-neutral-200">
-            {administracion.nifAdjunto.archivo ? (
-              <div className="flex items-center justify-between text-xs sm:text-sm">
-                <span className="truncate font-mono font-bold text-neutral-800 max-w-[170px]">
-                  {administracion.nifAdjunto.archivo}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setPreviewDocName(administracion.nifAdjunto.archivo!)}
-                    className="p-1.5 text-blue-600 hover:text-blue-800 rounded-lg hover:bg-blue-50"
-                  >
-                    <Eye className="w-5 h-5" />
-                  </button>
-                  <button
-                    onClick={() =>
-                      onChange({
-                        ...administracion,
-                        nifAdjunto: { estado: 'Pendiente' },
-                      })
-                    }
-                    className="p-1.5 text-rose-600 hover:text-rose-800 rounded-lg hover:bg-rose-50"
-                  >
-                    <Trash2 className="w-5 h-5" />
-                  </button>
+                  <p className="text-xs text-neutral-600">{item.desc}</p>
+
+                  {item.hasDate && (
+                    <div className="flex items-center gap-2 pt-1 text-xs">
+                      <Calendar className="w-3.5 h-3.5 text-neutral-400" />
+                      <span className="text-neutral-600 font-medium">Fecha emisión:</span>
+                      <input
+                        type="date"
+                        value={administracion.certificadoDelitosSexuales.fechaEmision || ''}
+                        onChange={(e) =>
+                          onChange({
+                            ...administracion,
+                            certificadoDelitosSexuales: {
+                              ...administracion.certificadoDelitosSexuales,
+                              fechaEmision: e.target.value,
+                            },
+                          })
+                        }
+                        className="text-xs font-mono font-semibold rounded-lg px-2 py-1 border border-neutral-300 bg-white"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-3 border-t border-neutral-200/70">
+                  {item.doc.archivo ? (
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className="truncate font-mono text-xs font-semibold text-neutral-800"
+                        title={item.doc.archivo}
+                      >
+                        {item.doc.archivo}
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewDocName(item.doc.archivo!)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 border border-neutral-200 text-blue-700 text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Ver</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onChange({
+                              ...administracion,
+                              [item.field]: {
+                                ...item.doc,
+                                estado: 'Pendiente',
+                                archivo: undefined,
+                              },
+                            })
+                          }
+                          className="p-1.5 text-neutral-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
+                          title="Quitar archivo"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => item.ref.current?.click()}
+                      className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-dashed border-neutral-300 hover:border-teal-500 bg-white text-xs font-semibold text-neutral-800 transition-colors cursor-pointer"
+                    >
+                      <Upload className="w-3.5 h-3.5 text-teal-600" />
+                      <span>{item.buttonText}</span>
+                    </button>
+                  )}
                 </div>
               </div>
-            ) : (
-              <button
-                onClick={() =>
-                  handleSimulateUpload('nifAdjunto', 'Tarjeta_Identificacion_Fiscal.pdf')
-                }
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-dashed border-neutral-300 hover:border-purple-400 bg-white text-xs sm:text-sm font-bold text-neutral-800 transition-colors"
-              >
-                <Upload className="w-4 h-4 text-purple-600" />
-                <span>Adjuntar PDF Tarjeta NIF</span>
-              </button>
-            )}
-          </div>
+            );
+          })}
         </div>
       </div>
 
       {/* Modal / Visor de Documento */}
       {previewDocName && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border-2 border-neutral-200 animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between pb-3.5 border-b border-neutral-100">
-              <span className="font-bold text-sm sm:text-base text-neutral-950 flex items-center gap-2">
-                <FileText className="w-5 h-5 text-blue-600" />
-                {previewDocName}
+        <div className="fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-neutral-200 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
+              <span className="font-bold text-sm text-neutral-950 flex items-center gap-2 truncate">
+                <FileText className="w-4 h-4 text-teal-600 shrink-0" />
+                <span className="truncate">{previewDocName}</span>
               </span>
               <button
+                type="button"
                 onClick={() => setPreviewDocName(null)}
-                className="text-neutral-400 hover:text-neutral-800 text-xs sm:text-sm font-bold"
+                className="text-neutral-400 hover:text-neutral-800 text-xs font-semibold cursor-pointer"
               >
                 Cerrar
               </button>
             </div>
-            <div className="p-8 my-5 bg-neutral-100 rounded-2xl text-center text-xs sm:text-sm text-neutral-600">
-              <FileText className="w-14 h-14 text-blue-600 mx-auto mb-3" />
-              <p className="font-black text-base text-neutral-950">Documento PDF oficial verificado</p>
-              <p className="mt-1 text-neutral-500">Copia fiel almacenada en el repositorio seguro de Colegios Consolación en Google Drive.</p>
+            <div className="p-6 bg-neutral-50 rounded-xl text-center text-xs text-neutral-600 space-y-2 border border-neutral-200">
+              <FileText className="w-10 h-10 text-teal-600 mx-auto" />
+              <p className="font-bold text-sm text-neutral-950">
+                Documento registrado en el expediente
+              </p>
+              <p>
+                Archivo preparado para su archivo en la carpeta del aspirante en Google Drive.
+              </p>
             </div>
-            <div className="flex justify-end gap-3">
+            <div className="flex justify-end">
               <button
+                type="button"
                 onClick={() => setPreviewDocName(null)}
-                className="px-5 py-2.5 bg-neutral-900 text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs"
+                className="px-4 py-2 bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold rounded-xl cursor-pointer"
               >
                 Entendido
               </button>

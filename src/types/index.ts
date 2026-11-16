@@ -387,6 +387,7 @@ export interface ArchiveRecordCandidate {
   etapa?: VacancyEtapa;
   puntuacion?: number;
   originalCandidate?: Candidate;
+  originalDetailed?: CandidateDetailed;
 }
 
 export interface ArchiveRecordVacancy {

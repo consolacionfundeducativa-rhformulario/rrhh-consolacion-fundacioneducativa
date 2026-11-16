@@ -5,9 +5,20 @@
 
 import React, { useState } from 'react';
 import { Menu, Bell, Search, Sparkles } from 'lucide-react';
-import { NavItemId, ThemeId, Candidate, VacancyItem } from './types';
-import { THEME_OPTIONS, MOCK_CANDIDATES } from './data/mockData';
-import { INITIAL_VACANCIES } from './data/vacanciesMock';
+import {
+  NavItemId,
+  ThemeId,
+  Candidate,
+  CandidateDetailed,
+  VacancyItem,
+  ArchiveRecordCandidate,
+  ArchiveRecordVacancy,
+  MotivoArchivoCandidato,
+  MotivoArchivoVacante,
+} from './types';
+import { THEME_OPTIONS } from './data/mockData';
+import { MOTIVOS_CANDIDATOS_CONFIG, MOTIVOS_VACANTES_CONFIG } from './data/archiveMock';
+import { getCandidateDetails } from './data/candidateDetailsMock';
 import { getFundacionSettings } from './utils/fundacionStorage';
 import { DEFAULT_SYSTEM_LOGO_URL } from './components/ConsolacionLogo';
 import { Sidebar } from './components/Sidebar';
@@ -35,9 +46,16 @@ import {
   subscribeVacancies,
   migrateSchoolsToFirestore,
   syncInitialCandidatesToFirestore,
-  seedTwoTestCandidatesToFirestore,
+  saveCandidateToFirestore,
   deleteMultipleCandidatesFromFirestore,
   saveVacancyToFirestore,
+  deleteVacancyFromFirestore,
+  subscribeArchivedCandidates,
+  saveArchivedCandidateToFirestore,
+  deleteArchivedCandidateFromFirestore,
+  subscribeArchivedVacancies,
+  saveArchivedVacancyToFirestore,
+  deleteArchivedVacancyFromFirestore,
 } from './services/firebase';
 import {
   isSupabaseConfigured,
@@ -65,14 +83,18 @@ export default function App() {
     };
   }, []);
 
-  // Candidates & Vacancies global state synced with Firestore
+  // Candidates, Vacancies & Archive global state synced with Firestore
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [candidateDetailedMap, setCandidateDetailedMap] = useState<Record<string, any>>({});
   const [vacancies, setVacancies] = useState<VacancyItem[]>([]);
+  const [archivedCandidates, setArchivedCandidates] = useState<ArchiveRecordCandidate[]>([]);
+  const [archivedVacancies, setArchivedVacancies] = useState<ArchiveRecordVacancy[]>([]);
 
   React.useEffect(() => {
     let unsubCandidates = () => {};
     let unsubVacancies = () => {};
+    let unsubArchivedCandidates = () => {};
+    let unsubArchivedVacancies = () => {};
 
     const loadData = async () => {
       // If Supabase is configured, prioritize PostgreSQL
@@ -114,6 +136,14 @@ export default function App() {
           setVacancies(liveVacancies);
         }
       });
+
+      // Real-time subscriptions to Archived Candidates & Vacancies in Firestore
+      unsubArchivedCandidates = subscribeArchivedCandidates((records) => {
+        setArchivedCandidates(records);
+      });
+      unsubArchivedVacancies = subscribeArchivedVacancies((records) => {
+        setArchivedVacancies(records);
+      });
     };
 
     loadData();
@@ -143,6 +173,8 @@ export default function App() {
     return () => {
       unsubCandidates();
       unsubVacancies();
+      unsubArchivedCandidates();
+      unsubArchivedVacancies();
       window.removeEventListener('supabase_config_changed', handleSupabaseEvent);
       window.removeEventListener('supabase_candidates_updated', handleSupabaseEvent);
     };
@@ -166,6 +198,204 @@ export default function App() {
   const handleOpenCandidateFullProfile = (cand: Candidate) => {
     setSelectedCandidateIdForProfile(cand.id);
     setCurrentNav('candidatos');
+  };
+
+  const handleArchiveCandidatesList = async (
+    items: Array<{ candidate: Candidate; detailed?: CandidateDetailed }>,
+    cursoEscolar: string,
+    anioNatural: number,
+    motivo: MotivoArchivoCandidato,
+    observaciones: string
+  ) => {
+    if (items.length === 0) return;
+
+    const motivoCfg = MOTIVOS_CANDIDATOS_CONFIG[motivo];
+    const nowDateStr = new Date().toLocaleDateString('es-ES', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+    const stamp = Date.now();
+
+    const newArchiveRecords: ArchiveRecordCandidate[] = items.map(({ candidate, detailed }, idx) => {
+      const det = detailed || candidateDetailedMap[candidate.id] || getCandidateDetails(candidate);
+      const colegioPreferente =
+        det.postulaA?.colegiosInteres?.[0] || candidate.city || 'Colegio Consolación';
+      const etapaStr =
+        det.postulaA?.nivelesEducativos?.join(', ') || candidate.department || '';
+
+      return {
+        id: `arch-cand-${candidate.id}-${stamp}-${idx}`,
+        candidateId: candidate.id,
+        candidateName: candidate.name,
+        email: candidate.email || det.personal?.email || '',
+        phone: candidate.phone || det.personal?.telefono || '',
+        specialty: candidate.specialty,
+        department: candidate.department,
+        colegioPreferente,
+        etapa: etapaStr,
+        puntuacion: det.valoracion?.reportes?.baremoCalculado || candidate.rating,
+        cursoEscolar,
+        anioNatural,
+        fechaArchivo: nowDateStr,
+        motivoArchivo: motivo,
+        motivoLabel: motivoCfg?.label || motivo,
+        observaciones:
+          observaciones.trim() ||
+          motivoCfg?.desc ||
+          'Archivado desde el directorio de Candidatos.',
+        originalCandidate: candidate,
+        originalDetailed: det,
+      };
+    });
+
+    const idsToArchive = items.map((i) => i.candidate.id);
+    const idSet = new Set(idsToArchive);
+
+    // Actualizar estado activo y de archivo inmediatamente
+    setCandidates((prev) => prev.filter((c) => !idSet.has(c.id)));
+    setCandidateDetailedMap((prev) => {
+      const next = { ...prev };
+      idsToArchive.forEach((id) => {
+        delete next[id];
+      });
+      return next;
+    });
+    if (idSet.has(selectedCandidateIdForProfile)) {
+      setSelectedCandidateIdForProfile('');
+    }
+    setArchivedCandidates((prev) => [...newArchiveRecords, ...prev]);
+
+    try {
+      await Promise.all(
+        newArchiveRecords.map((rec) => saveArchivedCandidateToFirestore(rec))
+      );
+      await deleteMultipleCandidatesFromFirestore(idsToArchive);
+    } catch (error) {
+      console.error('Error al persistir archivo de candidatos:', error);
+      showToast('Error al sincronizar el archivo en Firestore.');
+    }
+  };
+
+  const handleArchiveVacancyRecord = async (
+    vac: VacancyItem,
+    curso: string,
+    motivo: MotivoArchivoVacante,
+    observaciones: string,
+    anioNatural = 2026
+  ) => {
+    const motivoCfg = MOTIVOS_VACANTES_CONFIG[motivo];
+    const newRecord: ArchiveRecordVacancy = {
+      id: `arch-vac-${vac.id}-${Date.now()}`,
+      vacancyId: vac.id,
+      codigoConvocatoria: vac.numRegistro,
+      puestoVacante: vac.puestoVacante,
+      colegio: vac.nombreColegio,
+      etapa: vac.etapa,
+      asignatura: vac.nombreAsignatura,
+      cursoEscolar: curso,
+      anioNatural,
+      fechaArchivo: new Date().toLocaleDateString('es-ES', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      }),
+      motivoArchivo: motivo,
+      motivoLabel: motivoCfg?.label || motivo,
+      postulantesHistoricos: vac.totalCandidatos || 0,
+      observaciones: observaciones.trim() || motivoCfg?.desc || 'Archivado desde Archivo e Histórico.',
+      originalVacancy: vac,
+    };
+
+    setVacancies((prev) => prev.filter((v) => v.id !== vac.id));
+    setArchivedVacancies((prev) => [newRecord, ...prev]);
+
+    try {
+      await saveArchivedVacancyToFirestore(newRecord);
+      await deleteVacancyFromFirestore(vac.id);
+    } catch (error) {
+      console.error('Error al archivar vacante:', error);
+      showToast('Error al guardar el archivo de la vacante.');
+    }
+  };
+
+  const handleReactivateCandidateRecord = async (record: ArchiveRecordCandidate) => {
+    const restoredCand: Candidate = record.originalCandidate || {
+      id: record.candidateId,
+      name: record.candidateName,
+      email: record.email || '',
+      phone: record.phone || '',
+      department: record.department,
+      specialty: record.specialty,
+      stage: 'revision',
+      stageLabel: 'Revisión Curricular',
+      source: 'Portal Claustro',
+      experienceYears: 2,
+      education: record.specialty,
+      bilingualLevel: 'B2',
+      rating: record.puntuacion || 4.5,
+      appliedDate: new Date().toLocaleDateString('es-ES'),
+      tags: ['Reactivado'],
+    };
+    const restoredDetailed =
+      record.originalDetailed || candidateDetailedMap[restoredCand.id] || getCandidateDetails(restoredCand);
+
+    setArchivedCandidates((prev) => prev.filter((r) => r.id !== record.id));
+    setCandidates((prev) =>
+      prev.some((c) => c.id === restoredCand.id) ? prev : [restoredCand, ...prev]
+    );
+    setCandidateDetailedMap((prev) => ({
+      ...prev,
+      [restoredCand.id]: restoredDetailed,
+    }));
+
+    try {
+      await saveCandidateToFirestore(restoredCand, restoredDetailed);
+      await deleteArchivedCandidateFromFirestore(record.id);
+      showToast(`Expediente de ${restoredCand.name} reactivado en Candidatos.`);
+    } catch (error) {
+      console.error('Error al reactivar candidato:', error);
+      showToast('Error al reactivar el candidato en Firestore.');
+    }
+  };
+
+  const handleReactivateVacancyRecord = async (record: ArchiveRecordVacancy) => {
+    const restoredVac: VacancyItem = record.originalVacancy || {
+      id: record.vacancyId,
+      numRegistro: record.codigoConvocatoria,
+      puestoVacante: record.puestoVacante,
+      codigoColegio: '01-CON',
+      nombreColegio: record.colegio,
+      nombreAsignatura: record.asignatura,
+      etapa: (record.etapa as VacancyItem['etapa']) || 'SEC',
+      requiereMasterHabilitacion: true,
+      experienciaMinima: 1,
+      motivoVacante: 'Reactivación desde Archivo',
+      motivoCobertura: 'Cobertura Docente',
+      canalReclutamiento: 'Archivo Histórico',
+      fechaRegistro: new Date().toLocaleDateString('es-ES'),
+      estadoProceso: 'Abierta',
+      prioridad: 'Media',
+      responsableSeleccion: 'Comité de Selección',
+      totalCandidatos: record.postulantesHistoricos || 0,
+      plazas: 1,
+      publicada: true,
+      candidateIds: [],
+    };
+
+    setArchivedVacancies((prev) => prev.filter((r) => r.id !== record.id));
+    setVacancies((prev) =>
+      prev.some((v) => v.id === restoredVac.id) ? prev : [restoredVac, ...prev]
+    );
+
+    try {
+      await saveVacancyToFirestore(restoredVac);
+      await deleteArchivedVacancyFromFirestore(record.id);
+      showToast(`Convocatoria ${restoredVac.numRegistro} reactivada en Vacantes.`);
+    } catch (error) {
+      console.error('Error al reactivar vacante:', error);
+      showToast('Error al reactivar la vacante en Firestore.');
+    }
   };
 
   // Auth Loading state
@@ -296,6 +526,7 @@ export default function App() {
               onBackToPanel={() => setCurrentNav('panel')}
               selectedCandidateId={selectedCandidateIdForProfile}
               onDeleteCandidates={async (idsToRemove) => {
+                setCandidates((prev) => prev.filter((c) => !idsToRemove.includes(c.id)));
                 try {
                   await deleteMultipleCandidatesFromFirestore(idsToRemove);
                   showToast(`Se han eliminado ${idsToRemove.length} candidatos del sistema.`);
@@ -304,6 +535,7 @@ export default function App() {
                   showToast('Error al eliminar candidatos de Firestore.');
                 }
               }}
+              onArchiveCandidates={handleArchiveCandidatesList}
             />
           ) : currentNav === 'vacantes' ? (
             /* Componente Completo para el Menú VACANTES (Listado y Formulario) */
@@ -352,6 +584,9 @@ export default function App() {
             /* Componente Completo para el Menú COMPARAR */
             <CompareView
               theme={currentTheme}
+              candidates={candidates}
+              candidateDetailedMap={candidateDetailedMap}
+              vacancies={vacancies}
               onBackToPanel={() => setCurrentNav('panel')}
               onOpenCandidateProfile={(candidateId) => {
                 setSelectedCandidateIdForProfile(candidateId);
@@ -366,28 +601,21 @@ export default function App() {
               onBackToPanel={() => setCurrentNav('panel')}
               activeCandidates={candidates}
               activeVacancies={vacancies}
-              onArchiveCandidate={(cand, curso, motivo, obs) => {
-                setCandidates((prev) => prev.filter((c) => c.id !== cand.id));
+              archivedCandidates={archivedCandidates}
+              archivedVacancies={archivedVacancies}
+              onArchiveCandidate={async (cand, curso, motivo, obs, anioNatural = 2026) => {
+                await handleArchiveCandidatesList(
+                  [{ candidate: cand, detailed: candidateDetailedMap[cand.id] }],
+                  curso,
+                  anioNatural,
+                  motivo,
+                  obs
+                );
                 showToast(`Candidato ${cand.name} archivado en el Curso ${curso}`);
               }}
-              onArchiveVacancy={(vac, curso, motivo, obs) => {
-                setVacancies((prev) => prev.filter((v) => v.id !== vac.id));
-                showToast(`Vacante ${vac.numRegistro} archivada en el Curso ${curso}`);
-              }}
-              onReactivateCandidate={(candId) => {
-                const found = MOCK_CANDIDATES.find((c) => c.id === candId);
-                if (found && !candidates.some((c) => c.id === candId)) {
-                  setCandidates((prev) => [found, ...prev]);
-                }
-                showToast('Expediente del candidato reactivado en la bolsa activa.');
-              }}
-              onReactivateVacancy={(vacId) => {
-                const found = INITIAL_VACANCIES.find((v) => v.id === vacId);
-                if (found && !vacancies.some((v) => v.id === vacId)) {
-                  setVacancies((prev) => [found, ...prev]);
-                }
-                showToast('Convocatoria reactivada en el panel activo de vacantes.');
-              }}
+              onArchiveVacancy={handleArchiveVacancyRecord}
+              onReactivateCandidate={handleReactivateCandidateRecord}
+              onReactivateVacancy={handleReactivateVacancyRecord}
             />
           ) : currentNav === 'ajustes' ? (
             /* Componente Completo para el Menú AJUSTES */

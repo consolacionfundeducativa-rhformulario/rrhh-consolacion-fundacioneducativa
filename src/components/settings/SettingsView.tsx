@@ -21,36 +21,27 @@ import {
   MapPin,
   Check,
   GraduationCap,
-  Layers,
   Sliders,
   ShieldCheck,
-  SlidersHorizontal,
   Table,
   LayoutGrid,
   Copy,
   FileText,
-  ArrowRight,
   Database,
-  Play,
   Terminal,
   Zap,
-  CheckSquare,
-  Link2,
   Upload,
   X,
   UserCheck,
-  Award,
-  Briefcase,
   RotateCcw,
   FileSpreadsheet,
   Download
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { ThemeConfig, ThemeId, VacancyEtapa } from '../../types';
+import { ThemeConfig, ThemeId } from '../../types';
 import { DEFAULT_SYSTEM_LOGO_URL } from '../ConsolacionLogo';
 import { GoogleFormPreviewModal } from './GoogleFormPreviewModal';
 import {
-  INITIAL_SCHOOLS,
   INITIAL_DROPDOWNS_DATA,
   INITIAL_TAXONOMY_COLORS,
   INITIAL_GOOGLE_SETTINGS,
@@ -73,7 +64,7 @@ import {
 import {
   subscribeSchools,
   saveSchoolToFirestore,
-  deleteSchoolFromFirestore,
+  deleteSchoolFromFirestore
 } from '../../services/firebase';
 import { SchoolDetailModal } from './SchoolDetailModal';
 import { ExcelImportSchoolsModal } from './ExcelImportSchoolsModal';
@@ -90,12 +81,98 @@ interface SettingsViewProps {
   onSelectTheme?: (themeId: ThemeId) => void;
 }
 
-type SettingsTab = 'colegios' | 'desplegables' | 'taxonomias' | 'integracion' | 'importador' | 'usuarios' | 'temas' | 'backup';
+type SettingsTab =
+  | 'colegios'
+  | 'desplegables'
+  | 'taxonomias'
+  | 'integracion'
+  | 'importador'
+  | 'usuarios'
+  | 'temas'
+  | 'backup';
+
+type ModuleColor = 'blue' | 'emerald' | 'purple' | 'sky' | 'indigo' | 'amber' | 'teal' | 'rose';
+
+interface ModuleDef {
+  id: SettingsTab;
+  label: string;
+  desc: string;
+  icon: React.ComponentType<{ className?: string }>;
+  badge: string;
+  color: ModuleColor;
+}
+
+const MODULE_COLOR_STYLES: Record<
+  ModuleColor,
+  {
+    activeCard: string;
+    activeIcon: string;
+    inactiveIcon: string;
+    activeBadge: string;
+    hoverBorder: string;
+  }
+> = {
+  blue: {
+    activeCard: 'bg-blue-50/90 border-blue-500 text-blue-950 ring-1 ring-blue-500/20',
+    activeIcon: 'bg-blue-600 text-white',
+    inactiveIcon: 'bg-blue-50 text-blue-700 border border-blue-100',
+    activeBadge: 'bg-blue-600 text-white',
+    hoverBorder: 'hover:border-blue-300'
+  },
+  emerald: {
+    activeCard: 'bg-emerald-50/90 border-emerald-500 text-emerald-950 ring-1 ring-emerald-500/20',
+    activeIcon: 'bg-emerald-600 text-white',
+    inactiveIcon: 'bg-emerald-50 text-emerald-700 border border-emerald-100',
+    activeBadge: 'bg-emerald-600 text-white',
+    hoverBorder: 'hover:border-emerald-300'
+  },
+  purple: {
+    activeCard: 'bg-purple-50/90 border-purple-500 text-purple-950 ring-1 ring-purple-500/20',
+    activeIcon: 'bg-purple-600 text-white',
+    inactiveIcon: 'bg-purple-50 text-purple-700 border border-purple-100',
+    activeBadge: 'bg-purple-600 text-white',
+    hoverBorder: 'hover:border-purple-300'
+  },
+  sky: {
+    activeCard: 'bg-sky-50/90 border-sky-500 text-sky-950 ring-1 ring-sky-500/20',
+    activeIcon: 'bg-sky-600 text-white',
+    inactiveIcon: 'bg-sky-50 text-sky-700 border border-sky-100',
+    activeBadge: 'bg-sky-600 text-white',
+    hoverBorder: 'hover:border-sky-300'
+  },
+  indigo: {
+    activeCard: 'bg-indigo-50/90 border-indigo-500 text-indigo-950 ring-1 ring-indigo-500/20',
+    activeIcon: 'bg-indigo-600 text-white',
+    inactiveIcon: 'bg-indigo-50 text-indigo-700 border border-indigo-100',
+    activeBadge: 'bg-indigo-600 text-white',
+    hoverBorder: 'hover:border-indigo-300'
+  },
+  amber: {
+    activeCard: 'bg-amber-50/90 border-amber-500 text-amber-950 ring-1 ring-amber-500/20',
+    activeIcon: 'bg-amber-600 text-white',
+    inactiveIcon: 'bg-amber-50 text-amber-700 border border-amber-100',
+    activeBadge: 'bg-amber-600 text-white',
+    hoverBorder: 'hover:border-amber-300'
+  },
+  teal: {
+    activeCard: 'bg-teal-50/90 border-teal-500 text-teal-950 ring-1 ring-teal-500/20',
+    activeIcon: 'bg-teal-600 text-white',
+    inactiveIcon: 'bg-teal-50 text-teal-700 border border-teal-100',
+    activeBadge: 'bg-teal-600 text-white',
+    hoverBorder: 'hover:border-teal-300'
+  },
+  rose: {
+    activeCard: 'bg-rose-50/90 border-rose-500 text-rose-950 ring-1 ring-rose-500/20',
+    activeIcon: 'bg-rose-600 text-white',
+    inactiveIcon: 'bg-rose-50 text-rose-700 border border-rose-100',
+    activeBadge: 'bg-rose-600 text-white',
+    hoverBorder: 'hover:border-rose-300'
+  }
+};
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   theme,
-  onBackToPanel,
-  onSelectTheme,
+  onSelectTheme
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>('colegios');
   const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
@@ -111,6 +188,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     });
     return () => unsub();
   }, []);
+
   const [schoolSearch, setSchoolSearch] = useState('');
   const [selectedZoneFilter, setSelectedZoneFilter] = useState<string>('ALL');
   const [schoolViewMode, setSchoolViewMode] = useState<'grid' | 'table'>('grid');
@@ -136,19 +214,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [simulationLogs, setSimulationLogs] = useState<string[]>([]);
 
   // Tab 5: Usuarios State
-  const [users, setUsers] = useState<UserPermissionItem[]>(INITIAL_USERS);
+  const [users] = useState<UserPermissionItem[]>(INITIAL_USERS);
 
   // Fundacion Settings state
   const [fundacionSettings, setFundacionSettings] = useState<FundacionSettings>(getFundacionSettings());
+
+  // Toast feedback
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3800);
+  };
 
   const handleSaveFundacion = (e: React.FormEvent) => {
     e.preventDefault();
     saveFundacionSettings(fundacionSettings);
     showToast('Membrete, datos de la Fundación y logo oficial guardados con éxito.');
-  };
-
-  const handleSaveMasterTables = () => {
-    showToast('Tablas maestras y añadidos guardados y sincronizados correctamente en todo el sistema.');
   };
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -166,14 +248,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       };
       reader.readAsDataURL(file);
     }
-  };
-
-  // Toast feedback
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3800);
   };
 
   // =========================================================================
@@ -304,14 +378,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // Handlers for Tab 2: Tablas y Desplegables
   // =========================================================================
   const [dropdownCategoryLabels, setDropdownCategoryLabels] = useState<Record<string, string>>({
-    asignaturas: '1. Asignaturas / Materias Curriculares',
-    etapas: '2. Etapas Educativas (1ª: Aula Infantil 0-3)',
-    examinadores: '3. Examinadores / Tribunal Evaluador',
+    asignaturas: '1. Asignaturas y Materias',
+    etapas: '2. Etapas Educativas',
+    examinadores: '3. Examinadores / Tribunal',
     pasSubcategorias: '4. Subcategorías Personal PAS',
-    motivosVacante: '5. Motivos de Apertura de Vacante',
-    motivosCobertura: '6. Motivos de Cobertura de Plaza',
-    canalesReclutamiento: '7. Canales de Reclutamiento',
-    titulacionesIdiomas: '8. Niveles y Titulaciones de Idiomas'
+    motivosVacante: '5. Motivos de Vacante',
+    motivosCobertura: '6. Motivos de Cobertura',
+    canalesReclutamiento: '7. Canales de Captación',
+    titulacionesIdiomas: '8. Niveles de Idiomas'
   });
   const [editingCategoryKey, setEditingCategoryKey] = useState<string | null>(null);
   const [editingCategoryLabel, setEditingCategoryLabel] = useState<string>('');
@@ -328,7 +402,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       [key]: editingCategoryLabel.trim()
     }));
     setEditingCategoryKey(null);
-    showToast(`Nombre de la taxonomía actualizado a: "${editingCategoryLabel.trim()}"`);
+    showToast(`Nombre de la lista actualizado a: "${editingCategoryLabel.trim()}"`);
   };
 
   const handleCancelEditCategoryLabel = () => {
@@ -470,7 +544,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           : t
       )
     );
-    showToast(`Color actualizado para la taxonomía.`);
+    showToast('Color actualizado para la taxonomía.');
   };
 
   // =========================================================================
@@ -533,199 +607,259 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setTimeout(() => {
       setSimulationLogs((prev) => [
         ...prev,
-        '🎉 ¡Completado! El aspirante ya está disponible en el menú CANDIDATOS con todos sus campos colocados en el lugar correspondiente.'
+        'Completado: El aspirante ya está disponible en CANDIDATOS con todos sus campos ubicados.'
       ]);
       setIsSimulatingIngestion(false);
       showToast('Candidatura importada y colocada en su lugar correspondiente con éxito.');
     }, 3600);
   };
 
+  const moduleGroups: { title: string; subtitle: string; items: ModuleDef[] }[] = [
+    {
+      title: 'Catálogos y Estructura',
+      subtitle: 'Centros, listas desplegables y etiquetas',
+      items: [
+        {
+          id: 'colegios',
+          label: 'Colegios y Centros',
+          desc: 'Directorio de sedes',
+          icon: Building,
+          badge: `${schools.length}`,
+          color: 'blue'
+        },
+        {
+          id: 'desplegables',
+          label: 'Tablas Maestras',
+          desc: '8 listas del sistema',
+          icon: ListFilter,
+          badge: '8 listas',
+          color: 'emerald'
+        },
+        {
+          id: 'taxonomias',
+          label: 'Taxonomías y Colores',
+          desc: 'Etapas y tribunal',
+          icon: Sliders,
+          badge: 'Editable',
+          color: 'purple'
+        }
+      ]
+    },
+    {
+      title: 'Datos y Nube',
+      subtitle: 'Google Forms, importación y respaldo',
+      items: [
+        {
+          id: 'integracion',
+          label: 'Google Forms / Drive',
+          desc: 'Captación automática',
+          icon: Cloud,
+          badge: googleSettings.syncEstado,
+          color: 'sky'
+        },
+        {
+          id: 'importador',
+          label: 'Importador CSV',
+          desc: 'Carga hasta 5.000 filas',
+          icon: FileSpreadsheet,
+          badge: 'Masivo',
+          color: 'indigo'
+        },
+        {
+          id: 'backup',
+          label: 'Copias de Seguridad',
+          desc: 'Exportar y restaurar',
+          icon: Database,
+          badge: 'JSON / ZIP',
+          color: 'amber'
+        }
+      ]
+    },
+    {
+      title: 'Acceso y Apariencia',
+      subtitle: 'Identidad, usuarios y entorno visual',
+      items: [
+        {
+          id: 'usuarios',
+          label: 'Fundación y Roles',
+          desc: 'Membrete, logo y acceso',
+          icon: Users,
+          badge: `${users.length}`,
+          color: 'teal'
+        },
+        {
+          id: 'temas',
+          label: 'Color y Ambiente',
+          desc: 'Paleta visual del panel',
+          icon: Palette,
+          badge: 'Temas',
+          color: 'rose'
+        }
+      ]
+    }
+  ];
+
+  const totalDocentes = schools.reduce((acc, s) => acc + (s.totalDocentes || 0), 0);
+
   return (
-    <div className="space-y-6">
-      {/* Top Banner / Header */}
-      <div className="bg-white p-6 sm:p-7 rounded-3xl border-2 border-neutral-200/90 shadow-sm space-y-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-neutral-800 via-neutral-900 to-blue-950 text-white flex items-center justify-center font-bold shadow-md shrink-0">
-              <Settings className="w-7 h-7" />
+    <div className="space-y-6 pb-12">
+      {/* CABECERA PRINCIPAL Y NAVEGACIÓN POR MÓDULOS */}
+      <div className="bg-white p-5 sm:p-6 rounded-2xl border border-neutral-200 shadow-2xs space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-neutral-900 text-white flex items-center justify-center shrink-0">
+              <Settings className="w-6 h-6" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-black uppercase tracking-wider text-blue-700 bg-blue-100 px-3 py-0.5 rounded-full border border-blue-200">
-                  CENTRO DE ADMINISTRACIÓN Y PARÁMETROS
-                </span>
-                <span className="text-xs text-neutral-500 font-bold">· Red Colegios Consolación</span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-black text-neutral-950 mt-1">
-                Ajustes y Configuración del Sistema
+              <h2 className="text-xl sm:text-2xl font-bold text-neutral-950 tracking-tight">
+                Ajustes y Configuración
               </h2>
-              <p className="text-xs sm:text-sm text-neutral-600 font-medium">
-                Gestión de centros educativos, tablas maestras, taxonomías cromáticas, tribunal examinador y sincronizaciones en la nube.
+              <p className="text-sm text-neutral-600 mt-0.5">
+                Organiza los colegios, listas maestras, colores, integraciones y copias de seguridad desde un único lugar.
               </p>
             </div>
           </div>
 
-          {/* Quick Metrics */}
-          <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-            <div className="px-3.5 py-2 rounded-2xl bg-blue-50 border border-blue-200 text-center min-w-[90px]">
-              <span className="font-mono font-black text-lg text-blue-900 block">{schools.length}</span>
-              <span className="text-[10px] font-bold text-blue-700 uppercase">Colegios</span>
+          {/* Resumen rápido y acceso a PostgreSQL */}
+          <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+            <div className="px-3.5 py-2 rounded-xl bg-blue-50 border border-blue-200 text-center">
+              <span className="font-bold text-base text-blue-950 block tabular-nums leading-tight">{schools.length}</span>
+              <span className="text-xs font-medium text-blue-700">Colegios</span>
             </div>
-            <div className="px-3.5 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-center min-w-[90px]">
-              <span className="font-mono font-black text-lg text-emerald-900 block">8</span>
-              <span className="text-[10px] font-bold text-emerald-700 uppercase">Tablas Maestras</span>
-            </div>
-            <div className="px-3.5 py-2 rounded-2xl bg-purple-50 border border-purple-200 text-center min-w-[100px]">
-              <span className="font-mono font-black text-lg text-purple-900 block">Editables</span>
-              <span className="text-[10px] font-bold text-purple-700 uppercase">Taxonomías</span>
-            </div>
-            <div className="px-3.5 py-2 rounded-2xl bg-amber-50 border border-amber-200 text-center min-w-[100px]">
-              <span className="font-mono font-black text-lg text-amber-900 block">Activo</span>
-              <span className="text-[10px] font-bold text-amber-700 uppercase">Drive & Forms</span>
+            <div className="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
+              <span className="font-bold text-base text-emerald-950 block tabular-nums leading-tight">{totalDocentes}</span>
+              <span className="text-xs font-medium text-emerald-700">Docentes</span>
             </div>
 
-            {/* Supabase PostgreSQL Direct Configuration Badge/Button */}
             <button
               type="button"
               onClick={() => setIsSupabaseModalOpen(true)}
-              className={`px-3.5 py-2 rounded-2xl border text-center min-w-[125px] transition-all cursor-pointer shadow-2xs hover:scale-102 ${
+              className={`px-3.5 py-2 rounded-xl border text-left transition-colors cursor-pointer flex items-center gap-2.5 whitespace-nowrap shrink-0 ${
                 isSupabaseConfigured()
                   ? 'bg-emerald-50 border-emerald-300 hover:bg-emerald-100 text-emerald-950'
                   : 'bg-amber-50 border-amber-300 hover:bg-amber-100 text-amber-950'
               }`}
               title="Configurar conexión a Supabase (PostgreSQL)"
             >
-              <div className="flex items-center justify-center gap-1.5">
-                <Database className="w-3.5 h-3.5 text-emerald-700" />
-                <span className="font-mono font-black text-sm block">
-                  {isSupabaseConfigured() ? 'PostgreSQL' : 'Conectar'}
+              <Database className={`w-4 h-4 shrink-0 ${isSupabaseConfigured() ? 'text-emerald-700' : 'text-amber-700'}`} />
+              <div>
+                <span className="text-xs font-semibold block leading-tight">
+                  {isSupabaseConfigured() ? 'Supabase Conectado' : 'Conectar Supabase'}
+                </span>
+                <span className={`text-xs ${isSupabaseConfigured() ? 'text-emerald-700' : 'text-amber-700'}`}>
+                  Base de datos SQL
                 </span>
               </div>
-              <span className={`text-[10px] font-black uppercase ${isSupabaseConfigured() ? 'text-emerald-700' : 'text-amber-700'}`}>
-                {isSupabaseConfigured() ? 'Supabase Activo' : 'Supabase SQL'}
-              </span>
             </button>
           </div>
         </div>
 
-        {/* Main Settings Navigation: Spacious, Uncompressed, Breathable Responsive Card Grid */}
-        <div className="pt-4 border-t border-neutral-200/90">
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 sm:gap-3">
-            {(
-              [
-                { id: 'colegios', label: 'Colegios y Centros', desc: 'Directorio Maestro', icon: Building, badge: schools.length.toString() },
-                { id: 'desplegables', label: 'Tablas Maestras', desc: '8 Listas Desplegables', icon: ListFilter, badge: '8 Listas' },
-                { id: 'taxonomias', label: 'Taxonomías y Colores', desc: 'Etiquetas & Tribunal', icon: Sliders, badge: 'Editables' },
-                { id: 'integracion', label: 'Google Forms / Drive', desc: 'Captación en la Nube', icon: Cloud, badge: 'Conectado' },
-                { id: 'importador', label: 'Importador Masivo', desc: 'CSV hasta 5.000', icon: FileSpreadsheet, badge: '5.000 Filas' },
-                { id: 'usuarios', label: 'Usuarios y Roles', desc: 'Acceso Centralizado', icon: Users, badge: users.length.toString() },
-                { id: 'temas', label: 'Color y Ambiente', desc: 'Paletas Visuales', icon: Palette, badge: '4 Temas' },
-                { id: 'backup', label: 'Exportar & Backup', desc: 'Copia de Seguridad', icon: Database, badge: 'JSON / ZIP' }
-              ] as const
-            ).map((tab) => {
-              const Icon = tab.icon;
-              const isSelected = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex flex-col justify-between p-3.5 sm:p-4 rounded-2xl text-left transition-all duration-200 cursor-pointer relative group ${
-                    isSelected
-                      ? 'bg-neutral-950 text-white shadow-lg shadow-neutral-900/25 ring-2 ring-neutral-950 border-2 border-neutral-950 scale-[1.02]'
-                      : 'bg-white hover:bg-neutral-50/90 text-neutral-800 border-2 border-neutral-200/80 hover:border-neutral-300 shadow-xs'
-                  }`}
-                >
-                  <div className="flex items-center justify-between w-full mb-3">
-                    <div
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
+        {/* Navegación Modular Organizada en 3 Bloques Temáticos con Colores */}
+        <div className="pt-4 border-t border-neutral-100 grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {moduleGroups.map((group) => (
+            <div
+              key={group.title}
+              className="rounded-xl bg-neutral-50/70 border border-neutral-200/80 p-3 space-y-2.5"
+            >
+              <div className="px-1">
+                <h3 className="text-xs font-semibold text-neutral-800">{group.title}</h3>
+                <p className="text-xs text-neutral-500">{group.subtitle}</p>
+              </div>
+              <div className="space-y-2">
+                {group.items.map((tab) => {
+                  const Icon = tab.icon;
+                  const isSelected = activeTab === tab.id;
+                  const palette = MODULE_COLOR_STYLES[tab.color];
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-white/20 text-amber-300 shadow-inner'
-                          : 'bg-neutral-100 text-neutral-700 group-hover:bg-blue-50 group-hover:text-blue-600'
+                          ? palette.activeCard
+                          : `bg-white border-neutral-200 text-neutral-800 ${palette.hoverBorder}`
                       }`}
                     >
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <span
-                      className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                        isSelected
-                          ? 'bg-amber-400 text-neutral-950'
-                          : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
-                      }`}
-                    >
-                      {tab.badge}
-                    </span>
-                  </div>
-
-                  <div>
-                    <span className="block font-black text-xs sm:text-sm leading-snug tracking-tight">
-                      {tab.label}
-                    </span>
-                    <span
-                      className={`text-[11px] font-medium block leading-tight mt-1 ${
-                        isSelected ? 'text-neutral-300' : 'text-neutral-500'
-                      }`}
-                    >
-                      {tab.desc}
-                    </span>
-                  </div>
-
-                  {/* Active Indicator Bar */}
-                  {isSelected && (
-                    <div className="w-7 h-1 rounded-full bg-amber-400 mt-2.5 shadow-sm" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                            isSelected ? palette.activeIcon : palette.inactiveIcon
+                          }`}
+                        >
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="block text-xs sm:text-sm font-semibold truncate">
+                            {tab.label}
+                          </span>
+                          <span className="block text-xs text-neutral-500 truncate">
+                            {tab.desc}
+                          </span>
+                        </div>
+                      </div>
+                      <span
+                        className={`text-xs font-semibold px-2 py-0.5 rounded-md whitespace-nowrap shrink-0 tabular-nums ${
+                          isSelected
+                            ? palette.activeBadge
+                            : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
+                        }`}
+                      >
+                        {tab.badge}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 
       {/* =========================================================================
-          PESTAÑA 1: FICHAS DE COLEGIOS Y SEDES (DIRECTORIO MAESTRO)
+          MÓDULO 1: COLEGIOS Y CENTROS (DIRECTORIO MAESTRO)
          ========================================================================= */}
       {activeTab === 'colegios' && (
-        <div className="space-y-5">
-          {/* Tarjeta de Resumen Institucional: Total Colegios, Total Docentes y Zonas */}
-          <div className="bg-white p-5 sm:p-6 rounded-3xl border-2 border-neutral-200/90 shadow-2xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-neutral-100">
-              <div>
-                <h3 className="text-base font-black text-neutral-950 flex items-center gap-2">
-                  <Building className="w-4 h-4 text-blue-600" />
-                  <span>Directorio Maestro de Centros y Claustro Docente</span>
-                </h3>
-                <p className="text-xs text-neutral-500 font-medium mt-0.5">
-                  Organización territorial por zonas y gestión del censo de docentes de la Fundación Educativa Consolación.
-                </p>
+        <div className="space-y-4">
+          {/* Cabecera del Módulo + Filtro por Zona */}
+          <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-neutral-100">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center shrink-0">
+                  <Building className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-bold text-neutral-950">
+                    Directorio de Colegios y Claustro Docente
+                  </h3>
+                  <p className="text-xs sm:text-sm text-neutral-500">
+                    Organización por zonas oficiales y censo de profesorado de la Fundación.
+                  </p>
+                </div>
               </div>
 
-              {/* Métricas rápidas */}
-              <div className="flex items-center gap-3">
-                <div className="px-3.5 py-1.5 rounded-2xl bg-blue-50 border border-blue-200 text-center">
-                  <span className="text-[10px] font-bold text-blue-700 uppercase block">Colegios</span>
-                  <span className="text-sm font-black text-blue-950 font-mono">{schools.length}</span>
-                </div>
-                <div className="px-3.5 py-1.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-center">
-                  <span className="text-[10px] font-bold text-emerald-700 uppercase block">Total Docentes</span>
-                  <span className="text-sm font-black text-emerald-950 font-mono">
-                    {schools.reduce((acc, s) => acc + (s.totalDocentes || 0), 0)}
-                  </span>
-                </div>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <span className="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-xs font-semibold text-blue-900 tabular-nums">
+                  {schools.length} colegios
+                </span>
+                <span className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900 tabular-nums">
+                  {totalDocentes} docentes
+                </span>
               </div>
             </div>
 
-            {/* Selector interactivo de Zonas Oficiales */}
+            {/* Zonas Consolación */}
             <div>
-              <span className="text-[11px] font-black uppercase text-neutral-500 tracking-wider block mb-2">
-                Filtrar por Zona Oficial Consolación:
+              <span className="text-xs font-medium text-neutral-600 block mb-2">
+                Filtrar por zona territorial
               </span>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => setSelectedZoneFilter('ALL')}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     selectedZoneFilter === 'ALL'
-                      ? 'bg-blue-600 text-white shadow-xs'
+                      ? 'bg-blue-600 text-white'
                       : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200 border border-neutral-200'
                   }`}
                 >
@@ -739,15 +873,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       key={z.id}
                       type="button"
                       onClick={() => setSelectedZoneFilter(z.id)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                         isSelected
-                          ? 'bg-blue-600 text-white shadow-xs'
+                          ? 'bg-blue-600 text-white'
                           : `${z.badgeClass} hover:opacity-90 border`
                       }`}
                       title={z.incluye}
                     >
                       <span>{z.nombre}</span>
-                      <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded-md ${isSelected ? 'bg-white/20 text-white' : 'bg-white/80'}`}>
+                      <span className={`text-xs font-mono px-1.5 rounded tabular-nums ${isSelected ? 'bg-white/20 text-white' : 'bg-white/80'}`}>
                         {count}
                       </span>
                     </button>
@@ -757,25 +891,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          {/* Controls bar: Search, Zone filter, View toggle, New School button */}
-          <div className="bg-white p-5 rounded-3xl border-2 border-neutral-200/90 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-center gap-3 flex-1 flex-wrap sm:flex-nowrap">
+          {/* Barra de Búsqueda, Vista y Acciones */}
+          <div className="bg-white p-4 rounded-2xl border border-neutral-200 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 flex-1 flex-wrap sm:flex-nowrap">
               <div className="relative flex-1 min-w-[220px]">
-                <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-3" />
+                <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-2.5" />
                 <input
                   type="text"
-                  placeholder="Buscar colegio por código, nombre o municipio..."
+                  placeholder="Buscar por código, nombre o municipio..."
                   value={schoolSearch}
                   onChange={(e) => setSchoolSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 text-xs sm:text-sm font-semibold rounded-xl border-2 border-neutral-200 bg-neutral-50/60 focus:outline-none focus:border-blue-600 text-neutral-900"
+                  className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm rounded-xl border border-neutral-200 bg-neutral-50/70 focus:outline-none focus:border-blue-600 text-neutral-900"
                 />
+                {schoolSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setSchoolSearch('')}
+                    className="absolute right-2.5 top-2.5 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
               </div>
 
-              {/* Zona Filter Select */}
               <select
                 value={selectedZoneFilter}
                 onChange={(e) => setSelectedZoneFilter(e.target.value)}
-                className="px-3.5 py-2 text-xs font-bold rounded-xl border-2 border-neutral-200 bg-white text-neutral-900 cursor-pointer focus:outline-none focus:border-blue-600 shadow-2xs"
+                className="px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-neutral-200 bg-white text-neutral-900 cursor-pointer focus:outline-none focus:border-blue-600"
               >
                 <option value="ALL">Todas las Zonas ({schools.length})</option>
                 {COLEGIOS_ZONAS.map((z) => {
@@ -789,8 +931,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </select>
             </div>
 
-            <div className="flex items-center gap-2.5">
-              {/* View toggle */}
+            <div className="flex items-center gap-2 flex-wrap">
               <div className="flex items-center bg-neutral-100 p-1 rounded-xl border border-neutral-200">
                 <button
                   type="button"
@@ -814,82 +955,71 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </button>
               </div>
 
-              {/* "Importar Excel / CSV" */}
               <button
                 type="button"
                 onClick={() => setIsExcelModalOpen(true)}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-extrabold transition-all shadow-xs cursor-pointer active:scale-98 shrink-0"
-                title="Importar datos de colegios desde archivo Excel (.xlsx / .csv) o pegar celdas"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <FileSpreadsheet className="w-4 h-4 text-emerald-200" />
+                <FileSpreadsheet className="w-4 h-4" />
                 <span>Importar Excel</span>
               </button>
 
-              {/* "Exportar Excel" */}
               <button
                 type="button"
                 onClick={handleExportSchoolsToExcel}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-300 text-xs sm:text-sm font-bold transition-all shadow-2xs cursor-pointer active:scale-98 shrink-0"
-                title="Exportar directorio de colegios a archivo Excel (.xlsx)"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-neutral-50 text-neutral-700 border border-neutral-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Download className="w-4 h-4 text-neutral-600" />
                 <span>Exportar</span>
               </button>
 
-              {/* "Restaurar Oficiales (18 Colegios)" */}
               <button
                 type="button"
                 onClick={handleRestoreOfficialSchools}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs sm:text-sm font-bold transition-all shadow-2xs cursor-pointer active:scale-98 shrink-0"
-                title="Restaurar las 18 fichas oficiales completas con direcciones, teléfonos, tutores y etapas"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <RefreshCw className="w-4 h-4 text-blue-600" />
                 <span>Restaurar Oficiales</span>
               </button>
 
-              {/* "Vaciar Fichas (Borrar Contenido)" */}
               <button
                 type="button"
                 onClick={handleClearAllSchoolsContent}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-bold transition-all shadow-2xs cursor-pointer active:scale-98 shrink-0"
-                title="Vaciar el contenido (dirección, teléfono, tutor, etapas) de todas las fichas"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-4 h-4 text-amber-700" />
                 <span>Vaciar Fichas</span>
               </button>
 
-              {/* "+ Nuevo Colegio / Sede" */}
               <button
                 type="button"
                 onClick={() => {
                   setSelectedSchoolForEdit(null);
                   setIsSchoolModalOpen(true);
                 }}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black transition-all shadow-xs cursor-pointer active:scale-98 shrink-0"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <Plus className="w-4 h-4 stroke-[3]" />
-                <span>+ Nuevo Colegio</span>
+                <Plus className="w-4 h-4" />
+                <span>Nuevo Colegio</span>
               </button>
             </div>
           </div>
 
-          {/* Empty State vs Grid / Table View of Schools */}
+          {/* Lista o Tarjetas de Colegios */}
           {filteredSchools.length === 0 ? (
-            <div className="bg-white rounded-3xl border-2 border-dashed border-neutral-300 p-12 text-center space-y-4 shadow-2xs">
-              <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border border-amber-200">
-                <Building className="w-7 h-7" />
+            <div className="bg-white rounded-2xl border border-dashed border-neutral-300 p-12 text-center space-y-3">
+              <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mx-auto border border-amber-200">
+                <Building className="w-6 h-6" />
               </div>
-              <div className="space-y-1">
-                <h4 className="text-base font-black text-neutral-900">
-                  No se encontraron colegios en el directorio
-                </h4>
-                <p className="text-xs text-neutral-500 max-w-md mx-auto">
-                  {schoolSearch || selectedZoneFilter !== 'ALL'
-                    ? 'No hay centros educativos que coincidan con la búsqueda o filtro aplicado.'
-                    : 'Actualmente no hay fichas visibles en el directorio.'}
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <h4 className="text-base font-bold text-neutral-900">
+                No se encontraron colegios en el directorio
+              </h4>
+              <p className="text-xs sm:text-sm text-neutral-500 max-w-md mx-auto">
+                {schoolSearch || selectedZoneFilter !== 'ALL'
+                  ? 'No hay centros educativos que coincidan con la búsqueda o zona aplicada.'
+                  : 'Actualmente no hay fichas visibles en el directorio.'}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                 {(schoolSearch || selectedZoneFilter !== 'ALL') && (
                   <button
                     type="button"
@@ -897,35 +1027,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       setSchoolSearch('');
                       setSelectedZoneFilter('ALL');
                     }}
-                    className="px-4 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 font-bold text-xs transition-colors cursor-pointer"
+                    className="px-4 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 font-semibold text-xs transition-colors cursor-pointer"
                   >
-                    Limpiar búsqueda y filtros
+                    Limpiar filtros
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={handleRestoreOfficialSchools}
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs shadow-xs transition-colors cursor-pointer flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition-colors cursor-pointer flex items-center gap-1.5"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Restaurar datos oficiales (18 Colegios)</span>
+                  <span>Restaurar datos oficiales (18 colegios)</span>
                 </button>
               </div>
             </div>
           ) : schoolViewMode === 'grid' ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredSchools.map((school) => (
                 <div
                   key={school.id}
-                  className="bg-white rounded-3xl border-2 border-neutral-200/90 p-5 shadow-xs hover:border-blue-400 hover:shadow-md transition-all flex flex-col justify-between group"
+                  className="bg-white rounded-2xl border border-neutral-200 p-5 shadow-2xs hover:border-blue-400 transition-all flex flex-col justify-between group"
                 >
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-black text-sm px-2.5 py-1 rounded-xl bg-blue-50 text-blue-900 border border-blue-200">
+                        <span className="font-mono font-bold text-xs px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 border border-blue-200 tabular-nums">
                           {school.codigo}
                         </span>
-                        <span className="text-[11px] font-black uppercase px-2 py-0.5 rounded-lg bg-neutral-100 text-neutral-700 border border-neutral-200">
+                        <span className="text-xs font-semibold px-2 py-0.5 rounded-lg bg-neutral-100 text-neutral-700 border border-neutral-200">
                           {school.zona}
                         </span>
                       </div>
@@ -936,7 +1066,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           setSelectedSchoolForEdit(school);
                           setIsSchoolModalOpen(true);
                         }}
-                        className="p-1.5 text-neutral-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-colors cursor-pointer"
+                        className="p-1.5 text-neutral-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
                         title="Editar ficha del colegio"
                       >
                         <Edit2 className="w-4 h-4" />
@@ -944,139 +1074,136 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </div>
 
                     <div>
-                      <h4 className="font-black text-base text-neutral-950 group-hover:text-blue-600 transition-colors">
+                      <h4 className="font-bold text-base text-neutral-950 group-hover:text-blue-600 transition-colors">
                         {school.nombre}
                       </h4>
-                      <p className="text-xs text-neutral-500 font-bold mt-0.5 flex items-center gap-1">
+                      <p className="text-xs text-neutral-500 mt-0.5 flex items-center gap-1">
                         <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                         <span>{school.ciudad} ({school.provincia})</span>
                       </p>
                     </div>
 
-                    <div className="text-xs text-neutral-600 space-y-1 pt-2 border-t border-neutral-100 min-h-[56px]">
+                    <div className="text-xs text-neutral-600 space-y-1 pt-2 border-t border-neutral-100 min-h-[54px]">
                       {school.telefono ? (
                         <p className="flex items-center gap-1.5 truncate">
-                          <Phone className="w-3 h-3 text-neutral-400 shrink-0" />
-                          <span>{school.telefono}</span>
+                          <Phone className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                          <span className="tabular-nums">{school.telefono}</span>
                         </p>
                       ) : (
-                        <p className="flex items-center gap-1.5 text-neutral-400 italic text-[11px]">
-                          <Phone className="w-3 h-3 text-neutral-300 shrink-0" />
+                        <p className="flex items-center gap-1.5 text-neutral-400 italic">
+                          <Phone className="w-3.5 h-3.5 text-neutral-300 shrink-0" />
                           <span>Sin teléfono</span>
                         </p>
                       )}
                       {school.tutorRrhhEmail ? (
                         <p className="flex items-center gap-1.5 truncate">
-                          <Mail className="w-3 h-3 text-neutral-400 shrink-0" />
+                          <Mail className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
                           <span className="truncate">{school.tutorRrhhEmail}</span>
                         </p>
                       ) : (
-                        <p className="flex items-center gap-1.5 text-neutral-400 italic text-[11px]">
-                          <Mail className="w-3 h-3 text-neutral-300 shrink-0" />
+                        <p className="flex items-center gap-1.5 text-neutral-400 italic">
+                          <Mail className="w-3.5 h-3.5 text-neutral-300 shrink-0" />
                           <span>Sin email</span>
                         </p>
                       )}
                       {school.tutorRrhhNombre ? (
-                        <p className="text-[11px] text-neutral-500 font-semibold truncate">
+                        <p className="text-xs text-neutral-500 truncate">
                           Tutor RRHH: <strong className="text-neutral-800">{school.tutorRrhhNombre}</strong>
                         </p>
                       ) : (
-                        <p className="text-[11px] text-neutral-400 italic">Sin tutor/a de RRHH asignado</p>
+                        <p className="text-xs text-neutral-400 italic">Sin tutor RRHH asignado</p>
                       )}
                     </div>
 
-                    {/* Imparted Stages */}
                     <div className="flex flex-wrap gap-1 pt-1 min-h-[22px]">
                       {school.etapasImpartidas && school.etapasImpartidas.length > 0 ? (
                         school.etapasImpartidas.map((et) => (
                           <span
                             key={et}
-                            className="text-[10px] font-black px-2 py-0.5 rounded-md bg-blue-100 text-blue-900 border border-blue-200"
+                            className="text-xs font-medium px-2 py-0.5 rounded-md bg-blue-50 text-blue-900 border border-blue-200"
                           >
                             {et}
                           </span>
                         ))
                       ) : (
-                        <span className="text-[10px] text-neutral-400 italic">Etapas por definir</span>
+                        <span className="text-xs text-neutral-400 italic">Etapas por definir</span>
                       )}
                     </div>
                   </div>
 
-                  {/* Card bottom: Docentes, Drive Link & Status */}
                   <div className="pt-3 mt-3 border-t border-neutral-100 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-1.5 text-xs font-bold text-neutral-800 bg-blue-50/80 px-2.5 py-1 rounded-xl border border-blue-200">
+                    <div className="flex items-center gap-1.5 font-medium text-neutral-800 bg-blue-50/70 px-2.5 py-1 rounded-lg border border-blue-200 tabular-nums">
                       <Users className="w-3.5 h-3.5 text-blue-700" />
-                      <span>Docentes: <strong className="text-blue-950 font-mono font-black">{school.totalDocentes || 0}</strong></span>
+                      <span>Docentes: <strong className="text-blue-950 font-mono">{school.totalDocentes || 0}</strong></span>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      {school.driveFolderUrl && (
-                        <a
-                          href={school.driveFolderUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="flex items-center gap-1 text-[11px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 hover:bg-amber-100 transition-colors"
-                          title="Abrir carpeta en Google Drive"
-                        >
-                          <FolderOpen className="w-3 h-3" />
-                          <span>Drive</span>
-                        </a>
-                      )}
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-xs" title="Colegio Activo en la Red" />
-                    </div>
+                    {school.driveFolderUrl && (
+                      <a
+                        href={school.driveFolderUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center gap-1 text-xs font-medium text-amber-800 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200 hover:bg-amber-100 transition-colors"
+                        title="Abrir carpeta en Google Drive"
+                      >
+                        <FolderOpen className="w-3.5 h-3.5" />
+                        <span>Drive</span>
+                      </a>
+                    )}
                   </div>
                 </div>
               ))}
             </div>
           ) : (
-            /* Table View of Schools */
-            <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-xs overflow-hidden">
+            <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xs overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs sm:text-sm">
                   <thead>
-                    <tr className="text-xs font-black uppercase tracking-wider text-neutral-600 bg-neutral-100/90 border-b-2 border-neutral-200">
-                      <th className="py-4 pl-6 w-16">Cód</th>
-                      <th className="py-4">Nombre del Centro</th>
-                      <th className="py-4">Municipio / Provincia</th>
-                      <th className="py-4">Zona Oficial</th>
-                      <th className="py-4 text-center">Nº Docentes</th>
-                      <th className="py-4">Tutor de RRHH</th>
-                      <th className="py-4">Etapas</th>
-                      <th className="py-4">Drive</th>
-                      <th className="py-4 text-right pr-6">Acción</th>
+                    <tr className="text-xs font-semibold text-neutral-600 bg-neutral-50 border-b border-neutral-200">
+                      <th className="py-3.5 pl-5 w-16">Cód</th>
+                      <th className="py-3.5">Nombre del Centro</th>
+                      <th className="py-3.5">Municipio / Provincia</th>
+                      <th className="py-3.5">Zona</th>
+                      <th className="py-3.5 text-center">Docentes</th>
+                      <th className="py-3.5">Tutor RRHH</th>
+                      <th className="py-3.5">Etapas</th>
+                      <th className="py-3.5">Drive</th>
+                      <th className="py-3.5 text-right pr-5">Editar</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-neutral-100 font-medium">
+                  <tbody className="divide-y divide-neutral-100">
                     {filteredSchools.map((s) => {
                       const zonaConfig = COLEGIOS_ZONAS.find((z) => z.id === s.zona);
                       return (
                         <tr key={s.id} className="hover:bg-neutral-50/80 transition-colors">
-                          <td className="py-3.5 pl-6 font-mono font-black text-blue-900">
+                          <td className="py-3.5 pl-5 font-mono font-semibold text-blue-900 tabular-nums">
                             {s.codigo}
                           </td>
-                          <td className="py-3.5 font-bold text-neutral-950">
+                          <td className="py-3.5 font-semibold text-neutral-950">
                             {s.nombre}
                           </td>
                           <td className="py-3.5 text-neutral-700">
                             {s.ciudad} ({s.provincia})
                           </td>
                           <td className="py-3.5">
-                            <span className={`text-[11px] font-black uppercase px-2.5 py-0.5 rounded-lg border ${
-                              zonaConfig?.badgeClass || 'bg-neutral-100 text-neutral-700 border-neutral-200'
-                            }`} title={zonaConfig?.incluye}>
+                            <span
+                              className={`text-xs font-semibold px-2 py-0.5 rounded-lg border ${
+                                zonaConfig?.badgeClass || 'bg-neutral-100 text-neutral-700 border-neutral-200'
+                              }`}
+                              title={zonaConfig?.incluye}
+                            >
                               {s.zona}
                             </span>
                           </td>
-                          <td className="py-3.5 text-center">
-                            <span className="font-mono font-black text-xs px-2.5 py-1 rounded-xl bg-blue-50 text-blue-950 border border-blue-200 shadow-2xs">
+                          <td className="py-3.5 text-center tabular-nums">
+                            <span className="font-mono font-semibold text-xs px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-900 border border-blue-200">
                               {s.totalDocentes || 0}
                             </span>
                           </td>
                           <td className="py-3.5">
                             {s.tutorRrhhNombre ? (
                               <>
-                                <span className="block font-bold text-xs text-neutral-900">{s.tutorRrhhNombre}</span>
-                                <span className="text-[11px] text-neutral-500 font-mono">{s.tutorRrhhEmail}</span>
+                                <span className="block font-medium text-xs text-neutral-900">{s.tutorRrhhNombre}</span>
+                                <span className="text-xs text-neutral-500 font-mono">{s.tutorRrhhEmail}</span>
                               </>
                             ) : (
                               <span className="text-neutral-400 italic text-xs">Sin asignar</span>
@@ -1086,12 +1213,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             <div className="flex gap-1 flex-wrap">
                               {s.etapasImpartidas && s.etapasImpartidas.length > 0 ? (
                                 s.etapasImpartidas.map((e) => (
-                                  <span key={e} className="text-[10px] font-black px-1.5 py-0.5 rounded bg-blue-100 text-blue-900 border border-blue-200">
+                                  <span key={e} className="text-xs font-medium px-1.5 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200">
                                     {e}
                                   </span>
                                 ))
                               ) : (
-                                <span className="text-neutral-400 italic text-xs">-</span>
+                                <span className="text-neutral-400 italic text-xs">—</span>
                               )}
                             </div>
                           </td>
@@ -1101,29 +1228,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 href={s.driveFolderUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-amber-600 hover:text-amber-800 p-1 block"
+                                className="text-amber-600 hover:text-amber-800 p-1 inline-block"
                                 title="Abrir Google Drive"
                               >
                                 <FolderOpen className="w-4 h-4" />
                               </a>
                             ) : (
-                              <span className="text-neutral-300">-</span>
+                              <span className="text-neutral-300">—</span>
                             )}
                           </td>
-                        <td className="py-3.5 text-right pr-6">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedSchoolForEdit(s);
-                              setIsSchoolModalOpen(true);
-                            }}
-                            className="p-1.5 text-neutral-600 hover:text-blue-600 rounded-lg hover:bg-neutral-100 cursor-pointer"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    );
+                          <td className="py-3.5 text-right pr-5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedSchoolForEdit(s);
+                                setIsSchoolModalOpen(true);
+                              }}
+                              className="p-1.5 text-neutral-600 hover:text-blue-600 rounded-lg hover:bg-blue-50 cursor-pointer"
+                            >
+                              <Edit2 className="w-4 h-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
                     })}
                   </tbody>
                 </table>
@@ -1134,53 +1261,61 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* =========================================================================
-          PESTAÑA 2: GESTOR DE TABLAS Y DESPLEGABLES DINÁMICOS
+          MÓDULO 2: TABLAS MAESTRAS Y DESPLEGABLES
          ========================================================================= */}
       {activeTab === 'desplegables' && (
-        <div className="space-y-5">
-          {/* Category Chips Bar: 8 Taxonomías Maestras */}
-          <div className="bg-white p-5 sm:p-6 rounded-3xl border-2 border-neutral-200/90 shadow-2xs space-y-4">
-            <div>
-              <span className="text-xs font-black uppercase text-neutral-500 tracking-wider block mb-2">
-                Seleccionar Taxonomía o Tabla Maestra ({Object.keys(dropdownCategoryLabels).length} Tablas del Sistema):
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
-                {Object.entries(dropdownCategoryLabels).map(([key, label]) => {
-                  const isSelected = selectedDropdownCategory === key;
-                  const count = (dropdownsData[key] || []).length;
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => {
-                        setSelectedDropdownCategory(key);
-                        setEditingCategoryKey(null);
-                      }}
-                      className={`flex items-center justify-between p-3 rounded-2xl text-left transition-all cursor-pointer border-2 ${
-                        isSelected
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-600/25'
-                          : 'bg-neutral-50 hover:bg-white text-neutral-800 border-neutral-200/80 hover:border-blue-300'
-                      }`}
-                    >
-                      <span className="text-xs font-black truncate mr-2">{label}</span>
-                      <span
-                        className={`text-[10px] font-black px-2 py-0.5 rounded-full shrink-0 ${
-                          isSelected
-                            ? 'bg-white text-blue-900'
-                            : 'bg-neutral-200 text-neutral-700'
-                        }`}
-                      >
-                        {count}
-                      </span>
-                    </button>
-                  );
-                })}
+        <div className="space-y-4">
+          <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs space-y-4">
+            <div className="flex items-center gap-3 pb-3.5 border-b border-neutral-100">
+              <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                <ListFilter className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base sm:text-lg font-bold text-neutral-950">
+                  Tablas Maestras del Sistema ({Object.keys(dropdownCategoryLabels).length} listas)
+                </h3>
+                <p className="text-xs sm:text-sm text-neutral-500">
+                  Elige una lista para añadir valores, cambiar nombres o activar y ocultar opciones en los formularios.
+                </p>
               </div>
             </div>
 
-            {/* Current Category Title Bar & Quick Edit */}
-            <div className="pt-3 border-t border-neutral-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {Object.entries(dropdownCategoryLabels).map(([key, label]) => {
+                const isSelected = selectedDropdownCategory === key;
+                const count = (dropdownsData[key] || []).length;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setSelectedDropdownCategory(key);
+                      setEditingCategoryKey(null);
+                    }}
+                    className={`flex items-center justify-between p-3 rounded-xl text-left transition-colors cursor-pointer border ${
+                      isSelected
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                        : 'bg-neutral-50/70 hover:bg-white text-neutral-800 border-neutral-200 hover:border-emerald-300'
+                    }`}
+                  >
+                    <span className="text-xs font-semibold truncate mr-2">{label}</span>
+                    <span
+                      className={`text-xs font-semibold px-2 py-0.5 rounded-md shrink-0 tabular-nums ${
+                        isSelected
+                          ? 'bg-white/20 text-white'
+                          : 'bg-white text-neutral-700 border border-neutral-200'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Barra de Lista Activa */}
+            <div className="pt-3.5 border-t border-neutral-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
                 {editingCategoryKey === selectedDropdownCategory ? (
                   <div className="flex items-center gap-2">
                     <input
@@ -1192,20 +1327,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         if (e.key === 'Escape') handleCancelEditCategoryLabel();
                       }}
                       autoFocus
-                      className="px-3.5 py-1.5 text-sm font-black rounded-xl border-2 border-blue-500 bg-white text-neutral-900 focus:outline-none"
+                      className="px-3 py-1.5 text-sm font-semibold rounded-xl border border-emerald-500 bg-white text-neutral-900 focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => handleSaveCategoryLabel(selectedDropdownCategory)}
-                      className="p-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                      className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
                       title="Guardar nombre"
                     >
-                      <Check className="w-4 h-4 stroke-[3]" />
+                      <Check className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
                       onClick={handleCancelEditCategoryLabel}
-                      className="p-1.5 rounded-xl bg-neutral-200 hover:bg-neutral-300 text-neutral-700 cursor-pointer"
+                      className="p-1.5 rounded-lg bg-neutral-200 hover:bg-neutral-300 text-neutral-700 cursor-pointer"
                       title="Cancelar"
                     >
                       <X className="w-4 h-4" />
@@ -1213,14 +1348,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
                 ) : (
                   <div className="flex items-center gap-2">
-                    <h3 className="text-base sm:text-lg font-black text-neutral-950">
+                    <h4 className="text-base font-bold text-neutral-950">
                       {dropdownCategoryLabels[selectedDropdownCategory]}
-                    </h3>
+                    </h4>
                     <button
                       type="button"
                       onClick={() => handleStartEditCategoryLabel(selectedDropdownCategory)}
-                      className="p-1.5 text-neutral-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-colors cursor-pointer"
-                      title="Editar nombre de esta categoría"
+                      className="p-1.5 text-neutral-400 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+                      title="Editar nombre de esta lista"
                     >
                       <Edit2 className="w-4 h-4" />
                     </button>
@@ -1228,15 +1363,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <div className="relative">
                   <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-2.5" />
                   <input
                     type="text"
-                    placeholder="Filtrar valores de la lista..."
+                    placeholder="Filtrar valores..."
                     value={dropdownSearch}
                     onChange={(e) => setDropdownSearch(e.target.value)}
-                    className="pl-9 pr-3 py-2 text-xs font-semibold rounded-xl border-2 border-neutral-200 bg-neutral-50/70 focus:outline-none focus:border-blue-600 w-48 sm:w-60"
+                    className="pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl border border-neutral-200 bg-neutral-50/70 focus:outline-none focus:border-emerald-600 w-48 sm:w-60"
                   />
                 </div>
 
@@ -1246,74 +1381,73 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     setSelectedDropdownItemForEdit(null);
                     setIsDropdownItemModalOpen(true);
                   }}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer shrink-0 active:scale-98"
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <Plus className="w-4 h-4 stroke-[3]" />
-                  <span>+ Añadir Nuevo Valor</span>
+                  <Plus className="w-4 h-4" />
+                  <span>Añadir Valor</span>
                 </button>
               </div>
             </div>
-
-            <p className="text-xs text-neutral-500 font-medium">
-              Los elementos marcados como "Activo" se muestran en los formularios de la app. Desactivar un valor lo oculta sin afectar a los candidatos o vacantes ya creados.
-            </p>
           </div>
 
-          {/* Table of Dropdown Items */}
-          <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-xs overflow-hidden">
+          <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm">
                 <thead>
-                  <tr className="text-xs font-black uppercase tracking-wider text-neutral-600 bg-neutral-100/90 border-b-2 border-neutral-200">
-                    <th className="py-3.5 pl-6 w-16">Orden</th>
-                    <th className="py-3.5">Nombre de la Opción / Valor</th>
+                  <tr className="text-xs font-semibold text-neutral-600 bg-neutral-50 border-b border-neutral-200">
+                    <th className="py-3.5 pl-5 w-16">Orden</th>
+                    <th className="py-3.5">Opción / Valor</th>
                     <th className="py-3.5">Categoría Técnica</th>
                     <th className="py-3.5">Etapas Asignadas</th>
-                    <th className="py-3.5 text-center">Estado (Activo / Oculto)</th>
-                    <th className="py-3.5 text-right pr-6">Acciones</th>
+                    <th className="py-3.5 text-center">Estado</th>
+                    <th className="py-3.5 text-right pr-5">Acciones</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-100 font-medium">
+                <tbody className="divide-y divide-neutral-100">
                   {filteredDropdownItems.map((item) => (
                     <tr key={item.id} className="hover:bg-neutral-50/80 transition-colors">
-                      <td className="py-3 pl-6 font-mono font-bold text-neutral-500">
+                      <td className="py-3 pl-5 font-mono font-semibold text-neutral-500 tabular-nums">
                         #{item.order}
                       </td>
-                      <td className="py-3 font-bold text-neutral-950">
+                      <td className="py-3 font-semibold text-neutral-950">
                         {item.name}
                       </td>
                       <td className="py-3 font-mono text-xs text-neutral-500">
                         {item.category}
                       </td>
-                      <td className="py-3 text-xs text-neutral-600 max-w-[200px]">
+                      <td className="py-3 text-xs text-neutral-600 max-w-[220px]">
                         {item.category === 'asignaturas' && item.etapasIds && item.etapasIds.length > 0 ? (
                           <div className="flex flex-wrap gap-1">
                             {item.etapasIds.map((stageId) => {
                               const stage = (dropdownsData['etapas'] || []).find((it) => it.id === stageId);
                               return stage ? (
-                                <span key={stage.id} className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-bold">
+                                <span key={stage.id} className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200 text-xs font-medium">
                                   {stage.name.split('(')[0].trim()}
                                 </span>
                               ) : null;
                             })}
                           </div>
-                        ) : item.category === 'asignaturas' ? <span className="text-neutral-400 italic">Sin etapa</span> : '—'}
+                        ) : item.category === 'asignaturas' ? (
+                          <span className="text-neutral-400 italic">Sin etapa</span>
+                        ) : (
+                          '—'
+                        )}
                       </td>
                       <td className="py-3 text-center">
                         <button
                           type="button"
                           onClick={() => handleToggleItemActive(item.id)}
-                          className={`px-3 py-1 rounded-full text-xs font-black transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                          className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                             item.active
-                              ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-                              : 'bg-neutral-200 text-neutral-600 border border-neutral-300'
+                              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                              : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
                           }`}
                         >
                           <span className={`w-2 h-2 rounded-full ${item.active ? 'bg-emerald-600' : 'bg-neutral-400'}`} />
-                          <span>{item.active ? 'Activo' : 'Inactivo'}</span>
+                          <span>{item.active ? 'Activo' : 'Oculto'}</span>
                         </button>
                       </td>
-                      <td className="py-3 text-right pr-6">
+                      <td className="py-3 text-right pr-5">
                         <div className="flex items-center justify-end gap-1">
                           <button
                             type="button"
@@ -1321,14 +1455,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               setSelectedDropdownItemForEdit(item);
                               setIsDropdownItemModalOpen(true);
                             }}
-                            className="p-1.5 text-neutral-500 hover:text-blue-600 rounded-lg cursor-pointer"
+                            className="p-1.5 text-neutral-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg cursor-pointer"
+                            title="Editar valor"
                           >
                             <Edit2 className="w-4 h-4" />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteDropdownItem(item.id)}
-                            className="p-1.5 text-neutral-400 hover:text-rose-600 rounded-lg cursor-pointer"
+                            className="p-1.5 text-neutral-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                            title="Eliminar valor"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1344,25 +1480,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* =========================================================================
-          PESTAÑA 3: TAXONOMÍAS Y PALETA DE COLORES
+          MÓDULO 3: TAXONOMÍAS Y PALETA DE COLORES
          ========================================================================= */}
       {activeTab === 'taxonomias' && (
-        <div className="space-y-6">
-          {/* Header & Quick Action */}
-          <div className="bg-white p-6 sm:p-7 rounded-3xl border-2 border-neutral-200/90 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-5">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-black uppercase tracking-wider text-purple-700 bg-purple-100 px-3 py-0.5 rounded-full border border-purple-200">
-                  TAXONOMÍAS & IDENTIDAD CROMÁTICA
-                </span>
-                <span className="text-xs text-neutral-500 font-bold">· Nombres 100% Editables</span>
+        <div className="space-y-4">
+          <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-purple-50 border border-purple-200 text-purple-700 flex items-center justify-center shrink-0">
+                <Sliders className="w-5 h-5" />
               </div>
-              <h3 className="text-xl sm:text-2xl font-black text-neutral-950 mt-1">
-                Gestor Visual de Taxonomías, Etiquetas y Tribunal Evaluador
-              </h3>
-              <p className="text-xs sm:text-sm text-neutral-600 font-medium">
-                Personaliza los nombres de cada etapa, estado o examinador, y asigna su paleta de color para garantizar coherencia en toda la plataforma.
-              </p>
+              <div>
+                <h3 className="text-base sm:text-lg font-bold text-neutral-950">
+                  Taxonomías, Colores y Tribunal Evaluador
+                </h3>
+                <p className="text-xs sm:text-sm text-neutral-500">
+                  Personaliza nombres y colores de etapas educativas, miembros del tribunal y fases del proceso.
+                </p>
+              </div>
             </div>
 
             <button
@@ -1373,43 +1507,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 setNewTaxColor('#0284c7');
                 setIsAddTaxModalOpen(true);
               }}
-              className="flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs sm:text-sm font-black transition-all shadow-md shadow-neutral-900/20 active:scale-98 cursor-pointer shrink-0"
+              className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Plus className="w-4 h-4 stroke-[3] text-amber-300" />
-              <span>+ Nueva Taxonomía / Examinador</span>
+              <Plus className="w-4 h-4" />
+              <span>Nueva Taxonomía / Examinador</span>
             </button>
           </div>
 
-          {/* =========================================================================
-              SECCIÓN 1: ETAPAS EDUCATIVAS (AULA INFANTIL 0-3 EN PRIMER LUGAR)
-             ========================================================================= */}
-          <div className="bg-white p-6 sm:p-7 rounded-3xl border-2 border-neutral-200/90 shadow-xs space-y-5">
+          {/* 1. Etapas Educativas */}
+          <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-pink-100 text-pink-700 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-lg bg-pink-50 border border-pink-200 text-pink-700 flex items-center justify-center">
                   <GraduationCap className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-base sm:text-lg font-black text-neutral-950">
-                      1. Etapas Educativas
-                    </h4>
-                    <span className="text-[11px] font-black uppercase text-pink-700 bg-pink-50 border border-pink-200 px-2.5 py-0.5 rounded-full">
-                      1ª: Aula Infantil (0-3)
-                    </span>
-                  </div>
-                  <p className="text-xs text-neutral-500 font-medium">
-                    Haz clic en el lápiz para renombrar cualquier etapa o pulsa en una pastilla de color para actualizarla.
+                  <h4 className="text-sm sm:text-base font-bold text-neutral-950">
+                    1. Etapas Educativas
+                  </h4>
+                  <p className="text-xs text-neutral-500">
+                    Haz clic en el lápiz para renombrar o elige una muestra de color.
                   </p>
                 </div>
               </div>
-
-              <span className="text-xs font-mono font-bold text-neutral-400">
-                {taxonomyColors.filter((t) => t.type === 'etapa').length} Etapas
+              <span className="text-xs font-semibold text-neutral-500 tabular-nums">
+                {taxonomyColors.filter((t) => t.type === 'etapa').length} etapas
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {taxonomyColors
                 .filter((t) => t.type === 'etapa')
                 .slice()
@@ -1425,9 +1551,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   return (
                     <div
                       key={tax.id}
-                      className="p-4 sm:p-5 rounded-2xl border-2 border-neutral-200 bg-neutral-50/70 hover:border-blue-300 transition-all space-y-3.5 group shadow-2xs"
+                      className="p-4 rounded-xl border border-neutral-200 bg-neutral-50/60 hover:border-blue-300 transition-colors space-y-3"
                     >
-                      {/* Name Header & Edit Control */}
                       <div className="flex items-center justify-between gap-2">
                         {isEditing ? (
                           <div className="flex items-center gap-1.5 flex-1">
@@ -1440,70 +1565,58 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 if (e.key === 'Escape') handleCancelEditTaxonomyName();
                               }}
                               autoFocus
-                              className="w-full px-3 py-1 text-xs font-black rounded-lg border-2 border-blue-500 bg-white text-neutral-900 focus:outline-none"
+                              className="w-full px-2.5 py-1 text-xs font-semibold rounded-lg border border-blue-500 bg-white text-neutral-900 focus:outline-none"
                             />
                             <button
                               type="button"
                               onClick={() => handleSaveTaxonomyName(tax.id)}
-                              className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-                              title="Guardar nombre"
+                              className="p-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
                             >
-                              <Check className="w-3.5 h-3.5 stroke-[3]" />
+                              <Check className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={handleCancelEditTaxonomyName}
-                              className="p-1.5 rounded-lg bg-neutral-200 hover:bg-neutral-300 text-neutral-700 cursor-pointer"
-                              title="Cancelar"
+                              className="p-1 rounded-lg bg-neutral-200 hover:bg-neutral-300 text-neutral-700 cursor-pointer"
                             >
                               <X className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         ) : (
-                          <div className="flex items-center gap-2 flex-1 min-w-0">
-                            <span className="font-black text-xs sm:text-sm text-neutral-900 truncate" title={tax.name}>
+                          <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                            <span className="font-semibold text-xs sm:text-sm text-neutral-900 truncate" title={tax.name}>
                               {tax.name}
                             </span>
                             <button
                               type="button"
                               onClick={() => handleStartEditTaxonomyName(tax)}
                               className="p-1 text-neutral-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer shrink-0"
-                              title="Editar nombre de la taxonomía"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         )}
 
-                        {/* Live Badge Preview */}
-                        <span
-                          className={`text-xs font-black px-2.5 py-1 rounded-xl border shrink-0 transition-all shadow-2xs ${tax.bgClass} ${tax.textClass} ${tax.borderClass}`}
-                        >
-                          Vista Previa
+                        <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-lg border shrink-0 ${tax.bgClass} ${tax.textClass} ${tax.borderClass}`}>
+                          Muestra
                         </span>
                       </div>
 
-                      {/* Color Palette Picker */}
-                      <div>
-                        <span className="text-[10px] font-bold text-neutral-500 uppercase block mb-1.5">
-                          Color Asignado:
-                        </span>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {availableColorPalettes.map((pal, idx) => (
-                            <button
-                              key={idx}
-                              type="button"
-                              onClick={() => handleUpdateTaxonomyColor(tax.id, pal)}
-                              className={`w-6 h-6 rounded-full border-2 transition-all hover:scale-125 cursor-pointer ${
-                                tax.hex === pal.hex
-                                  ? 'border-neutral-950 ring-2 ring-blue-500 scale-110 shadow-xs'
-                                  : 'border-white hover:shadow-2xs'
-                              }`}
-                              style={{ backgroundColor: pal.hex }}
-                              title={pal.name}
-                            />
-                          ))}
-                        </div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {availableColorPalettes.map((pal, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => handleUpdateTaxonomyColor(tax.id, pal)}
+                            className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-125 cursor-pointer ${
+                              tax.hex === pal.hex
+                                ? 'border-neutral-900 ring-2 ring-blue-500 scale-110'
+                                : 'border-white'
+                            }`}
+                            style={{ backgroundColor: pal.hex }}
+                            title={pal.name}
+                          />
+                        ))}
                       </div>
                     </div>
                   );
@@ -1511,33 +1624,26 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          {/* =========================================================================
-              SECCIÓN 2: EXAMINADORES Y TRIBUNAL EVALUADOR (SOLICITADO EXPLICITAMENTE)
-             ========================================================================= */}
-          <div className="bg-white p-6 sm:p-7 rounded-3xl border-2 border-neutral-200/90 shadow-xs space-y-5">
+          {/* 2. Examinadores y Tribunal Evaluador */}
+          <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 flex items-center justify-center">
                   <UserCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-base sm:text-lg font-black text-neutral-950">
-                      2. Examinadores y Tribunal Evaluador
-                    </h4>
-                    <span className="text-[11px] font-black uppercase text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-0.5 rounded-full">
-                      Tribunales de Selección
-                    </span>
-                  </div>
-                  <p className="text-xs text-neutral-500 font-medium">
-                    Etiquetas de evaluadores para asignación en entrevistas, pruebas y dictámenes colegiados. Nombres totalmente editables.
+                  <h4 className="text-sm sm:text-base font-bold text-neutral-950">
+                    2. Examinadores y Tribunal Evaluador
+                  </h4>
+                  <p className="text-xs text-neutral-500">
+                    Etiquetas para asignar evaluadores en entrevistas y pruebas.
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-mono font-bold text-neutral-400">
-                  {taxonomyColors.filter((t) => t.type === 'examinador').length} Examinadores
+              <div className="flex items-center gap-2.5">
+                <span className="text-xs font-semibold text-neutral-500 tabular-nums">
+                  {taxonomyColors.filter((t) => t.type === 'examinador').length} miembros
                 </span>
                 <button
                   type="button"
@@ -1547,7 +1653,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     setNewTaxColor('#0284c7');
                     setIsAddTaxModalOpen(true);
                   }}
-                  className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-xs font-bold transition-all cursor-pointer"
+                  className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Añadir</span>
@@ -1555,7 +1661,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {taxonomyColors
                 .filter((t) => t.type === 'examinador')
                 .map((tax) => {
@@ -1563,9 +1669,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   return (
                     <div
                       key={tax.id}
-                      className="p-4 sm:p-5 rounded-2xl border-2 border-neutral-200 bg-neutral-50/70 hover:border-sky-300 transition-all space-y-3.5 group shadow-2xs"
+                      className="p-4 rounded-xl border border-neutral-200 bg-neutral-50/60 hover:border-sky-300 transition-colors space-y-3"
                     >
-                      {/* Name Header & Edit Control */}
                       <div className="flex items-center justify-between gap-2">
                         {isEditing ? (
                           <div className="flex items-center gap-1.5 flex-1">
@@ -1578,50 +1683,43 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 if (e.key === 'Escape') handleCancelEditTaxonomyName();
                               }}
                               autoFocus
-                              className="w-full px-3 py-1 text-xs font-black rounded-lg border-2 border-sky-500 bg-white text-neutral-900 focus:outline-none"
+                              className="w-full px-2.5 py-1 text-xs font-semibold rounded-lg border border-sky-500 bg-white text-neutral-900 focus:outline-none"
                             />
                             <button
                               type="button"
                               onClick={() => handleSaveTaxonomyName(tax.id)}
-                              className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-                              title="Guardar nombre"
+                              className="p-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
                             >
-                              <Check className="w-3.5 h-3.5 stroke-[3]" />
+                              <Check className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={handleCancelEditTaxonomyName}
-                              className="p-1.5 rounded-lg bg-neutral-200 hover:bg-neutral-300 text-neutral-700 cursor-pointer"
-                              title="Cancelar"
+                              className="p-1 rounded-lg bg-neutral-200 hover:bg-neutral-300 text-neutral-700 cursor-pointer"
                             >
                               <X className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         ) : (
-                          <div className="flex items-center gap-2 flex-1 min-w-0">
-                            <span className="font-black text-xs sm:text-sm text-neutral-900 truncate" title={tax.name}>
+                          <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                            <span className="font-semibold text-xs sm:text-sm text-neutral-900 truncate" title={tax.name}>
                               {tax.name}
                             </span>
                             <button
                               type="button"
                               onClick={() => handleStartEditTaxonomyName(tax)}
                               className="p-1 text-neutral-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors cursor-pointer shrink-0"
-                              title="Editar nombre del examinador"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         )}
 
-                        {/* Live Badge Preview */}
-                        <span
-                          className={`text-xs font-black px-2.5 py-1 rounded-xl border shrink-0 transition-all shadow-2xs ${tax.bgClass} ${tax.textClass} ${tax.borderClass}`}
-                        >
+                        <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-lg border shrink-0 ${tax.bgClass} ${tax.textClass} ${tax.borderClass}`}>
                           {tax.name.length > 15 ? tax.name.slice(0, 14) + '...' : tax.name}
                         </span>
                       </div>
 
-                      {/* Color Palette Picker & Delete */}
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           {availableColorPalettes.map((pal, idx) => (
@@ -1629,10 +1727,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               key={idx}
                               type="button"
                               onClick={() => handleUpdateTaxonomyColor(tax.id, pal)}
-                              className={`w-5 h-5 rounded-full border-2 transition-all hover:scale-125 cursor-pointer ${
+                              className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-125 cursor-pointer ${
                                 tax.hex === pal.hex
-                                  ? 'border-neutral-950 ring-2 ring-sky-500 scale-110 shadow-xs'
-                                  : 'border-white hover:shadow-2xs'
+                                  ? 'border-neutral-900 ring-2 ring-sky-500 scale-110'
+                                  : 'border-white'
                               }`}
                               style={{ backgroundColor: pal.hex }}
                               title={pal.name}
@@ -1657,31 +1755,28 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          {/* =========================================================================
-              SECCIÓN 3: ESTADOS DEL PROCESO DE SELECCIÓN
-             ========================================================================= */}
-          <div className="bg-white p-6 sm:p-7 rounded-3xl border-2 border-neutral-200/90 shadow-xs space-y-5">
+          {/* 3. Estados del Proceso */}
+          <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-lg bg-purple-50 border border-purple-200 text-purple-700 flex items-center justify-center">
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="text-base sm:text-lg font-black text-neutral-950">
+                  <h4 className="text-sm sm:text-base font-bold text-neutral-950">
                     3. Estados del Proceso de Selección
                   </h4>
-                  <p className="text-xs text-neutral-500 font-medium">
-                    Fases activas del candidato (En Proceso, Entrevista, Apto, Contratado, Descartado). Nombres y colores editables.
+                  <p className="text-xs text-neutral-500">
+                    Fases activas del candidato (En Proceso, Entrevista, Apto, Contratado, Descartado).
                   </p>
                 </div>
               </div>
-
-              <span className="text-xs font-mono font-bold text-neutral-400">
-                {taxonomyColors.filter((t) => t.type === 'estado').length} Fases
+              <span className="text-xs font-semibold text-neutral-500 tabular-nums">
+                {taxonomyColors.filter((t) => t.type === 'estado').length} fases
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {taxonomyColors
                 .filter((t) => t.type === 'estado')
                 .map((tax) => {
@@ -1689,9 +1784,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   return (
                     <div
                       key={tax.id}
-                      className="p-4 sm:p-5 rounded-2xl border-2 border-neutral-200 bg-neutral-50/70 hover:border-purple-300 transition-all space-y-3.5 group shadow-2xs"
+                      className="p-4 rounded-xl border border-neutral-200 bg-neutral-50/60 hover:border-purple-300 transition-colors space-y-3"
                     >
-                      {/* Name Header & Edit Control */}
                       <div className="flex items-center justify-between gap-2">
                         {isEditing ? (
                           <div className="flex items-center gap-1.5 flex-1">
@@ -1704,70 +1798,58 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 if (e.key === 'Escape') handleCancelEditTaxonomyName();
                               }}
                               autoFocus
-                              className="w-full px-3 py-1 text-xs font-black rounded-lg border-2 border-purple-500 bg-white text-neutral-900 focus:outline-none"
+                              className="w-full px-2.5 py-1 text-xs font-semibold rounded-lg border border-purple-500 bg-white text-neutral-900 focus:outline-none"
                             />
                             <button
                               type="button"
                               onClick={() => handleSaveTaxonomyName(tax.id)}
-                              className="p-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-                              title="Guardar nombre"
+                              className="p-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
                             >
-                              <Check className="w-3.5 h-3.5 stroke-[3]" />
+                              <Check className="w-3.5 h-3.5" />
                             </button>
                             <button
                               type="button"
                               onClick={handleCancelEditTaxonomyName}
-                              className="p-1.5 rounded-lg bg-neutral-200 hover:bg-neutral-300 text-neutral-700 cursor-pointer"
-                              title="Cancelar"
+                              className="p-1 rounded-lg bg-neutral-200 hover:bg-neutral-300 text-neutral-700 cursor-pointer"
                             >
                               <X className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         ) : (
-                          <div className="flex items-center gap-2 flex-1 min-w-0">
-                            <span className="font-black text-xs sm:text-sm text-neutral-900 truncate" title={tax.name}>
+                          <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                            <span className="font-semibold text-xs sm:text-sm text-neutral-900 truncate" title={tax.name}>
                               {tax.name}
                             </span>
                             <button
                               type="button"
                               onClick={() => handleStartEditTaxonomyName(tax)}
                               className="p-1 text-neutral-400 hover:text-purple-600 hover:bg-purple-50 rounded-lg transition-colors cursor-pointer shrink-0"
-                              title="Editar nombre del estado"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
                           </div>
                         )}
 
-                        {/* Live Badge Preview */}
-                        <span
-                          className={`text-xs font-black px-2.5 py-1 rounded-xl border shrink-0 transition-all shadow-2xs ${tax.bgClass} ${tax.textClass} ${tax.borderClass}`}
-                        >
+                        <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-lg border shrink-0 ${tax.bgClass} ${tax.textClass} ${tax.borderClass}`}>
                           {tax.name.split('/')[0].trim()}
                         </span>
                       </div>
 
-                      {/* Color Palette Picker */}
-                      <div>
-                        <span className="text-[10px] font-bold text-neutral-500 uppercase block mb-1.5">
-                          Color Asignado:
-                        </span>
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {availableColorPalettes.map((pal, idx) => (
-                            <button
-                              key={idx}
-                              type="button"
-                              onClick={() => handleUpdateTaxonomyColor(tax.id, pal)}
-                              className={`w-6 h-6 rounded-full border-2 transition-all hover:scale-125 cursor-pointer ${
-                                tax.hex === pal.hex
-                                  ? 'border-neutral-950 ring-2 ring-purple-500 scale-110 shadow-xs'
-                                  : 'border-white hover:shadow-2xs'
-                              }`}
-                              style={{ backgroundColor: pal.hex }}
-                              title={pal.name}
-                            />
-                          ))}
-                        </div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {availableColorPalettes.map((pal, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => handleUpdateTaxonomyColor(tax.id, pal)}
+                            className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-125 cursor-pointer ${
+                              tax.hex === pal.hex
+                                ? 'border-neutral-900 ring-2 ring-purple-500 scale-110'
+                                : 'border-white'
+                            }`}
+                            style={{ backgroundColor: pal.hex }}
+                            title={pal.name}
+                          />
+                        ))}
                       </div>
                     </div>
                   );
@@ -1778,52 +1860,52 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* =========================================================================
-          PESTAÑA 4: INTEGRACIÓN Y PARÁMETROS GOOGLE (DRIVE & FORMS)
+          MÓDULO 4: INTEGRACIÓN GOOGLE FORMS & DRIVE
          ========================================================================= */}
       {activeTab === 'integracion' && (
-        <div className="space-y-6">
-          {/* Status Header */}
-          <div className="bg-white p-6 sm:p-7 rounded-3xl border-2 border-neutral-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-black uppercase tracking-wider text-purple-700 bg-purple-100 px-2.5 py-0.5 rounded-full border border-purple-200">
-                  RECOGIDA DE DATOS & GOOGLE FORMS
-                </span>
-                <span className="text-xs font-bold text-emerald-700 flex items-center gap-1">
-                  <CheckCircle className="w-3.5 h-3.5" />
-                  <span>{googleSettings.syncEstado}</span>
-                </span>
+        <div className="space-y-4">
+          {/* Cabecera y Prueba */}
+          <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 flex items-center justify-center shrink-0">
+                <Cloud className="w-5 h-5" />
               </div>
-              <h3 className="text-xl font-black text-neutral-950 mt-1">
-                Formulario de Datos y Mapeo Automático en Claustro
-              </h3>
-              <p className="text-xs text-neutral-600 font-medium">
-                Los datos recogidos a través de Google Forms se reciben vía webhook y se colocan automáticamente en las 5 pestañas de la ficha de candidato y en Google Drive.
-              </p>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-base sm:text-lg font-bold text-neutral-950">
+                    Google Forms, Webhook y Google Drive
+                  </h3>
+                  <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
+                    <CheckCircle className="w-3.5 h-3.5" />
+                    <span>{googleSettings.syncEstado}</span>
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
+                  Las respuestas de Google Forms llegan vía webhook y se colocan automáticamente en cada pestaña de Candidatos y en Drive.
+                </p>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={handleTestWebhook}
-                disabled={testingWebhook}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 border-2 border-blue-200 text-xs font-black transition-all cursor-pointer shadow-2xs"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 text-blue-700 ${testingWebhook ? 'animate-spin' : ''}`} />
-                <span>{testingWebhook ? 'Probando...' : 'Probar Webhook'}</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleTestWebhook}
+              disabled={testingWebhook}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <RefreshCw className={`w-4 h-4 text-sky-700 ${testingWebhook ? 'animate-spin' : ''}`} />
+              <span>{testingWebhook ? 'Probando...' : 'Probar Conexión'}</span>
+            </button>
           </div>
 
-          {/* 1. Tarjeta de Acceso y Enlace al Google Form */}
-          <div className="bg-white p-6 sm:p-7 rounded-3xl border-2 border-neutral-200/90 shadow-xs space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-black text-neutral-800 uppercase tracking-wider flex items-center gap-2">
-                <FileText className="w-4 h-4 text-purple-600" />
-                <span>Enlace Oficial al Formulario de Inscripción (Google Forms)</span>
+          {/* 1. Enlace al Formulario */}
+          <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <span className="text-sm font-bold text-neutral-900 flex items-center gap-2">
+                <FileText className="w-4 h-4 text-sky-600" />
+                <span>Enlace público al Formulario de Inscripción</span>
               </span>
-              <span className="text-[11px] font-bold text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-lg border border-purple-200">
-                Público para Candidatos
+              <span className="text-xs font-medium text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded-md border border-sky-200">
+                Público para candidatos
               </span>
             </div>
 
@@ -1832,165 +1914,131 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="text"
                 value={googleSettings.googleFormUrl}
                 onChange={(e) => setGoogleSettings({ ...googleSettings, googleFormUrl: e.target.value })}
-                className="flex-1 px-4 py-3 font-mono text-xs font-bold rounded-2xl border-2 border-neutral-200 bg-neutral-50 text-neutral-900 focus:outline-none focus:border-blue-600 shadow-2xs select-all"
+                className="flex-1 px-3.5 py-2.5 font-mono text-xs rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-900 focus:outline-none focus:border-sky-600 select-all"
               />
               <button
                 type="button"
                 onClick={() => {
                   navigator.clipboard?.writeText(googleSettings.googleFormUrl);
-                  showToast('¡Enlace de Google Forms copiado al portapapeles!');
+                  showToast('Enlace de Google Forms copiado al portapapeles.');
                 }}
-                className="flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-black transition-all shadow-xs cursor-pointer shrink-0"
+                className="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <Copy className="w-4 h-4 text-amber-300" />
-                <span>Copiar Enlace</span>
+                <Copy className="w-4 h-4" />
+                <span>Copiar</span>
               </button>
               <a
                 href={googleSettings.googleFormUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-all shadow-md shadow-blue-600/30 cursor-pointer shrink-0"
+                className="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <ExternalLink className="w-4 h-4" />
-                <span>Abrir Formulario</span>
+                <span>Abrir</span>
               </a>
               <button
                 type="button"
                 onClick={() => setIsGoogleFormPreviewOpen(true)}
-                className="flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl bg-purple-50 hover:bg-purple-100 text-purple-900 border-2 border-purple-200 text-xs font-black transition-all cursor-pointer shrink-0"
+                className="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <FileText className="w-4 h-4 text-purple-700" />
                 <span>Vista Previa</span>
               </button>
             </div>
-
-            <p className="text-xs text-neutral-500 font-medium">
-              Al difundir este enlace, cada vez que un docente envía su respuesta, el sistema recoge los datos y los asigna automáticamente al expediente correspondiente sin requerir transcripción manual.
-            </p>
           </div>
 
-          {/* 2. Diagrama y Tabla de Mapeo de Campos: De Google Forms a su Lugar en Claustro */}
-          <div className="bg-white p-6 sm:p-7 rounded-3xl border-2 border-neutral-200/90 shadow-xs space-y-4">
+          {/* 2. Mapeo de Campos */}
+          <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs space-y-3">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
               <div>
-                <span className="text-xs font-black uppercase tracking-wider text-blue-700 bg-blue-100 px-2.5 py-0.5 rounded-full border border-blue-200">
-                  PIPELINE DE INGESTA AUTOMÁTICA
-                </span>
-                <h4 className="text-lg font-black text-neutral-950 mt-1">
-                  Mapeo de Campos: Recogida en Google Forms y Ubicación en Claustro
+                <h4 className="text-sm sm:text-base font-bold text-neutral-950">
+                  Mapeo Automático de Google Forms a Claustro
                 </h4>
-                <p className="text-xs text-neutral-500 font-medium">
-                  Reglas de colocación automática de cada campo en las 5 pestañas de la ficha del candidato y en Google Drive.
+                <p className="text-xs text-neutral-500">
+                  Cómo se distribuye cada campo recibido en las pestañas de la ficha del candidato.
                 </p>
               </div>
-              <Database className="w-5 h-5 text-blue-600" />
+              <Database className="w-5 h-5 text-sky-600 shrink-0" />
             </div>
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="bg-neutral-100 text-neutral-700 uppercase font-black text-[11px] border-b-2 border-neutral-200">
-                    <th className="py-3 px-4">Pregunta / Campo en Google Forms</th>
-                    <th className="py-3 px-4">Destino y Ubicación en Claustro</th>
-                    <th className="py-3 px-4">Pestaña Asignada</th>
-                    <th className="py-3 px-4">Automatización y Tratamiento</th>
+                  <tr className="bg-neutral-50 text-neutral-600 font-semibold border-b border-neutral-200">
+                    <th className="py-2.5 px-3.5">Campo en Google Forms</th>
+                    <th className="py-2.5 px-3.5">Destino en Claustro</th>
+                    <th className="py-2.5 px-3.5">Pestaña</th>
+                    <th className="py-2.5 px-3.5">Tratamiento automático</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-200 font-medium">
+                <tbody className="divide-y divide-neutral-100">
                   {[
                     {
                       formField: 'Nombre y Apellidos',
-                      claustroDest: 'Nombre completo del aspirante',
-                      tab: 'Pestaña 1: Personal',
-                      tabColor: 'bg-blue-100 text-blue-900 border-blue-200',
-                      action: 'Genera avatar con iniciales y nombra la subcarpeta de Drive (01/2026_Nombre)'
+                      claustroDest: 'Nombre completo',
+                      tab: '1. Personal',
+                      tabColor: 'bg-blue-50 text-blue-800 border-blue-200',
+                      action: 'Genera iniciales y subcarpeta en Drive'
                     },
                     {
                       formField: 'DNI / NIE',
-                      claustroDest: 'Campo NIF / Documento Oficial',
-                      tab: 'Pestaña 1: Personal',
-                      tabColor: 'bg-blue-100 text-blue-900 border-blue-200',
-                      action: 'Comprobación algorítmica de letra y control de duplicidades en el banco curricular'
+                      claustroDest: 'Documento Oficial',
+                      tab: '1. Personal',
+                      tabColor: 'bg-blue-50 text-blue-800 border-blue-200',
+                      action: 'Validación de letra y control de duplicados'
                     },
                     {
-                      formField: 'Teléfono y Correo Electrónico',
-                      claustroDest: 'Canales de Contacto Directo',
-                      tab: 'Pestaña 1: Personal',
-                      tabColor: 'bg-blue-100 text-blue-900 border-blue-200',
-                      action: 'Habilita notificaciones automáticas por email para entrevistas y citaciones'
+                      formField: 'Teléfono y Correo',
+                      claustroDest: 'Contacto Directo',
+                      tab: '1. Personal',
+                      tabColor: 'bg-blue-50 text-blue-800 border-blue-200',
+                      action: 'Activa envíos y citaciones por email'
                     },
                     {
-                      formField: 'Titulación Universitaria y Año',
-                      claustroDest: 'Primera y Segunda Titulación',
-                      tab: 'Pestaña 2: Titulación',
-                      tabColor: 'bg-emerald-100 text-emerald-900 border-emerald-200',
-                      action: 'Registra universidad de origen y verifica adecuación al catálogo LOMLOE'
+                      formField: 'Titulación Universitaria y Máster',
+                      claustroDest: 'Formación Académica',
+                      tab: '2. Titulación',
+                      tabColor: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                      action: 'Verifica requisitos docentes LOMLOE'
                     },
                     {
-                      formField: 'Máster de Profesorado / CAP',
-                      claustroDest: 'Habilitación Pedagógica Oficial',
-                      tab: 'Pestaña 2: Titulación',
-                      tabColor: 'bg-emerald-100 text-emerald-900 border-emerald-200',
-                      action: 'Valida requisito legal indispensable para impartir en Secundaria y Bachillerato'
+                      formField: 'Idiomas y Capacitació',
+                      claustroDest: 'Acreditación Lingüística',
+                      tab: '2. Titulación',
+                      tabColor: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                      action: 'Asigna niveles para filtrado bilingüe'
                     },
                     {
-                      formField: 'Acreditaciones de Idiomas (B2, C1, C2)',
-                      claustroDest: 'Nivel Lingüístico y Badges',
-                      tab: 'Pestaña 2: Idiomas',
-                      tabColor: 'bg-emerald-100 text-emerald-900 border-emerald-200',
-                      action: 'Asigna badges de bilingüismo para filtrado automático en vacantes CLIL'
+                      formField: 'Colegios y Etapas Solicitadas',
+                      claustroDest: 'Centros y Etapas',
+                      tab: '3. Postula a',
+                      tabColor: 'bg-purple-50 text-purple-800 border-purple-200',
+                      action: 'Vincula con los 18 colegios y aplica taxonomías'
                     },
                     {
-                      formField: 'Capacitació Valenciano / Catalán',
-                      claustroDest: 'Habilitación Lengua Cooficial',
-                      tab: 'Pestaña 2: Idiomas',
-                      tabColor: 'bg-emerald-100 text-emerald-900 border-emerald-200',
-                      action: 'Marca aptitud para centros de Comunidad Valenciana, Cataluña y Baleares'
+                      formField: 'Archivos Adjuntos (CV, Títulos)',
+                      claustroDest: 'Carpeta Google Drive',
+                      tab: '4. Administración',
+                      tabColor: 'bg-amber-50 text-amber-800 border-amber-200',
+                      action: 'Archiva en Drive y enlaza en la ficha'
                     },
                     {
-                      formField: 'Colegios Consolación Solicitados',
-                      claustroDest: 'Sedes y Centros de Interés',
-                      tab: 'Pestaña 3: Postulación',
-                      tabColor: 'bg-purple-100 text-purple-900 border-purple-200',
-                      action: 'Vincula automáticamente con las fichas maestras de los 18 colegios de la red'
-                    },
-                    {
-                      formField: 'Etapas Educativas (INF, PRIM, SEC...)',
-                      claustroDest: 'Etapas a las que opta',
-                      tab: 'Pestaña 3: Postulación',
-                      tabColor: 'bg-purple-100 text-purple-900 border-purple-200',
-                      action: 'Aplica las taxonomías de color configuradas en Ajustes para visualización rápida'
-                    },
-                    {
-                      formField: 'Archivos Adjuntos (CV PDF, Títulos, DNI)',
-                      claustroDest: 'Directorio Central Google Drive',
-                      tab: 'Pestaña 4: Documentación',
-                      tabColor: 'bg-amber-100 text-amber-900 border-amber-200',
-                      action: 'Se archivan en la subcarpeta Drive del candidato y se generan enlaces directos'
-                    },
-                    {
-                      formField: 'Marca Temporal (Timestamp) de Envío',
-                      claustroDest: 'Fecha Inscripción y Correlativo',
-                      tab: 'Correlativo Oficial',
-                      tabColor: 'bg-neutral-200 text-neutral-800 border-neutral-300',
-                      action: 'Genera el número oficial correlativo de expediente (ej. Ref: 09/2026) y estado inicial'
+                      formField: 'Marca Temporal',
+                      claustroDest: 'Número de Expediente',
+                      tab: '5. Valoración',
+                      tabColor: 'bg-neutral-100 text-neutral-800 border-neutral-200',
+                      action: 'Asigna referencia correlativa y fase inicial'
                     }
                   ].map((row, idx) => (
-                    <tr key={idx} className="hover:bg-neutral-50/80 transition-colors">
-                      <td className="py-2.5 px-4 font-bold text-neutral-900">
-                        {row.formField}
-                      </td>
-                      <td className="py-2.5 px-4 font-semibold text-neutral-800">
-                        {row.claustroDest}
-                      </td>
-                      <td className="py-2.5 px-4">
-                        <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] border ${row.tabColor}`}>
+                    <tr key={idx} className="hover:bg-neutral-50/70">
+                      <td className="py-2.5 px-3.5 font-semibold text-neutral-900">{row.formField}</td>
+                      <td className="py-2.5 px-3.5 text-neutral-700">{row.claustroDest}</td>
+                      <td className="py-2.5 px-3.5">
+                        <span className={`px-2 py-0.5 rounded-md font-semibold text-xs border whitespace-nowrap ${row.tabColor}`}>
                           {row.tab}
                         </span>
                       </td>
-                      <td className="py-2.5 px-4 text-neutral-600 text-[11px]">
-                        {row.action}
-                      </td>
+                      <td className="py-2.5 px-3.5 text-neutral-600">{row.action}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1998,16 +2046,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          {/* 3. Simulador y Consola de Ingesta Automática en Tiempo Real */}
-          <div className="bg-white p-6 sm:p-7 rounded-3xl border-2 border-neutral-200/90 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          {/* 3. Simulador en Vivo */}
+          <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs space-y-3.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h4 className="text-base font-black text-neutral-950 flex items-center gap-2">
-                  <Terminal className="w-5 h-5 text-blue-600" />
-                  <span>Consola de Verificación: Simulador de Ingesta desde Google Forms</span>
+                <h4 className="text-sm sm:text-base font-bold text-neutral-950 flex items-center gap-2">
+                  <Terminal className="w-4 h-4 text-sky-600" />
+                  <span>Simulador de Ingesta desde Google Forms</span>
                 </h4>
-                <p className="text-xs text-neutral-500 font-medium">
-                  Prueba el flujo de captura en vivo para comprobar cómo se procesan las respuestas y se ubican en Claustro.
+                <p className="text-xs text-neutral-500">
+                  Ejecuta una prueba para comprobar la recepción y colocación de datos.
                 </p>
               </div>
 
@@ -2015,35 +2063,38 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type="button"
                 onClick={handleRunSimulation}
                 disabled={isSimulatingIngestion}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-black shadow-md shadow-blue-500/25 transition-all cursor-pointer active:scale-98 shrink-0 disabled:opacity-50"
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
               >
-                <Zap className={`w-4 h-4 text-amber-300 ${isSimulatingIngestion ? 'animate-bounce' : ''}`} />
-                <span>{isSimulatingIngestion ? 'Ingiriendo Datos...' : '⚡ Simular Ingesta en Vivo'}</span>
+                <Zap className="w-4 h-4" />
+                <span>{isSimulatingIngestion ? 'Procesando...' : 'Simular Ingesta'}</span>
               </button>
             </div>
 
-            {/* Terminal Window Box */}
-            <div className="p-4 rounded-2xl bg-neutral-950 text-neutral-200 font-mono text-xs space-y-2 border border-neutral-800 shadow-inner min-h-[120px]">
-              <div className="flex items-center justify-between pb-2 border-b border-neutral-800 text-[11px] text-neutral-400">
+            <div className="p-4 rounded-xl bg-neutral-950 text-neutral-200 font-mono text-xs space-y-2 border border-neutral-800 min-h-[110px]">
+              <div className="flex items-center justify-between pb-2 border-b border-neutral-800 text-neutral-400">
                 <span className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Webhook Listener: ACTIVO (Google Apps Script)</span>
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span>Webhook Listener Activo</span>
                 </span>
                 <span>Último sync: {googleSettings.ultimaSincronizacion}</span>
               </div>
 
               {simulationLogs.length === 0 ? (
-                <div className="py-4 text-center text-neutral-500 italic">
-                  Pulsa "⚡ Simular Ingesta en Vivo" para ejecutar la prueba de recepción y colocación automática de datos.
+                <div className="py-3 text-center text-neutral-500">
+                  Pulsa "Simular Ingesta" para probar la recepción automática de una candidatura.
                 </div>
               ) : (
-                <div className="space-y-1.5">
+                <div className="space-y-1">
                   {simulationLogs.map((log, i) => (
                     <div
                       key={i}
-                      className={`leading-relaxed animate-in fade-in duration-200 ${
-                        log.startsWith('✓') ? 'text-emerald-400 font-bold' : log.startsWith('🎉') ? 'text-amber-300 font-black' : 'text-neutral-300'
-                      }`}
+                      className={
+                        log.startsWith('✓')
+                          ? 'text-emerald-400'
+                          : log.startsWith('Completado')
+                          ? 'text-amber-300 font-semibold'
+                          : 'text-neutral-300'
+                      }
                     >
                       {log}
                     </div>
@@ -2053,106 +2104,100 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          {/* 4. Parámetros Técnicos: Google Drive & Correlativo */}
-          <form onSubmit={handleSaveGoogleSettings} className="bg-white p-6 sm:p-7 rounded-3xl border-2 border-neutral-200/90 shadow-xs space-y-5 text-xs">
-            <h4 className="font-black text-sm text-neutral-950 uppercase tracking-wider">
-              Parámetros de Almacenamiento en Google Drive y Numeración
+          {/* 4. Parámetros Técnicos Drive & Correlativo */}
+          <form onSubmit={handleSaveGoogleSettings} className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs space-y-4 text-xs sm:text-sm">
+            <h4 className="font-bold text-sm sm:text-base text-neutral-950">
+              Almacenamiento en Google Drive y Numeración de Expedientes
             </h4>
 
-            {/* Carpeta Raíz en Google Drive */}
             <div>
-              <label className="block font-black text-neutral-800 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+              <label className="block text-xs font-semibold text-neutral-700 mb-1.5 flex items-center gap-1.5">
                 <FolderOpen className="w-4 h-4 text-amber-600" />
-                <span>ID de la Carpeta Raíz en Google Drive (Directorio Central de Expedientes)</span>
+                <span>ID de la Carpeta Raíz en Google Drive</span>
               </label>
               <div className="flex items-center gap-2">
                 <input
                   type="text"
                   value={googleSettings.driveFolderRootId}
                   onChange={(e) => setGoogleSettings({ ...googleSettings, driveFolderRootId: e.target.value })}
-                  className="w-full px-4 py-3 font-mono font-bold text-xs rounded-xl border-2 border-neutral-200 bg-neutral-50/60 text-neutral-900"
+                  className="w-full px-3.5 py-2.5 font-mono text-xs rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-900"
                 />
                 <a
                   href={googleSettings.driveFolderRootUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="px-4 py-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-bold flex items-center gap-1.5 shrink-0"
+                  className="px-3.5 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
                   <ExternalLink className="w-4 h-4" />
-                  <span>Abrir Carpeta</span>
+                  <span>Abrir Drive</span>
                 </a>
               </div>
-              <p className="text-[11px] text-neutral-500 mt-1">
-                En esta carpeta raíz se crearán automáticamente las subcarpetas con el formato <code>01/2026_Nombre_Apellidos</code> para almacenar el DNI, certificado de delitos sexuales y títulos oficiales.
-              </p>
             </div>
 
-            {/* Webhook Apps Script */}
             <div>
-              <label className="block font-black text-neutral-800 uppercase tracking-wider mb-1.5">
-                URL del Webhook de Sincronización (Google Apps Script)
+              <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                URL del Webhook (Google Apps Script)
               </label>
               <input
                 type="url"
                 value={googleSettings.webhookUrl}
                 onChange={(e) => setGoogleSettings({ ...googleSettings, webhookUrl: e.target.value })}
-                className="w-full px-4 py-3 text-xs font-mono font-medium rounded-xl border-2 border-neutral-200 bg-neutral-50/60 text-neutral-900"
+                className="w-full px-3.5 py-2.5 text-xs font-mono rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-900"
               />
             </div>
 
-            {/* Parámetros Correlativos */}
-            <div className="p-5 rounded-2xl bg-neutral-50 border-2 border-neutral-200 space-y-3">
-              <span className="font-black text-xs text-neutral-800 uppercase tracking-wider block">
-                Parámetros del Correlativo Oficial de Expediente:
+            <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-3">
+              <span className="font-semibold text-xs text-neutral-800 block">
+                Numeración correlativa de expedientes
               </span>
 
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
-                  <label className="block font-bold text-neutral-600 mb-1">Año / Prefijo:</label>
+                  <label className="block text-xs text-neutral-600 mb-1">Año / Prefijo</label>
                   <input
                     type="text"
                     value={googleSettings.expedientePrefijo}
                     onChange={(e) => setGoogleSettings({ ...googleSettings, expedientePrefijo: e.target.value })}
-                    className="w-full px-3 py-2 font-mono font-black text-center text-xs rounded-xl border border-neutral-300 bg-white"
+                    className="w-full px-3 py-2 font-mono font-semibold text-center text-xs rounded-xl border border-neutral-200 bg-white"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-neutral-600 mb-1">Formato:</label>
+                  <label className="block text-xs text-neutral-600 mb-1">Formato</label>
                   <input
                     type="text"
                     value={googleSettings.expedienteFormato}
                     onChange={(e) => setGoogleSettings({ ...googleSettings, expedienteFormato: e.target.value })}
-                    className="w-full px-3 py-2 font-mono font-bold text-center text-xs rounded-xl border border-neutral-300 bg-white"
+                    className="w-full px-3 py-2 font-mono text-center text-xs rounded-xl border border-neutral-200 bg-white"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-neutral-600 mb-1">Último Emitido:</label>
+                  <label className="block text-xs text-neutral-600 mb-1">Último emitido</label>
                   <input
                     type="number"
                     value={googleSettings.ultimoNumeroEmitido}
                     onChange={(e) => setGoogleSettings({ ...googleSettings, ultimoNumeroEmitido: parseInt(e.target.value, 10) })}
-                    className="w-full px-3 py-2 font-mono font-black text-center text-xs rounded-xl border border-neutral-300 bg-white"
+                    className="w-full px-3 py-2 font-mono font-semibold text-center text-xs rounded-xl border border-neutral-200 bg-white tabular-nums"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-neutral-600 mb-1">Próximo Código:</label>
-                  <div className="w-full px-3 py-2 font-mono font-black text-center text-xs rounded-xl border border-blue-300 bg-blue-100 text-blue-900">
+                  <label className="block text-xs text-neutral-600 mb-1">Próximo código</label>
+                  <div className="w-full px-3 py-2 font-mono font-semibold text-center text-xs rounded-xl border border-sky-200 bg-sky-50 text-sky-900 tabular-nums">
                     {googleSettings.siguienteNumero}
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="pt-3 border-t border-neutral-200 flex items-center justify-end">
+            <div className="pt-2 flex justify-end">
               <button
                 type="submit"
-                className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black shadow-xs cursor-pointer active:scale-98"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold cursor-pointer"
               >
                 <Save className="w-4 h-4" />
-                <span>Guardar Parámetros de Integración</span>
+                <span>Guardar Parámetros</span>
               </button>
             </div>
           </form>
@@ -2160,108 +2205,105 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* =========================================================================
-          PESTAÑA: IMPORTADOR MASIVO CSV (HASTA 5.000 FILAS GOOGLE FORMS)
+          MÓDULO 5: IMPORTADOR MASIVO CSV
          ========================================================================= */}
       {activeTab === 'importador' && (
         <CsvImporterTab theme={theme} showToast={showToast} />
       )}
 
       {/* =========================================================================
-          PESTAÑA 5: USUARIOS Y PERMISOS (RBAC)
+          MÓDULO 6: FUNDACIÓN, LOGO Y USUARIOS (RBAC)
          ========================================================================= */}
       {activeTab === 'usuarios' && (
-        <div className="space-y-6">
-          {/* Tarjeta de Membrete y Datos de la Fundación Educativa */}
-          <div className="bg-white p-6 sm:p-7 rounded-3xl border-2 border-neutral-200/90 shadow-xs space-y-6">
-            <div className="flex items-center justify-between pb-4 border-b border-neutral-200">
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 rounded-2xl bg-blue-600 text-white shadow-sm">
-                  <Building className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="text-lg font-black text-neutral-950">
-                    Membrete, Datos y Logo Oficial de la Fundación Educativa
-                  </h4>
-                  <p className="text-xs text-neutral-600 font-medium">
-                    Estos datos y el logotipo oficial aparecerán en la cabecera de todos los informes y dossiers impresos.
-                  </p>
-                </div>
+        <div className="space-y-4">
+          {/* Datos y Logo Oficial */}
+          <div className="bg-white p-5 sm:p-6 rounded-2xl border border-neutral-200 shadow-2xs space-y-5">
+            <div className="flex items-center gap-3 pb-3.5 border-b border-neutral-100">
+              <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 flex items-center justify-center shrink-0">
+                <Building className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base sm:text-lg font-bold text-neutral-950">
+                  Membrete y Logotipo de la Fundación Educativa
+                </h3>
+                <p className="text-xs sm:text-sm text-neutral-500">
+                  Aparece en la cabecera de todos los informes y dossiers PDF generados por la plataforma.
+                </p>
               </div>
             </div>
 
-            <form onSubmit={handleSaveFundacion} className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <form onSubmit={handleSaveFundacion} className="space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">Nombre de la Fundación Educativa *</label>
+                  <label className="block text-xs font-semibold text-neutral-700 mb-1.5">Nombre de la Fundación *</label>
                   <input
                     type="text"
                     required
                     value={fundacionSettings.nombreFundacion}
                     onChange={(e) => setFundacionSettings({ ...fundacionSettings, nombreFundacion: e.target.value })}
-                    className="w-full px-4 py-3 text-xs sm:text-sm font-bold rounded-xl border-2 border-neutral-200 focus:border-blue-600 bg-white"
+                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-teal-600 bg-white"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">Subtítulo / Lema *</label>
+                  <label className="block text-xs font-semibold text-neutral-700 mb-1.5">Subtítulo / Lema *</label>
                   <input
                     type="text"
                     required
                     value={fundacionSettings.subtituloFundacion}
                     onChange={(e) => setFundacionSettings({ ...fundacionSettings, subtituloFundacion: e.target.value })}
-                    className="w-full px-4 py-3 text-xs sm:text-sm font-bold rounded-xl border-2 border-neutral-200 focus:border-blue-600 bg-white"
+                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-teal-600 bg-white"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">CIF *</label>
+                  <label className="block text-xs font-semibold text-neutral-700 mb-1.5">CIF *</label>
                   <input
                     type="text"
                     required
                     value={fundacionSettings.cif}
                     onChange={(e) => setFundacionSettings({ ...fundacionSettings, cif: e.target.value })}
-                    className="w-full px-4 py-3 text-xs sm:text-sm font-mono font-bold rounded-xl border-2 border-neutral-200 focus:border-blue-600 bg-white"
+                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm font-mono rounded-xl border border-neutral-200 focus:outline-none focus:border-teal-600 bg-white"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">Dirección Sede Central *</label>
+                  <label className="block text-xs font-semibold text-neutral-700 mb-1.5">Dirección Sede Central *</label>
                   <input
                     type="text"
                     required
                     value={fundacionSettings.direccionSede}
                     onChange={(e) => setFundacionSettings({ ...fundacionSettings, direccionSede: e.target.value })}
-                    className="w-full px-4 py-3 text-xs sm:text-sm font-bold rounded-xl border-2 border-neutral-200 focus:border-blue-600 bg-white"
+                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-teal-600 bg-white"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">Teléfono *</label>
+                  <label className="block text-xs font-semibold text-neutral-700 mb-1.5">Teléfono *</label>
                   <input
                     type="text"
                     required
                     value={fundacionSettings.telefono}
                     onChange={(e) => setFundacionSettings({ ...fundacionSettings, telefono: e.target.value })}
-                    className="w-full px-4 py-3 text-xs sm:text-sm font-mono font-bold rounded-xl border-2 border-neutral-200 focus:border-blue-600 bg-white"
+                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm font-mono rounded-xl border border-neutral-200 focus:outline-none focus:border-teal-600 bg-white"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">Correo Electrónico *</label>
+                  <label className="block text-xs font-semibold text-neutral-700 mb-1.5">Correo Electrónico *</label>
                   <input
                     type="email"
                     required
                     value={fundacionSettings.email}
                     onChange={(e) => setFundacionSettings({ ...fundacionSettings, email: e.target.value })}
-                    className="w-full px-4 py-3 text-xs sm:text-sm font-bold rounded-xl border-2 border-neutral-200 focus:border-blue-600 bg-white"
+                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-teal-600 bg-white"
                   />
                 </div>
               </div>
 
-              {/* Logo Upload Section */}
-              <div className="p-5 rounded-2xl bg-neutral-50 border-2 border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <div className="w-20 h-20 rounded-xl bg-white border-2 border-neutral-300 flex items-center justify-center p-2 shadow-xs shrink-0 overflow-hidden">
+              <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-16 h-16 rounded-xl bg-white border border-neutral-200 flex items-center justify-center p-2 shrink-0 overflow-hidden">
                     <img
                       src={fundacionSettings.logoUrl || DEFAULT_SYSTEM_LOGO_URL}
                       alt="Logo Fundación"
@@ -2269,9 +2311,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     />
                   </div>
                   <div>
-                    <h5 className="font-black text-sm text-neutral-950">Logotipo Oficial de la Fundación</h5>
+                    <h5 className="font-bold text-sm text-neutral-950">Logotipo Oficial</h5>
                     <p className="text-xs text-neutral-600 mt-0.5">
-                      Logo del sistema visible en el menú principal, impresos oficiales y cabeceras.
+                      Visible en el menú principal y en los documentos impresos.
                     </p>
                   </div>
                 </div>
@@ -2285,13 +2327,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       saveFundacionSettings(updated);
                       showToast('Logotipo oficial del sistema restaurado correctamente.');
                     }}
-                    className="px-3 py-2.5 rounded-xl bg-white border border-neutral-300 hover:bg-neutral-100 text-neutral-700 text-xs font-bold shadow-2xs transition-all cursor-pointer inline-flex items-center gap-1.5"
-                    title="Restaurar el logo institucional original"
+                    className="px-3 py-2 rounded-xl bg-white border border-neutral-200 hover:bg-neutral-100 text-neutral-700 text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>Logo Original</span>
                   </button>
-                  <label className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-xs transition-all cursor-pointer inline-flex items-center gap-2 shrink-0">
+                  <label className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
                     <Upload className="w-4 h-4" />
                     <span>Subir Nuevo Logo</span>
                     <input type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" />
@@ -2299,112 +2340,112 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex justify-end pt-3 border-t border-neutral-200">
+              <div className="flex justify-end pt-2 border-t border-neutral-100">
                 <button
                   type="submit"
-                  className="flex items-center gap-2 px-6 py-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-black shadow-md cursor-pointer active:scale-98"
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-semibold cursor-pointer"
                 >
-                  <Save className="w-4 h-4 text-amber-300" />
-                  <span>Guardar Membrete y Datos de la Fundación</span>
+                  <Save className="w-4 h-4" />
+                  <span>Guardar Datos de la Fundación</span>
                 </button>
               </div>
             </form>
           </div>
 
-          <div className="space-y-5">
-          <div className="bg-white p-5 rounded-3xl border-2 border-neutral-200/90 shadow-2xs flex items-center justify-between">
-            <div>
-              <h3 className="text-lg font-black text-neutral-950">
-                Usuarios con Acceso a la Plataforma Claustro
-              </h3>
-              <p className="text-xs text-neutral-500 font-medium">
-                Control de acceso basado en roles (RBAC) y asignación territorial de centros
-              </p>
+          {/* Usuarios y Roles RBAC */}
+          <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xs overflow-hidden">
+            <div className="p-5 border-b border-neutral-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base sm:text-lg font-bold text-neutral-950">
+                  Usuarios y Permisos de Acceso
+                </h3>
+                <p className="text-xs sm:text-sm text-neutral-500">
+                  Control de roles (RBAC) y asignación de centros educativos.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => showToast('Abriendo asistente de invitación de usuario corporativo...')}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Invitar Usuario</span>
+              </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => showToast('Abriendo asistente de invitación de usuario corporativo...')}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black transition-all shadow-xs cursor-pointer active:scale-98"
-            >
-              <Plus className="w-4 h-4 stroke-[3]" />
-              <span>+ Invitar Usuario</span>
-            </button>
-          </div>
-
-          <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs sm:text-sm">
                 <thead>
-                  <tr className="text-xs font-black uppercase tracking-wider text-neutral-600 bg-neutral-100/90 border-b-2 border-neutral-200">
-                    <th className="py-4 pl-6">Usuario / Correo</th>
-                    <th className="py-4">Rol en Claustro</th>
-                    <th className="py-4">Centros Asignados</th>
-                    <th className="py-4">Último Acceso</th>
-                    <th className="py-4 text-center">Estado</th>
-                    <th className="py-4 text-right pr-6">Acción</th>
+                  <tr className="text-xs font-semibold text-neutral-600 bg-neutral-50 border-b border-neutral-200">
+                    <th className="py-3.5 pl-5">Usuario / Correo</th>
+                    <th className="py-3.5">Rol</th>
+                    <th className="py-3.5">Centros Asignados</th>
+                    <th className="py-3.5">Último Acceso</th>
+                    <th className="py-3.5 text-center">Estado</th>
+                    <th className="py-3.5 text-right pr-5">Editar</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-100 font-medium">
+                <tbody className="divide-y divide-neutral-100">
                   {users.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-12 text-center text-neutral-500">
                         <Users className="w-10 h-10 text-neutral-300 mx-auto mb-2.5" />
-                        <p className="font-bold text-base text-neutral-900">Sin usuarios ni roles dados de alta</p>
+                        <p className="font-semibold text-sm text-neutral-900">Sin usuarios adicionales dados de alta</p>
                         <p className="text-xs text-neutral-500 mt-1 max-w-md mx-auto">
-                          El sistema opera con acceso directo y centralizado desde la cuenta institucional de Recursos Humanos (<strong className="text-neutral-800 font-bold">rhformulario@colegiosconsolacion.com</strong>).
+                          Acceso centralizado desde <strong className="text-neutral-800">rhformulario@colegiosconsolacion.com</strong>.
                         </p>
                       </td>
                     </tr>
                   ) : (
                     users.map((usr) => (
-                    <tr key={usr.id} className="hover:bg-neutral-50/80 transition-colors">
-                      <td className="py-4 pl-6">
-                        <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-700 to-indigo-600 text-white font-black text-xs flex items-center justify-center shrink-0">
-                            {usr.nombre.split(' ').map((n) => n[0]).slice(0, 2).join('')}
+                      <tr key={usr.id} className="hover:bg-neutral-50/80 transition-colors">
+                        <td className="py-3.5 pl-5">
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-full bg-teal-600 text-white font-semibold text-xs flex items-center justify-center shrink-0">
+                              {usr.nombre.split(' ').map((n) => n[0]).slice(0, 2).join('')}
+                            </div>
+                            <div>
+                              <span className="font-semibold text-sm text-neutral-950 block">{usr.nombre}</span>
+                              <span className="text-xs text-neutral-500 font-mono">{usr.email}</span>
+                            </div>
                           </div>
-                          <div>
-                            <span className="font-bold text-sm text-neutral-950 block">{usr.nombre}</span>
-                            <span className="text-xs text-neutral-500 font-mono">{usr.email}</span>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-4">
-                        <span className="px-2.5 py-1 rounded-lg text-xs font-black bg-blue-100 text-blue-900 border border-blue-200">
-                          {usr.rol}
-                        </span>
-                      </td>
-                      <td className="py-4 text-xs font-bold text-neutral-800">
-                        {usr.centrosAsignados}
-                      </td>
-                      <td className="py-4 font-mono text-xs text-neutral-500">
-                        {usr.ultimoAcceso}
-                      </td>
-                      <td className="py-4 text-center">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" title="Activo" />
-                      </td>
-                      <td className="py-4 text-right pr-6">
-                        <button
-                          type="button"
-                          onClick={() => showToast(`Editando permisos de ${usr.nombre}...`)}
-                          className="p-1.5 text-neutral-500 hover:text-blue-600 rounded-lg cursor-pointer"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  )))}
+                        </td>
+                        <td className="py-3.5">
+                          <span className="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-teal-50 text-teal-900 border border-teal-200">
+                            {usr.rol}
+                          </span>
+                        </td>
+                        <td className="py-3.5 text-xs font-medium text-neutral-800">
+                          {usr.centrosAsignados}
+                        </td>
+                        <td className="py-3.5 font-mono text-xs text-neutral-500 tabular-nums">
+                          {usr.ultimoAcceso}
+                        </td>
+                        <td className="py-3.5 text-center">
+                          <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500" title="Activo" />
+                        </td>
+                        <td className="py-3.5 text-right pr-5">
+                          <button
+                            type="button"
+                            onClick={() => showToast(`Editando permisos de ${usr.nombre}...`)}
+                            className="p-1.5 text-neutral-500 hover:text-teal-700 hover:bg-teal-50 rounded-lg cursor-pointer"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
           </div>
         </div>
-      </div>
       )}
 
       {/* =========================================================================
-          PESTAÑA 6: PROPUESTAS DE COLOR, TIPOGRAFÍA Y AMBIENTE
+          MÓDULO 7: COLOR Y AMBIENTE
          ========================================================================= */}
       {activeTab === 'temas' && (
         <ThemeSettingsTab
@@ -2415,7 +2456,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* =========================================================================
-          PESTAÑA 7: COPIAS DE SEGURIDAD, EXPORTACIÓN Y RESTAURACIÓN (BACKUP)
+          MÓDULO 8: COPIAS DE SEGURIDAD (BACKUP)
          ========================================================================= */}
       {activeTab === 'backup' && (
         <BackupRestoreTab
@@ -2424,7 +2465,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         />
       )}
 
-      {/* Modal Ficha Colegio */}
+      {/* Modales */}
       <SchoolDetailModal
         isOpen={isSchoolModalOpen}
         onClose={() => setIsSchoolModalOpen(false)}
@@ -2434,7 +2475,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         theme={theme}
       />
 
-      {/* Modal Importar Datos de Colegios desde Excel / CSV */}
       <ExcelImportSchoolsModal
         isOpen={isExcelModalOpen}
         onClose={() => setIsExcelModalOpen(false)}
@@ -2442,7 +2482,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         onApplySchools={handleApplySchoolsFromExcel}
       />
 
-      {/* Modal Añadir Opción Desplegable */}
       <AddDropdownItemModal
         isOpen={isDropdownItemModalOpen}
         onClose={() => setIsDropdownItemModalOpen(false)}
@@ -2454,7 +2493,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         availableStages={(dropdownsData['etapas'] || []).map((item) => ({ id: item.id, name: item.name }))}
       />
 
-      {/* Modal Vista Previa Google Forms */}
       <GoogleFormPreviewModal
         isOpen={isGoogleFormPreviewOpen}
         onClose={() => setIsGoogleFormPreviewOpen(false)}
@@ -2465,19 +2503,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Modal Crear Nueva Taxonomía / Examinador */}
       {isAddTaxModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/60 backdrop-blur-xs animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border-2 border-neutral-200 space-y-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/50 backdrop-blur-xs animate-in fade-in duration-200">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-neutral-200 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-purple-50 border border-purple-200 text-purple-700 flex items-center justify-center">
                   <Sliders className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-black text-neutral-950">
-                    Añadir Nueva Taxonomía / Examinador
+                  <h3 className="text-base sm:text-lg font-bold text-neutral-950">
+                    Añadir Nueva Taxonomía o Examinador
                   </h3>
-                  <p className="text-xs text-neutral-500 font-medium">
-                    Crea una nueva etiqueta oficial con su nombre y color asignado.
+                  <p className="text-xs text-neutral-500">
+                    Crea una etiqueta oficial con nombre y color identificativo.
                   </p>
                 </div>
               </div>
@@ -2491,26 +2529,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             <form onSubmit={handleAddCustomTaxonomy} className="space-y-4">
-              {/* Tipo de Taxonomía */}
               <div>
-                <label className="block text-xs font-black uppercase tracking-wider text-neutral-700 mb-2">
-                  Tipo de Clasificación:
+                <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                  Tipo de clasificación
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {(
                     [
                       { id: 'etapa', label: 'Etapa Educativa' },
-                      { id: 'examinador', label: 'Examinador / Tribunal' },
-                      { id: 'estado', label: 'Estado del Proceso' }
+                      { id: 'examinador', label: 'Examinador' },
+                      { id: 'estado', label: 'Estado' }
                     ] as const
                   ).map((tp) => (
                     <button
                       key={tp.id}
                       type="button"
                       onClick={() => setNewTaxType(tp.id)}
-                      className={`p-2.5 rounded-xl border-2 text-xs font-bold text-center transition-all cursor-pointer ${
+                      className={`p-2.5 rounded-xl border text-xs font-semibold text-center transition-colors cursor-pointer ${
                         newTaxType === tp.id
-                          ? 'bg-neutral-900 border-neutral-900 text-white shadow-xs'
+                          ? 'bg-purple-600 border-purple-600 text-white'
                           : 'bg-neutral-50 border-neutral-200 text-neutral-700 hover:bg-white'
                       }`}
                     >
@@ -2520,10 +2557,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               </div>
 
-              {/* Nombre de la Taxonomía */}
               <div>
-                <label className="block text-xs font-black uppercase tracking-wider text-neutral-700 mb-1.5">
-                  Nombre de la Taxonomía o Examinador *
+                <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                  Nombre de la taxonomía o examinador *
                 </label>
                 <input
                   type="text"
@@ -2537,24 +2573,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   }
                   value={newTaxName}
                   onChange={(e) => setNewTaxName(e.target.value)}
-                  className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-neutral-50 text-neutral-900"
+                  className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-purple-600 bg-neutral-50 text-neutral-900"
                 />
               </div>
 
-              {/* Paleta de Color */}
               <div>
-                <label className="block text-xs font-black uppercase tracking-wider text-neutral-700 mb-2">
-                  Paleta de Color Identificativa:
+                <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                  Color identificativo
                 </label>
-                <div className="flex items-center gap-2 flex-wrap p-3 rounded-2xl bg-neutral-50 border border-neutral-200">
+                <div className="flex items-center gap-2 flex-wrap p-3 rounded-xl bg-neutral-50 border border-neutral-200">
                   {availableColorPalettes.map((pal, idx) => (
                     <button
                       key={idx}
                       type="button"
                       onClick={() => setNewTaxColor(pal.hex)}
-                      className={`w-7 h-7 rounded-full border-2 transition-transform hover:scale-110 cursor-pointer ${
+                      className={`w-6 h-6 rounded-full border-2 transition-transform hover:scale-110 cursor-pointer ${
                         newTaxColor === pal.hex
-                          ? 'border-neutral-950 ring-2 ring-blue-500 scale-110 shadow-xs'
+                          ? 'border-neutral-900 ring-2 ring-purple-500 scale-110'
                           : 'border-white'
                       }`}
                       style={{ backgroundColor: pal.hex }}
@@ -2564,14 +2599,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               </div>
 
-              {/* Live Preview */}
               {newTaxName.trim() && (
-                <div className="p-3.5 rounded-2xl bg-neutral-100 border border-neutral-200 flex items-center justify-between">
-                  <span className="text-xs font-bold text-neutral-600">Previsualización:</span>
+                <div className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between">
+                  <span className="text-xs font-medium text-neutral-600">Vista previa:</span>
                   {(() => {
                     const sel = availableColorPalettes.find((p) => p.hex === newTaxColor) || availableColorPalettes[0];
                     return (
-                      <span className={`text-xs font-black px-3 py-1 rounded-xl border ${sel.bg} ${sel.text} ${sel.border}`}>
+                      <span className={`text-xs font-semibold px-3 py-1 rounded-lg border ${sel.bg} ${sel.text} ${sel.border}`}>
                         {newTaxName.trim()}
                       </span>
                     );
@@ -2579,19 +2613,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               )}
 
-              {/* Botones de acción */}
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-neutral-100">
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-neutral-100">
                 <button
                   type="button"
                   onClick={() => setIsAddTaxModalOpen(false)}
-                  className="px-5 py-2.5 rounded-xl text-neutral-600 hover:bg-neutral-100 text-xs font-bold transition-all cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-neutral-200 text-neutral-700 hover:bg-neutral-100 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={!newTaxName.trim()}
-                  className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-neutral-300 text-white text-xs font-black transition-all shadow-md shadow-blue-600/30 cursor-pointer active:scale-98"
+                  className="px-5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 disabled:bg-neutral-300 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                 >
                   Guardar Taxonomía
                 </button>
@@ -2603,7 +2636,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Toast Feedback */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-neutral-900 text-white text-sm font-bold px-5 py-3.5 rounded-2xl shadow-2xl border border-neutral-700 animate-in fade-in slide-in-from-bottom-2 duration-200 flex items-center gap-3">
+        <div className="fixed bottom-6 right-6 z-50 bg-neutral-900 text-white text-xs sm:text-sm font-semibold px-5 py-3.5 rounded-2xl shadow-xl border border-neutral-700 animate-in fade-in slide-in-from-bottom-2 duration-200 flex items-center gap-3">
           <Sparkles className="w-5 h-5 text-amber-400" />
           <span>{toastMessage}</span>
         </div>
@@ -2613,7 +2646,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <SupabaseConfigModal
         isOpen={isSupabaseModalOpen}
         onClose={() => setIsSupabaseModalOpen(false)}
-        onConnectionSuccess={() => showToast('¡Conexión con Supabase PostgreSQL establecida correctamente!')}
+        onConnectionSuccess={() => showToast('Conexión con Supabase PostgreSQL establecida correctamente.')}
       />
     </div>
   );
