@@ -158,18 +158,16 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
   return (
     <div className="bg-white rounded-3xl border border-neutral-200/90 shadow-sm p-6 sm:p-8 space-y-8">
       {/* Header */}
-      <div className="pb-5 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-4">
+      <div className="pb-4 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-black uppercase tracking-wider text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-md border border-teal-200">
-              PESTAÑA 4 DE 5 · DOCUMENTACIÓN ADMINISTRATIVA
-            </span>
-          </div>
-          <h3 className="text-xl sm:text-2xl font-black text-neutral-950 mt-1">
-            Administración, Contratación y Google Drive
+          <span className="text-xs font-semibold text-teal-700">
+            Paso 4 de 5 · Documentación y Google Drive
+          </span>
+          <h3 className="text-xl font-bold text-neutral-950 mt-0.5">
+            Administración, contratación y archivos
           </h3>
-          <p className="text-xs sm:text-sm text-neutral-600 font-medium mt-0.5">
-            Custodia digital de certificados oficiales, retenciones fiscales, afiliación a la Seguridad Social e IBAN.
+          <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
+            Certificados oficiales, retenciones fiscales, Seguridad Social, IBAN y sincronización en Drive.
           </p>
         </div>
 

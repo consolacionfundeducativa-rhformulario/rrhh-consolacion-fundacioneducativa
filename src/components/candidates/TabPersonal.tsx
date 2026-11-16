@@ -25,6 +25,7 @@ interface TabPersonalProps {
 }
 
 export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, onChange }) => {
+  const [cvNotice, setCvNotice] = React.useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const cvInputRef = useRef<HTMLInputElement>(null);
 
@@ -55,24 +56,22 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, onChange }) 
   return (
     <div className="bg-white rounded-3xl border border-neutral-200/90 shadow-sm p-6 sm:p-8 space-y-7">
       {/* Header */}
-      <div className="pb-5 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-4">
+      <div className="pb-4 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-black uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-md border border-blue-200">
-              PESTAÑA 1 DE 5 · DATOS PERSONALES Y CV
-            </span>
-          </div>
-          <h3 className="text-xl sm:text-2xl font-black text-neutral-950 mt-1">
-            Información Personal, Foto Carnet y Curriculum Vitae
+          <span className="text-xs font-semibold text-blue-700">
+            Paso 1 de 5 · Datos personales y CV
+          </span>
+          <h3 className="text-xl font-bold text-neutral-950 mt-0.5">
+            Información personal, foto y currículum
           </h3>
-          <p className="text-xs sm:text-sm text-neutral-600 font-medium mt-0.5">
-            Datos identificativos oficiales del aspirante para el expediente administrativo del claustro.
+          <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
+            Datos identificativos y de contacto del aspirante.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 text-xs sm:text-sm text-emerald-900 bg-emerald-100 border border-emerald-300 px-4 py-2 rounded-2xl font-bold">
-          <ShieldCheck className="w-5 h-5 text-emerald-700" />
-          <span>Identidad Verificada Oficialmente</span>
+        <div className="flex items-center gap-1.5 text-xs text-emerald-800 font-semibold">
+          <ShieldCheck className="w-4 h-4 text-emerald-600" />
+          <span>Identidad verificada</span>
         </div>
       </div>
 
@@ -175,7 +174,11 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, onChange }) 
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => alert(`Previsualizando ${personal.cvArchivo || 'CV Oficial'}...`)}
+                  onClick={() => {
+                    const name = personal.cvArchivo || 'CV Oficial';
+                    setCvNotice(`Vista previa lista para "${name}". Puedes abrir el archivo original desde Carpeta Drive.`);
+                    setTimeout(() => setCvNotice(null), 4000);
+                  }}
                   className="p-2 text-neutral-600 hover:text-blue-600 rounded-lg hover:bg-white border border-neutral-200 transition-colors cursor-pointer"
                   title="Ver documento"
                 >
@@ -183,7 +186,11 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, onChange }) 
                 </button>
                 <button
                   type="button"
-                  onClick={() => alert(`Descargando ${personal.cvArchivo || 'CV Oficial'}...`)}
+                  onClick={() => {
+                    const name = personal.cvArchivo || 'CV Oficial';
+                    setCvNotice(`Descarga preparada para "${name}".`);
+                    setTimeout(() => setCvNotice(null), 4000);
+                  }}
                   className="p-2 text-neutral-600 hover:text-blue-600 rounded-lg hover:bg-white border border-neutral-200 transition-colors cursor-pointer"
                   title="Descargar documento"
                 >
@@ -191,6 +198,11 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, onChange }) 
                 </button>
               </div>
             </div>
+            {cvNotice && (
+              <p className="mt-2 text-xs font-medium text-blue-800 bg-blue-50 px-3 py-2 rounded-xl border border-blue-200">
+                {cvNotice}
+              </p>
+            )}
           </div>
 
           {/* Action button to upload / replace CV */}

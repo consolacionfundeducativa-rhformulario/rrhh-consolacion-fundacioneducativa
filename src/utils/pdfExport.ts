@@ -1,4 +1,5 @@
-// html2pdf is dynamically imported inside exportElementToPdf to prevent evaluation issues
+// Real PDF generation (via html2pdf.js with Tailwind v4 oklch normalization + jsPDF fallback)
+// Never falls back to downloading an .html file.
 
 export interface ExportPdfOptions {
   filename?: string;
@@ -8,9 +9,153 @@ export interface ExportPdfOptions {
   scale?: number;
 }
 
+let colorCanvasCtx: CanvasRenderingContext2D | null = null;
+
+function getColorCtx(): CanvasRenderingContext2D | null {
+  if (typeof document === 'undefined') return null;
+  if (!colorCanvasCtx) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    colorCanvasCtx = canvas.getContext('2d', { willReadFrequently: true });
+  }
+  return colorCanvasCtx;
+}
+
 /**
- * Exports an HTML element directly to a real downloadable PDF file using html2pdf.js
- * Works inside sandboxed iframes and across all modern browsers without freezing.
+ * Converts any browser-supported CSS color (including oklch, oklab, color-mix, lab, lch)
+ * into a standard rgba(r, g, b, a) string that html2canvas v1.x can parse safely.
+ */
+function toSafeRgba(colorExpr: string, fallback = 'rgba(0, 0, 0, 0)'): string {
+  const trimmed = (colorExpr || '').trim();
+  if (!trimmed || trimmed === 'none' || trimmed === 'transparent') return trimmed || fallback;
+  if (/^#([0-9a-f]{3,8})$/i.test(trimmed) || /^rgba?\(/i.test(trimmed)) return trimmed;
+
+  const ctx = getColorCtx();
+  if (!ctx) return fallback;
+
+  try {
+    ctx.clearRect(0, 0, 1, 1);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0)';
+    ctx.fillStyle = trimmed;
+    ctx.fillRect(0, 0, 1, 1);
+    const data = ctx.getImageData(0, 0, 1, 1).data;
+    const a = +(data[3] / 255).toFixed(3);
+    if (a === 0) return 'rgba(0, 0, 0, 0)';
+    if (a === 1) return `rgb(${data[0]}, ${data[1]}, ${data[2]})`;
+    return `rgba(${data[0]}, ${data[1]}, ${data[2]}, ${a})`;
+  } catch {
+    return fallback;
+  }
+}
+
+/**
+ * Finds modern CSS color functions (oklch, oklab, lch, lab, color-mix, color)
+ * with balanced parentheses and replaces them with safe rgba(...) values.
+ */
+function sanitizeCssModernColors(cssText: string): string {
+  if (!cssText) return cssText;
+  const fnRegex = /\b(?:oklch|oklab|lch|lab|color-mix|color)\s*\(/gi;
+  let result = '';
+  let lastIdx = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = fnRegex.exec(cssText)) !== null) {
+    const start = match.index;
+    result += cssText.slice(lastIdx, start);
+
+    // Walk forward balancing parentheses
+    let depth = 0;
+    let end = start;
+    for (let i = start; i < cssText.length; i++) {
+      const ch = cssText[i];
+      if (ch === '(') depth++;
+      else if (ch === ')') {
+        depth--;
+        if (depth === 0) {
+          end = i + 1;
+          break;
+        }
+      }
+    }
+
+    if (end <= start) {
+      result += match[0];
+      lastIdx = start + match[0].length;
+      continue;
+    }
+
+    const expr = cssText.slice(start, end);
+    const replacement = expr.includes('var(') ? 'rgb(30, 41, 59)' : toSafeRgba(expr, 'rgb(30, 41, 59)');
+    result += replacement;
+    lastIdx = end;
+    fnRegex.lastIndex = end;
+  }
+
+  result += cssText.slice(lastIdx);
+  return result;
+}
+
+/**
+ * Fallback direct-text PDF builder using jsPDF (always produces a real .pdf binary).
+ */
+async function generateTextPdfWithJsPdf(
+  element: HTMLElement,
+  cleanFilename: string,
+  orientation: 'portrait' | 'landscape',
+  format: 'a4' | 'letter'
+): Promise<boolean> {
+  const jsPdfMod = await import('jspdf');
+  const JsPDF = (jsPdfMod as any).jsPDF || (jsPdfMod as any).default;
+  if (!JsPDF) return false;
+
+  const doc = new JsPDF({
+    orientation,
+    unit: 'mm',
+    format,
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const marginX = 14;
+  const maxWidth = pageWidth - marginX * 2;
+  let y = 16;
+
+  // Institutional header bar
+  doc.setFillColor(15, 23, 42);
+  doc.rect(0, 0, pageWidth, 12, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(10);
+  doc.text('Fundación Educativa Colegios Consolación · Documento Oficial', marginX, 8);
+
+  doc.setTextColor(20, 20, 20);
+  doc.setFontSize(9.5);
+
+  const rawText = (element.innerText || element.textContent || '')
+    .split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter((line) => line.length > 0);
+
+  for (const line of rawText) {
+    const wrapped = doc.splitTextToSize(line, maxWidth);
+    for (const wLine of wrapped) {
+      if (y > pageHeight - 14) {
+        doc.addPage();
+        y = 14;
+      }
+      doc.text(wLine, marginX, y);
+      y += 4.8;
+    }
+    y += 1.2;
+  }
+
+  doc.save(cleanFilename);
+  return true;
+}
+
+/**
+ * Exports an HTML element directly to a real downloadable .pdf file using html2pdf.js,
+ * normalizing Tailwind v4 oklch/oklab colors and falling back to jsPDF if needed.
  */
 export async function exportElementToPdf(
   element: HTMLElement | null,
@@ -26,82 +171,196 @@ export async function exportElementToPdf(
     orientation = 'portrait',
     format = 'a4',
     margin = orientation === 'landscape' ? [6, 8, 6, 8] : [8, 8, 8, 8],
-    scale = 2
+    scale = 2,
   } = options;
 
   const cleanFilename = filename.toLowerCase().endsWith('.pdf') ? filename : `${filename}.pdf`;
 
+  // Snapshot resolved RGB colors from the live DOM before cloning
+  const liveNodes = [element, ...Array.from(element.querySelectorAll('*'))] as HTMLElement[];
+  const colorSnapshots = liveNodes.map((node) => {
+    try {
+      const cs = window.getComputedStyle(node);
+      return {
+        color: toSafeRgba(cs.color, 'rgb(15, 23, 42)'),
+        backgroundColor: toSafeRgba(cs.backgroundColor, 'rgba(0, 0, 0, 0)'),
+        borderTopColor: toSafeRgba(cs.borderTopColor, 'rgb(229, 231, 235)'),
+        borderRightColor: toSafeRgba(cs.borderRightColor, 'rgb(229, 231, 235)'),
+        borderBottomColor: toSafeRgba(cs.borderBottomColor, 'rgb(229, 231, 235)'),
+        borderLeftColor: toSafeRgba(cs.borderLeftColor, 'rgb(229, 231, 235)'),
+      };
+    } catch {
+      return null;
+    }
+  });
+
   const opt = {
-    margin: margin,
+    margin,
     filename: cleanFilename,
-    image: { type: 'jpeg', quality: 0.98 },
+    image: { type: 'jpeg', quality: 0.96 },
+    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
     html2canvas: {
-      scale: scale,
+      scale,
       useCORS: true,
+      allowTaint: false,
       logging: false,
       scrollY: 0,
-      windowWidth: orientation === 'landscape' ? 1200 : 900
+      backgroundColor: '#ffffff',
+      windowWidth: orientation === 'landscape' ? 1200 : 900,
+      onclone: (clonedDoc: Document, clonedEl: HTMLElement) => {
+        // 1. Strip/normalize modern color functions from all <style> elements in clonedDoc
+        const styleTags = Array.from(clonedDoc.querySelectorAll('style'));
+        for (const st of styleTags) {
+          if (st.textContent && /(oklch|oklab|lch|lab|color-mix|color\()/i.test(st.textContent)) {
+            st.textContent = sanitizeCssModernColors(st.textContent);
+          }
+        }
+
+        // Remove external stylesheets in clone after checking if they fail html2canvas,
+        // or inline sanitized rules if accessible
+        const linkTags = Array.from(clonedDoc.querySelectorAll('link[rel="stylesheet"]'));
+        for (const lk of linkTags) {
+          const href = lk.getAttribute('href') || '';
+          try {
+            const matchingSheet = Array.from(document.styleSheets).find((s) => s.href && href && s.href.includes(href));
+            if (matchingSheet && matchingSheet.cssRules) {
+              const cssStr = Array.from(matchingSheet.cssRules).map((r) => r.cssText).join('\n');
+              const inlineStyle = clonedDoc.createElement('style');
+              inlineStyle.textContent = sanitizeCssModernColors(cssStr);
+              lk.parentNode?.insertBefore(inlineStyle, lk);
+              lk.remove();
+            }
+          } catch {
+            // Ignore cross-origin stylesheet restrictions
+          }
+        }
+
+        // 2. Apply live RGB snapshots onto cloned elements so every color is 100% accurate
+        const clonedNodes = [clonedEl, ...Array.from(clonedEl.querySelectorAll('*'))] as HTMLElement[];
+        clonedNodes.forEach((cNode, idx) => {
+          const snap = colorSnapshots[idx];
+          if (snap) {
+            cNode.style.color = snap.color;
+            cNode.style.backgroundColor = snap.backgroundColor;
+            cNode.style.borderTopColor = snap.borderTopColor;
+            cNode.style.borderRightColor = snap.borderRightColor;
+            cNode.style.borderBottomColor = snap.borderBottomColor;
+            cNode.style.borderLeftColor = snap.borderLeftColor;
+            cNode.style.boxShadow = 'none';
+          }
+          if (cNode.tagName === 'IMG') {
+            const img = cNode as HTMLImageElement;
+            if (!img.complete || img.naturalWidth === 0) {
+              img.style.display = 'none';
+            }
+          }
+        });
+      },
     },
     jsPDF: {
       unit: 'mm',
-      format: format,
-      orientation: orientation
-    }
+      format,
+      orientation,
+    },
   };
 
   try {
     const html2pdfModule = await import('html2pdf.js');
     const html2pdf = (html2pdfModule.default || html2pdfModule) as any;
-    // Wrap with a 6 second timeout to guarantee the UI never freezes, but allow more time for rendering
     const pdfPromise = html2pdf().set(opt).from(element).save();
-    const timeoutPromise = new Promise<boolean>((_, reject) =>
-      setTimeout(() => reject(new Error('PDF generation timed out')), 6000)
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('PDF generation timed out')), 20000)
     );
 
     await Promise.race([pdfPromise, timeoutPromise]);
     return true;
   } catch (err) {
-    console.warn('html2pdf generation encountered an issue, running fallback:', err);
-    
-    // Fallback: Generate printable HTML standalone file download
+    console.warn('html2pdf visual capture failed, generating direct jsPDF binary:', err);
     try {
-      const htmlContent = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-          <meta charset="utf-8">
-          <title>${cleanFilename}</title>
-          <style>
-            body { font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 20px; background: white; color: #111; }
-            @media print {
-              @page { size: ${format} ${orientation}; margin: 8mm; }
-              body { padding: 0; }
-            }
-          </style>
-        </head>
-        <body>
-          ${element.innerHTML}
-          <script>
-            // DO NOT automatically print. Let the user decide.
-            console.log('Documento listo para impresión manual: Ctrl+P');
-          </script>
-        </body>
-        </html>
-      `;
-      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = cleanFilename.replace('.pdf', '_imprimible.html');
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      return true;
-    } catch (fallbackErr) {
-      console.warn('Fallback HTML download also failed:', fallbackErr);
+      return await generateTextPdfWithJsPdf(element, cleanFilename, orientation, format);
+    } catch (jsPdfErr) {
+      console.error('Direct jsPDF fallback also failed:', jsPdfErr);
       return false;
     }
+  }
+}
+
+/**
+ * Prints an HTML element cleanly via a hidden same-origin iframe,
+ * avoiding modal/scroll clipping and parent .no-print conflicts.
+ * Falls back to window.print() if iframe printing is unavailable.
+ */
+export function printElementCleanly(
+  element: HTMLElement | null,
+  orientation: 'portrait' | 'landscape' = 'portrait'
+): boolean {
+  if (!element || typeof document === 'undefined') {
+    return safeTriggerPrint();
+  }
+
+  try {
+    const existing = document.getElementById('__claustro_print_frame');
+    if (existing) existing.remove();
+
+    const iframe = document.createElement('iframe');
+    iframe.id = '__claustro_print_frame';
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.style.visibility = 'hidden';
+    document.body.appendChild(iframe);
+
+    const headStyles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+      .map((node) => node.outerHTML)
+      .join('\n');
+
+    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!doc || !iframe.contentWindow) {
+      iframe.remove();
+      return safeTriggerPrint();
+    }
+
+    doc.open();
+    doc.write(`<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Impresión Oficial · Colegios Consolación</title>
+  ${headStyles}
+  <style>
+    @page { size: A4 ${orientation}; margin: 8mm; }
+    html, body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
+    .print-container { width: 100% !important; max-width: none !important; box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 !important; }
+    .no-print { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="print-container">${element.outerHTML}</div>
+</body>
+</html>`);
+    doc.close();
+
+    const triggerFramePrint = () => {
+      try {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+        setTimeout(() => {
+          iframe.remove();
+        }, 2500);
+      } catch {
+        iframe.remove();
+        safeTriggerPrint();
+      }
+    };
+
+    setTimeout(triggerFramePrint, 250);
+    return true;
+  } catch (err) {
+    console.warn('Iframe print failed, falling back to window.print():', err);
+    return safeTriggerPrint();
   }
 }
 
@@ -117,4 +376,3 @@ export function safeTriggerPrint(): boolean {
     return false;
   }
 }
-

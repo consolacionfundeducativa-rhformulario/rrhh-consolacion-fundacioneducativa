@@ -107,18 +107,16 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
   return (
     <div className="bg-white rounded-3xl border border-neutral-200/90 shadow-sm p-6 sm:p-8 space-y-8">
       {/* Header */}
-      <div className="pb-5 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-4">
+      <div className="pb-4 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-black uppercase tracking-wider text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded-md border border-amber-200">
-              PESTAÑA 3 DE 5 · DISPONIBILIDAD Y PLAZAS
-            </span>
-          </div>
-          <h3 className="text-xl sm:text-2xl font-black text-neutral-950 mt-1">
-            Preferencia de Postulación y Disponibilidad
+          <span className="text-xs font-semibold text-amber-700">
+            Paso 3 de 5 · Disponibilidad, etapas y colegios de interés
+          </span>
+          <h3 className="text-xl font-bold text-neutral-950 mt-0.5">
+            Preferencia de postulación y centros
           </h3>
-          <p className="text-xs sm:text-sm text-neutral-600 font-medium mt-0.5">
-            Interés pedagógico, vinculación con el centro y documento curricular adjunto.
+          <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
+            Etapas educativas seleccionadas, colegios de interés, prácticas y currículum adjunto.
           </p>
         </div>
       </div>

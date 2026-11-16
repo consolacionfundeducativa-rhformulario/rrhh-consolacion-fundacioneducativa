@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { CandidateDetailed, CriterioBaremacion, TipoPuestoCV } from '../../types';
 import { getFundacionSettings } from '../../utils/fundacionStorage';
-import { exportElementToPdf, safeTriggerPrint } from '../../utils/pdfExport';
+import { exportElementToPdf, printElementCleanly, safeTriggerPrint } from '../../utils/pdfExport';
 import { PRIORITY_LABELS } from '../../utils/candidateScoring';
 
 interface ValoracionPrintModalProps {
@@ -66,7 +66,7 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
 
   const handlePrint = () => {
     setToastMsg('Abriendo diálogo de impresión oficial...');
-    const ok = safeTriggerPrint();
+    const ok = printElementCleanly(sheetRef.current, 'portrait');
     if (!ok) {
       setToastMsg('La ventana de impresión fue bloqueada. Utilice el botón "Descargar PDF".');
     }
@@ -139,7 +139,7 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
       `}</style>
 
       <div
-        className="fixed inset-0 z-50 bg-neutral-950/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto no-print"
+        className="fixed inset-0 z-50 bg-neutral-950/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
@@ -147,7 +147,7 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
         <div className="bg-white rounded-3xl max-w-5xl w-full my-4 shadow-2xl border-2 border-neutral-300 flex flex-col max-h-[95vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
           
           {/* TOP BAR CONTROLS */}
-          <div className="px-5 sm:px-6 py-4 bg-neutral-950 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 border-b border-neutral-800">
+          <div className="px-5 sm:px-6 py-4 bg-neutral-950 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 border-b border-neutral-800 no-print">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-purple-600 text-white flex items-center justify-center font-bold shrink-0 shadow-xs">
                 {mode === 'entrevista' ? <Calendar className="w-5 h-5" /> : <Sparkles className="w-5 h-5" />}

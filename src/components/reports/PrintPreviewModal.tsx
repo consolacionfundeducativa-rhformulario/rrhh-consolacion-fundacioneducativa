@@ -20,7 +20,7 @@ import {
 import { CandidateReportRow, VacancyReportRow } from '../../data/reportsMock';
 import { ThemeConfig } from '../../types';
 import { getFundacionSettings } from '../../utils/fundacionStorage';
-import { exportElementToPdf, safeTriggerPrint } from '../../utils/pdfExport';
+import { exportElementToPdf, printElementCleanly, safeTriggerPrint } from '../../utils/pdfExport';
 import { ConsolacionEmblem } from '../ConsolacionEmblem';
 
 interface PrintPreviewModalProps {
@@ -65,8 +65,8 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
   if (!isOpen) return null;
 
   const handlePrint = () => {
-    setDownloadToast('Lanzando diálogo de impresión del documento...');
-    const ok = safeTriggerPrint();
+    setDownloadToast('Abriendo diálogo de impresión del documento...');
+    const ok = printElementCleanly(sheetRef.current, 'portrait');
     if (!ok) {
       setDownloadToast('La ventana de impresión fue bloqueada por el navegador. Use el botón "Descargar PDF".');
     }
@@ -140,7 +140,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
       `}</style>
 
       <div
-        className="fixed inset-0 z-50 bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto no-print"
+        className="fixed inset-0 z-50 bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}

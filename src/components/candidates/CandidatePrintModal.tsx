@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { CandidateDetailed, ThemeConfig } from '../../types';
 import { getFundacionSettings } from '../../utils/fundacionStorage';
-import { exportElementToPdf, safeTriggerPrint } from '../../utils/pdfExport';
+import { exportElementToPdf, printElementCleanly } from '../../utils/pdfExport';
 
 interface CandidatePrintModalProps {
   isOpen: boolean;
@@ -122,8 +122,8 @@ export const CandidatePrintModal: React.FC<CandidatePrintModalProps> = ({
   };
 
   const handlePrint = () => {
-    setDownloadSuccessToast('Lanzando orden de impresión oficial...');
-    const ok = safeTriggerPrint();
+    setDownloadSuccessToast('Abriendo diálogo de impresión oficial...');
+    const ok = printElementCleanly(sheetRef.current, 'portrait');
     if (!ok) {
       setDownloadSuccessToast('La ventana de impresión fue bloqueada por el navegador. Use el botón "Descargar PDF".');
     }
@@ -207,7 +207,7 @@ export const CandidatePrintModal: React.FC<CandidatePrintModalProps> = ({
       `}</style>
 
       <div
-        className="fixed inset-0 z-50 bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto no-print"
+        className="fixed inset-0 z-50 bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
@@ -278,7 +278,7 @@ export const CandidatePrintModal: React.FC<CandidatePrintModalProps> = ({
           </div>
 
         {/* Section Selector Toolbar */}
-        <div className="px-6 py-3.5 bg-neutral-100 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="px-6 py-3.5 bg-neutral-100 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-3 text-xs no-print">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="font-black text-neutral-700 uppercase tracking-wider mr-1">
               Imprimir por Secciones:

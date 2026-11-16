@@ -25,7 +25,7 @@ import {
 import { Candidate, ThemeConfig } from '../../types';
 import { getFundacionSettings } from '../../utils/fundacionStorage';
 import { getCandidateDetails } from '../../data/candidateDetailsMock';
-import { exportElementToPdf, safeTriggerPrint } from '../../utils/pdfExport';
+import { exportElementToPdf, printElementCleanly, safeTriggerPrint } from '../../utils/pdfExport';
 
 interface DirectoryPrintModalProps {
   isOpen: boolean;
@@ -73,8 +73,8 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
   const fundacion = getFundacionSettings();
 
   const handlePrint = () => {
-    setToastMessage('Lanzando diálogo de impresión del listado...');
-    const ok = safeTriggerPrint();
+    setToastMessage('Abriendo diálogo de impresión del listado...');
+    const ok = printElementCleanly(sheetRef.current, orientation);
     if (!ok) {
       setToastMessage('La ventana de impresión fue bloqueada por el navegador. Use el botón "Guardar PDF".');
     }
@@ -147,7 +147,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
       `}</style>
 
       <div
-        className="fixed inset-0 z-50 bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto no-print"
+        className="fixed inset-0 z-50 bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}

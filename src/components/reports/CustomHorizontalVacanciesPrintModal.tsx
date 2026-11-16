@@ -18,7 +18,7 @@ import {
 import { VacancyReportRow } from '../../data/reportsMock';
 import { ThemeConfig } from '../../types';
 import { getFundacionSettings } from '../../utils/fundacionStorage';
-import { exportElementToPdf, safeTriggerPrint } from '../../utils/pdfExport';
+import { exportElementToPdf, printElementCleanly, safeTriggerPrint } from '../../utils/pdfExport';
 import { ConsolacionEmblem } from '../ConsolacionEmblem';
 
 export interface VacancyFieldDefinition {
@@ -231,8 +231,8 @@ export const CustomHorizontalVacanciesPrintModal: React.FC<CustomHorizontalVacan
   };
 
   const handlePrintLandscape = () => {
-    setDownloadToast('Lanzando orden de impresión apaisada (Landscape A4)...');
-    const ok = safeTriggerPrint();
+    setDownloadToast('Abriendo diálogo de impresión apaisada (Landscape A4)...');
+    const ok = printElementCleanly(sheetRef.current, 'landscape');
     if (!ok) {
       setDownloadToast('La ventana de impresión fue bloqueada por el navegador. Use el botón "Descargar PDF".');
     }
@@ -324,7 +324,7 @@ export const CustomHorizontalVacanciesPrintModal: React.FC<CustomHorizontalVacan
         }
       `}</style>
 
-      <div className="fixed inset-0 z-50 bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto no-print">
+      <div className="fixed inset-0 z-50 bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static">
         <div className="bg-white rounded-3xl max-w-6xl w-full my-4 shadow-2xl border-2 border-neutral-300 animate-in fade-in zoom-in-95 duration-200 max-h-[95vh] flex flex-col overflow-hidden">
           
           {/* Top Bar Header */}

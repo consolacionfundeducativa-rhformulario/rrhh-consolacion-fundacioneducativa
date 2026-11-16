@@ -37,7 +37,12 @@ import {
   SlidersHorizontal,
   Flame,
   Edit2,
-  Trash2
+  Trash2,
+  Check,
+  MapPin,
+  BookOpen,
+  Languages,
+  Activity
 } from 'lucide-react';
 import { ThemeConfig, Candidate, VacancyItem, CandidateDetailed } from '../../types';
 import {
@@ -469,10 +474,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* =========================================================================
           1. BARRA SUPERIOR DE CONTROL Y NAVEGACIÓN DEL MÓDULO
          ========================================================================= */}
-      <div className="bg-white p-4 sm:p-6 rounded-3xl border border-neutral-200 shadow-xs space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-neutral-200 shadow-xs">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Main Mode Tabs Switcher */}
-          <div className="flex items-center gap-1.5 bg-neutral-100 p-1.5 rounded-2xl border border-neutral-200/80 shadow-2xs">
+          <div className="flex flex-wrap items-center gap-1.5 bg-neutral-100 p-1.5 rounded-xl border border-neutral-200/80">
             {(
               [
                 { id: 'candidatos', label: 'Listados de Candidatos', icon: Users },
@@ -486,13 +491,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 <button
                   key={tab.id}
                   onClick={() => setActiveMode(tab.id)}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                     isSelected
                       ? 'bg-blue-600 text-white shadow-xs'
                       : 'text-neutral-700 hover:text-neutral-950 hover:bg-neutral-200/60'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-4 h-4 shrink-0" />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -504,10 +509,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             {/* Imprimir / Generar PDF */}
             <button
               onClick={handleOpenPrintListado}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-98"
-              title="Generar vista previa en papel A4 membretado"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-98 whitespace-nowrap shrink-0"
+              title="Generar vista previa e imprimir o descargar en PDF"
             >
-              <Printer className="w-3.5 h-3.5 text-amber-300" />
+              <Printer className="w-3.5 h-3.5 shrink-0" />
               <span>Imprimir / PDF</span>
             </button>
 
@@ -519,14 +524,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   if (activeMode === 'candidatos') setIsHorizontalPrintOpen(true);
                   else setIsHorizontalVacanciesPrintOpen(true);
                 }}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-98"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-98 whitespace-nowrap shrink-0"
                 title={
                   activeMode === 'candidatos'
                     ? 'Seleccionar columnas e imprimir candidatos en horizontal (A4 Landscape)'
                     : 'Seleccionar columnas e imprimir listado de vacantes en horizontal (A4 Landscape)'
                 }
               >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-amber-300" />
+                <SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {activeMode === 'candidatos'
                     ? 'Listado por Campos'
@@ -538,268 +543,475 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             {/* Exportar a Excel / CSV */}
             <button
               onClick={handleExportCsv}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-98"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-98 whitespace-nowrap shrink-0"
               title="Exportar datos a formato tabular compatible con Excel"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-200" />
+              <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
               <span>Exportar Excel</span>
             </button>
 
             {/* Enviar Reporte por Email */}
             <button
               onClick={() => setIsScheduleModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-xs font-bold transition-all shadow-xs cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
               title="Configurar envío periódico por correo a Dirección"
             >
-              <Mail className="w-3.5 h-3.5 text-blue-700" />
+              <Mail className="w-3.5 h-3.5 text-blue-700 shrink-0" />
               <span>Programar</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Global Search & Saved Filter Templates Bar */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center pt-3 border-t border-neutral-100">
-          {/* Intelligent Global Search Input */}
-          <div className="md:col-span-6 relative">
-            <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-3" />
-            <input
-              type="text"
-              placeholder="Buscar por nombre, DNI, ref (#01/2026), etapa, asignatura o colegio..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-neutral-300 focus:outline-none focus:border-blue-600 text-neutral-900 bg-neutral-50/70 shadow-2xs placeholder:text-neutral-400"
-            />
-          </div>
-
-          {/* Plantillas de Filtro Guardadas Selector */}
-          <div className="md:col-span-3">
-            <select
-              value={activeTemplateId || ''}
-              onChange={(e) => {
-                const found = savedTemplates.find((t) => t.id === e.target.value);
-                if (found) handleApplyTemplate(found);
-              }}
-              className="w-full px-3 py-2 text-xs font-bold rounded-xl border border-neutral-300 focus:outline-none focus:border-blue-600 bg-white text-neutral-900 shadow-2xs cursor-pointer"
-            >
-              <option value="">📂 Plantilla Guardada...</option>
-              {savedTemplates.map((t) => (
-                <option key={t.id} value={t.id}>
-                  ⭐ {t.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Guardar Filtros como Plantilla Button */}
-          <div className="md:col-span-3">
-            <button
-              onClick={() => setIsSaveTemplateModalOpen(true)}
-              className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-blue-200 bg-blue-50/70 hover:bg-blue-100 text-blue-900 text-xs font-bold transition-all cursor-pointer shadow-2xs"
-            >
-              <Bookmark className="w-3.5 h-3.5 text-blue-700" />
-              <span>Guardar Plantilla</span>
             </button>
           </div>
         </div>
       </div>
 
       {/* =========================================================================
-          2. PANEL DE FILTROS Y TAXONOMÍAS DINÁMICAS (Compacto y Desplegable)
+          2. BUSCADOR, PLANTILLAS Y FILTROS ORGANIZADOS
          ========================================================================= */}
-      <div className="bg-white p-4 sm:p-5 rounded-3xl border border-neutral-200 shadow-xs space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 flex-wrap">
-            <SlidersHorizontal className="w-4 h-4 text-blue-600" />
-            <h3 className="font-extrabold text-xs uppercase tracking-wider text-neutral-900">
-              Filtros y Taxonomías
-            </h3>
-            {totalActiveFilterCount > 0 ? (
-              <span className="text-[10px] font-mono font-black px-2 py-0.5 rounded-full bg-blue-600 text-white">
-                {totalActiveFilterCount} activos
-              </span>
-            ) : (
-              <span className="text-[10px] text-neutral-400 font-medium hidden sm:inline">
-                (Sedes, Etapas, Materias, Idiomas, DECA y Estados)
-              </span>
-            )}
-            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-900 border border-emerald-200">
-              {activeMode === 'vacantes'
-                ? `${filteredVacancies.length} de ${vacanciesData.length} vacantes`
-                : `${filteredCandidates.length.toLocaleString()} de ${candidatesData.length.toLocaleString()} aspirantes`}
-            </span>
+      <div className="bg-white p-4 sm:p-5 rounded-2xl border border-neutral-200 shadow-xs space-y-4">
+        {/* Cabecera del panel de filtros */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shrink-0">
+              <SlidersHorizontal className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-sm font-bold text-neutral-900">
+                  Buscador y filtros
+                </h3>
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 tabular-nums">
+                  {activeMode === 'vacantes'
+                    ? `${filteredVacancies.length} de ${vacanciesData.length} vacantes`
+                    : `${filteredCandidates.length.toLocaleString('es-ES')} de ${candidatesData.length.toLocaleString('es-ES')} aspirantes`}
+                </span>
+                {totalActiveFilterCount > 0 && (
+                  <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-blue-600 text-white tabular-nums">
+                    {totalActiveFilterCount} {totalActiveFilterCount === 1 ? 'filtro activo' : 'filtros activos'}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-neutral-500">
+                Filtra por zona, etapa educativa, especialidad, idiomas, DECA o estado del proceso.
+              </p>
+            </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             {(totalActiveFilterCount > 0 || searchQuery.trim() !== '') && (
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className="text-xs font-bold text-rose-600 hover:underline cursor-pointer flex items-center gap-1"
+                className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
-                <span>Limpiar filtros</span>
+                <span>Restablecer</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={() => setIsFiltersExpanded(!isFiltersExpanded)}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-neutral-100 hover:bg-neutral-200 text-neutral-700 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-neutral-100 hover:bg-neutral-200 text-neutral-700 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <span>{isFiltersExpanded ? 'Ocultar panel' : 'Desplegar filtros'}</span>
+              <span>{isFiltersExpanded ? 'Ocultar filtros' : 'Mostrar filtros'}</span>
               {isFiltersExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             </button>
           </div>
         </div>
 
-        {/* Dynamic Filters Content (Expandable or always visible if active filters) */}
+        {/* Barra de búsqueda y plantillas rápidas */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+          <div className="md:col-span-6 relative">
+            <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-2.5" />
+            <input
+              type="text"
+              placeholder="Buscar por nombre, DNI, ref (#01/2026), etapa, asignatura o colegio..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-8 py-2 text-xs sm:text-sm font-medium rounded-xl border border-neutral-300 focus:outline-none focus:border-blue-600 text-neutral-900 bg-neutral-50/70 placeholder:text-neutral-400"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="absolute right-2.5 top-2.5 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                title="Limpiar búsqueda"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="md:col-span-4">
+            <select
+              aria-label="Seleccionar plantilla rápida"
+              value={activeTemplateId || ''}
+              onChange={(e) => {
+                const found = savedTemplates.find((t) => t.id === e.target.value);
+                if (found) handleApplyTemplate(found);
+                else if (!e.target.value) setActiveTemplateId(null);
+              }}
+              className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-neutral-300 focus:outline-none focus:border-blue-600 bg-white text-neutral-800 cursor-pointer"
+            >
+              <option value="">Plantillas rápidas de filtro...</option>
+              {savedTemplates.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-2">
+            <button
+              type="button"
+              onClick={() => setIsSaveTemplateModalOpen(true)}
+              className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Bookmark className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+              <span>Guardar filtro</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Resumen de filtros activos (chips eliminables en un clic) */}
+        {(totalActiveFilterCount > 0 || searchQuery.trim() !== '') && (
+          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-neutral-100">
+            <span className="text-xs font-semibold text-neutral-500 mr-1">
+              Aplicados:
+            </span>
+            {searchQuery.trim() !== '' && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-xs font-medium cursor-pointer"
+              >
+                <span>Texto: &ldquo;{searchQuery.trim()}&rdquo;</span>
+                <X className="w-3 h-3" />
+              </button>
+            )}
+            {selectedZonas.map((id) => {
+              const item = TAXONOMY_ZONAS.find((z) => z.id === id);
+              if (!item) return null;
+              return (
+                <button
+                  type="button"
+                  key={`chip-z-${id}`}
+                  onClick={() => toggleTaxonomy('zona', id)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-medium cursor-pointer"
+                >
+                  <span>Zona: {item.name}</span>
+                  <X className="w-3 h-3" />
+                </button>
+              );
+            })}
+            {selectedEtapas.map((id) => {
+              const item = TAXONOMY_ETAPAS.find((e) => e.id === id);
+              if (!item) return null;
+              return (
+                <button
+                  type="button"
+                  key={`chip-e-${id}`}
+                  onClick={() => toggleTaxonomy('etapa', id)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-medium cursor-pointer"
+                >
+                  <span>Etapa: {item.name}</span>
+                  <X className="w-3 h-3" />
+                </button>
+              );
+            })}
+            {selectedMaterias.map((id) => {
+              const item = TAXONOMY_MATERIAS.find((m) => m.id === id);
+              if (!item) return null;
+              return (
+                <button
+                  type="button"
+                  key={`chip-m-${id}`}
+                  onClick={() => toggleTaxonomy('materia', id)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-medium cursor-pointer"
+                >
+                  <span>Materia: {item.name}</span>
+                  <X className="w-3 h-3" />
+                </button>
+              );
+            })}
+            {selectedIdiomas.map((id) => {
+              const item = TAXONOMY_IDIOMAS.find((i) => i.id === id);
+              if (!item) return null;
+              return (
+                <button
+                  type="button"
+                  key={`chip-i-${id}`}
+                  onClick={() => toggleTaxonomy('idioma', id)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-medium cursor-pointer"
+                >
+                  <span>Idioma: {item.name}</span>
+                  <X className="w-3 h-3" />
+                </button>
+              );
+            })}
+            {onlyDeca && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTemplateId(null);
+                  setOnlyDeca(false);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-xs font-medium cursor-pointer"
+              >
+                <span>Solo con DECA</span>
+                <X className="w-3 h-3" />
+              </button>
+            )}
+            {selectedEstados.map((id) => {
+              const item = TAXONOMY_ESTADOS.find((s) => s.id === id);
+              if (!item) return null;
+              return (
+                <button
+                  type="button"
+                  key={`chip-s-${id}`}
+                  onClick={() => toggleTaxonomy('estado', id)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-medium cursor-pointer"
+                >
+                  <span>Estado: {item.name}</span>
+                  <X className="w-3 h-3" />
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Grupos temáticos de filtros (claros, espaciados y fáciles de leer) */}
         {(isFiltersExpanded || totalActiveFilterCount > 0) && (
-          <div className="pt-3 border-t border-neutral-100 space-y-3.5 animate-in fade-in duration-150">
-            {/* 1. Zonas / Sedes */}
-            <div>
-              <span className="text-[10px] font-bold uppercase text-neutral-400 tracking-wider block mb-1.5">
-                Zonas y Sedes:
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {TAXONOMY_ZONAS.map((tag) => {
-                  const active = selectedZonas.includes(tag.id);
-                  return (
+          <div className="pt-4 border-t border-neutral-100 space-y-5">
+            {/* Bloque 1: Ubicación y Etapas */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {/* Zonas y sedes */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-neutral-700">
+                    <MapPin className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Zonas y sedes</span>
+                  </span>
+                  {selectedZonas.length > 0 && (
                     <button
-                      key={tag.id}
-                      onClick={() => toggleTaxonomy('zona', tag.id)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
-                        active
-                          ? `${tag.colorBg} ${tag.colorBorder} ${tag.colorText} shadow-2xs`
-                          : 'border-neutral-200 bg-neutral-50/70 text-neutral-700 hover:bg-white'
-                      }`}
+                      type="button"
+                      onClick={() => {
+                        setActiveTemplateId(null);
+                        setSelectedZonas([]);
+                      }}
+                      className="text-xs text-blue-600 hover:underline font-medium cursor-pointer"
                     >
-                      <span className={`w-1.5 h-1.5 rounded-full ${active ? 'bg-blue-600' : 'bg-neutral-400'}`} />
-                      <span>{tag.name}</span>
+                      Quitar ({selectedZonas.length})
                     </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 2. Etapas Educativas */}
-            <div>
-              <span className="text-[10px] font-bold uppercase text-neutral-400 tracking-wider block mb-1.5">
-                Etapas Educativas:
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {TAXONOMY_ETAPAS.map((tag) => {
-                  const active = selectedEtapas.includes(tag.id);
-                  return (
-                    <button
-                      key={tag.id}
-                      onClick={() => toggleTaxonomy('etapa', tag.id)}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
-                        active
-                          ? `${tag.colorBg} ${tag.colorBorder} ${tag.colorText} shadow-2xs`
-                          : 'border-neutral-200 bg-neutral-50/70 text-neutral-700 hover:bg-white'
-                      }`}
-                    >
-                      <span className={`w-1.5 h-1.5 rounded-full ${active ? 'bg-current' : 'bg-neutral-400'}`} />
-                      <span>{tag.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 3. Materias, Idiomas & Estados en fila responsive amplia para que no se apelotonen */}
-            <div className="space-y-3 pt-2 border-t border-neutral-100">
-              {/* Materias */}
-              <div>
-                <span className="text-[10px] font-bold uppercase text-neutral-400 tracking-wider block mb-1.5">
-                  Departamentos y Materias:
-                </span>
+                  )}
+                </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {TAXONOMY_MATERIAS.map((tag) => {
-                    const active = selectedMaterias.includes(tag.id);
+                  {TAXONOMY_ZONAS.map((tag) => {
+                    const active = selectedZonas.includes(tag.id);
                     return (
                       <button
+                        type="button"
                         key={tag.id}
-                        onClick={() => toggleTaxonomy('materia', tag.id)}
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-all cursor-pointer ${
+                        onClick={() => toggleTaxonomy('zona', tag.id)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
                           active
-                            ? `${tag.colorBg} ${tag.colorBorder} ${tag.colorText} shadow-2xs`
-                            : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
+                            ? `${tag.colorBg} ${tag.colorBorder} ${tag.colorText} font-semibold shadow-2xs`
+                            : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100 hover:border-neutral-300'
                         }`}
                       >
-                        {tag.name}
+                        {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        <span>{tag.name}</span>
                       </button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Idiomas y Estados en 2 columnas */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {/* Idiomas y DECA */}
-                <div>
-                  <span className="text-[10px] font-bold uppercase text-neutral-400 tracking-wider block mb-1.5">
-                    Idiomas Acreditados y DECA:
+              {/* Etapas Educativas */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-neutral-700">
+                    <GraduationCap className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>Etapas educativas</span>
                   </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {TAXONOMY_IDIOMAS.map((tag) => {
-                      const active = selectedIdiomas.includes(tag.id);
-                      return (
-                        <button
-                          type="button"
-                          key={tag.id}
-                          onClick={() => toggleTaxonomy('idioma', tag.id)}
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-all cursor-pointer ${
-                            active
-                              ? `${tag.colorBg} ${tag.colorBorder} ${tag.colorText} shadow-2xs`
-                              : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
-                          }`}
-                        >
-                          {tag.name}
-                        </button>
-                      );
-                    })}
+                  {selectedEtapas.length > 0 && (
                     <button
                       type="button"
                       onClick={() => {
                         setActiveTemplateId(null);
-                        setOnlyDeca(!onlyDeca);
+                        setSelectedEtapas([]);
                       }}
-                      className={`px-2.5 py-0.5 rounded-md text-[10px] font-black border transition-all cursor-pointer flex items-center gap-1 ${
-                        onlyDeca
-                          ? 'bg-purple-700 text-white border-purple-800 shadow-2xs'
-                          : 'border-purple-200 bg-purple-50 text-purple-900 hover:bg-purple-100'
+                      className="text-xs text-indigo-600 hover:underline font-medium cursor-pointer"
+                    >
+                      Quitar ({selectedEtapas.length})
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {TAXONOMY_ETAPAS.map((tag) => {
+                    const active = selectedEtapas.includes(tag.id);
+                    return (
+                      <button
+                        type="button"
+                        key={tag.id}
+                        onClick={() => toggleTaxonomy('etapa', tag.id)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                          active
+                            ? `${tag.colorBg} ${tag.colorBorder} ${tag.colorText} font-semibold shadow-2xs`
+                            : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100 hover:border-neutral-300'
+                        }`}
+                      >
+                        {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        <span>{tag.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Bloque 2: Especialidades, Idiomas y DECA */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-4 border-t border-neutral-100">
+              {/* Departamentos y Materias */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-neutral-700">
+                    <BookOpen className="w-3.5 h-3.5 text-amber-600" />
+                    <span>Departamentos y materias</span>
+                  </span>
+                  {selectedMaterias.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTemplateId(null);
+                        setSelectedMaterias([]);
+                      }}
+                      className="text-xs text-amber-700 hover:underline font-medium cursor-pointer"
+                    >
+                      Quitar ({selectedMaterias.length})
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {TAXONOMY_MATERIAS.map((tag) => {
+                    const active = selectedMaterias.includes(tag.id);
+                    return (
+                      <button
+                        type="button"
+                        key={tag.id}
+                        onClick={() => toggleTaxonomy('materia', tag.id)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                          active
+                            ? `${tag.colorBg} ${tag.colorBorder} ${tag.colorText} font-semibold shadow-2xs`
+                            : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100 hover:border-neutral-300'
+                        }`}
+                      >
+                        {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        <span>{tag.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Idiomas Acreditados y DECA */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-neutral-700">
+                    <Languages className="w-3.5 h-3.5 text-teal-600" />
+                    <span>Idiomas acreditados y DECA</span>
+                  </span>
+                  {(selectedIdiomas.length > 0 || onlyDeca) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTemplateId(null);
+                        setSelectedIdiomas([]);
+                        setOnlyDeca(false);
+                      }}
+                      className="text-xs text-teal-700 hover:underline font-medium cursor-pointer"
+                    >
+                      Quitar ({selectedIdiomas.length + (onlyDeca ? 1 : 0)})
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {TAXONOMY_IDIOMAS.map((tag) => {
+                    const active = selectedIdiomas.includes(tag.id);
+                    return (
+                      <button
+                        type="button"
+                        key={tag.id}
+                        onClick={() => toggleTaxonomy('idioma', tag.id)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                          active
+                            ? `${tag.colorBg} ${tag.colorBorder} ${tag.colorText} font-semibold shadow-2xs`
+                            : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100 hover:border-neutral-300'
+                        }`}
+                      >
+                        {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                        <span>{tag.name}</span>
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTemplateId(null);
+                      setOnlyDeca(!onlyDeca);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                      onlyDeca
+                        ? 'bg-purple-700 text-white border-purple-800 shadow-2xs'
+                        : 'border-purple-200 bg-purple-50 text-purple-900 hover:bg-purple-100'
+                    }`}
+                  >
+                    {onlyDeca && <Check className="w-3.5 h-3.5 shrink-0" />}
+                    <span>Solo con DECA</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Bloque 3: Estado en el proceso */}
+            <div className="pt-4 border-t border-neutral-100 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-neutral-700">
+                  <Activity className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Estado en el proceso</span>
+                </span>
+                {selectedEstados.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTemplateId(null);
+                      setSelectedEstados([]);
+                    }}
+                    className="text-xs text-emerald-700 hover:underline font-medium cursor-pointer"
+                  >
+                    Quitar ({selectedEstados.length})
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {TAXONOMY_ESTADOS.map((tag) => {
+                  const active = selectedEstados.includes(tag.id);
+                  return (
+                    <button
+                      type="button"
+                      key={tag.id}
+                      onClick={() => toggleTaxonomy('estado', tag.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+                        active
+                          ? `${tag.colorBg} ${tag.colorBorder} ${tag.colorText} font-semibold shadow-2xs`
+                          : 'border-neutral-200 bg-neutral-50 text-neutral-700 hover:bg-neutral-100 hover:border-neutral-300'
                       }`}
                     >
-                      <span>{onlyDeca ? '✓ ' : ''}Solo con DECA</span>
+                      {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      <span>{tag.name}</span>
                     </button>
-                  </div>
-                </div>
-
-                {/* Estados */}
-                <div>
-                  <span className="text-[10px] font-bold uppercase text-neutral-400 tracking-wider block mb-1.5">
-                    Estado en el Proceso:
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {TAXONOMY_ESTADOS.map((tag) => {
-                      const active = selectedEstados.includes(tag.id);
-                      return (
-                        <button
-                          key={tag.id}
-                          onClick={() => toggleTaxonomy('estado', tag.id)}
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-all cursor-pointer ${
-                            active
-                              ? `${tag.colorBg} ${tag.colorBorder} ${tag.colorText} shadow-2xs`
-                              : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
-                          }`}
-                        >
-                          {tag.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                  );
+                })}
               </div>
             </div>
           </div>

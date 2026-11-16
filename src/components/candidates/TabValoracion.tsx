@@ -280,27 +280,25 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
     <div className="space-y-8">
       
       {/* HEADER PRINCIPAL Y SELECTOR DE LAS 2 OPCIONES DE VALORACIÓN */}
-      <div className="pb-6 border-b border-neutral-200 space-y-4">
+      <div className="pb-5 border-b border-neutral-100 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-black uppercase tracking-wider text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-md border border-purple-200">
-                PESTAÑA 5 DE 5 · MÓDULO DE VALORACIÓN Y BAREMACIÓN
-              </span>
-            </div>
-            <h3 className="text-xl sm:text-2xl font-black text-neutral-950 mt-1">
-              Evaluación y Dictamen del Candidato
+            <span className="text-xs font-semibold text-purple-700">
+              Paso 5 de 5 · Valoración y baremación
+            </span>
+            <h3 className="text-xl font-bold text-neutral-950 mt-0.5">
+              Evaluación y dictamen del aspirante
             </h3>
-            <p className="text-xs sm:text-sm text-neutral-600 font-medium mt-0.5">
-              Organizado en dos vías independientes: Valoraciones cualitativas del tribunal e Informes Escritos vs. Baremación Automática de CV.
+            <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
+              Valoraciones del tribunal e informes escritos o baremación automática de currículum.
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="px-4 py-2 rounded-2xl bg-amber-50 border-2 border-amber-300 text-xs sm:text-sm font-black text-amber-950 flex items-center gap-2 shadow-xs">
-              <Sparkles className="w-4 h-4 text-amber-600" />
-              <span>Baremo Actual:</span>
-              <span className="font-mono text-base font-black text-neutral-950 tabular-nums">
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="px-3.5 py-2 rounded-xl bg-amber-50/80 border border-amber-200 text-xs sm:text-sm font-semibold text-amber-950 flex items-center gap-2 whitespace-nowrap">
+              <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>Baremo:</span>
+              <span className="font-mono text-base font-bold text-neutral-950 tabular-nums">
                 {activeTabMode === 'entrevista'
                   ? `${valoracion.reportes.baremoCalculado} / 10`
                   : `${autoCalculations.puntuacionGlobal} / 10`}
@@ -317,7 +315,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
             onClick={() => setActiveTabMode('entrevista')}
             className={`flex items-start gap-3.5 p-4 rounded-xl transition-all cursor-pointer text-left ${
               activeTabMode === 'entrevista'
-                ? 'bg-white text-neutral-950 shadow-md ring-2 ring-purple-600/30 border border-neutral-200'
+                ? 'bg-white text-neutral-950 shadow-sm ring-1 ring-purple-600/25 border border-neutral-200'
                 : 'text-neutral-600 hover:text-neutral-900 hover:bg-white/60'
             }`}
           >
@@ -327,16 +325,16 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
               <Edit3 className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-black text-neutral-950">
-                  1. Valoración, Entrevistas e Informes Escritos
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-bold text-neutral-950">
+                  1. Entrevistas e informes escritos
                 </span>
                 {activeTabMode === 'entrevista' && (
-                  <span className="w-2 h-2 rounded-full bg-purple-600 animate-pulse" />
+                  <span className="w-2 h-2 rounded-full bg-purple-600 shrink-0" />
                 )}
               </div>
-              <p className="text-xs text-neutral-500 font-medium mt-0.5">
-                Dictamen del tribunal, nuevas valoraciones de profesionales, estrellas y redacción de informes (RRHH, Tutor, Dirección).
+              <p className="text-xs text-neutral-500 mt-0.5">
+                Dictamen del tribunal, valoraciones por competencias e informes de dirección.
               </p>
             </div>
           </button>

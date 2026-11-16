@@ -9,11 +9,12 @@ import {
   Users,
   ChevronRight,
   Sparkles,
-  FileCheck,
   Cloud,
   UserCheck,
   UserPlus,
-  Save
+  Save,
+  Building2,
+  CheckCircle2
 } from 'lucide-react';
 import { FormImportView } from './FormImportView';
 import { NewCandidateModal } from './NewCandidateModal';
@@ -25,7 +26,6 @@ import {
 } from '../../services/supabase';
 import {
   autoHealCandidate,
-  healBrokenSpanishText,
   getAllCanonicalCandidates,
 } from '../../services/canonicalCandidates';
 import {
@@ -48,9 +48,10 @@ import { TabAdministracion } from './TabAdministracion';
 import { TabValoracion } from './TabValoracion';
 import { CandidatePrintModal } from './CandidatePrintModal';
 import { DirectoryPrintModal } from './DirectoryPrintModal';
-import { Printer, FileSpreadsheet, Trash2, CheckSquare, Square, AlertTriangle, ChevronLeft, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { Printer, FileSpreadsheet, Trash2, ChevronLeft, ChevronsLeft, ChevronsRight } from 'lucide-react';
 import { saveCandidateToFirestore, deleteMultipleCandidatesFromFirestore } from '../../services/firebase';
 import { createCandidateDriveFolder } from '../../services/googleDrive';
+import { resolveZonaIdsFromStrings } from '../../data/reportsMock';
 
 interface CandidatesViewProps {
   candidates: Candidate[];
@@ -84,6 +85,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     selectedCandidateId ? 'profile' : 'directory'
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedZone, setSelectedZone] = useState<string>('todas');
   const [selectedDepartment, setSelectedDepartment] = useState<string>('todos');
   const [selectedStage, setSelectedStage] = useState<string>('todas');
   const [isNewCandidateModalOpen, setIsNewCandidateModalOpen] = useState(false);
@@ -102,7 +104,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   // Reset page when search or filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedDepartment, selectedStage]);
+  }, [searchQuery, selectedZone, selectedDepartment, selectedStage]);
 
   const openPrintForSection = (
     sec?: 'all' | 'personal' | 'titulacion' | 'postulaA' | 'administracion' | 'valoracion'
@@ -313,59 +315,127 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     }
   };
 
-  // 5 Tabs with distinct friendly color coding & larger fonts
+  // 5 módulos del expediente
   const tabsConfig = [
     {
       id: 1 as const,
       label: '1. Personal',
-      icon: <User className="w-5 h-5" />,
-      sub: 'Datos identificativos y contacto',
-      activeColor: 'bg-blue-600 text-white shadow-md shadow-blue-500/20 ring-2 ring-blue-600/30',
-      badgeColor: 'bg-blue-100 text-blue-800',
+      icon: <User className="w-4 h-4 shrink-0" />,
+      sub: 'Datos de contacto y CV',
+      activeDot: 'bg-blue-600',
+      activeBtn: 'bg-blue-600 text-white border-blue-600 shadow-xs',
+      idleBtn: 'bg-blue-50/50 hover:bg-blue-50 text-blue-900 border-blue-200/80',
+      idleIcon: 'text-blue-600',
     },
     {
       id: 2 as const,
       label: '2. Titulación',
-      icon: <GraduationCap className="w-5 h-5" />,
-      sub: 'Grados, Máster, DECA e Idiomas',
-      activeColor: 'bg-emerald-600 text-white shadow-md shadow-emerald-500/20 ring-2 ring-emerald-600/30',
-      badgeColor: 'bg-emerald-100 text-emerald-800',
+      icon: <GraduationCap className="w-4 h-4 shrink-0" />,
+      sub: 'Estudios, máster, DECA e idiomas',
+      activeDot: 'bg-emerald-600',
+      activeBtn: 'bg-emerald-600 text-white border-emerald-600 shadow-xs',
+      idleBtn: 'bg-emerald-50/50 hover:bg-emerald-50 text-emerald-900 border-emerald-200/80',
+      idleIcon: 'text-emerald-600',
     },
     {
       id: 3 as const,
       label: '3. Postula a',
-      icon: <Briefcase className="w-5 h-5" />,
-      sub: 'Niveles, centros y CV adjunto',
-      activeColor: 'bg-amber-600 text-white shadow-md shadow-amber-500/20 ring-2 ring-amber-600/30',
-      badgeColor: 'bg-amber-100 text-amber-800',
+      icon: <Briefcase className="w-4 h-4 shrink-0" />,
+      sub: 'Etapas y colegios de interés',
+      activeDot: 'bg-amber-600',
+      activeBtn: 'bg-amber-600 text-white border-amber-600 shadow-xs',
+      idleBtn: 'bg-amber-50/50 hover:bg-amber-50 text-amber-900 border-amber-200/80',
+      idleIcon: 'text-amber-600',
     },
     {
       id: 4 as const,
       label: '4. Administración',
-      icon: <FolderLock className="w-5 h-5" />,
-      sub: 'IRPF, DNI, Delitos y Google Drive',
-      activeColor: 'bg-teal-600 text-white shadow-md shadow-teal-500/20 ring-2 ring-teal-600/30',
-      badgeColor: 'bg-teal-100 text-teal-800',
+      icon: <FolderLock className="w-4 h-4 shrink-0" />,
+      sub: 'Documentación y Google Drive',
+      activeDot: 'bg-teal-600',
+      activeBtn: 'bg-teal-600 text-white border-teal-600 shadow-xs',
+      idleBtn: 'bg-teal-50/50 hover:bg-teal-50 text-teal-900 border-teal-200/80',
+      idleIcon: 'text-teal-600',
     },
     {
       id: 5 as const,
       label: '5. Valoración',
-      icon: <Award className="w-5 h-5" />,
-      sub: 'Entrevista o Baremación Auto de CV',
-      activeColor: 'bg-purple-600 text-white shadow-md shadow-purple-500/20 ring-2 ring-purple-600/30',
-      badgeColor: 'bg-purple-100 text-purple-800',
+      icon: <Award className="w-4 h-4 shrink-0" />,
+      sub: 'Entrevistas y baremación',
+      activeDot: 'bg-purple-600',
+      activeBtn: 'bg-purple-600 text-white border-purple-600 shadow-xs',
+      idleBtn: 'bg-purple-50/50 hover:bg-purple-50 text-purple-900 border-purple-200/80',
+      idleIcon: 'text-purple-600',
     },
+  ];
+
+  const getStatusBadgeClasses = (estado: CandidateStatus) => {
+    switch (estado) {
+      case 'Contratado':
+        return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+      case 'Apto':
+        return 'bg-blue-50 text-blue-800 border-blue-200';
+      case 'Entrevistado':
+        return 'bg-amber-50 text-amber-800 border-amber-200';
+      case 'Descartado':
+        return 'bg-rose-50 text-rose-800 border-rose-200';
+      case 'En Proceso':
+      default:
+        return 'bg-neutral-100 text-neutral-800 border-neutral-200';
+    }
+  };
+
+  const getCleanSchools = (rawSchools?: string[]) => {
+    if (!Array.isArray(rawSchools)) return [];
+    return rawSchools
+      .map((s) => (s || '').trim())
+      .filter(
+        (s) =>
+          s.length > 0 &&
+          !/^(otros?|sin sede|ningun[oa]?|educaci[oó]n|orientaci[oó]n)/i.test(s)
+      );
+  };
+
+  const ZONE_FILTER_OPTIONS = [
+    { value: 'todas', label: 'Todas las zonas' },
+    { value: 'zona-levante', label: 'Levante (Castellón)' },
+    { value: 'zona-murcia', label: 'Murcia (Caravaca y Espinardo)' },
+    { value: 'zona-centro', label: 'Zona Centro (Madrid y Toledo)' },
+    { value: 'zona-zaragoza', label: 'Zaragoza' },
+    { value: 'zona-menorca', label: 'Menorca' },
+    { value: 'zona-tarragona', label: 'Tarragona (Reus y Tortosa)' },
+    { value: 'sin-zona', label: 'Sin zona' },
   ];
 
   const filteredCandidates = candidatesList.filter((c) => {
     const queryNorm = searchQuery.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const candDetailed = detailedStore[c.id] || getCandidateDetails(c);
+    const cleanSchools = getCleanSchools(candDetailed?.postulaA?.colegiosInteres);
+    const schoolsText = cleanSchools
+      .join(' ')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    const dniText = (candDetailed?.personal?.dni || '').toLowerCase();
+
     const matchesSearch =
       !queryNorm ||
       c.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(queryNorm) ||
       c.specialty.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(queryNorm) ||
       c.department.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(queryNorm) ||
       c.email.toLowerCase().includes(queryNorm) ||
+      dniText.includes(queryNorm) ||
+      schoolsText.includes(queryNorm) ||
       (c.city || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(queryNorm);
+
+    const matchesZone = (() => {
+      if (selectedZone === 'todas') return true;
+      const candZonas = cleanSchools.length > 0 ? resolveZonaIdsFromStrings(cleanSchools) : [];
+      if (selectedZone === 'sin-zona') {
+        return candZonas.length === 0;
+      }
+      return candZonas.includes(selectedZone);
+    })();
 
     const matchesDept = (() => {
       if (selectedDepartment === 'todos') return true;
@@ -383,7 +453,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     })();
 
     const matchesStage = selectedStage === 'todas' || c.stage === selectedStage;
-    return matchesSearch && matchesDept && matchesStage;
+    return matchesSearch && matchesZone && matchesDept && matchesStage;
   });
 
   // Pagination calculations
@@ -632,106 +702,69 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      {/* BARRA SUPERIOR PRINCIPAL: TÍTULO INSTITUCIONAL Y NAVEGACIÓN MAESTRA */}
-      <div className="bg-white rounded-3xl border border-neutral-200/90 shadow-sm p-5 sm:p-6 space-y-4">
-        {/* Fila 1: Título Institucional y Estado Global */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="p-3.5 rounded-2xl bg-gradient-to-tr from-blue-700 to-indigo-600 text-white shadow-md shadow-blue-500/20 shrink-0">
-              <Users className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-xl sm:text-2xl font-black text-neutral-950 tracking-tight">
-                  Gestión de Candidatos y Expedientes Docentes
-                </h2>
-                <span className="text-[11px] font-black uppercase tracking-wider text-blue-800 bg-blue-50 px-2.5 py-0.5 rounded-md border border-blue-200">
-                  Curso 2026/27
-                </span>
-              </div>
-              <p className="text-xs sm:text-sm text-neutral-600 font-medium mt-0.5">
-                Plataforma oficial de selección y claustro · Colegios Consolación
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 self-start sm:self-auto text-xs font-bold text-neutral-600 bg-neutral-100 px-3.5 py-2 rounded-xl">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>{candidatesList.length} aspirantes registrados</span>
-          </div>
-        </div>
-
-        {/* Fila 2: Navegación de Vistas Principales en la Parte Superior (Directorio, Ficha, Bandeja Forms) */}
-        <div className="pt-3 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            {/* Opción 1: Directorio General */}
-            <button
-              type="button"
-              onClick={() => setViewMode('directory')}
-              className={`flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl font-black text-xs sm:text-sm transition-all cursor-pointer ${
-                viewMode === 'directory'
-                  ? 'bg-neutral-900 text-white shadow-sm ring-2 ring-neutral-900/20'
-                  : 'bg-neutral-100 hover:bg-neutral-200/80 text-neutral-700 border border-neutral-200/80'
-              }`}
-            >
-              <Users className={`w-4 h-4 ${viewMode === 'directory' ? 'text-amber-300' : 'text-neutral-500'}`} />
-              <span>Directorio General</span>
-              <span className={`text-[11px] px-2 py-0.5 rounded-full font-mono font-bold ${
-                viewMode === 'directory' ? 'bg-white/20 text-white' : 'bg-white text-neutral-700'
-              }`}>
-                {candidatesList.length}
-              </span>
-            </button>
-
-            {/* Opción 2: Ficha del Candidato */}
-            <button
-              type="button"
-              onClick={() => setViewMode('profile')}
-              className={`flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl font-black text-xs sm:text-sm transition-all cursor-pointer ${
-                viewMode === 'profile'
-                  ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-600/20'
-                  : 'bg-neutral-100 hover:bg-neutral-200/80 text-neutral-700 border border-neutral-200/80'
-              }`}
-            >
-              <UserCheck className={`w-4 h-4 ${viewMode === 'profile' ? 'text-white' : 'text-neutral-500'}`} />
-              <span>Ficha del Candidato</span>
-              <span className={`text-[11px] px-2 py-0.5 rounded-full font-mono font-bold max-w-[120px] truncate ${
-                viewMode === 'profile' ? 'bg-white/20 text-white' : 'bg-white text-neutral-700'
-              }`}>
-                {currentDetailed.personal.nombre.split(' ')[0]}
-              </span>
-            </button>
-
-            {/* Opción 3: Bandeja Forms & Drive */}
-            <button
-              type="button"
-              onClick={() => setViewMode('forms-inbox')}
-              className={`flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-2xl font-black text-xs sm:text-sm transition-all cursor-pointer ${
-                viewMode === 'forms-inbox'
-                  ? 'bg-purple-700 text-white shadow-sm ring-2 ring-purple-700/20'
-                  : 'bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200'
-              }`}
-            >
-              <Cloud className={`w-4 h-4 ${viewMode === 'forms-inbox' ? 'text-amber-300' : 'text-purple-600'}`} />
-              <span>Bandeja Forms & Drive</span>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
-                viewMode === 'forms-inbox' ? 'bg-white/20 text-white' : 'bg-purple-200/70 text-purple-900'
-              }`}>
-                Google
-              </span>
-            </button>
-          </div>
-
-          {/* Indicador de contexto de la vista activa */}
-          <div className="hidden lg:flex items-center gap-2 text-xs text-neutral-500 font-medium">
-            <span>Vista actual:</span>
-            <span className="font-bold text-neutral-900">
-              {viewMode === 'directory' ? 'Directorio General (Listado tabular y filtros)' :
-               viewMode === 'profile' ? `Ficha individual de ${currentDetailed.personal.nombre} ${currentDetailed.personal.apellidos} (${currentDetailed.refId})` :
-               'Bandeja de Google Forms y sincronización con Google Drive'}
+    <div className="space-y-5">
+      {/* BARRA SUPERIOR LIMPIA: TÍTULO Y VISTAS DE CANDIDATOS */}
+      <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs px-5 py-4 sm:px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h2 className="text-lg sm:text-xl font-bold text-neutral-950 tracking-tight">
+              Candidatos
+            </h2>
+            <span className="text-xs font-medium text-neutral-500 tabular-nums">
+              · Curso 2026/27 · {candidatesList.length.toLocaleString('es-ES')} aspirantes
             </span>
           </div>
+          <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
+            Directorio de aspirantes, expediente en 5 pasos e importación desde Google Forms.
+          </p>
+        </div>
+
+        {/* Selector de vista con colores diferenciados */}
+        <div className="inline-flex flex-wrap items-center gap-2 self-start lg:self-auto">
+          <button
+            type="button"
+            onClick={() => setViewMode('directory')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 border ${
+              viewMode === 'directory'
+                ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                : 'bg-slate-50 hover:bg-slate-100 text-slate-800 border-slate-200'
+            }`}
+          >
+            <Users className={`w-4 h-4 shrink-0 ${viewMode === 'directory' ? 'text-amber-300' : 'text-slate-600'}`} />
+            <span>Directorio</span>
+            <span className={`text-xs font-mono tabular-nums ${viewMode === 'directory' ? 'text-slate-300' : 'text-slate-500'}`}>
+              {candidatesList.length.toLocaleString('es-ES')}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setViewMode('profile')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 border ${
+              viewMode === 'profile'
+                ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                : 'bg-blue-50 hover:bg-blue-100 text-blue-800 border-blue-200'
+            }`}
+          >
+            <UserCheck className={`w-4 h-4 shrink-0 ${viewMode === 'profile' ? 'text-white' : 'text-blue-600'}`} />
+            <span>Ficha del aspirante</span>
+            <span className={`text-xs max-w-[110px] truncate hidden sm:inline ${viewMode === 'profile' ? 'text-blue-100' : 'text-blue-600'}`}>
+              · {currentDetailed.personal.nombre.split(' ')[0]}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setViewMode('forms-inbox')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 border ${
+              viewMode === 'forms-inbox'
+                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-200'
+            }`}
+          >
+            <Cloud className={`w-4 h-4 shrink-0 ${viewMode === 'forms-inbox' ? 'text-white' : 'text-indigo-600'}`} />
+            <span>Formularios Google</span>
+          </button>
         </div>
       </div>
 
@@ -742,27 +775,46 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
           showToast={showFeedback}
         />
       ) : viewMode === 'directory' ? (
-        /* CANDIDATES DIRECTORY TABLE WITH LARGER TYPOGRAPHY */
-        <div className="bg-white rounded-3xl border border-neutral-200/90 shadow-xs p-6 sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-4 pb-5 mb-5 border-b border-neutral-100">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="w-5 h-5 text-neutral-400 absolute left-3.5 top-3.5" />
-              <input
-                type="text"
-                placeholder="Buscar por nombre, especialidad docente o etapa..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-11 pr-4 py-2.5 text-sm rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 text-neutral-900"
-              />
-            </div>
+        /* DIRECTORIO DE CANDIDATOS */
+        <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs p-5 sm:p-6">
+          {/* Filtros y acciones en dos grupos ordenados */}
+          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 pb-5 mb-4 border-b border-neutral-100">
+            <div className="flex flex-wrap items-center gap-2.5 flex-1">
+              <div className="relative flex-1 min-w-[220px] max-w-xs">
+                <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Buscar por nombre, colegio o DNI..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-10 pr-3.5 py-2 text-sm rounded-xl border border-neutral-200 bg-neutral-50/50 focus:bg-white focus:outline-none focus:border-blue-600 text-neutral-900"
+                />
+              </div>
 
-            <div className="flex flex-wrap items-center gap-3">
               <select
+                aria-label="Filtrar por zona"
+                value={selectedZone}
+                onChange={(e) => setSelectedZone(e.target.value)}
+                className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border focus:outline-none focus:border-blue-600 cursor-pointer ${
+                  selectedZone !== 'todas'
+                    ? 'bg-blue-50 text-blue-900 border-blue-300'
+                    : 'bg-white text-neutral-800 border-neutral-200'
+                }`}
+              >
+                {ZONE_FILTER_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filtrar por departamento"
                 value={selectedDepartment}
                 onChange={(e) => setSelectedDepartment(e.target.value)}
-                className="px-3 py-2.5 rounded-xl text-xs font-bold bg-neutral-100 text-neutral-800 border-2 border-neutral-200 focus:outline-none focus:border-blue-600 cursor-pointer"
+                className="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white text-neutral-800 border border-neutral-200 focus:outline-none focus:border-blue-600 cursor-pointer"
               >
-                <option value="todos">Todos los Departamentos</option>
+                <option value="todos">Todos los departamentos</option>
                 <option value="Educación Infantil/Primaria">Educación Infantil y Primaria</option>
                 <option value="Educación Infantil">Educación Infantil</option>
                 <option value="Educación Primaria">Educación Primaria</option>
@@ -774,11 +826,12 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               </select>
 
               <select
+                aria-label="Filtrar por fase"
                 value={selectedStage}
                 onChange={(e) => setSelectedStage(e.target.value)}
-                className="px-3 py-2.5 rounded-xl text-xs font-bold bg-neutral-100 text-neutral-800 border-2 border-neutral-200 focus:outline-none focus:border-blue-600 cursor-pointer"
+                className="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white text-neutral-800 border border-neutral-200 focus:outline-none focus:border-blue-600 cursor-pointer"
               >
-                <option value="todas">Todas las Fases</option>
+                <option value="todas">Todas las fases</option>
                 <option value="revision">Revisión Curricular</option>
                 <option value="competencias">Cuestionario Competencias</option>
                 <option value="entrevista">Entrevista Dirección</option>
@@ -788,127 +841,115 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 <option value="descartado">Descartado</option>
               </select>
 
-              <span className="text-xs font-black text-neutral-700 bg-blue-50 px-3 py-2 rounded-xl border border-blue-200">
-                Mostrando {filteredCandidates.length} de {candidatesList.length} aspirantes
+              <span className="text-xs font-medium text-neutral-500 tabular-nums whitespace-nowrap px-1">
+                {filteredCandidates.length.toLocaleString('es-ES')} de {candidatesList.length.toLocaleString('es-ES')}
               </span>
+            </div>
 
-              {/* Botón Nuevo Candidato */}
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsNewCandidateModalOpen(true)}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-all shadow-md shadow-blue-500/20 cursor-pointer active:scale-98"
-                title="Introducir un nuevo candidato de forma manual"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+                title="Registrar un nuevo candidato manualmente"
               >
-                <UserPlus className="w-4 h-4 text-white" />
-                <span>Nuevo Candidato</span>
+                <UserPlus className="w-4 h-4 shrink-0" />
+                <span>Nuevo candidato</span>
               </button>
 
-              {/* Botón Reparar Acentos y Etapas Oficiales */}
+              <button
+                type="button"
+                onClick={() => setIsMassiveImportModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+                title="Importar candidatos por CSV a Supabase"
+              >
+                <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                <span>Importar CSV</span>
+              </button>
+
               <button
                 type="button"
                 onClick={handleRepairAndSyncDatabase}
                 disabled={isRepairing}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition-all shadow-md shadow-emerald-600/20 cursor-pointer active:scale-98 disabled:opacity-60"
-                title="Normalizar y corregir acentos, etapas y centros de los 4.293 aspirantes"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+                title="Normalizar acentos, etapas y colegios del directorio"
               >
-                <Sparkles className="w-4 h-4 text-amber-300" />
-                <span>{isRepairing ? 'Reparando datos...' : 'Reparar Acentos & Etapas (4.293)'}</span>
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{isRepairing ? 'Normalizando...' : 'Normalizar datos'}</span>
               </button>
 
-              {/* Botón Importar CSV Masivo */}
-              <button
-                type="button"
-                onClick={() => setIsMassiveImportModalOpen(true)}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-black transition-all shadow-md shadow-purple-600/20 cursor-pointer active:scale-98"
-                title="Importar hasta 5.000 candidatos por CSV a Supabase sin límites"
-              >
-                <FileSpreadsheet className="w-4 h-4 text-amber-300" />
-                <span>Importación Masiva (4.000+)</span>
-              </button>
-
-              {/* Botón de Imprimir Listado */}
               <button
                 type="button"
                 onClick={() => setIsDirectoryPrintModalOpen(true)}
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-black transition-all shadow-xs cursor-pointer active:scale-98"
-                title="Imprimir el listado actual o generar PDF oficial"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+                title="Imprimir el listado actual o generar PDF"
               >
-                <Printer className="w-4 h-4 text-amber-300" />
-                <span>Imprimir Listado</span>
+                <Printer className="w-4 h-4 shrink-0" />
+                <span>Imprimir</span>
               </button>
             </div>
           </div>
 
           {/* Banner si Supabase está activo y hay pocos registros */}
           {isSupabaseConfigured() && candidatesList.length < 50 && (
-            <div className="mb-5 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border border-emerald-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
-              <div className="flex items-center gap-3.5">
-                <div className="p-3 rounded-xl bg-emerald-600 text-white shadow-xs shrink-0">
-                  <Sparkles className="w-5 h-5 text-amber-300" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-black text-emerald-950">
-                      Base de Datos Supabase PostgreSQL Conectada
-                    </p>
-                    <span className="text-[10px] font-black uppercase text-emerald-800 bg-white px-2 py-0.5 rounded border border-emerald-300">
-                      Capacidad Ilimitada
-                    </span>
-                  </div>
-                  <p className="text-xs text-emerald-800 mt-0.5">
-                    Actualmente hay {candidatesList.length} registros en la vista. Pulsa el botón para cargar los 4.406 aspirantes oficiales del portal en solo 3 segundos.
-                  </p>
-                </div>
+            <div className="mb-5 p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-bold text-emerald-950">
+                  Base de datos Supabase conectada ({candidatesList.length} registros en vista)
+                </p>
+                <p className="text-xs text-emerald-800 mt-0.5">
+                  Puedes cargar el listado completo de aspirantes mediante importación CSV cuando lo necesites.
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsMassiveImportModalOpen(true)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition-all shadow-md shadow-emerald-600/20 cursor-pointer active:scale-98 whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <FileSpreadsheet className="w-4 h-4 text-amber-300" />
-                <span>Cargar los 4.406 Candidatos Ahora</span>
+                <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                <span>Importar listado CSV</span>
               </button>
             </div>
           )}
 
           {/* Barra de Acciones en Lote cuando hay selección */}
           {selectedCandidateIds.length > 0 && (
-            <div className="mb-5 p-4 rounded-2xl bg-neutral-900 text-white flex flex-wrap items-center justify-between gap-3 shadow-md border border-neutral-700 animate-in fade-in slide-in-from-top-2">
+            <div className="mb-5 p-3.5 rounded-2xl bg-neutral-900 text-white flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="w-8 h-8 rounded-xl bg-blue-600 text-white font-black text-xs flex items-center justify-center shadow-xs">
+                <span className="w-7 h-7 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center tabular-nums">
                   {selectedCandidateIds.length}
                 </span>
-                <div>
-                  <p className="text-xs font-black text-white">
+                <div className="flex items-center gap-3">
+                  <p className="text-xs sm:text-sm font-semibold text-white">
                     {selectedCandidateIds.length} aspirante{selectedCandidateIds.length > 1 ? 's' : ''} seleccionado{selectedCandidateIds.length > 1 ? 's' : ''}
                   </p>
                   <button
                     type="button"
                     onClick={() => setSelectedCandidateIds([])}
-                    className="text-[11px] text-neutral-400 hover:text-white underline cursor-pointer"
+                    className="text-xs text-neutral-400 hover:text-white underline cursor-pointer"
                   >
-                    Deseleccionar todos
+                    Deseleccionar
                   </button>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
                 <button
                   type="button"
                   onClick={() => openDeleteModal(selectedCandidateIds)}
-                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shadow-xs active:scale-98"
+                  className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
-                  <Trash2 className="w-4 h-4" />
-                  <span>Eliminar Seleccionados ({selectedCandidateIds.length})</span>
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Eliminar ({selectedCandidateIds.length})</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setIsDirectoryPrintModalOpen(true)}
-                  className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5"
+                  className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
-                  <Printer className="w-4 h-4 text-amber-300" />
-                  <span>Imprimir Selección</span>
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Imprimir selección</span>
                 </button>
               </div>
             </div>
@@ -917,8 +958,8 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead>
-                <tr className="text-xs font-black uppercase tracking-wider text-neutral-500 border-b border-neutral-200">
-                  <th className="pb-3.5 pl-3 w-10 text-center">
+                <tr className="text-xs font-semibold uppercase tracking-wider text-neutral-500 border-b border-neutral-200">
+                  <th className="pb-3 pl-3 w-10 text-center">
                     <input
                       type="checkbox"
                       checked={paginatedCandidates.length > 0 && allCurrentPageSelected}
@@ -927,18 +968,17 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                       title={allCurrentPageSelected ? 'Deseleccionar aspirantes de esta página' : 'Seleccionar aspirantes de esta página'}
                     />
                   </th>
-                  <th className="pb-3.5 pl-2">Aspirante</th>
-                  <th className="pb-3.5">Especialidad / Departamento</th>
-                  <th className="pb-3.5">Titulación & DECA</th>
-                  <th className="pb-3.5">Idiomas</th>
-                  <th className="pb-3.5">Fase Actual</th>
-                  <th className="pb-3.5 text-right pr-3">Acción</th>
+                  <th className="pb-3 pl-2 pr-4">Aspirante</th>
+                  <th className="pb-3 pr-4">Especialidad y etapa</th>
+                  <th className="pb-3 pr-4">Colegios de interés</th>
+                  <th className="pb-3 pr-4 whitespace-nowrap">Fase actual</th>
+                  <th className="pb-3 text-right pr-3 whitespace-nowrap">Acción</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
                 {filteredCandidates.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-14 text-center text-neutral-500">
+                    <td colSpan={6} className="py-14 text-center text-neutral-500">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <Users className="w-10 h-10 text-neutral-300 mx-auto" />
                         <p className="font-bold text-base text-neutral-900">No se encontraron aspirantes en el directorio</p>
@@ -953,10 +993,10 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                   const rawDetailed = detailedStore[cand.id] || getCandidateDetails(cand);
                   const { healedSummary, healedDetailed } = autoHealCandidate(cand, rawDetailed);
                   const isSelected = selectedCandidateIds.includes(cand.id);
-                  const hasDeca = Boolean(
-                    healedDetailed.titulacion?.master?.deca ||
-                    healedSummary.tags?.some((t) => /deca/i.test(t))
-                  );
+                  const cleanSchools = getCleanSchools(healedDetailed.postulaA?.colegiosInteres);
+                  const primarySchool = cleanSchools[0] || '';
+                  const extraSchoolsCount = Math.max(0, cleanSchools.length - 1);
+
                   return (
                     <tr
                       key={cand.id}
@@ -965,10 +1005,10 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                         setViewMode('profile');
                       }}
                       className={`transition-colors cursor-pointer group ${
-                        isSelected ? 'bg-blue-50/70' : 'hover:bg-neutral-50'
+                        isSelected ? 'bg-blue-50/70' : 'hover:bg-neutral-50/90'
                       }`}
                     >
-                      <td className="py-4 pl-3 text-center" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-3.5 pl-3 text-center" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
                           checked={isSelected}
@@ -976,55 +1016,65 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                           className="w-4 h-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                         />
                       </td>
-                      <td className="py-4 pl-2">
-                        <div className="flex items-center gap-3.5">
-                          <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-slate-900 to-blue-900 text-amber-300 font-black flex items-center justify-center text-sm shrink-0 font-sans shadow-xs">
+                      <td className="py-3.5 pl-2 pr-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-xl bg-slate-900 text-amber-300 font-bold flex items-center justify-center text-xs shrink-0">
                             {healedSummary.name[0]}
                             {healedSummary.name.split(' ')[1]?.[0] || ''}
                           </div>
-                          <div>
-                            <p className="font-bold text-base text-neutral-950 group-hover:text-blue-600 transition-colors">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-sm sm:text-base text-neutral-950 group-hover:text-blue-700 transition-colors truncate max-w-[230px]">
                               {healedSummary.name}
                             </p>
-                            <p className="text-xs text-neutral-500 font-mono mt-0.5">
-                              {healedDetailed.refId} · DNI: {healedDetailed.personal.dni}
+                            <p className="text-xs text-neutral-500 tabular-nums mt-0.5 truncate max-w-[230px]">
+                              {healedDetailed.refId} · DNI {healedDetailed.personal.dni || 'Sin DNI'}
                             </p>
                           </div>
                         </div>
                       </td>
-                      <td className="py-4">
-                        <p className="font-bold text-neutral-900">{healedSummary.specialty}</p>
-                        <p className="text-xs text-neutral-500 font-medium">{healedSummary.department}</p>
+                      <td className="py-3.5 pr-4">
+                        <p className="font-semibold text-sm text-neutral-900 truncate max-w-[220px]" title={healedSummary.specialty}>
+                          {healedSummary.specialty}
+                        </p>
+                        <p className="text-xs text-neutral-500 truncate max-w-[220px]" title={healedSummary.department}>
+                          {healedSummary.department}
+                        </p>
                       </td>
-                      <td className="py-4">
-                        <p className="text-neutral-700 font-medium truncate max-w-xs">{healedSummary.education}</p>
-                        {hasDeca ? (
-                          <span className="text-xs text-emerald-800 font-bold bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-md inline-block mt-1">
-                            DECA: Sí
-                          </span>
+                      <td className="py-3.5 pr-4">
+                        {primarySchool ? (
+                          <div className="min-w-0 max-w-[250px]" title={cleanSchools.join(', ')}>
+                            <div className="flex items-center gap-1.5 text-sm font-medium text-neutral-900">
+                              <Building2 className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                              <span className="truncate">{primarySchool}</span>
+                            </div>
+                            {extraSchoolsCount > 0 && (
+                              <p className="text-xs text-neutral-500 pl-5 mt-0.5">
+                                +{extraSchoolsCount} colegio{extraSchoolsCount > 1 ? 's' : ''} más
+                              </p>
+                            )}
+                          </div>
                         ) : (
-                          <span className="text-xs text-neutral-600 font-bold bg-neutral-100 border border-neutral-200 px-2 py-0.5 rounded-md inline-block mt-1">
-                            DECA: No
+                          <span className="text-xs text-neutral-400 italic">
+                            Sin sede seleccionada
                           </span>
                         )}
                       </td>
-                      <td className="py-4">
-                        <span className="text-blue-700 font-black text-sm">
-                          {healedDetailed.titulacion?.idiomas?.ingles || healedSummary.bilingualLevel || 'B2'}
-                        </span>
-                      </td>
-                      <td className="py-4">
-                        <span className="px-3 py-1 rounded-xl text-xs font-black bg-neutral-100 text-neutral-900 border border-neutral-300">
+                      <td className="py-3.5 pr-4 whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border whitespace-nowrap ${getStatusBadgeClasses(
+                            healedDetailed.estadoGeneral
+                          )}`}
+                        >
                           {healedDetailed.estadoGeneral}
                         </span>
                       </td>
-                      <td className="py-4 text-right pr-3" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td className="py-3.5 text-right pr-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <div className="inline-flex items-center justify-end gap-1.5">
                           <button
                             type="button"
                             onClick={() => openDeleteModal([cand.id])}
                             className="p-1.5 text-neutral-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                            title="Eliminar candidato de la base de datos"
+                            title="Eliminar candidato"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1034,9 +1084,9 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                               setCurrentCandidateId(cand.id);
                               setViewMode('profile');
                             }}
-                            className="text-xs sm:text-sm font-black text-blue-600 hover:text-blue-800 flex items-center gap-1 group-hover:translate-x-1 transition-transform cursor-pointer"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
                           >
-                            <span>Abrir Ficha</span>
+                            <span>Ver ficha</span>
                             <ChevronRight className="w-4 h-4" />
                           </button>
                         </div>
@@ -1182,9 +1232,9 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
           </div>
         </div>
       ) : (
-        /* CANDIDATE PROFILE VIEW (OPTION 1: EXECUTIVE UNIFIED LAYOUT) */
+        /* VISTA DE EXPEDIENTE DEL ASPIRANTE (5 MÓDULOS CLAROS) */
         <div className="space-y-5">
-          {/* 1. FICHA EJECUTIVA UNIFICADA: CABECERA Y DATOS CLAVE */}
+          {/* 1. CABECERA EJECUTIVA */}
           <CandidateProfileHeader
             detailedData={currentDetailed}
             theme={theme}
@@ -1196,143 +1246,92 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
             onOpenPrintModal={openPrintForSection}
           />
 
-          {/* 2. BARRA DE NAVEGACIÓN DE LAS 5 OPCIONES DE EXPEDIENTE (1 AL 5) */}
-          <div className="bg-white rounded-3xl border border-neutral-200/90 shadow-sm p-4 sm:p-5 space-y-3">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-xs font-black uppercase tracking-wider text-neutral-500 font-mono">
-                Opciones del Expediente Docente (1 al 5):
-              </span>
-              <span className="text-xs font-bold text-neutral-600 hidden sm:inline">
-                Aspirante: <strong className="text-neutral-900">{currentDetailed.personal.nombre} {currentDetailed.personal.apellidos}</strong>
-              </span>
-            </div>
-
-            {/* Grid de las 5 Pestañas */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          {/* 2. BARRA LIMPIA CON COLORES DE LOS 5 MÓDULOS DEL EXPEDIENTE */}
+          <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs p-3 sm:p-4 space-y-3">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
               {tabsConfig.map((tab) => {
                 const isActive = activeTab === tab.id;
-                
-                // Badges dinámicos contextuales para cada pestaña
-                let liveBadge = tab.sub;
-                if (tab.id === 1) {
-                  liveBadge = currentDetailed.personal.ciudad ? `${currentDetailed.personal.ciudad}` : 'Datos y Contacto';
-                } else if (tab.id === 2) {
-                  liveBadge = `${currentDetailed.titulacion.master?.deca ? 'DECA Sí' : 'Sin DECA'} · ${currentDetailed.titulacion.idiomas?.ingles || 'B2'}`;
-                } else if (tab.id === 3) {
-                  liveBadge = currentDetailed.postulaA.colegiosInteres?.[0]?.split('(')[0]?.trim() || 'Preferencia';
-                } else if (tab.id === 4) {
-                  liveBadge = currentDetailed.administracion.driveSyncStatus === 'sincronizado' ? 'Drive Sincronizado' : 'Expediente & NIF';
-                } else if (tab.id === 5) {
-                  const bScore = currentDetailed.valoracion.valoracionAutomatica?.puntuacionGlobal || currentDetailed.valoracion.reportes?.baremoCalculado || 8.8;
-                  liveBadge = `2 Opciones · ${bScore}/10 ★`;
-                }
-
                 return (
                   <button
                     key={tab.id}
+                    type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`flex flex-col items-center justify-center p-3 sm:p-4 rounded-2xl transition-all text-center group cursor-pointer ${
-                      isActive
-                        ? `${tab.activeColor} ring-2 ring-blue-600/30 shadow-md scale-101`
-                        : 'bg-neutral-50 hover:bg-neutral-100 text-neutral-700 hover:text-neutral-950 border border-neutral-200'
+                    className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-left transition-all cursor-pointer border ${
+                      isActive ? tab.activeBtn : tab.idleBtn
                     }`}
                   >
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className={isActive ? 'text-white' : 'text-neutral-600 group-hover:text-neutral-950'}>
-                        {tab.icon}
-                      </span>
-                      <span className="text-xs sm:text-sm font-black tracking-tight">
+                    <span className={isActive ? 'text-white' : tab.idleIcon}>
+                      {tab.icon}
+                    </span>
+                    <div className="min-w-0">
+                      <span className="text-xs sm:text-sm font-semibold block truncate">
                         {tab.label}
                       </span>
                     </div>
-                    <span className={`text-[11px] font-semibold truncate max-w-[150px] ${
-                      isActive ? 'text-white/90' : 'text-neutral-500'
-                    }`}>
-                      {liveBadge}
-                    </span>
                   </button>
                 );
               })}
             </div>
 
-            {/* Barra de Acciones Rápidas Integrada */}
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-neutral-100 text-xs">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-neutral-600">
-                  Viendo: <strong className="text-blue-900">{tabsConfig.find((t) => t.id === activeTab)?.label}</strong> ({tabsConfig.find((t) => t.id === activeTab)?.sub})
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const sectionMap: Record<number, 'personal' | 'titulacion' | 'postulaA' | 'administracion' | 'valoracion'> = {
-                      1: 'personal',
-                      2: 'titulacion',
-                      3: 'postulaA',
-                      4: 'administracion',
-                      5: 'valoracion'
-                    };
-                    openPrintForSection(sectionMap[activeTab]);
-                  }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 font-bold transition-colors cursor-pointer border border-neutral-300 shadow-2xs"
-                  title="Generar informe imprimible de la sección seleccionada"
-                >
-                  <Printer className="w-3.5 h-3.5 text-blue-700" />
-                  <span>Imprimir esta opción</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => openPrintForSection('all')}
-                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-black transition-colors cursor-pointer shadow-xs active:scale-98"
-                  title="Generar e imprimir el dossier completo del candidato con las 5 opciones"
-                >
-                  <Printer className="w-3.5 h-3.5 text-amber-300" />
-                  <span>Dossier Completo (5 Opciones)</span>
-                </button>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-100 px-1 text-xs text-neutral-500">
+              <span>
+                {tabsConfig.find((t) => t.id === activeTab)?.sub}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const sectionMap: Record<number, 'personal' | 'titulacion' | 'postulaA' | 'administracion' | 'valoracion'> = {
+                    1: 'personal',
+                    2: 'titulacion',
+                    3: 'postulaA',
+                    4: 'administracion',
+                    5: 'valoracion'
+                  };
+                  openPrintForSection(sectionMap[activeTab]);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-semibold text-amber-900 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+              >
+                <Printer className="w-3.5 h-3.5 text-amber-700" />
+                <span>Imprimir o PDF de esta sección</span>
+              </button>
             </div>
           </div>
 
-          {/* 3. CONTENIDO DEL EXPEDIENTE (PESTAÑA ACTIVA) */}
-          <div className="bg-white rounded-3xl border border-neutral-200/90 shadow-sm p-6 sm:p-8 transition-all duration-200">
+          {/* 3. CONTENIDO DEL MÓDULO ACTIVO (SIN TARJETAS ANIDADAS) */}
+          <div className="transition-all duration-200">
+            {activeTab === 1 && (
+              <TabPersonal
+                personal={currentDetailed.personal}
+                onChange={handleUpdatePersonal}
+              />
+            )}
 
-            {/* TAB CONTENTS (1 to 5) */}
-            <div className="transition-all duration-200">
-              {activeTab === 1 && (
-                <TabPersonal
-                  personal={currentDetailed.personal}
-                  onChange={handleUpdatePersonal}
-                />
-              )}
+            {activeTab === 2 && (
+              <TabTitulacion
+                titulacion={currentDetailed.titulacion}
+                onChange={handleUpdateTitulacion}
+                candidateDetailed={currentDetailed}
+                candidateSummary={activeCand}
+                onSave={handleSaveData}
+              />
+            )}
 
-              {activeTab === 2 && (
-                <TabTitulacion
-                  titulacion={currentDetailed.titulacion}
-                  onChange={handleUpdateTitulacion}
-                  candidateDetailed={currentDetailed}
-                  candidateSummary={activeCand}
-                  onSave={handleSaveData}
-                />
-              )}
+            {activeTab === 3 && (
+              <TabPostulaA
+                postulaA={currentDetailed.postulaA}
+                onChange={handleUpdatePostulaA}
+              />
+            )}
 
-              {activeTab === 3 && (
-                <TabPostulaA
-                  postulaA={currentDetailed.postulaA}
-                  onChange={handleUpdatePostulaA}
-                />
-              )}
+            {activeTab === 4 && (
+              <TabAdministracion
+                administracion={currentDetailed.administracion}
+                onChange={handleUpdateAdministracion}
+              />
+            )}
 
-              {activeTab === 4 && (
-                <TabAdministracion
-                  administracion={currentDetailed.administracion}
-                  onChange={handleUpdateAdministracion}
-                />
-              )}
-
-              {activeTab === 5 && (
+            {activeTab === 5 && (
+              <div className="bg-white rounded-3xl border border-neutral-200/90 shadow-sm p-6 sm:p-8">
                 <TabValoracion
                   valoracion={currentDetailed.valoracion}
                   onChange={handleUpdateValoracion}
@@ -1340,24 +1339,28 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                   candidate={currentDetailed}
                   onOpenPrintModal={openPrintForSection}
                 />
-              )}
-            </div>
-
-            {/* Bottom Prominent Save Changes Bar */}
-            <div className="mt-8 pt-6 border-t-2 border-neutral-200 flex flex-wrap items-center justify-between gap-4 bg-neutral-50 p-5 rounded-2xl">
-              <div>
-                <h4 className="font-black text-sm text-neutral-900">¿Ha terminado de editar esta sección?</h4>
-                <p className="text-xs text-neutral-500 font-medium">Guarde los cambios para actualizarlos en el expediente del candidato.</p>
               </div>
-              <button
-                type="button"
-                onClick={handleSaveData}
-                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-black transition-all shadow-md shadow-red-500/25 cursor-pointer active:scale-98"
-              >
-                <Save className="w-4 h-4 text-white" />
-                <span>Guardar Cambios del Expediente</span>
-              </button>
+            )}
+          </div>
+
+          {/* Barra inferior única de guardado */}
+          <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h4 className="font-semibold text-sm text-neutral-900">
+                Guardar cambios del expediente
+              </h4>
+              <p className="text-xs text-neutral-500">
+                Actualiza la ficha de {currentDetailed.personal.nombre} {currentDetailed.personal.apellidos} en la base de datos.
+              </p>
             </div>
+            <button
+              type="button"
+              onClick={handleSaveData}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Save className="w-4 h-4 shrink-0" />
+              <span>Guardar cambios</span>
+            </button>
           </div>
         </div>
       )}
@@ -1377,7 +1380,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
         onClose={() => setIsDirectoryPrintModalOpen(false)}
         candidates={filteredCandidates}
         theme={theme}
-        filterDescription={`Departamento: ${selectedDepartment === 'todos' ? 'Todos los Departamentos' : selectedDepartment} · Fase: ${selectedStage === 'todas' ? 'Todas las Fases' : selectedStage}${searchQuery ? ` · Búsqueda: "${searchQuery}"` : ''}`}
+        filterDescription={`Zona: ${ZONE_FILTER_OPTIONS.find((z) => z.value === selectedZone)?.label || 'Todas las zonas'} · Departamento: ${selectedDepartment === 'todos' ? 'Todos los Departamentos' : selectedDepartment} · Fase: ${selectedStage === 'todas' ? 'Todas las Fases' : selectedStage}${searchQuery ? ` · Búsqueda: "${searchQuery}"` : ''}`}
         totalPoolCount={candidatesList.length}
       />
 
