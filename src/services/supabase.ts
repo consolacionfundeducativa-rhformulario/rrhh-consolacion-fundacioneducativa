@@ -70,14 +70,6 @@ export function getSupabaseConfig(): { url: string; anonKey: string } {
   return { url: cleanUrl, anonKey: cleanKey };
 }
 
-export function setSupabaseConfig(url: string, anonKey: string): void {
-  throw new Error('La conexión a Supabase se configura mediante variables de entorno.');
-}
-
-export function clearSupabaseConfig(): void {
-  throw new Error('La conexión a Supabase se configura mediante variables de entorno.');
-}
-
 export function isSupabaseConfigured(): boolean {
   const { url, anonKey } = getSupabaseConfig();
   return Boolean(url && anonKey && url.startsWith('http') && anonKey.length > 20);
@@ -121,7 +113,7 @@ export async function testSupabaseConnection(): Promise<{
   if (!client) {
     return {
       success: false,
-      message: 'Faltan la URL o la Anon Key de Supabase. Configúralas en el panel de Ajustes.',
+      message: 'Faltan VITE_SUPABASE_URL o VITE_SUPABASE_ANON_KEY en el entorno de compilación.',
     };
   }
 

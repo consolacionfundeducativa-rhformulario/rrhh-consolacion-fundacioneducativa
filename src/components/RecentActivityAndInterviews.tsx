@@ -11,7 +11,6 @@ import {
   Star
 } from 'lucide-react';
 import { ThemeConfig, Candidate, InterviewEvent } from '../types';
-import { MOCK_INTERVIEWS, MOCK_CANDIDATES } from '../data/mockData';
 
 interface RecentActivityAndInterviewsProps {
   theme: ThemeConfig;

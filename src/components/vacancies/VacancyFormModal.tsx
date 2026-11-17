@@ -45,7 +45,6 @@ import {
 } from '../../data/vacanciesMock';
 import { SchoolRecord } from '../../data/settingsMock';
 import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
-import { MOCK_CANDIDATES } from '../../data/mockData';
 
 interface VacancyFormModalProps {
   isOpen: boolean;
@@ -122,7 +121,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Candidate Assignment State
-  const candidatePool: Candidate[] = availableCandidates && availableCandidates.length > 0 ? availableCandidates : MOCK_CANDIDATES;
+  const candidatePool: Candidate[] = availableCandidates || [];
   const [candidateSearchQuery, setCandidateSearchQuery] = useState('');
   const [candidateTabFilter, setCandidateTabFilter] = useState<'all' | 'assigned' | 'recommended'>('all');
   const [isCandidateCatalogExpanded, setIsCandidateCatalogExpanded] = useState(true);

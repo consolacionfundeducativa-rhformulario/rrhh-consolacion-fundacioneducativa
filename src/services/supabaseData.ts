@@ -7,6 +7,15 @@ import {
   upsertSchoolsToSupabase, fetchAppRecords, upsertAppRecord, deleteAppRecord, subscribeAppRecords,
 } from './supabase';
 
+export interface BatchImportProgress {
+  total: number;
+  processed: number;
+  currentBatch: number;
+  totalBatches: number;
+  percentage: number;
+  currentCandidateName?: string;
+}
+
 function subscribeTable<T>(table: string, read: () => Promise<T>, callback: (value: T) => void): () => void {
   let active = true;
   const refresh = () => read().then((value) => { if (active) callback(value); }).catch((error) => console.error(`[Supabase] ${table}`, error));

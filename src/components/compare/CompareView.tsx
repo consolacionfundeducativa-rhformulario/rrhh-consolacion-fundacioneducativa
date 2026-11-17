@@ -36,13 +36,11 @@ import {
   ComparativeReportNote
 } from '../../types';
 import {
-  CANDIDATES_POOL,
   CANDIDATE_COLOR_PALETTES,
   RADAR_COMPETENCIES,
   BAR_ASPECTS,
   CandidateCompareData
 } from '../../data/compareMock';
-import { INITIAL_VACANCIES } from '../../data/vacanciesMock';
 import { getCandidateDetails } from '../../data/candidateDetailsMock';
 import { autoHealCandidate, healBrokenSpanishText } from '../../services/canonicalCandidates';
 import {
@@ -309,19 +307,19 @@ export const CompareView: React.FC<CompareViewProps> = ({
   currentUserEmail = '',
   onOpenCandidateProfile
 }) => {
-  // Build unified pool: live candidates when loaded, fallback to sample pool
+  // Candidate records come from Supabase.
   const candidatesPool = useMemo<CandidateCompareData[]>(() => {
     if (liveCandidates && liveCandidates.length > 0) {
       return liveCandidates.map((cand) =>
         buildCompareDataFromCandidate(cand, candidateDetailedMap?.[cand.id])
       );
     }
-    return CANDIDATES_POOL;
+    return [];
   }, [liveCandidates, candidateDetailedMap]);
 
   const vacanciesPool = useMemo<VacancyItem[]>(() => {
     if (liveVacancies && liveVacancies.length > 0) return liveVacancies;
-    return INITIAL_VACANCIES;
+    return [];
   }, [liveVacancies]);
 
   // Selected candidates (up to 4)

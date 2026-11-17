@@ -30,13 +30,11 @@ import {
 } from 'lucide-react';
 import { VacancyItem, VacancyStatus, VacancyEtapa, VacancyPriority, ThemeConfig, Candidate } from '../../types';
 import {
-  INITIAL_VACANCIES,
   VACANCY_STATUS_CONFIG,
   PRIORIDADES_CONFIG
 } from '../../data/vacanciesMock';
 import { SchoolRecord } from '../../data/settingsMock';
 import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
-import { MOCK_CANDIDATES } from '../../data/mockData';
 import { VacancyFormModal } from './VacancyFormModal';
 import { VacancyCandidateMatchModal } from './VacancyCandidateMatchModal';
 import { saveVacancy, deleteVacancy } from '../../services/supabaseData';
@@ -60,7 +58,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
   vacancies: propVacancies,
   onUpdateVacancies,
 }) => {
-  const candidatePool = candidates && candidates.length > 0 ? candidates : MOCK_CANDIDATES;
+  const candidatePool = candidates || [];
 
   // Live schools from Ajustes -> Ficha del centro
   const [schools, setSchools] = useState<SchoolRecord[]>(() =>

@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { Search, X, Users, Briefcase, ChevronRight } from 'lucide-react';
-import { MOCK_CANDIDATES, MOCK_VACANCIES } from '../data/mockData';
-import { Candidate } from '../types';
+import { Candidate, VacancyItem } from '../types';
 
 interface SearchModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectCandidate: (candidate: Candidate) => void;
   candidates?: Candidate[];
+  vacancies?: VacancyItem[];
 }
 
 export const SearchModal: React.FC<SearchModalProps> = ({
@@ -15,12 +15,13 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   onClose,
   onSelectCandidate,
   candidates,
+  vacancies = [],
 }) => {
   const [query, setQuery] = useState('');
 
   if (!isOpen) return null;
 
-  const candidatePool = candidates && candidates.length > 0 ? candidates : MOCK_CANDIDATES;
+  const candidatePool = candidates || [];
 
   const filteredCandidates = candidatePool.filter(
     (c) =>
@@ -30,10 +31,10 @@ export const SearchModal: React.FC<SearchModalProps> = ({
       (c.tags && c.tags.some((t) => t.toLowerCase().includes(query.toLowerCase())))
   );
 
-  const filteredVacancies = MOCK_VACANCIES.filter(
+  const filteredVacancies = vacancies.filter(
     (v) =>
-      v.title.toLowerCase().includes(query.toLowerCase()) ||
-      v.department.toLowerCase().includes(query.toLowerCase())
+      v.puestoVacante.toLowerCase().includes(query.toLowerCase()) ||
+      v.etapa.toLowerCase().includes(query.toLowerCase())
   );
 
   return (
@@ -109,11 +110,11 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                   className="flex items-center justify-between p-2.5 rounded-xl hover:bg-neutral-50 cursor-pointer text-xs transition-colors"
                 >
                   <div>
-                    <p className="font-semibold text-neutral-900">{vac.title}</p>
-                    <p className="text-neutral-500">{vac.department} · {vac.level}</p>
+                    <p className="font-semibold text-neutral-900">{vac.puestoVacante}</p>
+                    <p className="text-neutral-500">{vac.nombreColegio} · {vac.etapa}</p>
                   </div>
                   <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md font-semibold">
-                    {vac.statusLabel}
+                    {vac.estadoProceso}
                   </span>
                 </div>
               ))}

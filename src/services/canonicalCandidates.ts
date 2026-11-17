@@ -4,9 +4,7 @@
  */
 
 import { Candidate, CandidateDetailed } from '../types';
-import registryData from '../data/canonicalRegistry.json';
 import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
-import { isSupabaseConfigured, getSupabaseClient, batchUpsertCandidatesToSupabase } from './supabase';
 
 /**
  * Heals broken Spanish accented characters, replacement symbols (Mojibake / \uFFFD)
@@ -142,35 +140,9 @@ export function healBrokenSpanishText(str: string): string {
  * Searches the canonical dataset by DNI or ref number.
  */
 export function findCanonicalCandidate(
-  cand: Candidate,
-  detailed?: CandidateDetailed
+  _cand: Candidate,
+  _detailed?: CandidateDetailed
 ): { summary: Candidate; detailed: CandidateDetailed } | null {
-  const dni = (detailed?.personal?.dni || cand.id || '')
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '');
-
-  const byDniMap = (registryData as any).byDni || {};
-  if (dni && byDniMap[dni]) {
-    return byDniMap[dni];
-  }
-
-  // Also check DNI in cand.id (e.g. "cand-49763835t")
-  const idMatch = (cand.id || '').match(/[0-9]{7,8}[A-Za-z]/);
-  if (idMatch) {
-    const extractedDni = idMatch[0].toUpperCase();
-    if (byDniMap[extractedDni]) {
-      return byDniMap[extractedDni];
-    }
-  }
-
-  // Try ref number if available
-  const refStr = detailed?.refId || '';
-  const refMatch = refStr.match(/\d+/);
-  const byRefMap = (registryData as any).byRef || {};
-  if (refMatch && byRefMap[refMatch[0]]) {
-    return byRefMap[refMatch[0]];
-  }
-
   return null;
 }
 
@@ -312,13 +284,3 @@ export function autoHealCandidate(
   return { healedSummary, healedDetailed };
 }
 
-/**
- * Returns all canonical candidates ready for database repair or batch import.
- */
-export function getAllCanonicalCandidates(): Array<{
-  summary: Candidate;
-  detailed: CandidateDetailed;
-}> {
-  const byRefMap = (registryData as any).byRef || {};
-  return Object.values(byRefMap);
-}

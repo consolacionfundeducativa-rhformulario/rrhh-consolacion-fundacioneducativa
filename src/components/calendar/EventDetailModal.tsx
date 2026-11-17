@@ -20,12 +20,11 @@ import {
   CalendarPlus,
   Sparkles
 } from 'lucide-react';
-import { CalendarEvent, CalendarEventType, ThemeConfig } from '../../types';
+import { CalendarEvent, CalendarEventType, ThemeConfig, Candidate, VacancyItem } from '../../types';
 import { CALENDAR_CATEGORIES } from '../../data/calendarMock';
-import { RESPONSABLES_SELECCION, INITIAL_VACANCIES } from '../../data/vacanciesMock';
+import { RESPONSABLES_SELECCION } from '../../data/vacanciesMock';
 import { SchoolRecord } from '../../data/settingsMock';
 import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
-import { MOCK_CANDIDATES } from '../../data/mockData';
 
 interface EventDetailModalProps {
   isOpen: boolean;
@@ -35,6 +34,8 @@ interface EventDetailModalProps {
   eventToEdit?: CalendarEvent | null;
   defaultDate?: string;
   theme: ThemeConfig;
+  candidates: Candidate[];
+  vacancies: VacancyItem[];
 }
 
 export const EventDetailModal: React.FC<EventDetailModalProps> = ({
@@ -45,6 +46,8 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   eventToEdit,
   defaultDate = '2026-10-01',
   theme,
+  candidates,
+  vacancies,
 }) => {
   const [schools, setSchools] = useState<SchoolRecord[]>(() =>
     [...getSchoolsSettings()].sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true }))
@@ -126,8 +129,8 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
         locationDetails: 'Despacho Dirección Pedagógica',
         meetUrl: '',
         linkedType: 'candidato',
-        linkedId: MOCK_CANDIDATES[0]?.id || '',
-        linkedName: MOCK_CANDIDATES[0]?.name || '',
+        linkedId: candidates[0]?.id || '',
+        linkedName: candidates[0]?.name || '',
         interviewers: ['Dña. María José Consolación', 'D. Carlos Herrero'],
         reminder: '15m',
         hasAttachments: false,
@@ -136,7 +139,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
         status: 'pendiente'
       });
     }
-  }, [eventToEdit, defaultDate, isOpen]);
+  }, [eventToEdit, defaultDate, isOpen, candidates]);
 
   if (!isOpen) return null;
 
@@ -153,7 +156,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
 
   const handleLinkTypeChange = (type: 'candidato' | 'vacante' | 'empleado' | 'ninguno') => {
     if (type === 'candidato') {
-      const cand = MOCK_CANDIDATES[0];
+      const cand = candidates[0];
       setFormData({
         ...formData,
         linkedType: 'candidato',
@@ -161,7 +164,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
         linkedName: cand ? cand.name : ''
       });
     } else if (type === 'vacante') {
-      const vac = INITIAL_VACANCIES[0];
+      const vac = vacancies[0];
       setFormData({
         ...formData,
         linkedType: 'vacante',
@@ -465,7 +468,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                 <select
                   value={formData.linkedId}
                   onChange={(e) => {
-                    const cand = MOCK_CANDIDATES.find((c) => c.id === e.target.value);
+                    const cand = candidates.find((c) => c.id === e.target.value);
                     setFormData({
                       ...formData,
                       linkedId: e.target.value,
@@ -474,7 +477,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                   }}
                   className="w-full px-3.5 py-2.5 text-xs font-bold rounded-xl border-2 border-neutral-200 bg-white text-neutral-900"
                 >
-                  {MOCK_CANDIDATES.map((cand) => (
+                  {candidates.map((cand) => (
                     <option key={cand.id} value={cand.id}>
                       {cand.name} — {cand.specialty} ({cand.education})
                     </option>
@@ -491,7 +494,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                 <select
                   value={formData.linkedId}
                   onChange={(e) => {
-                    const vac = INITIAL_VACANCIES.find((v) => v.id === e.target.value);
+                    const vac = vacancies.find((v) => v.id === e.target.value);
                     setFormData({
                       ...formData,
                       linkedId: e.target.value,
@@ -500,7 +503,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                   }}
                   className="w-full px-3.5 py-2.5 text-xs font-bold rounded-xl border-2 border-neutral-200 bg-white text-neutral-900"
                 >
-                  {INITIAL_VACANCIES.map((vac) => (
+                  {vacancies.map((vac) => (
                     <option key={vac.id} value={vac.id}>
                       {vac.numRegistro} · {vac.puestoVacante} ({vac.nombreColegio.split('(')[1]?.replace(')', '') || vac.codigoColegio})
                     </option>

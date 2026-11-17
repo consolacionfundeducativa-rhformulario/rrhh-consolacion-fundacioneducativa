@@ -27,7 +27,7 @@ import {
   CalendarDays,
   ListOrdered
 } from 'lucide-react';
-import { CalendarEvent, CalendarEventType, CalendarAlert, ThemeConfig } from '../../types';
+import { CalendarEvent, CalendarEventType, CalendarAlert, ThemeConfig, Candidate, VacancyItem } from '../../types';
 import {
   CALENDAR_CATEGORIES,
   INITIAL_ALERTS
@@ -40,6 +40,8 @@ import { deleteEvent as deleteCalendarEvent } from '../../services/supabaseData'
 interface CalendarViewProps {
   theme: ThemeConfig;
   events?: CalendarEvent[];
+  candidates: Candidate[];
+  vacancies: VacancyItem[];
   onSaveEvent: (event: CalendarEvent) => Promise<void>;
   onBackToPanel?: () => void;
   onOpenCandidateProfile?: (candidateId: string) => void;
@@ -50,6 +52,8 @@ type CalendarViewMode = 'mes' | 'semana' | 'dia' | 'agenda';
 export const CalendarView: React.FC<CalendarViewProps> = ({
   theme,
   events: remoteEvents = [],
+  candidates,
+  vacancies,
   onSaveEvent,
   onBackToPanel,
   onOpenCandidateProfile,
@@ -1080,6 +1084,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         eventToEdit={editingEvent}
         defaultDate={newEventDefaultDate}
         theme={theme}
+        candidates={candidates}
+        vacancies={vacancies}
       />
 
       {/* Floating Toast Notification */}

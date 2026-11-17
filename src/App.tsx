@@ -131,7 +131,11 @@ export default function App() {
       }
 
       // Seed the official school directory only when Supabase has no rows.
-      ensureSchoolsInitialized().catch(console.error);
+      try {
+        await ensureSchoolsInitialized();
+      } catch (error) {
+        console.error('[Supabase school directory initialization failed]', error);
+      }
       unsubSchools = subscribeSchools((liveSchools) => {
         if (liveSchools && liveSchools.length > 0) {
           saveSchoolsSettings(liveSchools);
@@ -567,6 +571,8 @@ export default function App() {
             <CalendarView
               theme={currentTheme}
               events={calendarEvents}
+              candidates={candidates}
+              vacancies={vacancies}
               onSaveEvent={async (event) => { await saveEvent(event); }}
               onBackToPanel={() => setCurrentNav('panel')}
               onOpenCandidateProfile={(candidateId) => {
@@ -723,6 +729,7 @@ export default function App() {
         onClose={() => setIsSearchOpen(false)}
         onSelectCandidate={(cand) => handleOpenCandidateFullProfile(cand)}
         candidates={candidates}
+        vacancies={vacancies}
       />
 
       {/* Logout Modal */}
