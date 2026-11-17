@@ -33,7 +33,8 @@ import {
   INITIAL_CALENDAR_EVENTS,
   INITIAL_ALERTS
 } from '../../data/calendarMock';
-import { LISTA_COLEGIOS } from '../../data/vacanciesMock';
+import { SchoolRecord } from '../../data/settingsMock';
+import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
 import { EventDetailModal } from './EventDetailModal';
 
 interface CalendarViewProps {
@@ -55,6 +56,21 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [currentMonth, setCurrentMonth] = useState<number>(10); // 0-indexed: 10 = Noviembre
   const [selectedDay, setSelectedDay] = useState<number>(5); // 5 de Noviembre (Today)
   const [selectedSchool, setSelectedSchool] = useState<string>('ALL');
+  const [schools, setSchools] = useState<SchoolRecord[]>(() =>
+    [...getSchoolsSettings()].sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true }))
+  );
+
+  React.useEffect(() => {
+    const syncSchools = () => {
+      setSchools(
+        [...getSchoolsSettings()].sort((a, b) =>
+          (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true })
+        )
+      );
+    };
+    window.addEventListener('schools_settings_changed', syncSchools);
+    return () => window.removeEventListener('schools_settings_changed', syncSchools);
+  }, []);
 
   // Categories Filter (all active by default)
   const [activeCategories, setActiveCategories] = useState<Set<CalendarEventType>>(
@@ -189,7 +205,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // Filter events based on active categories and school filter
   const filteredEvents = events.filter((evt) => {
     const matchesCategory = activeCategories.has(evt.category);
-    const matchesSchool = selectedSchool === 'ALL' || evt.schoolCode === selectedSchool || evt.schoolCode === 'ALL';
+    const resolvedEvtSchool = evt.schoolCode === 'ALL' ? undefined : resolveSchoolRecord(evt.schoolCode, evt.schoolName, schools);
+    const effectiveEvtCode = resolvedEvtSchool?.codigo || evt.schoolCode;
+    const matchesSchool = selectedSchool === 'ALL' || effectiveEvtCode === selectedSchool || evt.schoolCode === 'ALL';
     return matchesCategory && matchesSchool;
   });
 
@@ -308,9 +326,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               className="bg-transparent text-xs sm:text-sm font-bold text-neutral-900 focus:outline-none cursor-pointer pr-1"
             >
               <option value="ALL">Todos los Centros Consolación</option>
-              {LISTA_COLEGIOS.map((col) => (
-                <option key={col.codigo} value={col.codigo}>
-                  {col.ciudad} ({col.codigo})
+              {schools.map((col) => (
+                <option key={col.id || col.codigo} value={col.codigo}>
+                  {col.codigo} · {col.nombre}
                 </option>
               ))}
             </select>

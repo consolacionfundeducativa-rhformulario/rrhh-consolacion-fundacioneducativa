@@ -64,11 +64,13 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
 
   const fundacion = getFundacionSettings();
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
     setToastMsg('Abriendo diálogo de impresión oficial...');
     const ok = printElementCleanly(sheetRef.current, 'portrait');
     if (!ok) {
-      setToastMsg('La ventana de impresión fue bloqueada. Utilice el botón "Descargar PDF".');
+      setToastMsg('El navegador bloqueó la impresión directa; descargando PDF listo para imprimir...');
+      await handleDownloadPdf();
+      return;
     }
     setTimeout(() => setToastMsg(null), 3500);
   };

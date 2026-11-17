@@ -167,6 +167,29 @@
         "originalVacancy": { "type": "object" }
       },
       "required": ["id", "vacancyId", "codigoConvocatoria", "puestoVacante", "motivoArchivo", "cursoEscolar"]
+    },
+    "ComparativeReport": {
+      "title": "ComparativeReport",
+      "description": "Informe comparativo de candidatos con notas y compartición en equipo",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "vacancyId": { "type": "string" },
+        "vacancyTitle": { "type": "string" },
+        "candidateIds": { "type": "array" },
+        "candidateNames": { "type": "array" },
+        "conclusion": { "type": "string" },
+        "recommendedCandidateId": { "type": "string" },
+        "recommendedCandidateName": { "type": "string" },
+        "status": { "type": "string" },
+        "sharedWith": { "type": "array" },
+        "notes": { "type": "array" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "title", "candidateIds", "status", "createdAt"]
     }
   },
   "firestore": {
@@ -201,6 +224,10 @@
     "/archived_vacancies/{recordId}": {
       "schema": "ArchivedVacancy",
       "description": "Archivo histórico de vacantes clasificado por curso y motivo"
+    },
+    "/comparative_reports/{reportId}": {
+      "schema": "ComparativeReport",
+      "description": "Informes comparativos de candidatos con notas y compartición de equipo"
     }
   }
 }

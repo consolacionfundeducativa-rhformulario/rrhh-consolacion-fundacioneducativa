@@ -20,7 +20,8 @@ import {
   Briefcase,
   MapPin,
   FileText,
-  Archive
+  Archive,
+  Calendar
 } from 'lucide-react';
 import { CandidateDetailed, CandidateStatus, ThemeConfig, Candidate } from '../../types';
 import { healBrokenSpanishText } from '../../services/canonicalCandidates';
@@ -35,6 +36,7 @@ interface CandidateProfileHeaderProps {
   onSaveData: () => void;
   onOpenPrintModal?: (section?: 'all' | 'personal' | 'titulacion' | 'postulaA' | 'administracion' | 'valoracion') => void;
   onArchiveCandidate?: () => void;
+  appliedDate?: string;
 }
 
 export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
@@ -47,6 +49,7 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
   onSaveData,
   onOpenPrintModal,
   onArchiveCandidate,
+  appliedDate,
 }) => {
   const [driveNotification, setDriveNotification] = useState(false);
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
@@ -323,6 +326,15 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
               <span>{decaStatus ? 'DECA acreditada' : 'Sin DECA'}</span>
               <span aria-hidden="true" className="text-neutral-300">·</span>
               <span>Inglés {englishLevel}{valencianLevel ? ` / Val-Cat ${valencianLevel}` : ''}</span>
+              {appliedDate && (
+                <>
+                  <span aria-hidden="true" className="text-neutral-300">·</span>
+                  <span className="inline-flex items-center gap-1 font-medium text-neutral-700">
+                    <Calendar className="w-3.5 h-3.5 text-blue-600" />
+                    <span>Registro formulario: <strong className="font-mono">{appliedDate}</strong></span>
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>

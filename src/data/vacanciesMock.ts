@@ -1,4 +1,5 @@
 import { VacancyItem, VacancyStatus, VacancyEtapa } from '../types';
+import { INITIAL_SCHOOLS } from './settingsMock';
 
 export interface SchoolOption {
   codigo: string;
@@ -7,26 +8,12 @@ export interface SchoolOption {
   zona?: string;
 }
 
-export const LISTA_COLEGIOS: SchoolOption[] = [
-  { codigo: 'COL-ALC-01', nombre: 'Colegio "Puertolas Pardo"-L\'Alcora', ciudad: 'Alcora', zona: 'Levante' },
-  { codigo: 'COL-BEN-07', nombre: 'Colegio Ntra. Sra. Consolación-Benicarlo', ciudad: 'Benicarló', zona: 'Levante' },
-  { codigo: 'COL-BUR-04', nombre: 'Colegio Ntra. Sra. Consolación-Burriana', ciudad: 'Burriana', zona: 'Levante' },
-  { codigo: 'COL-CAR-04', nombre: 'Colegio Ntra. Sra. Consolación-Caravaca de la Cruz', ciudad: 'Caravaca de la Cruz', zona: 'MURCIA' },
-  { codigo: 'COL-CAS-02', nombre: 'Colegio Ntra. Sra. Consolación-Castellón', ciudad: 'Castellón de la Plana', zona: 'Levante' },
-  { codigo: 'COL-CIU-06', nombre: 'Colegio Ntra. Sra. Consolación-Ciutadella', ciudad: 'Ciutadella de Menorca', zona: 'MENORCA' },
-  { codigo: 'COL-ESP-07', nombre: 'Colegio Ntra. Sra. Consolación-Espinardo', ciudad: 'Espinardo', zona: 'MURCIA' },
-  { codigo: 'COL-CEN-08', nombre: 'Sede Central Fundación Consolación-Madrid', ciudad: 'Madrid', zona: 'Sede' },
-  { codigo: 'COL-MAD-01', nombre: 'Colegio Ntra. Sra. Consolación-Madrid', ciudad: 'Madrid - Chamartín', zona: 'ZONA CENTRO' },
-  { codigo: 'COL-NUL-10', nombre: 'Colegio Ntra. Sra. Consolación-Nules', ciudad: 'Nules', zona: 'Levante' },
-  { codigo: 'COL-OND-11', nombre: 'Colegio Ntra. Sra. Consolación-Onda', ciudad: 'Onda', zona: 'Levante' },
-  { codigo: 'COL-QUI-12', nombre: 'Colegio Ntra. Sra. Consolación-Quintanar de la Orden', ciudad: 'Quintanar de la Orden', zona: 'ZONA CENTRO' },
-  { codigo: 'COL-REU-08', nombre: 'Colegio Ntra. Sra. Consolación-Reus', ciudad: 'Reus', zona: 'TARRAGONA' },
-  { codigo: 'COL-TOR-05', nombre: 'Colegio Ntra. Sra. Consolación-Tortosa', ciudad: 'Tortosa', zona: 'TARRAGONA' },
-  { codigo: 'COL-VCA-06', nombre: 'Colegio Ntra. Sra. Consolación-Villacañas', ciudad: 'Villacañas', zona: 'ZONA CENTRO' },
-  { codigo: 'COL-VIL-03', nombre: 'Colegio Ntra. Sra. Consolación-Vila-real', ciudad: 'Vila-real', zona: 'Levante' },
-  { codigo: 'COL-VIN-17', nombre: 'Colegio Ntra. Sra. Consolación-Vinaròs', ciudad: 'Vinaròs', zona: 'Levante' },
-  { codigo: 'COL-ZAR-18', nombre: 'Colegio Ntra. Sra. Consolación-Zaragoza', ciudad: 'Zaragoza', zona: 'ZARAGOZA' },
-];
+export const LISTA_COLEGIOS: SchoolOption[] = INITIAL_SCHOOLS.map((school) => ({
+  codigo: school.codigo,
+  nombre: school.nombre,
+  ciudad: school.ciudad,
+  zona: school.zona,
+}));
 
 export const ASIGNATURAS_CATALOGO = [
   'Matemáticas y Matemáticas Aplicadas',

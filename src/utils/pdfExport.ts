@@ -235,11 +235,14 @@ export async function exportElementToPdf(
           }
         }
 
-        // 2. Apply live RGB snapshots onto cloned elements so every color is 100% accurate
+        // 2. Apply live RGB snapshots onto cloned HTML elements (skip SVG geometry so radar charts render crisply)
         const clonedNodes = [clonedEl, ...Array.from(clonedEl.querySelectorAll('*'))] as HTMLElement[];
         clonedNodes.forEach((cNode, idx) => {
+          const isSvgNode =
+            cNode.namespaceURI === 'http://www.w3.org/2000/svg' ||
+            cNode.tagName.toLowerCase() === 'svg';
           const snap = colorSnapshots[idx];
-          if (snap) {
+          if (snap && !isSvgNode) {
             cNode.style.color = snap.color;
             cNode.style.backgroundColor = snap.backgroundColor;
             cNode.style.borderTopColor = snap.borderTopColor;
@@ -286,15 +289,49 @@ export async function exportElementToPdf(
 }
 
 /**
+ * Collects accessible CSS rules synchronously from document.styleSheets
+ * so an offscreen print iframe has full styling immediately without async waits.
+ */
+function collectInlineStylesSync(): string {
+  if (typeof document === 'undefined') return '';
+  const chunks: string[] = [];
+
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      const rules = sheet.cssRules;
+      if (rules) {
+        chunks.push(Array.from(rules).map((r) => r.cssText).join('\n'));
+      }
+    } catch {
+      // Skip cross-origin sheets that disallow cssRules inspection
+    }
+  }
+
+  if (chunks.length === 0) {
+    document.querySelectorAll('style').forEach((st) => {
+      if (st.textContent) chunks.push(st.textContent);
+    });
+  }
+
+  return chunks.join('\n');
+}
+
+/**
  * Prints an HTML element cleanly via a hidden same-origin iframe,
- * avoiding modal/scroll clipping and parent .no-print conflicts.
- * Falls back to window.print() if iframe printing is unavailable.
+ * executing synchronously within the user click gesture so Chrome/Edge
+ * do not suppress window.print(). Returns true only if the print dialog
+ * actually fired (beforeprint or synchronous modal block); returns false
+ * if blocked by iframe sandbox or browser policy so caller can auto-download PDF.
  */
 export function printElementCleanly(
   element: HTMLElement | null,
   orientation: 'portrait' | 'landscape' = 'portrait'
 ): boolean {
-  if (!element || typeof document === 'undefined') {
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    return false;
+  }
+
+  if (!element) {
     return safeTriggerPrint();
   }
 
@@ -307,32 +344,34 @@ export function printElementCleanly(
     iframe.style.position = 'fixed';
     iframe.style.right = '0';
     iframe.style.bottom = '0';
-    iframe.style.width = '0';
-    iframe.style.height = '0';
+    iframe.style.width = '1px';
+    iframe.style.height = '1px';
+    iframe.style.opacity = '0';
+    iframe.style.pointerEvents = 'none';
     iframe.style.border = '0';
-    iframe.style.visibility = 'hidden';
     document.body.appendChild(iframe);
 
-    const headStyles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
-      .map((node) => node.outerHTML)
-      .join('\n');
-
     const doc = iframe.contentDocument || iframe.contentWindow?.document;
-    if (!doc || !iframe.contentWindow) {
+    const win = iframe.contentWindow;
+    if (!doc || !win) {
       iframe.remove();
       return safeTriggerPrint();
     }
+
+    const inlineCss = collectInlineStylesSync();
+    const baseHref = typeof window !== 'undefined' ? window.location.origin + '/' : '/';
 
     doc.open();
     doc.write(`<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="utf-8" />
+  <base href="${baseHref}" />
   <title>Impresión Oficial · Colegios Consolación</title>
-  ${headStyles}
+  <style>${inlineCss}</style>
   <style>
     @page { size: A4 ${orientation}; margin: 8mm; }
-    html, body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; }
+    html, body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important; }
     .print-container { width: 100% !important; max-width: none !important; box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 !important; }
     .no-print { display: none !important; }
   </style>
@@ -343,21 +382,42 @@ export function printElementCleanly(
 </html>`);
     doc.close();
 
-    const triggerFramePrint = () => {
+    let beforePrintFired = false;
+    const onBeforePrint = () => {
+      beforePrintFired = true;
+    };
+    const cleanup = () => {
       try {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-        setTimeout(() => {
-          iframe.remove();
-        }, 2500);
+        win.removeEventListener('beforeprint', onBeforePrint);
+        win.removeEventListener('afterprint', cleanup);
       } catch {
-        iframe.remove();
-        safeTriggerPrint();
+        // ignore
       }
+      setTimeout(() => {
+        if (iframe.parentNode) iframe.remove();
+      }, 500);
     };
 
-    setTimeout(triggerFramePrint, 250);
-    return true;
+    win.addEventListener('beforeprint', onBeforePrint);
+    win.addEventListener('afterprint', cleanup);
+
+    const t0 = performance.now();
+    win.focus();
+    win.print();
+    const elapsed = performance.now() - t0;
+
+    // Fallback cleanup in case afterprint does not fire
+    setTimeout(() => {
+      if (iframe.parentNode) iframe.remove();
+    }, 60000);
+
+    if (beforePrintFired || elapsed > 60) {
+      return true;
+    }
+
+    // Iframe print was silently suppressed; clean up iframe and try parent window synchronously
+    iframe.remove();
+    return safeTriggerPrint();
   } catch (err) {
     console.warn('Iframe print failed, falling back to window.print():', err);
     return safeTriggerPrint();
@@ -365,13 +425,24 @@ export function printElementCleanly(
 }
 
 /**
- * Safely triggers window.print() with error catching and iframe fallback
+ * Safely triggers window.print() synchronously and detects if the browser
+ * actually opened the print dialog (via beforeprint or synchronous UI block).
  */
 export function safeTriggerPrint(): boolean {
+  if (typeof window === 'undefined') return false;
+  let beforePrintFired = false;
+  const onBeforePrint = () => {
+    beforePrintFired = true;
+  };
   try {
+    window.addEventListener('beforeprint', onBeforePrint);
+    const t0 = performance.now();
     window.print();
-    return true;
+    const elapsed = performance.now() - t0;
+    window.removeEventListener('beforeprint', onBeforePrint);
+    return beforePrintFired || elapsed > 60;
   } catch (error) {
+    window.removeEventListener('beforeprint', onBeforePrint);
     console.warn('window.print() error or blocked in iframe:', error);
     return false;
   }

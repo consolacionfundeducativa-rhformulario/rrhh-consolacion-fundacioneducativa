@@ -20,7 +20,7 @@ import {
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { SchoolRecord, INITIAL_SCHOOLS, FundacionSettings, INITIAL_FUNDACION_SETTINGS } from '../data/settingsMock';
-import { Candidate, CandidateDetailed, VacancyItem, InterviewEvent, ArchiveRecordCandidate, ArchiveRecordVacancy } from '../types';
+import { Candidate, CandidateDetailed, VacancyItem, InterviewEvent, ArchiveRecordCandidate, ArchiveRecordVacancy, ComparativeReport } from '../types';
 import { getSchoolsSettings, sanitizeSchoolRecord } from '../utils/fundacionStorage';
 import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
 import { autoHealCandidate } from './canonicalCandidates';
@@ -1674,6 +1674,49 @@ export async function deleteArchivedVacancyFromFirestore(recordId: string): Prom
   const collectionPath = `archived_vacancies/${recordId}`;
   try {
     await deleteDoc(doc(db, 'archived_vacancies', recordId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, collectionPath);
+  }
+}
+
+// ==========================================
+// 12. COMPARATIVE REPORTS (Informes Comparativos de Equipo) Firestore Service
+// ==========================================
+
+export function subscribeComparativeReports(
+  callback: (reports: ComparativeReport[]) => void
+): () => void {
+  const collectionPath = 'comparative_reports';
+  return onSnapshot(
+    collection(db, collectionPath),
+    (snapshot) => {
+      const reports: ComparativeReport[] = [];
+      snapshot.forEach((docSnap) => {
+        reports.push({ ...(docSnap.data() as ComparativeReport), id: docSnap.id });
+      });
+      reports.sort((a, b) => (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || ''));
+      callback(reports);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, collectionPath);
+    }
+  );
+}
+
+export async function saveComparativeReportToFirestore(report: ComparativeReport): Promise<void> {
+  const collectionPath = `comparative_reports/${report.id}`;
+  try {
+    const payload = cleanFirestorePayload(report);
+    await setDoc(doc(db, 'comparative_reports', report.id), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, collectionPath);
+  }
+}
+
+export async function deleteComparativeReportFromFirestore(reportId: string): Promise<void> {
+  const collectionPath = `comparative_reports/${reportId}`;
+  try {
+    await deleteDoc(doc(db, 'comparative_reports', reportId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, collectionPath);
   }

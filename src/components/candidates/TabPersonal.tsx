@@ -21,10 +21,11 @@ import { PROVINCIAS_ESPANA } from '../../data/candidateDetailsMock';
 
 interface TabPersonalProps {
   personal: PersonalInfo;
+  appliedDate?: string;
   onChange: (field: keyof PersonalInfo, value: string) => void;
 }
 
-export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, onChange }) => {
+export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate, onChange }) => {
   const [cvNotice, setCvNotice] = React.useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
   const cvInputRef = useRef<HTMLInputElement>(null);
@@ -69,9 +70,17 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, onChange }) 
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs text-emerald-800 font-semibold">
-          <ShieldCheck className="w-4 h-4 text-emerald-600" />
-          <span>Identidad verificada</span>
+        <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+          {appliedDate && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 text-blue-900 border border-blue-200">
+              <Calendar className="w-3.5 h-3.5 text-blue-600" />
+              <span>Fecha de envío / registro: <strong className="font-mono">{appliedDate}</strong></span>
+            </span>
+          )}
+          <div className="flex items-center gap-1.5 text-emerald-800">
+            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <span>Identidad verificada</span>
+          </div>
         </div>
       </div>
 

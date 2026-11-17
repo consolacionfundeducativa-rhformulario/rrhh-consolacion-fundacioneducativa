@@ -230,11 +230,13 @@ export const CustomHorizontalVacanciesPrintModal: React.FC<CustomHorizontalVacan
     setSelectedFieldIds(['codigo', 'puesto', 'plazas', 'fechaPublicacion', 'diasAbierta', 'timeToHireEstimado', 'estado']);
   };
 
-  const handlePrintLandscape = () => {
+  const handlePrintLandscape = async () => {
     setDownloadToast('Abriendo diálogo de impresión apaisada (Landscape A4)...');
     const ok = printElementCleanly(sheetRef.current, 'landscape');
     if (!ok) {
-      setDownloadToast('La ventana de impresión fue bloqueada por el navegador. Use el botón "Descargar PDF".');
+      setDownloadToast('El navegador bloqueó la impresión directa; descargando PDF horizontal para imprimir...');
+      await handleDownloadPdf();
+      return;
     }
     setTimeout(() => setDownloadToast(null), 4000);
   };

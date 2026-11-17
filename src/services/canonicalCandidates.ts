@@ -193,6 +193,7 @@ export function autoHealCandidate(
       province: canonical.summary.province || canonical.detailed.personal.provincia,
       education: canonical.summary.education,
       bilingualLevel: canonical.summary.bilingualLevel,
+      appliedDate: canonical.summary.appliedDate || cand.appliedDate || '',
       tags: canonical.summary.tags || cand.tags,
     };
 

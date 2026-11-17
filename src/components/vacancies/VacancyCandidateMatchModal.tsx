@@ -17,6 +17,7 @@ import {
 import { VacancyItem, Candidate } from '../../types';
 import { getCandidateDetails } from '../../data/candidateDetailsMock';
 import { buildValoracionAutomatica } from '../../utils/candidateScoring';
+import { resolveSchoolRecord } from '../../utils/fundacionStorage';
 
 interface VacancyCandidateMatchModalProps {
   isOpen: boolean;
@@ -104,7 +105,14 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                 <span className="text-[10px] font-mono font-black uppercase text-amber-300 bg-white/10 px-2 py-0.5 rounded">
                   {vacancy.numRegistro}
                 </span>
-                <span className="text-xs text-blue-200 font-bold">{vacancy.nombreColegio.split('(')[0]}</span>
+                {(() => {
+                  const school = resolveSchoolRecord(vacancy.codigoColegio, vacancy.nombreColegio);
+                  return (
+                    <span className="text-xs text-blue-200 font-bold">
+                      [{school?.codigo || vacancy.codigoColegio}] {school?.nombre || vacancy.nombreColegio.split('(')[0]}
+                    </span>
+                  );
+                })()}
               </div>
               <h3 className="text-base sm:text-lg font-black text-white mt-0.5">
                 Búsqueda y Ranking Automático de Candidatos por Competencias

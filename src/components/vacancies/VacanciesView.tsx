@@ -31,10 +31,11 @@ import {
 import { VacancyItem, VacancyStatus, VacancyEtapa, VacancyPriority, ThemeConfig, Candidate } from '../../types';
 import {
   INITIAL_VACANCIES,
-  LISTA_COLEGIOS,
   VACANCY_STATUS_CONFIG,
   PRIORIDADES_CONFIG
 } from '../../data/vacanciesMock';
+import { SchoolRecord } from '../../data/settingsMock';
+import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
 import { MOCK_CANDIDATES } from '../../data/mockData';
 import { VacancyFormModal } from './VacancyFormModal';
 import { VacancyCandidateMatchModal } from './VacancyCandidateMatchModal';
@@ -60,6 +61,23 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
   onUpdateVacancies,
 }) => {
   const candidatePool = candidates && candidates.length > 0 ? candidates : MOCK_CANDIDATES;
+
+  // Live schools from Ajustes -> Ficha del centro
+  const [schools, setSchools] = useState<SchoolRecord[]>(() =>
+    [...getSchoolsSettings()].sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true }))
+  );
+
+  React.useEffect(() => {
+    const syncSchools = () => {
+      setSchools(
+        [...getSchoolsSettings()].sort((a, b) =>
+          (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true })
+        )
+      );
+    };
+    window.addEventListener('schools_settings_changed', syncSchools);
+    return () => window.removeEventListener('schools_settings_changed', syncSchools);
+  }, []);
 
   // Vacancies Store State
   const [vacancies, setVacancies] = useState<VacancyItem[]>(propVacancies || []);
@@ -167,15 +185,20 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
 
   // Filter computation
   const filteredVacancies = vacancies.filter((v) => {
+    const resolvedSchool = resolveSchoolRecord(v.codigoColegio, v.nombreColegio, schools);
+    const effectiveCode = resolvedSchool?.codigo || v.codigoColegio;
+    const effectiveName = resolvedSchool ? `${resolvedSchool.nombre} (${resolvedSchool.ciudad})` : v.nombreColegio;
+
     const matchesSearch =
       v.puestoVacante.toLowerCase().includes(searchQuery.toLowerCase()) ||
       v.numRegistro.toLowerCase().includes(searchQuery.toLowerCase()) ||
       v.nombreAsignatura.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      v.nombreColegio.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      effectiveName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      effectiveCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
       v.responsableSeleccion.toLowerCase().includes(searchQuery.toLowerCase());
 
     const matchesStatus = statusFilter === 'all' || v.estadoProceso === statusFilter;
-    const matchesColegio = colegioFilter === 'all' || v.codigoColegio === colegioFilter;
+    const matchesColegio = colegioFilter === 'all' || effectiveCode === colegioFilter;
     const matchesEtapa = etapaFilter === 'all' || v.etapa === etapaFilter;
     const matchesPriority = priorityFilter === 'all' || v.prioridad === priorityFilter;
 
@@ -341,9 +364,9 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
               className="w-full px-4 py-3.5 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900 shadow-2xs cursor-pointer"
             >
               <option value="all">Todos los Colegios Consolación</option>
-              {LISTA_COLEGIOS.map((col) => (
-                <option key={col.codigo} value={col.codigo}>
-                  {col.ciudad} ({col.codigo})
+              {schools.map((col) => (
+                <option key={col.id || col.codigo} value={col.codigo}>
+                  {col.codigo} · {col.nombre}
                 </option>
               ))}
             </select>
@@ -493,15 +516,30 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
 
                         {/* Colegio & Ubicación */}
                         <td className="py-4.5 px-4">
-                          <div className="space-y-1">
-                            <p className="font-black text-sm text-neutral-950 flex items-center gap-1.5">
-                              <Building className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                              <span>{vac.nombreColegio.split('(')[0]}</span>
-                            </p>
-                            <p className="text-xs text-neutral-500 font-medium pl-5">
-                              {vac.nombreColegio.split('(')[1]?.replace(')', '') || vac.codigoColegio}
-                            </p>
-                          </div>
+                          {(() => {
+                            const resolvedSchool = resolveSchoolRecord(vac.codigoColegio, vac.nombreColegio, schools);
+                            const displayCode = resolvedSchool?.codigo || vac.codigoColegio;
+                            const displayName = resolvedSchool ? resolvedSchool.nombre : vac.nombreColegio.split('(')[0].trim();
+                            const displayCity = resolvedSchool
+                              ? resolvedSchool.ciudad
+                              : vac.nombreColegio.split('(')[1]?.replace(')', '').trim() || '';
+                            return (
+                              <div className="space-y-1">
+                                <p className="font-black text-sm text-neutral-950 flex items-center gap-1.5">
+                                  <Building className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                  <span className="font-mono text-[11px] font-black px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 shrink-0">
+                                    {displayCode}
+                                  </span>
+                                  <span>{displayName}</span>
+                                </p>
+                                {displayCity && (
+                                  <p className="text-xs text-neutral-500 font-medium pl-5">
+                                    {displayCity}
+                                  </p>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </td>
 
                         {/* Etapa & Especialidad */}
@@ -674,15 +712,30 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                   </div>
 
                   {/* Colegio */}
-                  <div className="p-3 rounded-2xl bg-neutral-50 border border-neutral-200/80 space-y-1">
-                    <p className="text-xs sm:text-sm font-bold text-neutral-900 flex items-center gap-1.5">
-                      <Building className="w-4 h-4 text-blue-600 shrink-0" />
-                      <span>{vac.nombreColegio.split('(')[0]}</span>
-                    </p>
-                    <p className="text-[11px] font-semibold text-neutral-500 pl-5">
-                      {vac.nombreColegio.split('(')[1]?.replace(')', '') || vac.codigoColegio}
-                    </p>
-                  </div>
+                  {(() => {
+                    const resolvedSchool = resolveSchoolRecord(vac.codigoColegio, vac.nombreColegio, schools);
+                    const displayCode = resolvedSchool?.codigo || vac.codigoColegio;
+                    const displayName = resolvedSchool ? resolvedSchool.nombre : vac.nombreColegio.split('(')[0].trim();
+                    const displayCity = resolvedSchool
+                      ? resolvedSchool.ciudad
+                      : vac.nombreColegio.split('(')[1]?.replace(')', '').trim() || '';
+                    return (
+                      <div className="p-3 rounded-2xl bg-neutral-50 border border-neutral-200/80 space-y-1">
+                        <p className="text-xs sm:text-sm font-bold text-neutral-900 flex items-center gap-1.5">
+                          <Building className="w-4 h-4 text-blue-600 shrink-0" />
+                          <span className="font-mono text-[11px] font-black px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 shrink-0">
+                            {displayCode}
+                          </span>
+                          <span>{displayName}</span>
+                        </p>
+                        {displayCity && (
+                          <p className="text-[11px] font-semibold text-neutral-500 pl-5">
+                            {displayCity}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {/* Etapa & Especialidad */}
                   <div className="flex flex-wrap items-center gap-2">

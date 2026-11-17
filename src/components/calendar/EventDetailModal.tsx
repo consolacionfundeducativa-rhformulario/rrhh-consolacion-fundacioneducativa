@@ -22,7 +22,9 @@ import {
 } from 'lucide-react';
 import { CalendarEvent, CalendarEventType, ThemeConfig } from '../../types';
 import { CALENDAR_CATEGORIES } from '../../data/calendarMock';
-import { LISTA_COLEGIOS, RESPONSABLES_SELECCION, INITIAL_VACANCIES } from '../../data/vacanciesMock';
+import { RESPONSABLES_SELECCION, INITIAL_VACANCIES } from '../../data/vacanciesMock';
+import { SchoolRecord } from '../../data/settingsMock';
+import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
 import { MOCK_CANDIDATES } from '../../data/mockData';
 
 interface EventDetailModalProps {
@@ -44,6 +46,25 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   defaultDate = '2026-10-01',
   theme,
 }) => {
+  const [schools, setSchools] = useState<SchoolRecord[]>(() =>
+    [...getSchoolsSettings()].sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true }))
+  );
+
+  useEffect(() => {
+    const syncSchools = () => {
+      setSchools(
+        [...getSchoolsSettings()].sort((a, b) =>
+          (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true })
+        )
+      );
+    };
+    syncSchools();
+    window.addEventListener('schools_settings_changed', syncSchools);
+    return () => window.removeEventListener('schools_settings_changed', syncSchools);
+  }, [isOpen]);
+
+  const initialDefaultSchool = resolveSchoolRecord('09', 'Madrid', schools) || schools[0];
+
   const [formData, setFormData] = useState<CalendarEvent>({
     id: '',
     title: '',
@@ -52,8 +73,10 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
     startTime: '10:00',
     endTime: '11:00',
     allDay: false,
-    schoolCode: 'COL-MAD-01',
-    schoolName: 'Colegio Ntra. Sra. de la Consolación (Madrid)',
+    schoolCode: initialDefaultSchool?.codigo || '09',
+    schoolName: initialDefaultSchool
+      ? `${initialDefaultSchool.nombre} (${initialDefaultSchool.ciudad})`
+      : 'Colegio Ntra. Sra. Consolación-Madrid (Madrid)',
     locationType: 'presencial',
     locationDetails: 'Despacho Dirección Pedagógica',
     meetUrl: '',
@@ -71,8 +94,21 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   const [notificationSent, setNotificationSent] = useState(false);
 
   useEffect(() => {
+    const currentSchools = [...getSchoolsSettings()].sort((a, b) =>
+      (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true })
+    );
+    const fallbackSchool = resolveSchoolRecord('09', 'Madrid', currentSchools) || currentSchools[0];
+
     if (eventToEdit) {
-      setFormData(eventToEdit);
+      const matched =
+        eventToEdit.schoolCode === 'ALL'
+          ? undefined
+          : resolveSchoolRecord(eventToEdit.schoolCode, eventToEdit.schoolName, currentSchools);
+      setFormData({
+        ...eventToEdit,
+        schoolCode: matched ? matched.codigo : eventToEdit.schoolCode,
+        schoolName: matched ? `${matched.nombre} (${matched.ciudad})` : eventToEdit.schoolName,
+      });
     } else {
       setFormData({
         id: `evt-${Date.now()}`,
@@ -82,8 +118,10 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
         startTime: '10:00',
         endTime: '11:00',
         allDay: false,
-        schoolCode: 'COL-MAD-01',
-        schoolName: 'Colegio Ntra. Sra. de la Consolación (Madrid)',
+        schoolCode: fallbackSchool?.codigo || '09',
+        schoolName: fallbackSchool
+          ? `${fallbackSchool.nombre} (${fallbackSchool.ciudad})`
+          : 'Colegio Ntra. Sra. Consolación-Madrid (Madrid)',
         locationType: 'presencial',
         locationDetails: 'Despacho Dirección Pedagógica',
         meetUrl: '',
@@ -105,7 +143,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   const currentCategory = CALENDAR_CATEGORIES.find((c) => c.id === formData.category) || CALENDAR_CATEGORIES[0];
 
   const handleSchoolChange = (code: string) => {
-    const found = LISTA_COLEGIOS.find((c) => c.codigo === code);
+    const found = schools.find((c) => c.codigo === code);
     setFormData({
       ...formData,
       schoolCode: code,
@@ -348,8 +386,8 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                 className="w-full px-3.5 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs"
               >
                 <option value="ALL">Todos los Centros (Corporativo / Red)</option>
-                {LISTA_COLEGIOS.map((col) => (
-                  <option key={col.codigo} value={col.codigo}>
+                {schools.map((col) => (
+                  <option key={col.id || col.codigo} value={col.codigo}>
                     {col.codigo} · {col.nombre} ({col.ciudad})
                   </option>
                 ))}

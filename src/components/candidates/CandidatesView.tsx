@@ -15,7 +15,11 @@ import {
   Save,
   Building2,
   Archive,
-  X
+  X,
+  Calendar,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown
 } from 'lucide-react';
 import { FormImportView } from './FormImportView';
 import { NewCandidateModal } from './NewCandidateModal';
@@ -110,6 +114,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const [selectedZone, setSelectedZone] = useState<string>('todas');
   const [selectedDepartment, setSelectedDepartment] = useState<string>('todos');
   const [selectedStage, setSelectedStage] = useState<string>('todas');
+  const [dateSortOrder, setDateSortOrder] = useState<'default' | 'desc' | 'asc'>('default');
   const [isNewCandidateModalOpen, setIsNewCandidateModalOpen] = useState(false);
   const [isMassiveImportModalOpen, setIsMassiveImportModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -123,10 +128,10 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(25);
 
-  // Reset page when search or filters change
+  // Reset page when search, filters, or sort order change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedZone, selectedDepartment, selectedStage]);
+  }, [searchQuery, selectedZone, selectedDepartment, selectedStage, dateSortOrder]);
 
   const openPrintForSection = (
     sec?: 'all' | 'personal' | 'titulacion' | 'postulaA' | 'administracion' | 'valoracion'
@@ -193,8 +198,8 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const handleExportSpreadsheet = () => {
     const sourceList =
       selectedCandidateIds.length > 0
-        ? filteredCandidates.filter((c) => selectedCandidateIds.includes(c.id))
-        : filteredCandidates;
+        ? sortedCandidates.filter((c) => selectedCandidateIds.includes(c.id))
+        : sortedCandidates;
 
     if (sourceList.length === 0) {
       showFeedback('No hay candidatos para exportar con los filtros actuales.');
@@ -208,6 +213,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
     const headers = [
       'Ref',
+      'Fecha registro formulario',
       'Nombre y apellidos',
       'DNI / NIE',
       'Email',
@@ -229,6 +235,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
       return [
         healedDetailed.refId || '',
+        healedSummary.appliedDate || '',
         healedSummary.name,
         healedDetailed.personal?.dni || '',
         healedDetailed.personal?.email || healedSummary.email || '',
@@ -458,7 +465,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     { value: 'zona-levante', label: 'Levante (Castellón)' },
     { value: 'zona-murcia', label: 'Murcia (Caravaca y Espinardo)' },
     { value: 'zona-centro', label: 'Zona Centro (Madrid y Toledo)' },
-    { value: 'zona-sede', label: 'Sede (Fundación Consolación - Madrid)' },
+    { value: 'zona-sede', label: 'SEDE Fundación Educativa' },
     { value: 'zona-zaragoza', label: 'Zaragoza' },
     { value: 'zona-menorca', label: 'Menorca' },
     { value: 'zona-tarragona', label: 'Tarragona (Reus y Tortosa)' },
@@ -514,12 +521,60 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     return matchesSearch && matchesZone && matchesDept && matchesStage;
   });
 
+  const parseRegistrationDateMs = (raw?: string): number => {
+    if (!raw) return -1;
+    const clean = String(raw).trim().split(' ')[0];
+    if (!clean) return -1;
+    const dmy = clean.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
+    if (dmy) {
+      const day = parseInt(dmy[1], 10);
+      const month = parseInt(dmy[2], 10) - 1;
+      let year = parseInt(dmy[3], 10);
+      if (year < 100) year += 2000;
+      const ms = new Date(year, month, day).getTime();
+      return Number.isNaN(ms) ? -1 : ms;
+    }
+    const ymd = clean.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
+    if (ymd) {
+      const year = parseInt(ymd[1], 10);
+      const month = parseInt(ymd[2], 10) - 1;
+      const day = parseInt(ymd[3], 10);
+      const ms = new Date(year, month, day).getTime();
+      return Number.isNaN(ms) ? -1 : ms;
+    }
+    const parsed = Date.parse(raw);
+    return Number.isNaN(parsed) ? -1 : parsed;
+  };
+
+  const getCandidateAppliedDate = (cand: Candidate): string => {
+    if (cand.appliedDate) return cand.appliedDate;
+    return autoHealCandidate(cand, detailedStore[cand.id]).healedSummary.appliedDate || '';
+  };
+
+  const sortedCandidates = React.useMemo(() => {
+    if (dateSortOrder === 'default') return filteredCandidates;
+    return [...filteredCandidates].sort((a, b) => {
+      const aMs = parseRegistrationDateMs(getCandidateAppliedDate(a));
+      const bMs = parseRegistrationDateMs(getCandidateAppliedDate(b));
+      if (aMs === -1 && bMs === -1) return 0;
+      if (aMs === -1) return 1;
+      if (bMs === -1) return -1;
+      return dateSortOrder === 'desc' ? bMs - aMs : aMs - bMs;
+    });
+  }, [filteredCandidates, dateSortOrder, detailedStore]);
+
+  const toggleDateSortOrder = () => {
+    setDateSortOrder((prev) =>
+      prev === 'default' ? 'desc' : prev === 'desc' ? 'asc' : 'default'
+    );
+  };
+
   // Pagination calculations
-  const totalPages = Math.max(1, Math.ceil(filteredCandidates.length / pageSize));
+  const totalPages = Math.max(1, Math.ceil(sortedCandidates.length / pageSize));
   const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
   const startIndex = (safeCurrentPage - 1) * pageSize;
-  const endIndex = Math.min(startIndex + pageSize, filteredCandidates.length);
-  const paginatedCandidates = filteredCandidates.slice(startIndex, endIndex);
+  const endIndex = Math.min(startIndex + pageSize, sortedCandidates.length);
+  const paginatedCandidates = sortedCandidates.slice(startIndex, endIndex);
 
   const allCurrentPageSelected =
     paginatedCandidates.length > 0 &&
@@ -969,8 +1024,23 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 <option value="descartado">Descartado</option>
               </select>
 
+              <select
+                aria-label="Ordenar por fecha de entrada"
+                value={dateSortOrder}
+                onChange={(e) => setDateSortOrder(e.target.value as 'default' | 'desc' | 'asc')}
+                className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border focus:outline-none focus:border-blue-600 cursor-pointer ${
+                  dateSortOrder !== 'default'
+                    ? 'bg-indigo-50 text-indigo-900 border-indigo-300'
+                    : 'bg-white text-neutral-800 border-neutral-200'
+                }`}
+              >
+                <option value="default">Orden original</option>
+                <option value="desc">Fecha entrada: Más recientes</option>
+                <option value="asc">Fecha entrada: Más antiguos</option>
+              </select>
+
               <span className="text-xs font-medium text-neutral-500 tabular-nums whitespace-nowrap px-1">
-                {filteredCandidates.length.toLocaleString('es-ES')} de {candidatesList.length.toLocaleString('es-ES')}
+                {sortedCandidates.length.toLocaleString('es-ES')} de {candidatesList.length.toLocaleString('es-ES')}
               </span>
             </div>
 
@@ -1110,14 +1180,35 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                   <th className="pb-3 pl-2 pr-4">Aspirante</th>
                   <th className="pb-3 pr-4">Especialidad y etapa</th>
                   <th className="pb-3 pr-4">Colegios de interés</th>
+                  <th className="pb-3 pr-4 whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={toggleDateSortOrder}
+                      className={`inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider cursor-pointer transition-colors px-2 py-1 -ml-2 rounded-lg ${
+                        dateSortOrder !== 'default'
+                          ? 'text-indigo-700 bg-indigo-50 hover:bg-indigo-100'
+                          : 'text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100'
+                      }`}
+                      title="Ordenar candidatos por fecha de entrada / registro del formulario"
+                    >
+                      <span>Fecha registro</span>
+                      {dateSortOrder === 'desc' ? (
+                        <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
+                      ) : dateSortOrder === 'asc' ? (
+                        <ArrowUp className="w-3.5 h-3.5 text-indigo-600" />
+                      ) : (
+                        <ArrowUpDown className="w-3.5 h-3.5 opacity-70" />
+                      )}
+                    </button>
+                  </th>
                   <th className="pb-3 pr-4 whitespace-nowrap">Fase actual</th>
                   <th className="pb-3 text-right pr-3 whitespace-nowrap">Acción</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
-                {filteredCandidates.length === 0 ? (
+                {sortedCandidates.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-14 text-center text-neutral-500">
+                    <td colSpan={7} className="py-14 text-center text-neutral-500">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <Users className="w-10 h-10 text-neutral-300 mx-auto" />
                         <p className="font-bold text-base text-neutral-900">No se encontraron aspirantes en el directorio</p>
@@ -1196,6 +1287,16 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                           <span className="text-xs text-neutral-400 italic">
                             Sin sede seleccionada
                           </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 pr-4 whitespace-nowrap">
+                        {healedSummary.appliedDate ? (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-neutral-700 tabular-nums">
+                            <Calendar className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                            <span>{healedSummary.appliedDate}</span>
+                          </span>
+                        ) : (
+                          <span className="text-xs text-neutral-400 italic">Sin fecha</span>
                         )}
                       </td>
                       <td className="py-3.5 pr-4 whitespace-nowrap">
@@ -1387,6 +1488,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
             detailedData={currentDetailed}
             theme={theme}
             allCandidates={candidatesList}
+            appliedDate={activeCand ? autoHealCandidate(activeCand, rawDetailed).healedSummary.appliedDate : ''}
             onSelectCandidateById={(id) => setCurrentCandidateId(id)}
             onBackToList={() => setViewMode('directory')}
             onUpdateStatus={handleUpdateGeneralStatus}
@@ -1451,6 +1553,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
             {activeTab === 1 && (
               <TabPersonal
                 personal={currentDetailed.personal}
+                appliedDate={activeCand ? autoHealCandidate(activeCand, rawDetailed).healedSummary.appliedDate : ''}
                 onChange={handleUpdatePersonal}
               />
             )}

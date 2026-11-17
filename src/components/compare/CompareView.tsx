@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   GitCompare,
   Plus,
@@ -17,7 +17,13 @@ import {
   Award,
   Layers,
   CheckCircle2,
-  Trash2
+  Trash2,
+  FileText,
+  MessageSquarePlus,
+  Save,
+  Edit3,
+  Clock,
+  FolderOpen
 } from 'lucide-react';
 import {
   ThemeConfig,
@@ -25,7 +31,9 @@ import {
   CandidateDetailed,
   VacancyItem,
   VacancyEtapa,
-  CandidateStatus
+  CandidateStatus,
+  ComparativeReport,
+  ComparativeReportNote
 } from '../../types';
 import {
   CANDIDATES_POOL,
@@ -37,6 +45,11 @@ import {
 import { INITIAL_VACANCIES } from '../../data/vacanciesMock';
 import { getCandidateDetails } from '../../data/candidateDetailsMock';
 import { autoHealCandidate, healBrokenSpanishText } from '../../services/canonicalCandidates';
+import {
+  subscribeComparativeReports,
+  saveComparativeReportToFirestore,
+  deleteComparativeReportFromFirestore
+} from '../../services/firebase';
 import { ComparePrintModal } from './ComparePrintModal';
 import { ShareCommitteeModal } from './ShareCommitteeModal';
 
@@ -45,17 +58,19 @@ interface CompareViewProps {
   candidates?: Candidate[];
   candidateDetailedMap?: Record<string, CandidateDetailed>;
   vacancies?: VacancyItem[];
+  currentUserName?: string;
+  currentUserEmail?: string;
   onBackToPanel?: () => void;
   onOpenCandidateProfile?: (candidateId: string) => void;
 }
 
-type CompareModuleTab = 'all' | 'resumen' | 'competencias' | 'formacion' | 'disponibilidad';
+type CompareModuleTab = 'all' | 'resumen' | 'competencias' | 'formacion' | 'disponibilidad' | 'informes';
 
 const MODULE_TABS: {
   id: CompareModuleTab;
   label: string;
   desc: string;
-  color: 'slate' | 'blue' | 'emerald' | 'purple' | 'amber';
+  color: 'slate' | 'blue' | 'emerald' | 'purple' | 'amber' | 'indigo';
 }[] = [
   {
     id: 'all',
@@ -86,11 +101,17 @@ const MODULE_TABS: {
     label: '4. Etapas y sedes',
     desc: 'Niveles educativos y colegios',
     color: 'amber'
+  },
+  {
+    id: 'informes',
+    label: '5. Informes y notas',
+    desc: 'Crear informes comparativos, añadir notas y compartir en equipo',
+    color: 'indigo'
   }
 ];
 
 const TAB_STYLE_MAP: Record<
-  'slate' | 'blue' | 'emerald' | 'purple' | 'amber',
+  'slate' | 'blue' | 'emerald' | 'purple' | 'amber' | 'indigo',
   { active: string; idle: string; dot: string }
 > = {
   slate: {
@@ -117,8 +138,15 @@ const TAB_STYLE_MAP: Record<
     active: 'bg-amber-600 text-white border-amber-600 shadow-2xs',
     idle: 'bg-amber-50/60 hover:bg-amber-50 text-amber-900 border-amber-200',
     dot: 'bg-amber-600'
+  },
+  indigo: {
+    active: 'bg-indigo-600 text-white border-indigo-600 shadow-2xs',
+    idle: 'bg-indigo-50/60 hover:bg-indigo-50 text-indigo-900 border-indigo-200',
+    dot: 'bg-indigo-600'
   }
 };
+
+const REPORTS_LOCAL_KEY = 'claustro_comparative_reports_v1';
 
 const SLOT_THEME_CLASSES = [
   {
@@ -253,6 +281,7 @@ function buildCompareDataFromCandidate(
     centroPracticas: healBrokenSpanishText(healedDetailed.postulaA?.centroPracticas || ''),
     zonasInteres: cleanSchools.length > 0 ? cleanSchools : [healedSummary.city || 'Red Consolación'],
     colegioPreferente: cleanSchools[0] || healedSummary.city || 'Colegio Consolación',
+    appliedDate: healedSummary.appliedDate || '',
     competencies: {
       trabajoEquipo: clamp(comp?.trabajoEquipo || baseScore + offset(1)),
       comunicacion: clamp(comp?.comunicacion || baseScore + offset(2)),
@@ -276,6 +305,8 @@ export const CompareView: React.FC<CompareViewProps> = ({
   candidates: liveCandidates,
   candidateDetailedMap,
   vacancies: liveVacancies,
+  currentUserName = 'Equipo Selección',
+  currentUserEmail = '',
   onOpenCandidateProfile
 }) => {
   // Build unified pool: live candidates when loaded, fallback to sample pool
@@ -322,6 +353,8 @@ export const CompareView: React.FC<CompareViewProps> = ({
   const [pickerSearch, setPickerSearch] = useState('');
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const informesSectionRef = useRef<HTMLElement>(null);
+  const reportTitleInputRef = useRef<HTMLInputElement>(null);
 
   // Radar interactivity
   const [highlightedCandidateId, setHighlightedCandidateId] = useState<string | null>(null);
@@ -426,19 +459,407 @@ export const CompareView: React.FC<CompareViewProps> = ({
 
   const handleOpenPrint = () => {
     if (selectedCandidates.length < 2) {
-      showToast('Selecciona al menos 2 candidatos para imprimir o exportar PDF.');
+      showToast('Selecciona al menos 2 candidatos para generar el informe comparativo.');
       return;
     }
+    const existingEditing = editingReportId
+      ? reports.find((r) => r.id === editingReportId) || null
+      : null;
+
+    const recCand =
+      selectedCandidates.find((c) => c.id === reportRecommendedId) ||
+      selectedCandidates.find((c) => c.id === topCandidateId) ||
+      undefined;
+
+    setPrintReportContext({
+      id: existingEditing?.id || `informe-${Date.now()}`,
+      title:
+        reportTitle.trim() ||
+        existingEditing?.title ||
+        (referenceVacancy
+          ? `Informe Comparativo · ${referenceVacancy.puestoVacante} (${referenceVacancy.nombreColegio})`
+          : `Informe Comparativo (${selectedCandidates.map((c) => c.name.split(' ')[0]).join(' vs ')})`),
+      vacancyId: referenceVacancy?.id || existingEditing?.vacancyId,
+      vacancyTitle: referenceVacancy
+        ? `${referenceVacancy.numRegistro} · ${referenceVacancy.puestoVacante} (${referenceVacancy.nombreColegio})`
+        : existingEditing?.vacancyTitle,
+      candidateIds: selectedCandidates.map((c) => c.id),
+      candidateNames: selectedCandidates.map((c) => c.name),
+      conclusion: reportConclusion.trim() || existingEditing?.conclusion || '',
+      recommendedCandidateId: recCand?.id || existingEditing?.recommendedCandidateId,
+      recommendedCandidateName: recCand?.name || existingEditing?.recommendedCandidateName,
+      status: reportStatus || existingEditing?.status || 'Borrador',
+      sharedWith: draftSharedWith.length > 0 ? draftSharedWith : existingEditing?.sharedWith || [],
+      notes: draftNotes.length > 0 ? draftNotes : existingEditing?.notes || [],
+      createdBy: existingEditing?.createdBy || currentUserName,
+      createdAt: existingEditing?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    });
+    setPrintCandidatesOverride(null);
     setIsPrintModalOpen(true);
   };
 
   const handleOpenShare = () => {
     if (selectedCandidates.length < 2) {
-      showToast('Selecciona al menos 2 candidatos para compartir con el comité.');
+      showToast('Selecciona al menos 2 candidatos para compartir con el equipo.');
       return;
     }
+    const existingEditing = editingReportId
+      ? reports.find((r) => r.id === editingReportId) || null
+      : null;
+    setShareTargetReport(existingEditing);
     setIsShareModalOpen(true);
   };
+
+  // =====================================================================
+  // INFORMES COMPARATIVOS, NOTAS Y COMPARTIR EN EQUIPO
+  // =====================================================================
+  const [reports, setReports] = useState<ComparativeReport[]>(() => {
+    try {
+      const raw = localStorage.getItem(REPORTS_LOCAL_KEY);
+      return raw ? (JSON.parse(raw) as ComparativeReport[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [editingReportId, setEditingReportId] = useState<string | null>(null);
+  const [reportTitle, setReportTitle] = useState('');
+  const [reportConclusion, setReportConclusion] = useState('');
+  const [reportRecommendedId, setReportRecommendedId] = useState('');
+  const [reportStatus, setReportStatus] = useState<ComparativeReport['status']>('Borrador');
+  const [draftNotes, setDraftNotes] = useState<ComparativeReportNote[]>([]);
+  const [draftSharedWith, setDraftSharedWith] = useState<string[]>([]);
+  const [newNoteText, setNewNoteText] = useState('');
+  const [newNoteCandidateId, setNewNoteCandidateId] = useState('');
+  const [isSavingReport, setIsSavingReport] = useState(false);
+
+  const [reportsFilter, setReportsFilter] = useState<'todos' | 'compartidos' | 'borradores'>('todos');
+  const [reportsSearch, setReportsSearch] = useState('');
+  const [inlineNoteByReportId, setInlineNoteByReportId] = useState<Record<string, string>>({});
+  const [inlineCandidateByReportId, setInlineCandidateByReportId] = useState<Record<string, string>>({});
+  const [confirmDeleteReportId, setConfirmDeleteReportId] = useState<string | null>(null);
+  const [shareTargetReport, setShareTargetReport] = useState<ComparativeReport | null>(null);
+  const [printReportContext, setPrintReportContext] = useState<ComparativeReport | null>(null);
+  const [printCandidatesOverride, setPrintCandidatesOverride] = useState<CandidateCompareData[] | null>(null);
+
+  useEffect(() => {
+    const unsub = subscribeComparativeReports((remoteReports) => {
+      setReports((prevLocal) => {
+        const mergedMap = new Map<string, ComparativeReport>();
+        prevLocal.forEach((r) => mergedMap.set(r.id, r));
+        remoteReports.forEach((r) => {
+          const existing = mergedMap.get(r.id);
+          if (
+            !existing ||
+            (r.updatedAt || r.createdAt || '') >= (existing.updatedAt || existing.createdAt || '')
+          ) {
+            mergedMap.set(r.id, r);
+          }
+        });
+        const merged = Array.from(mergedMap.values()).sort((a, b) =>
+          (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt)
+        );
+        try {
+          localStorage.setItem(REPORTS_LOCAL_KEY, JSON.stringify(merged));
+        } catch {
+          // Ignore storage quota errors
+        }
+        return merged;
+      });
+    });
+    return () => unsub();
+  }, []);
+
+  const persistReportLocallyAndRemote = async (report: ComparativeReport): Promise<boolean> => {
+    setReports((prev) => {
+      const next = [report, ...prev.filter((r) => r.id !== report.id)].sort((a, b) =>
+        (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt)
+      );
+      try {
+        localStorage.setItem(REPORTS_LOCAL_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
+    try {
+      await saveComparativeReportToFirestore(report);
+      return true;
+    } catch (err) {
+      console.warn('[CompareView] Informe guardado localmente; sincronización remota pendiente:', err);
+      return false;
+    }
+  };
+
+  const resetReportEditor = () => {
+    setEditingReportId(null);
+    setReportTitle('');
+    setReportConclusion('');
+    setReportRecommendedId('');
+    setReportStatus('Borrador');
+    setDraftNotes([]);
+    setDraftSharedWith([]);
+    setNewNoteText('');
+    setNewNoteCandidateId('');
+  };
+
+  const handleStartNewReport = () => {
+    resetReportEditor();
+    const defaultTitle = referenceVacancy
+      ? `Comparativa ${referenceVacancy.puestoVacante} (${referenceVacancy.nombreColegio})`
+      : selectedCandidates.length >= 2
+      ? `Comparativa ${selectedCandidates.map((c) => c.name.split(' ')[0]).join(' vs ')}`
+      : 'Nuevo informe comparativo';
+    setReportTitle(defaultTitle);
+    if (topCandidateId) setReportRecommendedId(topCandidateId);
+    setActiveModule('informes');
+    showToast('Editor de informe listo. Completa conclusiones o notas y pulsa Guardar o Vista PDF.');
+    setTimeout(() => {
+      informesSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      reportTitleInputRef.current?.focus();
+    }, 60);
+  };
+
+  const handleAddDraftNote = () => {
+    const text = newNoteText.trim();
+    if (!text) return;
+    const cand = selectedCandidates.find((c) => c.id === newNoteCandidateId);
+    const note: ComparativeReportNote = {
+      id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      authorName: currentUserName,
+      authorEmail: currentUserEmail || undefined,
+      candidateId: cand?.id || undefined,
+      candidateName: cand?.name || undefined,
+      text,
+      createdAt: new Date().toISOString()
+    };
+    setDraftNotes((prev) => [...prev, note]);
+    setNewNoteText('');
+    setNewNoteCandidateId('');
+    showToast('Nota añadida al informe.');
+  };
+
+  const handleRemoveDraftNote = (noteId: string) => {
+    setDraftNotes((prev) => prev.filter((n) => n.id !== noteId));
+  };
+
+  const buildReportFromEditor = (overrideStatus?: ComparativeReport['status']): ComparativeReport => {
+    const existing = editingReportId ? reports.find((r) => r.id === editingReportId) : undefined;
+    const now = new Date().toISOString();
+    const candList =
+      selectedCandidates.length > 0
+        ? selectedCandidates
+        : (existing?.candidateIds || [])
+            .map((id) => candidatesPool.find((c) => c.id === id))
+            .filter((c): c is CandidateCompareData => Boolean(c));
+
+    const recCand = candList.find((c) => c.id === reportRecommendedId);
+    const fallbackTitle = referenceVacancy
+      ? `Comparativa ${referenceVacancy.puestoVacante} · ${referenceVacancy.nombreColegio}`
+      : candList.length > 0
+      ? `Comparativa ${candList.map((c) => c.name.split(' ')[0]).join(' vs ')}`
+      : 'Informe comparativo de selección';
+
+    return {
+      id: existing?.id || `rep-${Date.now()}`,
+      title: reportTitle.trim() || fallbackTitle,
+      vacancyId: referenceVacancy?.id || existing?.vacancyId,
+      vacancyTitle: referenceVacancy
+        ? `${referenceVacancy.numRegistro} · ${referenceVacancy.puestoVacante} (${referenceVacancy.nombreColegio})`
+        : existing?.vacancyTitle,
+      candidateIds: candList.length > 0 ? candList.map((c) => c.id) : existing?.candidateIds || [],
+      candidateNames:
+        candList.length > 0 ? candList.map((c) => c.name) : existing?.candidateNames || [],
+      conclusion: reportConclusion.trim(),
+      recommendedCandidateId: recCand?.id || existing?.recommendedCandidateId,
+      recommendedCandidateName: recCand?.name || existing?.recommendedCandidateName,
+      status: overrideStatus || reportStatus,
+      sharedWith: draftSharedWith.length > 0 ? draftSharedWith : existing?.sharedWith || [],
+      notes: draftNotes,
+      createdBy: existing?.createdBy || currentUserName,
+      createdAt: existing?.createdAt || now,
+      updatedAt: now
+    };
+  };
+
+  const handleSaveReport = async (andShare = false) => {
+    if (selectedCandidates.length < 2 && !editingReportId) {
+      showToast('Selecciona al menos 2 candidatos en la matriz para crear un informe comparativo.');
+      return;
+    }
+    setIsSavingReport(true);
+    try {
+      const reportObj = buildReportFromEditor();
+      setEditingReportId(reportObj.id);
+      const remoteOk = await persistReportLocallyAndRemote(reportObj);
+      if (andShare) {
+        setShareTargetReport(reportObj);
+        setIsShareModalOpen(true);
+      } else {
+        showToast(
+          remoteOk
+            ? 'Informe comparativo y notas guardados correctamente.'
+            : 'Informe guardado localmente (sin conexión con Firestore en este momento).'
+        );
+      }
+    } finally {
+      setIsSavingReport(false);
+    }
+  };
+
+  const handleEditSavedReport = (report: ComparativeReport) => {
+    setEditingReportId(report.id);
+    setReportTitle(report.title);
+    setReportConclusion(report.conclusion || '');
+    setReportRecommendedId(report.recommendedCandidateId || '');
+    setReportStatus(report.status);
+    setDraftNotes(report.notes || []);
+    setDraftSharedWith(report.sharedWith || []);
+    if (report.candidateIds && report.candidateIds.length > 0) {
+      const validIds = report.candidateIds.filter((id) => candidatesPool.some((c) => c.id === id));
+      if (validIds.length > 0) setSelectedCandidateIds(validIds.slice(0, 4));
+    }
+    if (report.vacancyId && vacanciesPool.some((v) => v.id === report.vacancyId)) {
+      setSelectedVacancyId(report.vacancyId);
+    }
+    setActiveModule('informes');
+    showToast(`Editando informe "${report.title}".`);
+  };
+
+  const handleLoadReportCandidates = (report: ComparativeReport) => {
+    const validIds = report.candidateIds.filter((id) => candidatesPool.some((c) => c.id === id));
+    if (validIds.length === 0) {
+      showToast('Los candidatos de este informe ya no figuran como activos.');
+      return;
+    }
+    setSelectedCandidateIds(validIds.slice(0, 4));
+    if (report.vacancyId && vacanciesPool.some((v) => v.id === report.vacancyId)) {
+      setSelectedVacancyId(report.vacancyId);
+    }
+    showToast(`Cargados ${validIds.length} candidatos de "${report.title}" en la comparativa.`);
+  };
+
+  const handleAddInlineNoteToReport = async (report: ComparativeReport) => {
+    const text = (inlineNoteByReportId[report.id] || '').trim();
+    if (!text) return;
+    const candId = inlineCandidateByReportId[report.id] || '';
+    const candIndex = report.candidateIds.indexOf(candId);
+    const candName = candIndex >= 0 ? report.candidateNames[candIndex] : undefined;
+
+    const newNote: ComparativeReportNote = {
+      id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      authorName: currentUserName,
+      authorEmail: currentUserEmail || undefined,
+      candidateId: candId || undefined,
+      candidateName: candName,
+      text,
+      createdAt: new Date().toISOString()
+    };
+
+    const updated: ComparativeReport = {
+      ...report,
+      notes: [...(report.notes || []), newNote],
+      updatedAt: new Date().toISOString()
+    };
+
+    await persistReportLocallyAndRemote(updated);
+    if (editingReportId === report.id) {
+      setDraftNotes(updated.notes);
+    }
+    setInlineNoteByReportId((prev) => ({ ...prev, [report.id]: '' }));
+    setInlineCandidateByReportId((prev) => ({ ...prev, [report.id]: '' }));
+    showToast('Nota añadida al informe compartido.');
+  };
+
+  const handleDeleteSavedReport = async (reportId: string) => {
+    setReports((prev) => {
+      const next = prev.filter((r) => r.id !== reportId);
+      try {
+        localStorage.setItem(REPORTS_LOCAL_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+    if (editingReportId === reportId) resetReportEditor();
+    setConfirmDeleteReportId(null);
+    try {
+      await deleteComparativeReportFromFirestore(reportId);
+    } catch (err) {
+      console.warn('[CompareView] Error eliminando informe en Firestore:', err);
+    }
+    showToast('Informe comparativo eliminado.');
+  };
+
+  const handlePrintSavedReport = (report: ComparativeReport) => {
+    const matched = report.candidateIds
+      .map((id) => candidatesPool.find((c) => c.id === id))
+      .filter((c): c is CandidateCompareData => Boolean(c));
+
+    if (matched.length < 2) {
+      showToast('Se necesitan al menos 2 candidatos activos para generar el PDF.');
+      return;
+    }
+    setPrintCandidatesOverride(matched);
+    setPrintReportContext(report);
+    setIsPrintModalOpen(true);
+  };
+
+  const handleShareConfirm = async ({
+    recipients,
+    noteText
+  }: {
+    recipients: string[];
+    noteText: string;
+  }) => {
+    const baseReport = shareTargetReport
+      ? shareTargetReport
+      : buildReportFromEditor('Compartido con equipo');
+
+    const extraNotes: ComparativeReportNote[] = noteText
+      ? [
+          {
+            id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            authorName: currentUserName,
+            authorEmail: currentUserEmail || undefined,
+            text: `[Compartido con ${recipients.join(', ')}] ${noteText}`,
+            createdAt: new Date().toISOString()
+          }
+        ]
+      : [];
+
+    const mergedRecipients = Array.from(new Set([...(baseReport.sharedWith || []), ...recipients]));
+    const updatedReport: ComparativeReport = {
+      ...baseReport,
+      status: 'Compartido con equipo',
+      sharedWith: mergedRecipients,
+      notes: [...(baseReport.notes || []), ...extraNotes],
+      updatedAt: new Date().toISOString()
+    };
+
+    await persistReportLocallyAndRemote(updatedReport);
+    if (!shareTargetReport || editingReportId === updatedReport.id) {
+      setEditingReportId(updatedReport.id);
+      setReportStatus('Compartido con equipo');
+      setDraftSharedWith(mergedRecipients);
+      setDraftNotes(updatedReport.notes);
+    }
+  };
+
+  const filteredReports = useMemo(() => {
+    const q = reportsSearch.trim().toLowerCase();
+    return reports.filter((r) => {
+      if (reportsFilter === 'compartidos' && r.status !== 'Compartido con equipo' && r.sharedWith.length === 0) {
+        return false;
+      }
+      if (reportsFilter === 'borradores' && r.status !== 'Borrador') {
+        return false;
+      }
+      if (!q) return true;
+      const haystack = `${r.title} ${r.vacancyTitle || ''} ${r.candidateNames.join(' ')} ${r.createdBy} ${r.conclusion}`.toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [reports, reportsFilter, reportsSearch]);
 
   // Radar SVG geometry
   const numAxes = RADAR_COMPETENCIES.length;
@@ -458,6 +879,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
   const showCompetencias = activeModule === 'all' || activeModule === 'competencias';
   const showFormacion = activeModule === 'all' || activeModule === 'formacion';
   const showDisponibilidad = activeModule === 'all' || activeModule === 'disponibilidad';
+  const showInformes = activeModule === 'all' || activeModule === 'informes';
 
   return (
     <div className="space-y-5 pb-12">
@@ -495,11 +917,20 @@ export const CompareView: React.FC<CompareViewProps> = ({
         <div className="flex items-center gap-2.5 flex-wrap shrink-0">
           <button
             type="button"
+            onClick={handleStartNewReport}
+            className="px-4 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0"
+          >
+            <FileText className="w-4 h-4 text-emerald-600" />
+            <span>Crear informe</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleOpenShare}
             className="px-4 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0"
           >
             <Share2 className="w-4 h-4 text-indigo-600" />
-            <span>Compartir con comité</span>
+            <span>Compartir en equipo</span>
           </button>
 
           <button
@@ -646,35 +1077,42 @@ export const CompareView: React.FC<CompareViewProps> = ({
       {/* =====================================================================
           MÓDULO 3: NAVEGACIÓN POR BLOQUES TEMÁTICOS (COLORES CLAROS)
          ===================================================================== */}
-      {selectedCandidates.length > 0 && (
-        <div className="bg-white rounded-2xl p-3 sm:p-4 border border-neutral-200 shadow-2xs">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
-              {MODULE_TABS.map((tab) => {
-                const isActive = activeModule === tab.id;
-                const styles = TAB_STYLE_MAP[tab.color];
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveModule(tab.id)}
-                    className={`px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-semibold transition-all cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
-                      isActive ? styles.active : styles.idle
-                    }`}
-                  >
-                    {!isActive && <span className={`w-2 h-2 rounded-full ${styles.dot}`} />}
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <span className="text-xs text-neutral-500 hidden xl:inline">
-              {MODULE_TABS.find((t) => t.id === activeModule)?.desc}
-            </span>
+      <div className="bg-white rounded-2xl p-3 sm:p-4 border border-neutral-200 shadow-2xs">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+            {MODULE_TABS.map((tab) => {
+              const isActive = activeModule === tab.id;
+              const styles = TAB_STYLE_MAP[tab.color];
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveModule(tab.id)}
+                  className={`px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-semibold transition-all cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
+                    isActive ? styles.active : styles.idle
+                  }`}
+                >
+                  {!isActive && <span className={`w-2 h-2 rounded-full ${styles.dot}`} />}
+                  <span>{tab.label}</span>
+                  {tab.id === 'informes' && reports.length > 0 && (
+                    <span
+                      className={`text-[11px] font-bold px-1.5 py-0.2 rounded-md tabular-nums ${
+                        isActive ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-800'
+                      }`}
+                    >
+                      {reports.length}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
+
+          <span className="text-xs text-neutral-500 hidden xl:inline">
+            {MODULE_TABS.find((t) => t.id === activeModule)?.desc}
+          </span>
         </div>
-      )}
+      </div>
 
       {/* =====================================================================
           ESTADO VACÍO O DE UN SOLO CANDIDATO
@@ -1310,6 +1748,17 @@ export const CompareView: React.FC<CompareViewProps> = ({
 
                 <tr>
                   <td className="py-3.5 px-5 font-medium text-neutral-600 bg-neutral-50/40">
+                    Fecha de registro (formulario)
+                  </td>
+                  {selectedCandidates.map((cand) => (
+                    <td key={cand.id} className="py-3.5 px-5 border-l border-neutral-100 text-xs font-mono font-semibold text-neutral-800 tabular-nums">
+                      {cand.appliedDate || 'Sin fecha registrada'}
+                    </td>
+                  ))}
+                </tr>
+
+                <tr>
+                  <td className="py-3.5 px-5 font-medium text-neutral-600 bg-neutral-50/40">
                     Ficha del aspirante
                   </td>
                   {selectedCandidates.map((cand) => (
@@ -1327,6 +1776,551 @@ export const CompareView: React.FC<CompareViewProps> = ({
                 </tr>
               </tbody>
             </table>
+          </div>
+        </section>
+      )}
+
+      {/* =====================================================================
+          BLOQUE 5 (ÍNDIGO): INFORMES COMPARATIVOS, NOTAS Y COMPARTIR EN EQUIPO
+         ===================================================================== */}
+      {showInformes && (
+        <section
+          ref={informesSectionRef}
+          className="bg-white rounded-2xl border border-neutral-200 shadow-2xs overflow-hidden scroll-mt-4"
+        >
+          <div className="px-5 py-4 bg-indigo-50/80 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                <FileText className="w-4.5 h-4.5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-indigo-950">
+                  5. Informes Comparativos, Notas y Colaboración en Equipo
+                </h3>
+                <p className="text-xs text-indigo-800">
+                  Redacta informes de comparativa, añade observaciones del tribunal y compártelos con el equipo.
+                </p>
+              </div>
+            </div>
+
+            {editingReportId && (
+              <button
+                type="button"
+                onClick={resetReportEditor}
+                className="px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-xs font-semibold cursor-pointer whitespace-nowrap"
+              >
+                + Empezar nuevo informe
+              </button>
+            )}
+          </div>
+
+          <div className="p-5 sm:p-6 space-y-6">
+            {/* SUBMÓDULO A: CREADOR / EDITOR DE INFORME */}
+            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/30 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-indigo-100">
+                <div className="flex items-center gap-2">
+                  <Edit3 className="w-4 h-4 text-indigo-600" />
+                  <h4 className="text-sm font-bold text-indigo-950">
+                    {editingReportId ? 'Editando informe guardado' : 'Crear nuevo informe comparativo'}
+                  </h4>
+                </div>
+                <span className="text-xs font-medium text-indigo-800">
+                  {selectedCandidates.length >= 2
+                    ? `Incluye ${selectedCandidates.length} aspirantes: ${selectedCandidates
+                        .map((c) => c.name.split(' ')[0])
+                        .join(', ')}`
+                    : 'Selecciona al menos 2 candidatos arriba para generar el informe'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5">
+                <div className="md:col-span-5">
+                  <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                    Título del informe *
+                  </label>
+                  <input
+                    ref={reportTitleInputRef}
+                    type="text"
+                    value={reportTitle}
+                    onChange={(e) => setReportTitle(e.target.value)}
+                    placeholder="Ej: Comparativa Primaria Inglés — Benicarló 2026"
+                    className="w-full px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-xs sm:text-sm text-neutral-900 focus:outline-none focus:border-indigo-600"
+                  />
+                </div>
+
+                <div className="md:col-span-4">
+                  <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                    Candidato propuesto / recomendado
+                  </label>
+                  <select
+                    value={reportRecommendedId}
+                    onChange={(e) => setReportRecommendedId(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-xs sm:text-sm text-neutral-900 focus:outline-none focus:border-indigo-600 cursor-pointer"
+                  >
+                    <option value="">Sin decisión final todavía</option>
+                    {selectedCandidates.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name} ({matchScores[c.id] || 0}% encaje · {c.score} ★)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="md:col-span-3">
+                  <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                    Estado del informe
+                  </label>
+                  <select
+                    value={reportStatus}
+                    onChange={(e) => setReportStatus(e.target.value as ComparativeReport['status'])}
+                    className="w-full px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-xs sm:text-sm text-neutral-900 focus:outline-none focus:border-indigo-600 cursor-pointer"
+                  >
+                    <option value="Borrador">Borrador</option>
+                    <option value="En revisión de equipo">En revisión de equipo</option>
+                    <option value="Compartido con equipo">Compartido con equipo</option>
+                    <option value="Cerrado">Cerrado</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                  Conclusión y síntesis comparativa
+                </label>
+                <textarea
+                  rows={3}
+                  value={reportConclusion}
+                  onChange={(e) => setReportConclusion(e.target.value)}
+                  placeholder="Resume puntos fuertes de cada candidato, adecuación al carácter propio, disponibilidad y propuesta para el equipo..."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-white text-xs sm:text-sm text-neutral-900 focus:outline-none focus:border-indigo-600"
+                />
+              </div>
+
+              {/* Notas del informe en edición */}
+              <div className="bg-white rounded-xl border border-neutral-200 p-3.5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-neutral-800 flex items-center gap-1.5">
+                    <MessageSquarePlus className="w-4 h-4 text-indigo-600" />
+                    <span>Notas del informe ({draftNotes.length})</span>
+                  </span>
+                  <span className="text-[11px] text-neutral-500">
+                    Autor actual: <strong>{currentUserName}</strong>
+                  </span>
+                </div>
+
+                {draftNotes.length > 0 && (
+                  <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
+                    {draftNotes.map((note) => (
+                      <div
+                        key={note.id}
+                        className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 flex items-start justify-between gap-3 text-xs"
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-neutral-900">{note.authorName}</span>
+                            {note.candidateName && (
+                              <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 font-semibold text-[11px]">
+                                {note.candidateName}
+                              </span>
+                            )}
+                            <span className="text-[11px] text-neutral-400">
+                              {new Date(note.createdAt).toLocaleString('es-ES', {
+                                dateStyle: 'short',
+                                timeStyle: 'short'
+                              })}
+                            </span>
+                          </div>
+                          <p className="text-neutral-700">{note.text}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveDraftNote(note.id)}
+                          className="p-1 text-neutral-400 hover:text-rose-600 rounded cursor-pointer shrink-0"
+                          title="Quitar nota"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <select
+                    value={newNoteCandidateId}
+                    onChange={(e) => setNewNoteCandidateId(e.target.value)}
+                    className="sm:w-52 px-3 py-2 rounded-xl border border-neutral-200 bg-neutral-50 text-xs text-neutral-800 focus:outline-none focus:border-indigo-600 cursor-pointer"
+                  >
+                    <option value="">Nota general del equipo</option>
+                    {selectedCandidates.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        Sobre: {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    value={newNoteText}
+                    onChange={(e) => setNewNoteText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddDraftNote();
+                      }
+                    }}
+                    placeholder="Escribe una nota u observación para el equipo..."
+                    className="flex-1 px-3.5 py-2 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white text-xs text-neutral-900 focus:outline-none focus:border-indigo-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddDraftNote}
+                    className="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 inline-flex items-center gap-1.5"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Añadir nota</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Botones de acción del editor */}
+              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                {editingReportId && (
+                  <button
+                    type="button"
+                    onClick={resetReportEditor}
+                    className="px-4 py-2 rounded-xl bg-white hover:bg-neutral-100 border border-neutral-300 text-xs font-semibold text-neutral-700 cursor-pointer whitespace-nowrap"
+                  >
+                    Cancelar edición
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleOpenPrint}
+                  className="px-4 py-2 rounded-xl bg-white hover:bg-neutral-100 border border-neutral-300 text-xs font-semibold text-neutral-800 cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  <Printer className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Vista PDF con notas</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isSavingReport}
+                  onClick={() => handleSaveReport(false)}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shadow-2xs"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{editingReportId ? 'Actualizar informe' : 'Guardar informe'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isSavingReport}
+                  onClick={() => handleSaveReport(true)}
+                  className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shadow-2xs"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Guardar y compartir en equipo</span>
+                </button>
+              </div>
+            </div>
+
+            {/* SUBMÓDULO B: REPOSITORIO DE INFORMES GUARDADOS Y COMPARTIDOS */}
+            <div className="space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div>
+                  <h4 className="text-sm font-bold text-neutral-900">
+                    Informes compartidos y archivados en equipo ({reports.length})
+                  </h4>
+                  <p className="text-xs text-neutral-500">
+                    Consulta informes anteriores, añade nuevas notas colaborativas o vuelve a cargar sus candidatos en la matriz.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-xl border border-neutral-200 bg-neutral-50 p-1 text-xs">
+                    {(
+                      [
+                        { id: 'todos', label: 'Todos' },
+                        { id: 'compartidos', label: 'Compartidos en equipo' },
+                        { id: 'borradores', label: 'Borradores' }
+                      ] as const
+                    ).map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setReportsFilter(f.id)}
+                        className={`px-3 py-1 rounded-lg font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                          reportsFilter === f.id
+                            ? 'bg-indigo-600 text-white'
+                            : 'text-neutral-600 hover:text-neutral-900'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={reportsSearch}
+                      onChange={(e) => setReportsSearch(e.target.value)}
+                      placeholder="Buscar informe..."
+                      className="pl-8 pr-3 py-1.5 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white text-xs text-neutral-900 focus:outline-none focus:border-indigo-600"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {filteredReports.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-neutral-300 bg-neutral-50/70 p-8 text-center space-y-2">
+                  <FileText className="w-8 h-8 text-indigo-400 mx-auto" />
+                  <p className="text-sm font-semibold text-neutral-800">
+                    {reports.length === 0
+                      ? 'Aún no hay informes comparativos guardados'
+                      : 'Ningún informe coincide con el filtro actual'}
+                  </p>
+                  <p className="text-xs text-neutral-500 max-w-md mx-auto">
+                    Usa el formulario superior para redactar conclusiones sobre los candidatos seleccionados, añadir notas y compartirlas con tu equipo.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {filteredReports.map((rep) => {
+                    const statusBadge =
+                      rep.status === 'Compartido con equipo'
+                        ? 'bg-indigo-100 text-indigo-800 border-indigo-200'
+                        : rep.status === 'En revisión de equipo'
+                        ? 'bg-amber-100 text-amber-800 border-amber-200'
+                        : rep.status === 'Cerrado'
+                        ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                        : 'bg-neutral-100 text-neutral-700 border-neutral-200';
+
+                    return (
+                      <article
+                        key={rep.id}
+                        className="rounded-2xl border border-neutral-200 bg-white p-4 sm:p-5 space-y-3.5 flex flex-col justify-between shadow-2xs"
+                      >
+                        <div className="space-y-3">
+                          {/* Card header */}
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap mb-1">
+                                <span
+                                  className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${statusBadge}`}
+                                >
+                                  {rep.status}
+                                </span>
+                                <span className="text-[11px] text-neutral-400 inline-flex items-center gap-1">
+                                  <Clock className="w-3 h-3" />
+                                  {new Date(rep.updatedAt || rep.createdAt).toLocaleDateString('es-ES')}
+                                </span>
+                                <span className="text-[11px] text-neutral-500">
+                                  · Por <strong>{rep.createdBy}</strong>
+                                </span>
+                              </div>
+                              <h5 className="text-sm sm:text-base font-bold text-neutral-950">
+                                {rep.title}
+                              </h5>
+                              {rep.vacancyTitle && (
+                                <p className="text-xs text-amber-800 font-medium mt-0.5">
+                                  Vacante: {rep.vacancyTitle}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Candidatos & Recomendado */}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {rep.candidateNames.map((cName, idx) => {
+                              const isRec = rep.recommendedCandidateName === cName;
+                              return (
+                                <span
+                                  key={`${rep.id}-cand-${idx}`}
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                                    isRec
+                                      ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                                      : 'bg-neutral-50 border-neutral-200 text-neutral-700'
+                                  }`}
+                                >
+                                  {isRec ? `★ Recomendado: ${cName}` : cName}
+                                </span>
+                              );
+                            })}
+                          </div>
+
+                          {/* Conclusión */}
+                          {rep.conclusion && (
+                            <p className="text-xs text-neutral-700 bg-neutral-50 rounded-xl p-3 border border-neutral-100 leading-relaxed">
+                              {rep.conclusion}
+                            </p>
+                          )}
+
+                          {/* Compartido con */}
+                          {rep.sharedWith && rep.sharedWith.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-indigo-900">
+                              <span className="font-bold">Compartido con:</span>
+                              {rep.sharedWith.map((person) => (
+                                <span
+                                  key={person}
+                                  className="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 font-medium"
+                                >
+                                  {person}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+
+                          {/* Notas guardadas + añadir nota inline */}
+                          <div className="pt-2 border-t border-neutral-100 space-y-2">
+                            <span className="text-xs font-bold text-neutral-800 block">
+                              Notas del equipo ({rep.notes?.length || 0})
+                            </span>
+
+                            {rep.notes && rep.notes.length > 0 && (
+                              <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                                {rep.notes.map((n) => (
+                                  <div
+                                    key={n.id}
+                                    className="p-2 rounded-xl bg-neutral-50 border border-neutral-200 text-[11px] space-y-0.5"
+                                  >
+                                    <div className="flex items-center justify-between gap-2 text-neutral-500">
+                                      <span className="font-bold text-neutral-800">{n.authorName}</span>
+                                      <span>
+                                        {new Date(n.createdAt).toLocaleDateString('es-ES')}
+                                      </span>
+                                    </div>
+                                    {n.candidateName && (
+                                      <span className="inline-block px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 font-semibold text-[10px]">
+                                        {n.candidateName}
+                                      </span>
+                                    )}
+                                    <p className="text-neutral-700">{n.text}</p>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            <div className="flex flex-col sm:flex-row gap-1.5 pt-1">
+                              <select
+                                value={inlineCandidateByReportId[rep.id] || ''}
+                                onChange={(e) =>
+                                  setInlineCandidateByReportId((prev) => ({
+                                    ...prev,
+                                    [rep.id]: e.target.value
+                                  }))
+                                }
+                                className="sm:w-36 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-neutral-50 text-[11px] text-neutral-800 focus:outline-none focus:border-indigo-600"
+                              >
+                                <option value="">Nota general</option>
+                                {rep.candidateIds.map((cid, idx) => (
+                                  <option key={cid} value={cid}>
+                                    {rep.candidateNames[idx] || cid}
+                                  </option>
+                                ))}
+                              </select>
+                              <input
+                                type="text"
+                                value={inlineNoteByReportId[rep.id] || ''}
+                                onChange={(e) =>
+                                  setInlineNoteByReportId((prev) => ({
+                                    ...prev,
+                                    [rep.id]: e.target.value
+                                  }))
+                                }
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    handleAddInlineNoteToReport(rep);
+                                  }
+                                }}
+                                placeholder="Añadir nota rápida..."
+                                className="flex-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-neutral-50 focus:bg-white text-[11px] text-neutral-900 focus:outline-none focus:border-indigo-600"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleAddInlineNoteToReport(rep)}
+                                className="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                              >
+                                + Nota
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Acciones de tarjeta */}
+                        <div className="pt-3 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleLoadReportCandidates(rep)}
+                              className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                            >
+                              <FolderOpen className="w-3.5 h-3.5" />
+                              <span>Cargar</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleEditSavedReport(rep)}
+                              className="px-2.5 py-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-200 text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                              <span>Editar</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setShareTargetReport(rep);
+                                setIsShareModalOpen(true);
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                            >
+                              <Share2 className="w-3.5 h-3.5" />
+                              <span>Compartir</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handlePrintSavedReport(rep)}
+                              className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                            >
+                              <Printer className="w-3.5 h-3.5" />
+                              <span>PDF</span>
+                            </button>
+                          </div>
+
+                          {confirmDeleteReportId === rep.id ? (
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteSavedReport(rep.id)}
+                                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
+                              >
+                                Confirmar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteReportId(null)}
+                                className="px-2 py-1 rounded-lg bg-neutral-100 text-neutral-700 text-[11px] font-semibold cursor-pointer"
+                              >
+                                No
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteReportId(rep.id)}
+                              className="p-1.5 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              title="Eliminar informe"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         </section>
       )}
@@ -1408,19 +2402,33 @@ export const CompareView: React.FC<CompareViewProps> = ({
       {/* Vista Previa de Impresión / PDF */}
       <ComparePrintModal
         isOpen={isPrintModalOpen}
-        onClose={() => setIsPrintModalOpen(false)}
-        candidates={selectedCandidates}
+        onClose={() => {
+          setIsPrintModalOpen(false);
+          setPrintCandidatesOverride(null);
+        }}
+        candidates={printCandidatesOverride || selectedCandidates}
         referenceVacancy={referenceVacancy}
         matchScores={matchScores}
+        activeReport={printReportContext}
         theme={theme}
       />
 
-      {/* Compartir con Comité de Selección */}
+      {/* Compartir con Equipo de Selección */}
       <ShareCommitteeModal
         isOpen={isShareModalOpen}
-        onClose={() => setIsShareModalOpen(false)}
+        onClose={() => {
+          setIsShareModalOpen(false);
+          setShareTargetReport(null);
+        }}
         candidates={selectedCandidates}
+        report={shareTargetReport}
+        vacancyTitle={
+          referenceVacancy
+            ? `${referenceVacancy.puestoVacante} (${referenceVacancy.nombreColegio})`
+            : undefined
+        }
         theme={theme}
+        onShareConfirm={handleShareConfirm}
         onShareSuccess={(msg) => showToast(msg)}
       />
     </div>

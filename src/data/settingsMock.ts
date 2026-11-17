@@ -50,9 +50,9 @@ export const COLEGIOS_ZONAS: ColegiosZonaConfig[] = [
   },
   {
     id: 'Sede',
-    nombre: 'Sede',
-    descripcion: 'Sede (Fundación Consolación - Madrid)',
-    incluye: 'Sede Central Fundación Educativa Consolación (Madrid)',
+    nombre: 'SEDE',
+    descripcion: 'SEDE Fundación Educativa',
+    incluye: 'SEDE Fundación Educativa Consolación',
     badgeClass: 'bg-indigo-100 text-indigo-900 border-indigo-300'
   },
   {

@@ -34,7 +34,6 @@ import {
 } from 'lucide-react';
 import { VacancyItem, VacancyStatus, VacancyEtapa, VacancyPriority, ThemeConfig, Candidate } from '../../types';
 import {
-  LISTA_COLEGIOS,
   ASIGNATURAS_CATALOGO,
   SUBCATEGORIAS_PAS,
   MOTIVOS_VACANTE,
@@ -44,6 +43,8 @@ import {
   RESPONSABLES_SELECCION,
   PRIORIDADES_CONFIG
 } from '../../data/vacanciesMock';
+import { SchoolRecord } from '../../data/settingsMock';
+import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
 import { MOCK_CANDIDATES } from '../../data/mockData';
 
 interface VacancyFormModalProps {
@@ -69,13 +70,32 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   availableCandidates,
   onOpenCandidateProfile,
 }) => {
+  const [schools, setSchools] = useState<SchoolRecord[]>(() =>
+    [...getSchoolsSettings()].sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true }))
+  );
+
+  useEffect(() => {
+    const syncSchools = () => {
+      const next = [...getSchoolsSettings()].sort((a, b) =>
+        (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true })
+      );
+      setSchools(next);
+    };
+    syncSchools();
+    window.addEventListener('schools_settings_changed', syncSchools);
+    return () => window.removeEventListener('schools_settings_changed', syncSchools);
+  }, [isOpen]);
+
+  const activeSchools = schools.filter((s) => s.activo !== false);
+  const defaultSchool = activeSchools[0] || schools[0];
+
   // Form State
   const [formData, setFormData] = useState<VacancyItem>({
     id: '',
     numRegistro: nextRegistrationNumber,
     fechaRegistro: new Date().toISOString().split('T')[0],
-    codigoColegio: 'COL-MAD-01',
-    nombreColegio: 'Colegio Ntra. Sra. de la Consolación (Madrid - Chamartín)',
+    codigoColegio: defaultSchool?.codigo || '01',
+    nombreColegio: defaultSchool ? `${defaultSchool.nombre} (${defaultSchool.ciudad})` : 'Colegio Consolación',
     puestoVacante: '',
     etapa: 'SEC',
     subcategoriaPas: 'Administración / Secretaría',
@@ -108,9 +128,24 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   const [isCandidateCatalogExpanded, setIsCandidateCatalogExpanded] = useState(true);
 
   useEffect(() => {
+    const currentSchools = [...getSchoolsSettings()].sort((a, b) =>
+      (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true })
+    );
+    const currentActive = currentSchools.filter((s) => s.activo !== false);
+    const fallbackSchool = currentActive[0] || currentSchools[0];
+
     if (vacancyToEdit) {
+      const matched = resolveSchoolRecord(
+        vacancyToEdit.codigoColegio,
+        vacancyToEdit.nombreColegio,
+        currentSchools
+      );
       setFormData({
         ...vacancyToEdit,
+        codigoColegio: matched ? matched.codigo : vacancyToEdit.codigoColegio,
+        nombreColegio: matched
+          ? `${matched.nombre} (${matched.ciudad})`
+          : vacancyToEdit.nombreColegio,
         candidateIds: vacancyToEdit.candidateIds || [],
         totalCandidatos: vacancyToEdit.candidateIds ? vacancyToEdit.candidateIds.length : (vacancyToEdit.totalCandidatos || 0)
       });
@@ -127,8 +162,10 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         id: `vac-${Date.now()}`,
         numRegistro: nextRegistrationNumber,
         fechaRegistro: new Date().toISOString().split('T')[0],
-        codigoColegio: 'COL-MAD-01',
-        nombreColegio: 'Colegio Ntra. Sra. de la Consolación (Madrid - Chamartín)',
+        codigoColegio: fallbackSchool?.codigo || '01',
+        nombreColegio: fallbackSchool
+          ? `${fallbackSchool.nombre} (${fallbackSchool.ciudad})`
+          : 'Colegio Consolación',
         puestoVacante: '',
         etapa: 'SEC',
         subcategoriaPas: 'Administración / Secretaría',
@@ -156,7 +193,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   if (!isOpen) return null;
 
   const handleColegioChange = (cod: string) => {
-    const col = LISTA_COLEGIOS.find((c) => c.codigo === cod);
+    const col = schools.find((c) => c.codigo === cod);
     setFormData({
       ...formData,
       codigoColegio: cod,
@@ -314,13 +351,17 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   const currentStatusConfig = VACANCY_STATUS_CONFIG[formData.estadoProceso] || VACANCY_STATUS_CONFIG['Abierta'];
   const currentPriorityConfig = PRIORIDADES_CONFIG[formData.prioridad] || PRIORIDADES_CONFIG['Normal'];
 
-  // Filtered colleges for search
-  const filteredColegios = LISTA_COLEGIOS.filter(
+  // Filtered colleges for search (live from Ajustes -> Ficha del centro)
+  const selectableSchools = schools.filter(
+    (s) => s.activo !== false || s.codigo === formData.codigoColegio
+  );
+  const filteredColegios = selectableSchools.filter(
     (c) =>
       c.nombre.toLowerCase().includes(colegioSearch.toLowerCase()) ||
       c.ciudad.toLowerCase().includes(colegioSearch.toLowerCase()) ||
       c.codigo.toLowerCase().includes(colegioSearch.toLowerCase())
   );
+  const hasCurrentCodeInOptions = filteredColegios.some((c) => c.codigo === formData.codigoColegio);
 
   // Quick 5 states required by brief + full 10
   const coreStates: { id: VacancyStatus; label: string; color: string }[] = [
@@ -451,11 +492,14 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                 </p>
               </div>
 
-              {/* Código del Colegio (Desplegable / Select con buscador) */}
+              {/* Código del Colegio (Desplegable sincronizado desde Ajustes -> Ficha del centro) */}
               <div className="md:col-span-6">
                 <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center justify-between">
                   <span>Código del Colegio *</span>
-                  <span className="text-[10px] text-blue-800 font-bold bg-blue-100 px-2 py-0.5 rounded-full border border-blue-200">
+                  <span
+                    className="text-[10px] text-blue-800 font-bold bg-blue-100 px-2 py-0.5 rounded-full border border-blue-200"
+                    title="Sincronizado en tiempo real con Ajustes > Ficha del centro"
+                  >
                     * Nutre desde Ajustes
                   </span>
                 </label>
@@ -465,15 +509,20 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     onChange={(e) => handleColegioChange(e.target.value)}
                     className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs"
                   >
+                    {!hasCurrentCodeInOptions && formData.codigoColegio && (
+                      <option value={formData.codigoColegio}>
+                        {formData.codigoColegio} · {formData.nombreColegio}
+                      </option>
+                    )}
                     {filteredColegios.map((col) => (
-                      <option key={col.codigo} value={col.codigo}>
+                      <option key={col.id || col.codigo} value={col.codigo}>
                         {col.codigo} · {col.nombre} ({col.ciudad})
                       </option>
                     ))}
                   </select>
                 </div>
                 <p className="text-[11px] text-neutral-500 font-medium mt-1">
-                  Centro de adscripción oficial para el puesto.
+                  Código oficial en Ajustes: <span className="font-mono font-bold text-blue-700">{formData.codigoColegio}</span> · Centro de adscripción del puesto.
                 </p>
               </div>
 

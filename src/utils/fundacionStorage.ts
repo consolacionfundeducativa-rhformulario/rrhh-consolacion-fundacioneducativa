@@ -40,7 +40,7 @@ export const saveFundacionSettings = (settings: FundacionSettings) => {
  * 1. Levante (incluye Provincia Castellón)
  * 2. MURCIA (incluye Caravaca y Espinardo)
  * 3. ZONA CENTRO (incluye Madrid Chamartín, Quintanar de la Orden y Villacañas)
- * 4. Sede (Sede Central Fundación Consolación - Madrid)
+ * 4. Sede (SEDE Fundación Educativa)
  * 5. ZARAGOZA
  * 6. MENORCA
  * 7. TARRAGONA (incluye Reus y Tortosa)
@@ -190,4 +190,114 @@ export const resetSchoolsToOfficialDefault = (): SchoolRecord[] => {
     // ignore
   }
   return INITIAL_SCHOOLS;
+};
+
+/**
+ * Mapa de códigos heredados (COL-*, 01-CAS, 01-CON) a los códigos oficiales configurados en Ajustes ("01".."18").
+ */
+export const LEGACY_SCHOOL_CODE_MAP: Record<string, string> = {
+  'COL-ALC-01': '01',
+  'COL-BEN-07': '02',
+  'COL-BUR-04': '03',
+  'COL-CAR-04': '04',
+  'COL-CAS-02': '05',
+  'COL-CIU-06': '06',
+  'COL-ESP-07': '07',
+  'COL-CEN-08': '08',
+  'COL-MAD-01': '09',
+  'COL-NUL-10': '10',
+  'COL-OND-11': '11',
+  'COL-QUI-12': '12',
+  'COL-REU-08': '13',
+  'COL-TOR-05': '14',
+  'COL-VCA-06': '15',
+  'COL-VIL-03': '16',
+  'COL-VIN-17': '17',
+  'COL-ZAR-18': '18',
+  '01-CON': '01',
+  '01-CAS': '05',
+};
+
+const normSchoolText = (val?: string): string =>
+  (val || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+
+/**
+ * Resuelve la ficha de centro vigente en Ajustes (getSchoolsSettings) a partir de un código
+ * (actual o heredado tipo COL-*) y/o nombre del colegio.
+ */
+export const resolveSchoolRecord = (
+  codigoOrId?: string,
+  nombreFallback?: string,
+  schoolsList?: SchoolRecord[]
+): SchoolRecord | undefined => {
+  const schools = schoolsList && schoolsList.length > 0 ? schoolsList : getSchoolsSettings();
+  if (!schools || schools.length === 0) return undefined;
+
+  const rawCode = (codigoOrId || '').trim();
+  const upperCode = rawCode.toUpperCase();
+
+  if (upperCode) {
+    // 1. Coincidencia exacta por código o ID actual en Ajustes
+    const exactMatch = schools.find(
+      (s) =>
+        (s.codigo || '').trim().toUpperCase() === upperCode ||
+        (s.id || '').trim().toUpperCase() === upperCode
+    );
+    if (exactMatch) return exactMatch;
+
+    // 2. Coincidencia vía código heredado -> busca en Ajustes por id oficial (col-XX) o por código
+    const mappedCode = LEGACY_SCHOOL_CODE_MAP[upperCode];
+    if (mappedCode) {
+      const defaultRef = INITIAL_SCHOOLS.find((s) => s.codigo === mappedCode);
+      const fromSettings = schools.find(
+        (s) =>
+          (defaultRef && s.id === defaultRef.id) ||
+          (s.codigo || '').trim().toUpperCase() === mappedCode.toUpperCase()
+      );
+      if (fromSettings) return fromSettings;
+    }
+
+    // 3. Coincidencia numérica flexible (ej. "8" -> "08")
+    if (/^\d{1,2}$/.test(rawCode)) {
+      const padded = rawCode.padStart(2, '0');
+      const paddedMatch = schools.find((s) => (s.codigo || '').trim() === padded);
+      if (paddedMatch) return paddedMatch;
+    }
+  }
+
+  // 4. Coincidencia por nombre o ciudad (contra lista actual de Ajustes y luego INITIAL_SCHOOLS)
+  const rawNameNorm = normSchoolText(nombreFallback);
+  const baseNameNorm = normSchoolText((nombreFallback || '').split('(')[0]);
+  if (baseNameNorm) {
+    const byName = schools.find((s) => {
+      const sName = normSchoolText(s.nombre);
+      const sCity = normSchoolText(s.ciudad);
+      return (
+        sName === baseNameNorm ||
+        sName === rawNameNorm ||
+        (baseNameNorm.length > 4 && (sName.includes(baseNameNorm) || baseNameNorm.includes(sName))) ||
+        (sCity.length > 3 && rawNameNorm.includes(sCity))
+      );
+    });
+    if (byName) return byName;
+
+    const defaultByName = INITIAL_SCHOOLS.find((s) => {
+      const sName = normSchoolText(s.nombre);
+      const sCity = normSchoolText(s.ciudad);
+      return (
+        sName === baseNameNorm ||
+        (baseNameNorm.length > 4 && (sName.includes(baseNameNorm) || baseNameNorm.includes(sName))) ||
+        (sCity.length > 3 && rawNameNorm.includes(sCity))
+      );
+    });
+    if (defaultByName) {
+      return schools.find((s) => s.id === defaultByName.id) || defaultByName;
+    }
+  }
+
+  return undefined;
 };

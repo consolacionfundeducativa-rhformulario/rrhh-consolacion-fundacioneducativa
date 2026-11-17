@@ -61,6 +61,9 @@ import {
   mapVacancyToReportRow,
   schoolBelongsToZona
 } from '../../data/reportsMock';
+import { getCandidateDetails } from '../../data/candidateDetailsMock';
+import { autoHealCandidate } from '../../services/canonicalCandidates';
+import { CandidatePrintModal } from '../candidates/CandidatePrintModal';
 import { PrintPreviewModal } from './PrintPreviewModal';
 import { ScheduledReportModal } from './ScheduledReportModal';
 import { CustomHorizontalPrintModal } from './CustomHorizontalPrintModal';
@@ -117,6 +120,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [printModalMode, setPrintModalMode] = useState<'candidatos' | 'vacantes' | 'dossier_individual' | 'dossier_comparativo'>('candidatos');
   const [singleCandidateForDossier, setSingleCandidateForDossier] = useState<CandidateReportRow | null>(null);
+  const [dossierCandidateDetailed, setDossierCandidateDetailed] = useState<CandidateDetailed | null>(null);
   const [isHorizontalPrintOpen, setIsHorizontalPrintOpen] = useState(false);
   const [isHorizontalVacanciesPrintOpen, setIsHorizontalVacanciesPrintOpen] = useState(false);
 
@@ -425,15 +429,28 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     }
   };
 
+  const resolveDetailedForCandidateId = (candidateId: string): CandidateDetailed | null => {
+    const rawCand = candidates.find((c) => c.id === candidateId);
+    if (!rawCand) return null;
+    const baseDetailed = candidateDetailedMap?.[rawCand.id] || rawCand.detailedData || getCandidateDetails(rawCand);
+    const { healedDetailed } = autoHealCandidate(rawCand, baseDetailed);
+    return healedDetailed;
+  };
+
   // Print Open Handlers
   const handleOpenPrintListado = () => {
     setSingleCandidateForDossier(null);
-    setPrintModalMode(activeMode === 'candidatos' ? 'candidatos' : 'vacantes');
+    setPrintModalMode(activeMode === 'vacantes' ? 'vacantes' : 'candidatos');
     setIsPrintModalOpen(true);
   };
 
   const handleOpenCandidateDossier = () => {
     if (selectedCandidateIds.length === 1) {
+      const detailed = resolveDetailedForCandidateId(selectedCandidateIds[0]);
+      if (detailed) {
+        setDossierCandidateDetailed(detailed);
+        return;
+      }
       const single = candidatesData.find((c) => c.id === selectedCandidateIds[0]) || null;
       setSingleCandidateForDossier(single);
       setPrintModalMode('dossier_individual');
@@ -445,6 +462,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   };
 
   const handleOpenIndividualDossier = (cand: CandidateReportRow) => {
+    const detailed = resolveDetailedForCandidateId(cand.id);
+    if (detailed) {
+      setDossierCandidateDetailed(detailed);
+      return;
+    }
     setSingleCandidateForDossier(cand);
     setPrintModalMode('dossier_individual');
     setIsPrintModalOpen(true);
@@ -1882,6 +1904,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         </div>
       )}
 
+      {/* Dossier Completo A4 de Candidato Individual */}
+      {dossierCandidateDetailed && (
+        <CandidatePrintModal
+          isOpen={true}
+          onClose={() => setDossierCandidateDetailed(null)}
+          candidate={dossierCandidateDetailed}
+          theme={theme}
+          initialSection="all"
+        />
+      )}
+
       {/* Visor de Vista Previa de Impresión (Print Preview A4) */}
       <PrintPreviewModal
         isOpen={isPrintModalOpen}
@@ -1889,6 +1922,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         reportType={printModalMode}
         selectedCandidates={candidatesForPrint}
         selectedVacancies={filteredVacancies}
+        detailedMap={candidateDetailedMap}
         theme={theme}
       />
 

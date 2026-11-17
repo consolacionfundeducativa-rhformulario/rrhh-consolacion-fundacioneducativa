@@ -121,11 +121,13 @@ export const CandidatePrintModal: React.FC<CandidatePrintModalProps> = ({
     });
   };
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
     setDownloadSuccessToast('Abriendo diálogo de impresión oficial...');
     const ok = printElementCleanly(sheetRef.current, 'portrait');
     if (!ok) {
-      setDownloadSuccessToast('La ventana de impresión fue bloqueada por el navegador. Use el botón "Descargar PDF".');
+      setDownloadSuccessToast('El navegador bloqueó la impresión directa; descargando PDF listo para imprimir...');
+      await handleDownload();
+      return;
     }
     setTimeout(() => {
       setDownloadSuccessToast(null);

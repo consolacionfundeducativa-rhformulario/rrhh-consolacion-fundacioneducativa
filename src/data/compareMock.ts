@@ -25,6 +25,7 @@ export interface CandidateCompareData {
   centroPracticas?: string;
   zonasInteres: string[];
   colegioPreferente: string;
+  appliedDate?: string;
   // 7 core competencies (1 to 5)
   competencies: {
     trabajoEquipo: number;

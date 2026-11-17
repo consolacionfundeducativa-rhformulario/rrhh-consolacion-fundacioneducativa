@@ -72,11 +72,13 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
 
   const fundacion = getFundacionSettings();
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
     setToastMessage('Abriendo diálogo de impresión del listado...');
     const ok = printElementCleanly(sheetRef.current, orientation);
     if (!ok) {
-      setToastMessage('La ventana de impresión fue bloqueada por el navegador. Use el botón "Guardar PDF".');
+      setToastMessage('El navegador bloqueó la impresión directa; descargando PDF listo para imprimir...');
+      await handleDownloadPdf();
+      return;
     }
     setTimeout(() => setToastMessage(null), 4000);
   };
@@ -408,6 +410,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
                         <th className="py-2.5 px-2 border-r border-neutral-300 w-20 text-center">Idiomas</th>
                       )}
                       <th className="py-2.5 px-2 border-r border-neutral-300 w-24">Fase</th>
+                      <th className="py-2.5 px-2 border-r border-neutral-300 w-24">Fecha registro</th>
                       {includeRating && (
                         <th className="py-2.5 px-2 w-16 text-center">Baremo</th>
                       )}
@@ -464,6 +467,9 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
                             <span className="inline-block px-2 py-0.5 rounded bg-neutral-100 border border-neutral-200 text-[10px]">
                               {cand.stageLabel}
                             </span>
+                          </td>
+                          <td className="py-2 px-2 border-r border-neutral-200 font-mono text-[10px] text-neutral-700">
+                            {cand.appliedDate || '—'}
                           </td>
                           {includeRating && (
                             <td className="py-2 px-2 text-center font-black text-neutral-900">

@@ -1,6 +1,7 @@
 import { CandidateStatus, VacancyEtapa, Candidate, VacancyItem, CandidateDetailed } from '../types';
 import { getCandidateDetails } from './candidateDetailsMock';
 import { autoHealCandidate } from '../services/canonicalCandidates';
+import { resolveSchoolRecord } from '../utils/fundacionStorage';
 
 export interface TaxonomyTag {
   id: string;
@@ -15,7 +16,7 @@ export const TAXONOMY_ZONAS: TaxonomyTag[] = [
   { id: 'zona-levante', name: 'Levante (incluye Provincia Castellón)', category: 'zona', colorBg: 'bg-amber-100', colorText: 'text-amber-900', colorBorder: 'border-amber-300' },
   { id: 'zona-murcia', name: 'MURCIA (incluye Caravaca y Espinardo)', category: 'zona', colorBg: 'bg-emerald-100', colorText: 'text-emerald-900', colorBorder: 'border-emerald-300' },
   { id: 'zona-centro', name: 'ZONA CENTRO (incluye Madrid, Quintanar y Villacañas)', category: 'zona', colorBg: 'bg-blue-100', colorText: 'text-blue-900', colorBorder: 'border-blue-300' },
-  { id: 'zona-sede', name: 'Sede (Fundación Consolación - Madrid)', category: 'zona', colorBg: 'bg-indigo-100', colorText: 'text-indigo-900', colorBorder: 'border-indigo-300' },
+  { id: 'zona-sede', name: 'SEDE Fundación Educativa', category: 'zona', colorBg: 'bg-indigo-100', colorText: 'text-indigo-900', colorBorder: 'border-indigo-300' },
   { id: 'zona-zaragoza', name: 'ZARAGOZA', category: 'zona', colorBg: 'bg-violet-100', colorText: 'text-violet-900', colorBorder: 'border-violet-300' },
   { id: 'zona-menorca', name: 'MENORCA', category: 'zona', colorBg: 'bg-cyan-100', colorText: 'text-cyan-900', colorBorder: 'border-cyan-300' },
   { id: 'zona-tarragona', name: 'TARRAGONA (incluye Reus y Tortosa)', category: 'zona', colorBg: 'bg-rose-100', colorText: 'text-rose-900', colorBorder: 'border-rose-300' },
@@ -189,7 +190,7 @@ export const TIME_TO_HIRE_BY_ZONE = [
   { zona: 'Levante (Castellón)', promedioDias: 18, vacantesCubiertas: 8, satisfaccion: '98%' },
   { zona: 'MURCIA (Caravaca y Espinardo)', promedioDias: 19, vacantesCubiertas: 3, satisfaccion: '95%' },
   { zona: 'ZONA CENTRO (Madrid, Quintanar y Villacañas)', promedioDias: 21, vacantesCubiertas: 6, satisfaccion: '96%' },
-  { zona: 'Sede (Fundación Consolación)', promedioDias: 15, vacantesCubiertas: 2, satisfaccion: '99%' },
+  { zona: 'SEDE Fundación Educativa', promedioDias: 15, vacantesCubiertas: 2, satisfaccion: '99%' },
   { zona: 'ZARAGOZA', promedioDias: 17, vacantesCubiertas: 2, satisfaccion: '97%' },
   { zona: 'MENORCA', promedioDias: 20, vacantesCubiertas: 2, satisfaccion: '94%' },
   { zona: 'TARRAGONA (Reus y Tortosa)', promedioDias: 16, vacantesCubiertas: 5, satisfaccion: '95%' }
@@ -225,7 +226,7 @@ export function schoolBelongsToZona(schoolName: string, zonaId: string): boolean
       return /caravaca|espinardo|murcia/.test(str);
     case 'zona-centro':
       if (
-        /sede central|fundacion consolacion|col-cen-08/.test(str) &&
+        /sede central|fundacion consolacion|fundacion educativa|col-cen-08|\bsede\b/.test(str) &&
         !/chamartin|ntra\.?\s*sra|nuestra senora|quintanar|villacanas/.test(str)
       ) {
         return false;
@@ -233,7 +234,7 @@ export function schoolBelongsToZona(schoolName: string, zonaId: string): boolean
       return /madrid|chamartin|quintanar|villacanas|toledo|centro/.test(str);
     case 'zona-sede':
       if (/sin sede/.test(str)) return false;
-      return /sede central|sede consolacion|fundacion consolacion|col-cen-08|\bsede\b/.test(str);
+      return /sede central|sede consolacion|fundacion consolacion|fundacion educativa|col-cen-08|\bsede\b/.test(str);
     case 'zona-zaragoza':
       return /zaragoza|aragon/.test(str);
     case 'zona-menorca':
@@ -523,7 +524,14 @@ export const mapCandidateToReportRow = (
 };
 
 export const mapVacancyToReportRow = (vac: VacancyItem): VacancyReportRow => {
-  const resolvedZonas = resolveZonaIdsFromStrings([vac.nombreColegio || '', vac.codigoColegio || '']);
+  const resolvedSchool = resolveSchoolRecord(vac.codigoColegio, vac.nombreColegio);
+  const resolvedZonas = resolveZonaIdsFromStrings([
+    vac.nombreColegio || '',
+    vac.codigoColegio || '',
+    resolvedSchool?.nombre || '',
+    resolvedSchool?.ciudad || '',
+    resolvedSchool?.zona || '',
+  ]);
   const zonaIds = resolvedZonas.length > 0 ? resolvedZonas : ['zona-sin-sede'];
   const zonaIdPrincipal = zonaIds[0];
 

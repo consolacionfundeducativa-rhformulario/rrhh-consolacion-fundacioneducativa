@@ -36,7 +36,8 @@ import {
   toGenericArchiveItems,
   ARCHIVE_BEST_PRACTICES
 } from '../../data/archiveMock';
-import { LISTA_COLEGIOS } from '../../data/vacanciesMock';
+import { SchoolRecord } from '../../data/settingsMock';
+import { getSchoolsSettings } from '../../utils/fundacionStorage';
 
 interface ArchiveViewProps {
   theme: ThemeConfig;
@@ -73,6 +74,22 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
   onReactivateCandidate,
   onReactivateVacancy
 }) => {
+  const [schools, setSchools] = useState<SchoolRecord[]>(() =>
+    [...getSchoolsSettings()].sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true }))
+  );
+
+  React.useEffect(() => {
+    const syncSchools = () => {
+      setSchools(
+        [...getSchoolsSettings()].sort((a, b) =>
+          (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true })
+        )
+      );
+    };
+    window.addEventListener('schools_settings_changed', syncSchools);
+    return () => window.removeEventListener('schools_settings_changed', syncSchools);
+  }, []);
+
   // Store of archived items (synced with central App state when provided)
   const [localArchivedVacancies, setLocalArchivedVacancies] = useState<ArchiveRecordVacancy[]>(INITIAL_ARCHIVED_VACANCIES);
   const [localArchivedCandidates, setLocalArchivedCandidates] = useState<ArchiveRecordCandidate[]>(INITIAL_ARCHIVED_CANDIDATES);
@@ -629,9 +646,9 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
               className="w-full px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900 cursor-pointer truncate"
             >
               <option value="all">Todas las sedes</option>
-              {LISTA_COLEGIOS.map((col) => (
-                <option key={col.codigo} value={col.ciudad}>
-                  {col.ciudad}
+              {schools.map((col) => (
+                <option key={col.id || col.codigo} value={col.ciudad}>
+                  {col.codigo} · {col.ciudad}
                 </option>
               ))}
             </select>

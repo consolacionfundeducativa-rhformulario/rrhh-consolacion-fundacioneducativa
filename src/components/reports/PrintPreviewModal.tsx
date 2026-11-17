@@ -18,7 +18,7 @@ import {
   Loader2
 } from 'lucide-react';
 import { CandidateReportRow, VacancyReportRow } from '../../data/reportsMock';
-import { ThemeConfig } from '../../types';
+import { ThemeConfig, CandidateDetailed } from '../../types';
 import { getFundacionSettings } from '../../utils/fundacionStorage';
 import { exportElementToPdf, printElementCleanly, safeTriggerPrint } from '../../utils/pdfExport';
 import { ConsolacionEmblem } from '../ConsolacionEmblem';
@@ -29,6 +29,7 @@ interface PrintPreviewModalProps {
   reportType: 'candidatos' | 'vacantes' | 'dossier_individual' | 'dossier_comparativo';
   selectedCandidates: CandidateReportRow[];
   selectedVacancies?: VacancyReportRow[];
+  detailedMap?: Record<string, CandidateDetailed>;
   theme: ThemeConfig;
 }
 
@@ -38,6 +39,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
   reportType,
   selectedCandidates,
   selectedVacancies = [],
+  detailedMap = {},
   theme,
 }) => {
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -64,11 +66,13 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handlePrint = () => {
+  const handlePrint = async () => {
     setDownloadToast('Abriendo diálogo de impresión del documento...');
     const ok = printElementCleanly(sheetRef.current, 'portrait');
     if (!ok) {
-      setDownloadToast('La ventana de impresión fue bloqueada por el navegador. Use el botón "Descargar PDF".');
+      setDownloadToast('El navegador bloqueó la impresión directa; generando PDF para imprimir...');
+      await handleDownloadPdf();
+      return;
     }
     setTimeout(() => setDownloadToast(null), 4000);
   };
@@ -253,11 +257,20 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-neutral-800">
                 <input
                   type="checkbox"
+                  checked={includePostula}
+                  onChange={(e) => setIncludePostula(e.target.checked)}
+                  className="rounded text-blue-600"
+                />
+                <span>Postula a / Sedes</span>
+              </label>
+              <label className="flex items-center gap-1.5 cursor-pointer font-semibold text-neutral-800">
+                <input
+                  type="checkbox"
                   checked={includeValoracion}
                   onChange={(e) => setIncludeValoracion(e.target.checked)}
                   className="rounded text-blue-600"
                 />
-                <span>Baremo / Competencias</span>
+                <span>Baremo / Valoración</span>
               </label>
             </div>
           )}
@@ -377,51 +390,93 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                     </tbody>
                   </table>
                 </div>
-              ) : reportType === 'dossier_comparativo' ? (
-                /* Comparative Candidates Dossier */
+              ) : (reportType === 'dossier_comparativo' || reportType === 'dossier_individual') ? (
+                /* Dossier Individual o Comparativo de Candidatos */
                 <div className="space-y-6">
-                  {selectedCandidates.map((cand, idx) => (
-                    <div key={cand.id} className="p-4 rounded-xl border border-neutral-300 bg-neutral-50/50 space-y-3">
-                      <div className="flex items-start justify-between border-b border-neutral-200 pb-2">
-                        <div className="flex items-center gap-3">
-                          <span className="w-7 h-7 rounded-full bg-blue-900 text-white font-black text-xs flex items-center justify-center">
-                            {idx + 1}
-                          </span>
-                          <div>
-                            <h4 className="font-black text-sm text-neutral-950">
-                              {anonymousMode ? `Aspirante #${cand.refId.replace('Ref: ', '')} (Anonimizado)` : cand.nombre}
-                            </h4>
-                            <span className="text-[11px] text-neutral-500 font-mono">
-                              {cand.refId} · {cand.etapaLabel} · {cand.asignatura}
+                  {selectedCandidates.map((cand, idx) => {
+                    const detail = detailedMap?.[cand.id];
+                    return (
+                      <div key={cand.id} className="p-4 rounded-xl border border-neutral-300 bg-neutral-50/50 space-y-3 break-inside-avoid">
+                        <div className="flex items-start justify-between border-b border-neutral-200 pb-2">
+                          <div className="flex items-center gap-3">
+                            <span className="w-7 h-7 rounded-full bg-blue-900 text-white font-black text-xs flex items-center justify-center shrink-0">
+                              {idx + 1}
+                            </span>
+                            <div>
+                              <h4 className="font-black text-sm text-neutral-950">
+                                {anonymousMode ? `Aspirante #${cand.refId.replace('Ref: ', '')} (Anonimizado)` : cand.nombre}
+                              </h4>
+                              <span className="text-[11px] text-neutral-500 font-mono">
+                                {cand.refId} · {cand.etapaLabel} · {cand.asignatura}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="text-right shrink-0">
+                            <span className="text-xs font-mono font-black text-blue-900 bg-blue-100 px-2.5 py-0.5 rounded border border-blue-200">
+                              Baremo: {cand.puntuacion} ★
                             </span>
                           </div>
                         </div>
 
-                        <div className="text-right">
-                          <span className="text-xs font-mono font-black text-blue-900 bg-blue-100 px-2.5 py-0.5 rounded border border-blue-200">
-                            Baremo: {cand.puntuacion} ★
-                          </span>
-                        </div>
-                      </div>
+                        {includePersonal && !anonymousMode && (
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs bg-white p-2.5 rounded-lg border border-neutral-200">
+                            <div>
+                              <span className="font-bold text-neutral-500 block text-[10px] uppercase">DNI / Identificación</span>
+                              <span className="font-mono font-semibold text-neutral-900">{cand.dni || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="font-bold text-neutral-500 block text-[10px] uppercase">Teléfono</span>
+                              <span className="font-medium text-neutral-900">{cand.telefono || '—'}</span>
+                            </div>
+                            <div>
+                              <span className="font-bold text-neutral-500 block text-[10px] uppercase">Correo Electrónico</span>
+                              <span className="font-medium text-neutral-900 break-all">{cand.email || '—'}</span>
+                            </div>
+                          </div>
+                        )}
 
-                      <div className="grid grid-cols-2 gap-3 text-xs">
-                        <div>
-                          <span className="font-bold text-neutral-500 block text-[10px] uppercase">Titulación Académica:</span>
-                          <span className="font-medium text-neutral-900">{cand.titulacionPrincipal}</span>
-                        </div>
-                        <div>
-                          <span className="font-bold text-neutral-500 block text-[10px] uppercase">Idiomas y Acreditaciones:</span>
-                          <span className="font-medium text-neutral-900">{cand.idiomas.join(', ')} {cand.deca ? '· Con DECA' : ''}</span>
-                        </div>
-                      </div>
+                        {includeTitulacion && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                            <div>
+                              <span className="font-bold text-neutral-500 block text-[10px] uppercase">Titulación Académica:</span>
+                              <span className="font-medium text-neutral-900">{cand.titulacionPrincipal}</span>
+                              {detail?.titulacion?.master?.estudios && (
+                                <span className="block text-[11px] text-neutral-600 mt-0.5">
+                                  Máster: {detail.titulacion.master.estudios}
+                                </span>
+                              )}
+                            </div>
+                            <div>
+                              <span className="font-bold text-neutral-500 block text-[10px] uppercase">Idiomas y Acreditaciones:</span>
+                              <span className="font-medium text-neutral-900">
+                                {cand.idiomas.join(', ')} {cand.deca ? '· Con DECA' : ''}
+                              </span>
+                            </div>
+                          </div>
+                        )}
 
-                      <div className="flex items-center justify-between text-[11px] pt-1 border-t border-neutral-200 text-neutral-600">
-                        <span>Experiencia: {cand.experienciaAnios} años</span>
-                        <span>Colegio Preferente: {cand.colegioPreferente}</span>
-                        <span className="font-bold text-neutral-900">Estado: {cand.estado}</span>
+                        {includePostula && (
+                          <div className="text-xs bg-white p-2.5 rounded-lg border border-neutral-200">
+                            <span className="font-bold text-neutral-500 block text-[10px] uppercase mb-0.5">
+                              Centros y Etapas de Interés:
+                            </span>
+                            <span className="font-medium text-neutral-900">
+                              {cand.colegiosTodos.length > 0 ? cand.colegiosTodos.join(', ') : cand.colegioPreferente}
+                            </span>
+                          </div>
+                        )}
+
+                        {includeValoracion && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] pt-1.5 border-t border-neutral-200 text-neutral-600">
+                            <span>Experiencia: <strong>{cand.experienciaAnios} años</strong></span>
+                            <span>Fecha Alta: <strong>{cand.fechaInscripcion}</strong></span>
+                            <span className="font-bold text-neutral-900">Estado: {cand.estado}</span>
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 /* Candidates Table List Report */

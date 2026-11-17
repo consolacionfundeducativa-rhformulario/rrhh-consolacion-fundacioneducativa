@@ -19,7 +19,12 @@ import {
 import { THEME_OPTIONS } from './data/mockData';
 import { MOTIVOS_CANDIDATOS_CONFIG, MOTIVOS_VACANTES_CONFIG } from './data/archiveMock';
 import { getCandidateDetails } from './data/candidateDetailsMock';
-import { getFundacionSettings } from './utils/fundacionStorage';
+import {
+  getFundacionSettings,
+  getSchoolsSettings,
+  saveSchoolsSettings,
+  resolveSchoolRecord,
+} from './utils/fundacionStorage';
 import { DEFAULT_SYSTEM_LOGO_URL } from './components/ConsolacionLogo';
 import { Sidebar } from './components/Sidebar';
 import { DashboardHeader } from './components/DashboardHeader';
@@ -44,6 +49,7 @@ import { LoginView } from './components/auth/LoginView';
 import {
   subscribeCandidates,
   subscribeVacancies,
+  subscribeSchools,
   migrateSchoolsToFirestore,
   syncInitialCandidatesToFirestore,
   saveCandidateToFirestore,
@@ -93,6 +99,7 @@ export default function App() {
   React.useEffect(() => {
     let unsubCandidates = () => {};
     let unsubVacancies = () => {};
+    let unsubSchools = () => {};
     let unsubArchivedCandidates = () => {};
     let unsubArchivedVacancies = () => {};
 
@@ -119,6 +126,13 @@ export default function App() {
       // Keep Firestore synced as baseline
       migrateSchoolsToFirestore().catch(console.error);
       syncInitialCandidatesToFirestore().catch(console.error);
+
+      // Keep local school cache synced with Firestore so Vacantes/Calendario reflect Ajustes immediately
+      unsubSchools = subscribeSchools((liveSchools) => {
+        if (liveSchools && liveSchools.length > 0) {
+          saveSchoolsSettings(liveSchools);
+        }
+      });
 
       // Real-time subscription to Candidates (Firestore only when Supabase is not configured)
       unsubCandidates = subscribeCandidates((liveCandidates, detailedMap) => {
@@ -173,6 +187,7 @@ export default function App() {
     return () => {
       unsubCandidates();
       unsubVacancies();
+      unsubSchools();
       unsubArchivedCandidates();
       unsubArchivedVacancies();
       window.removeEventListener('supabase_config_changed', handleSupabaseEvent);
@@ -360,12 +375,13 @@ export default function App() {
   };
 
   const handleReactivateVacancyRecord = async (record: ArchiveRecordVacancy) => {
+    const fallbackSchool = resolveSchoolRecord(undefined, record.colegio) || getSchoolsSettings()[0];
     const restoredVac: VacancyItem = record.originalVacancy || {
       id: record.vacancyId,
       numRegistro: record.codigoConvocatoria,
       puestoVacante: record.puestoVacante,
-      codigoColegio: '01-CON',
-      nombreColegio: record.colegio,
+      codigoColegio: fallbackSchool?.codigo || '01',
+      nombreColegio: fallbackSchool ? `${fallbackSchool.nombre} (${fallbackSchool.ciudad})` : record.colegio,
       nombreAsignatura: record.asignatura,
       etapa: (record.etapa as VacancyItem['etapa']) || 'SEC',
       requiereMasterHabilitacion: true,
@@ -587,6 +603,12 @@ export default function App() {
               candidates={candidates}
               candidateDetailedMap={candidateDetailedMap}
               vacancies={vacancies}
+              currentUserName={
+                user?.displayName ||
+                user?.email?.split('@')[0] ||
+                'Equipo Selección'
+              }
+              currentUserEmail={user?.email || ''}
               onBackToPanel={() => setCurrentNav('panel')}
               onOpenCandidateProfile={(candidateId) => {
                 setSelectedCandidateIdForProfile(candidateId);
@@ -667,12 +689,15 @@ export default function App() {
         onClose={() => setIsNewVacancyOpen(false)}
         theme={currentTheme}
         onSuccess={async (title) => {
+          const fallbackSchool = resolveSchoolRecord('05', 'Castellón de la Plana') || getSchoolsSettings()[0];
           const newVac: VacancyItem = {
             id: `vac-${Date.now()}`,
             numRegistro: `VAC-2026-00${vacancies.length + 1}`,
             puestoVacante: title,
-            codigoColegio: '01-CAS',
-            nombreColegio: 'Colegio Consolación (Castellón de la Plana)',
+            codigoColegio: fallbackSchool?.codigo || '05',
+            nombreColegio: fallbackSchool
+              ? `${fallbackSchool.nombre} (${fallbackSchool.ciudad})`
+              : 'Colegio Ntra. Sra. Consolación-Castellón (Castellón de la Plana)',
             nombreAsignatura: title,
             etapa: 'SEC',
             requiereMasterHabilitacion: true,

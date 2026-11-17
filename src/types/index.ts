@@ -258,7 +258,7 @@ export interface VacancyItem {
   id: string;
   numRegistro: string; // ej. "VAC-2026-001"
   fechaRegistro: string; // "2026-10-01"
-  codigoColegio: string; // ej. "COL-MAD-01"
+  codigoColegio: string; // ej. "08" o código configurado en Ajustes -> Ficha del centro
   nombreColegio: string;
   puestoVacante: string;
   etapa: VacancyEtapa;
@@ -430,4 +430,32 @@ export interface GenericArchiveItem {
   metricLabel: string;
   metricValue: string | number;
   rawRecord: ArchiveRecordVacancy | ArchiveRecordCandidate;
+}
+
+export interface ComparativeReportNote {
+  id: string;
+  authorName: string;
+  authorEmail?: string;
+  candidateId?: string;
+  candidateName?: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface ComparativeReport {
+  id: string;
+  title: string;
+  vacancyId?: string;
+  vacancyTitle?: string;
+  candidateIds: string[];
+  candidateNames: string[];
+  conclusion: string;
+  recommendedCandidateId?: string;
+  recommendedCandidateName?: string;
+  status: 'Borrador' | 'En revisión de equipo' | 'Compartido con equipo' | 'Cerrado';
+  sharedWith: string[];
+  notes: ComparativeReportNote[];
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
 }
