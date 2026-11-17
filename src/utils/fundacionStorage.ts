@@ -1,38 +1,16 @@
 import { FundacionSettings, INITIAL_FUNDACION_SETTINGS, SchoolRecord, INITIAL_SCHOOLS } from '../data/settingsMock';
 
-const STORAGE_KEY = 'claustro_fundacion_settings_v1';
-const SCHOOLS_STORAGE_KEY = 'claustro_schools_list_v4';
-const SCHOOLS_V3_KEY = 'claustro_schools_list_v3';
-const SCHOOLS_LEGACY_KEY = 'claustro_schools_list_v2';
-const SCHOOLS_OLD_KEY = 'claustro_schools_list';
+// In-memory view caches only. Supabase is the persistent source of truth.
+let fundacionSettingsCache: FundacionSettings = INITIAL_FUNDACION_SETTINGS;
+let schoolsCache: SchoolRecord[] = INITIAL_SCHOOLS;
 
 export const getFundacionSettings = (): FundacionSettings => {
-  try {
-    if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
-      return INITIAL_FUNDACION_SETTINGS;
-    }
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (!parsed.logoUrl || parsed.logoUrl.trim() === '') {
-        parsed.logoUrl = INITIAL_FUNDACION_SETTINGS.logoUrl;
-      }
-      return { ...INITIAL_FUNDACION_SETTINGS, ...parsed };
-    }
-  } catch (e) {
-    // ignore
-  }
-  return INITIAL_FUNDACION_SETTINGS;
+  return fundacionSettingsCache;
 };
 
 export const saveFundacionSettings = (settings: FundacionSettings) => {
-  try {
-    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-    window.dispatchEvent(new Event('fundacion_settings_changed'));
-  } catch (e) {
-    // ignore
-  }
+  fundacionSettingsCache = { ...INITIAL_FUNDACION_SETTINGS, ...settings };
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('fundacion_settings_changed'));
 };
 
 /**
@@ -113,82 +91,15 @@ export const sanitizeSchoolRecord = (raw: any, fallback?: SchoolRecord): SchoolR
   };
 };
 
-export const getSchoolsSettings = (): SchoolRecord[] => {
-  try {
-    if (typeof window === 'undefined' || typeof localStorage === 'undefined') {
-      return INITIAL_SCHOOLS;
-    }
-    // 1. Check v4 (new official zones)
-    const savedV4 = localStorage.getItem(SCHOOLS_STORAGE_KEY);
-    if (savedV4) {
-      const parsed = JSON.parse(savedV4);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.map((s: any) => sanitizeSchoolRecord(s));
-      }
-    }
-
-    // 2. Check v3 and migrate
-    const savedV3 = localStorage.getItem(SCHOOLS_V3_KEY);
-    if (savedV3) {
-      const parsedV3 = JSON.parse(savedV3);
-      if (Array.isArray(parsedV3) && parsedV3.length > 0) {
-        const migrated = parsedV3.map((s: any) => sanitizeSchoolRecord(s));
-        localStorage.setItem(SCHOOLS_STORAGE_KEY, JSON.stringify(migrated));
-        return migrated;
-      }
-    }
-
-    // 3. Migrate from v2 if available
-    const savedV2 = localStorage.getItem(SCHOOLS_LEGACY_KEY);
-    if (savedV2) {
-      const parsedV2 = JSON.parse(savedV2);
-      if (Array.isArray(parsedV2) && parsedV2.length > 0) {
-        const migrated: SchoolRecord[] = parsedV2.map((oldSchool: any) => {
-          const fresh = INITIAL_SCHOOLS.find(
-            (s) => s.codigo === oldSchool?.codigo || s.id === oldSchool?.id
-          );
-          return sanitizeSchoolRecord(oldSchool, fresh);
-        });
-        localStorage.setItem(SCHOOLS_STORAGE_KEY, JSON.stringify(migrated));
-        return migrated;
-      }
-    }
-
-    // 4. Migrate from older unversioned key if available
-    const savedOld = localStorage.getItem(SCHOOLS_OLD_KEY);
-    if (savedOld) {
-      const parsedOld = JSON.parse(savedOld);
-      if (Array.isArray(parsedOld) && parsedOld.length > 0) {
-        const sanitized = parsedOld.map((s: any) => sanitizeSchoolRecord(s));
-        localStorage.setItem(SCHOOLS_STORAGE_KEY, JSON.stringify(sanitized));
-        return sanitized;
-      }
-    }
-  } catch (e) {
-    console.error('Error reading schools from localStorage:', e);
-  }
-  return INITIAL_SCHOOLS;
-};
+export const getSchoolsSettings = (): SchoolRecord[] => schoolsCache;
 
 export const saveSchoolsSettings = (schools: SchoolRecord[]) => {
-  try {
-    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
-    const sanitized = schools.map((s) => sanitizeSchoolRecord(s));
-    localStorage.setItem(SCHOOLS_STORAGE_KEY, JSON.stringify(sanitized));
-    window.dispatchEvent(new Event('schools_settings_changed'));
-  } catch (e) {
-    console.error('Error saving schools to localStorage:', e);
-  }
+  schoolsCache = schools.map((s) => sanitizeSchoolRecord(s));
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('schools_settings_changed'));
 };
 
 export const resetSchoolsToOfficialDefault = (): SchoolRecord[] => {
-  try {
-    if (typeof window === 'undefined' || typeof localStorage === 'undefined') return INITIAL_SCHOOLS;
-    localStorage.setItem(SCHOOLS_STORAGE_KEY, JSON.stringify(INITIAL_SCHOOLS));
-    window.dispatchEvent(new Event('schools_settings_changed'));
-  } catch (e) {
-    // ignore
-  }
+  saveSchoolsSettings(INITIAL_SCHOOLS);
   return INITIAL_SCHOOLS;
 };
 

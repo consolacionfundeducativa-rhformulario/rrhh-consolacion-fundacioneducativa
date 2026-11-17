@@ -144,8 +144,6 @@ const TAB_STYLE_MAP: Record<
   }
 };
 
-const REPORTS_LOCAL_KEY = 'claustro_comparative_reports_v1';
-
 const SLOT_THEME_CLASSES = [
   {
     headerBg: 'bg-blue-50/80 border-b border-blue-100',
@@ -512,14 +510,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
   // =====================================================================
   // INFORMES COMPARATIVOS, NOTAS Y COMPARTIR EN EQUIPO
   // =====================================================================
-  const [reports, setReports] = useState<ComparativeReport[]>(() => {
-    try {
-      const raw = localStorage.getItem(REPORTS_LOCAL_KEY);
-      return raw ? (JSON.parse(raw) as ComparativeReport[]) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [reports, setReports] = useState<ComparativeReport[]>([]);
   const [editingReportId, setEditingReportId] = useState<string | null>(null);
   const [reportTitle, setReportTitle] = useState('');
   const [reportConclusion, setReportConclusion] = useState('');
@@ -546,7 +537,6 @@ export const CompareView: React.FC<CompareViewProps> = ({
         (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt)
       );
       setReports(sorted);
-      try { localStorage.setItem(REPORTS_LOCAL_KEY, JSON.stringify(sorted)); } catch { /* Cache is optional. */ }
     });
     return () => unsub();
   }, []);
@@ -558,7 +548,6 @@ export const CompareView: React.FC<CompareViewProps> = ({
         const next = [report, ...prev.filter((r) => r.id !== report.id)].sort((a, b) =>
           (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt)
         );
-        try { localStorage.setItem(REPORTS_LOCAL_KEY, JSON.stringify(next)); } catch { /* Cache is optional. */ }
         return next;
       });
       return true;
@@ -752,9 +741,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
     try {
       await deleteComparativeReport(reportId);
       setReports((prev) => {
-        const next = prev.filter((r) => r.id !== reportId);
-        try { localStorage.setItem(REPORTS_LOCAL_KEY, JSON.stringify(next)); } catch { /* Cache is optional. */ }
-        return next;
+        return prev.filter((r) => r.id !== reportId);
       });
       if (editingReportId === reportId) resetReportEditor();
       setConfirmDeleteReportId(null);

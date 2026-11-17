@@ -62,7 +62,6 @@ import {
   saveSchoolsSettings,
 } from '../../utils/fundacionStorage';
 import {
-  subscribeSchools,
   saveSchool,
   deleteSchool,
   saveFundacionSettingsRemote,
@@ -179,14 +178,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // Tab 1: Colegios State (Synced with Supabase)
   const [schools, setSchools] = useState<SchoolRecord[]>(getSchoolsSettings());
 
-  React.useEffect(() => {
-    const unsub = subscribeSchools((liveSchools) => {
-      if (liveSchools && liveSchools.length > 0) {
-        setSchools(liveSchools);
-      }
-    });
-    return () => unsub();
-  }, []);
+  // App.tsx owns the single Supabase schools subscription and mirrors updates
+  // into the shared in-memory settings cache. Avoid opening a second channel
+  // with the same Realtime topic from this view.
 
   const [schoolSearch, setSchoolSearch] = useState('');
   const [selectedZoneFilter, setSelectedZoneFilter] = useState<string>('ALL');

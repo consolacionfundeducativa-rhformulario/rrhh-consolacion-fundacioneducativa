@@ -25,6 +25,21 @@ interface TabPersonalProps {
   onChange: (field: keyof PersonalInfo, value: string) => void;
 }
 
+function normalizeDateInput(value: string | null | undefined): string {
+  const date = (value || '').trim();
+  if (!date) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
+
+  const dayFirst = date.match(/^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$/);
+  if (dayFirst) {
+    const [, day, month, year] = dayFirst;
+    return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+  }
+
+  const isoDateTime = date.match(/^(\d{4}-\d{2}-\d{2})T/);
+  return isoDateTime?.[1] || '';
+}
+
 export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate, onChange }) => {
   const [cvNotice, setCvNotice] = React.useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -312,7 +327,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
             </div>
             <input
               type="date"
-              value={personal.fechaNacimiento}
+              value={normalizeDateInput(personal.fechaNacimiento)}
               onChange={(e) => onChange('fechaNacimiento', e.target.value)}
               className="w-full pl-12 pr-4 py-3 text-sm sm:text-base font-mono font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 transition-all text-neutral-950 bg-white"
             />
