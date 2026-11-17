@@ -11,6 +11,7 @@ import {
   Candidate,
   CandidateDetailed,
   VacancyItem,
+  CalendarEvent,
   ArchiveRecordCandidate,
   ArchiveRecordVacancy,
   MotivoArchivoCandidato,
@@ -52,6 +53,7 @@ import {
   subscribeVacancies,
   subscribeSchools,
   subscribeFundacionSettings,
+  subscribeEvents,
   ensureSchoolsInitialized,
   saveCandidate,
   deleteCandidates,
@@ -63,6 +65,7 @@ import {
   subscribeArchivedVacancies,
   saveArchivedVacancy,
   deleteArchivedVacancy,
+  saveEvent,
 } from './services/supabaseData';
 import {
   fetchCandidatesFromSupabase,
@@ -101,6 +104,7 @@ export default function App() {
   const [vacancies, setVacancies] = useState<VacancyItem[]>([]);
   const [archivedCandidates, setArchivedCandidates] = useState<ArchiveRecordCandidate[]>([]);
   const [archivedVacancies, setArchivedVacancies] = useState<ArchiveRecordVacancy[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
 
   React.useEffect(() => {
     let unsubCandidates = () => {};
@@ -108,6 +112,7 @@ export default function App() {
     let unsubSchools = () => {};
     let unsubArchivedCandidates = () => {};
     let unsubArchivedVacancies = () => {};
+    let unsubEvents = () => {};
 
     const loadData = async () => {
       try {
@@ -143,6 +148,7 @@ export default function App() {
       unsubArchivedVacancies = subscribeArchivedVacancies((records) => {
         setArchivedVacancies(records);
       });
+      unsubEvents = subscribeEvents(setCalendarEvents);
     };
 
     loadData();
@@ -165,6 +171,7 @@ export default function App() {
       unsubSchools();
       unsubArchivedCandidates();
       unsubArchivedVacancies();
+      unsubEvents();
       window.removeEventListener('supabase_candidates_updated', handleSupabaseEvent);
     };
   }, []);
@@ -505,6 +512,16 @@ export default function App() {
                 onOpenCandidateDetail={(candidate) => handleOpenCandidateFullProfile(candidate)}
                 onOpenCalendar={() => setCurrentNav('calendario')}
                 candidates={candidates}
+                interviews={calendarEvents.filter((event) => event.category === 'entrevistas').map((event) => ({
+                  id: event.id,
+                  candidateName: event.linkedName || event.title,
+                  candidateSpecialty: '',
+                  time: event.startTime || '',
+                  date: event.date,
+                  type: event.locationType === 'videollamada' ? 'Online (Google Meet)' as const : 'Presencial (Despacho Dirección)' as const,
+                  interviewers: event.interviewers,
+                  status: event.status === 'completado' ? 'completada' as const : 'confirmada' as const,
+                }))}
               />
             </div>
           ) : currentNav === 'candidatos' ? (
@@ -549,6 +566,8 @@ export default function App() {
             /* Componente Completo para el Menú CALENDARIO */
             <CalendarView
               theme={currentTheme}
+              events={calendarEvents}
+              onSaveEvent={async (event) => { await saveEvent(event); }}
               onBackToPanel={() => setCurrentNav('panel')}
               onOpenCandidateProfile={(candidateId) => {
                 setSelectedCandidateIdForProfile(candidateId);

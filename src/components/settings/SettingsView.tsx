@@ -46,6 +46,7 @@ import {
   INITIAL_TAXONOMY_COLORS,
   INITIAL_GOOGLE_SETTINGS,
   INITIAL_USERS,
+  INITIAL_SCHOOLS,
   COLEGIOS_ZONAS,
   FundacionSettings,
   SchoolRecord,
@@ -59,7 +60,6 @@ import {
   saveFundacionSettings,
   getSchoolsSettings,
   saveSchoolsSettings,
-  resetSchoolsToOfficialDefault
 } from '../../utils/fundacionStorage';
 import {
   subscribeSchools,
@@ -226,31 +226,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setTimeout(() => setToastMessage(null), 3800);
   };
 
-  const persistFundacionSettings = (settings: FundacionSettings) => {
-    saveFundacionSettings(settings);
-    void saveFundacionSettingsRemote(settings).catch((error) => {
+  const persistFundacionSettings = async (settings: FundacionSettings) => {
+    try {
+      await saveFundacionSettingsRemote(settings);
+      saveFundacionSettings(settings);
+      return true;
+    } catch (error) {
       console.error('[Supabase] Error guardando ajustes de Fundación:', error);
       showToast('No se pudieron guardar los ajustes en Supabase.');
-    });
+      return false;
+    }
   };
 
-  const handleSaveFundacion = (e: React.FormEvent) => {
+  const handleSaveFundacion = async (e: React.FormEvent) => {
     e.preventDefault();
-    persistFundacionSettings(fundacionSettings);
-    showToast('Membrete, datos de la Fundación y logo oficial guardados con éxito.');
+    if (await persistFundacionSettings(fundacionSettings)) showToast('Membrete, datos de la Fundación y logo oficial guardados con éxito.');
   };
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
-      reader.onload = (uploadEvent) => {
+      reader.onload = async (uploadEvent) => {
         const result = uploadEvent.target?.result as string;
         if (result) {
           const updated = { ...fundacionSettings, logoUrl: result };
-          setFundacionSettings(updated);
-          persistFundacionSettings(updated);
-          showToast('Logo oficial de la fundación educativa subido y actualizado correctamente.');
+          if (await persistFundacionSettings(updated)) {
+            setFundacionSettings(updated);
+            showToast('Logo oficial de la fundación educativa subido y actualizado correctamente.');
+          }
         }
       };
       reader.readAsDataURL(file);
@@ -263,36 +267,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleSaveSchool = async (school: SchoolRecord) => {
     const exists = schools.some((s) => s.id === school.id);
     let updated: SchoolRecord[];
-    if (exists) {
-      updated = schools.map((s) => (s.id === school.id ? school : s));
-      setSchools(updated);
-      showToast(`Ficha del colegio "${school.nombre}" actualizada con éxito.`);
-    } else {
-      updated = [...schools, school];
-      setSchools(updated);
-      showToast(`Nuevo centro "${school.nombre}" añadido al directorio.`);
-    }
-    saveSchoolsSettings(updated);
     try {
       await saveSchool(school);
+      updated = exists ? schools.map((s) => (s.id === school.id ? school : s)) : [...schools, school];
+      setSchools(updated);
+      saveSchoolsSettings(updated);
+      showToast(exists ? `Ficha del colegio "${school.nombre}" actualizada con éxito.` : `Nuevo centro "${school.nombre}" añadido al directorio.`);
     } catch (e) {
       console.error(e);
+      showToast('No se pudo guardar el colegio en Supabase.');
     }
   };
 
   const handleDeleteSchool = async (schoolId: string) => {
     const updated = schools.filter((s) => s.id !== schoolId);
-    setSchools(updated);
-    saveSchoolsSettings(updated);
     try {
       await deleteSchool(schoolId);
+      setSchools(updated);
+      saveSchoolsSettings(updated);
     } catch (e) {
       console.error(e);
+      showToast('No se pudo eliminar el colegio de Supabase.');
+      return;
     }
     showToast('Centro educativo eliminado del directorio maestro.');
   };
 
-  const handleClearAllSchoolsContent = () => {
+  const handleClearAllSchoolsContent = async () => {
     if (
       window.confirm(
         '¿Deseas vaciar el contenido de las fichas de todos los colegios? Se borrarán direcciones, teléfonos, tutores de RRHH, etapas y enlaces de todas las fichas, dejándolas en blanco para introducir la nueva información.'
@@ -308,17 +309,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         driveFolderUrl: '',
         totalDocentes: 0
       }));
-      setSchools(cleared);
-      saveSchoolsSettings(cleared);
-      void Promise.all(cleared.map((school) => saveSchool(school))).catch(console.error);
+      try {
+        await Promise.all(cleared.map((school) => saveSchool(school)));
+        setSchools(cleared);
+        saveSchoolsSettings(cleared);
+      } catch (error) {
+        console.error(error);
+        showToast('No se pudieron guardar los cambios en Supabase.');
+        return;
+      }
       showToast('Se ha vaciado el contenido de las fichas de todos los colegios.');
     }
   };
 
-  const handleApplySchoolsFromExcel = (updatedSchools: SchoolRecord[]) => {
-    setSchools(updatedSchools);
-    saveSchoolsSettings(updatedSchools);
-    void Promise.all(updatedSchools.map((school) => saveSchool(school))).catch(console.error);
+  const handleApplySchoolsFromExcel = async (updatedSchools: SchoolRecord[]) => {
+    try {
+      await Promise.all(updatedSchools.map((school) => saveSchool(school)));
+      setSchools(updatedSchools);
+      saveSchoolsSettings(updatedSchools);
+    } catch (error) {
+      console.error(error);
+      showToast('No se pudo sincronizar el Excel con Supabase.');
+      return;
+    }
     showToast(`Se han sincronizado ${updatedSchools.length} fichas de colegios desde Excel con éxito.`);
   };
 
@@ -360,10 +373,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     };
   }, []);
 
-  const handleRestoreOfficialSchools = () => {
-    const restored = resetSchoolsToOfficialDefault();
-    setSchools(restored);
-    void Promise.all(restored.map((school) => saveSchool(school))).catch(console.error);
+  const handleRestoreOfficialSchools = async () => {
+    const restored = INITIAL_SCHOOLS;
+    try {
+      await Promise.all(restored.map((school) => saveSchool(school)));
+      setSchools(restored);
+      saveSchoolsSettings(restored);
+    } catch (error) {
+      console.error(error);
+      showToast('No se pudo restaurar el directorio desde Supabase.');
+      return;
+    }
     showToast('Directorio restaurado con los datos oficiales completos (17 colegios y 1 Sede).');
   };
 
@@ -2340,11 +2360,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <div className="flex items-center gap-2 shrink-0 flex-wrap">
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       const updated = { ...fundacionSettings, logoUrl: DEFAULT_SYSTEM_LOGO_URL };
-                      setFundacionSettings(updated);
-                      persistFundacionSettings(updated);
-                      showToast('Logotipo oficial del sistema restaurado correctamente.');
+                      if (await persistFundacionSettings(updated)) {
+                        setFundacionSettings(updated);
+                        showToast('Logotipo oficial del sistema restaurado correctamente.');
+                      }
                     }}
                     className="px-3 py-2 rounded-xl bg-white border border-neutral-200 hover:bg-neutral-100 text-neutral-700 text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                   >

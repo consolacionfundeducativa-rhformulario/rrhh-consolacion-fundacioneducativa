@@ -544,28 +544,11 @@ export const CompareView: React.FC<CompareViewProps> = ({
 
   useEffect(() => {
     const unsub = subscribeComparativeReports((remoteReports) => {
-      setReports((prevLocal) => {
-        const mergedMap = new Map<string, ComparativeReport>();
-        prevLocal.forEach((r) => mergedMap.set(r.id, r));
-        remoteReports.forEach((r) => {
-          const existing = mergedMap.get(r.id);
-          if (
-            !existing ||
-            (r.updatedAt || r.createdAt || '') >= (existing.updatedAt || existing.createdAt || '')
-          ) {
-            mergedMap.set(r.id, r);
-          }
-        });
-        const merged = Array.from(mergedMap.values()).sort((a, b) =>
-          (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt)
-        );
-        try {
-          localStorage.setItem(REPORTS_LOCAL_KEY, JSON.stringify(merged));
-        } catch {
-          // Ignore storage quota errors
-        }
-        return merged;
-      });
+      const sorted = [...remoteReports].sort((a, b) =>
+        (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt)
+      );
+      setReports(sorted);
+      try { localStorage.setItem(REPORTS_LOCAL_KEY, JSON.stringify(sorted)); } catch { /* Cache is optional. */ }
     });
     return () => unsub();
   }, []);
@@ -758,13 +741,13 @@ export const CompareView: React.FC<CompareViewProps> = ({
       updatedAt: new Date().toISOString()
     };
 
-    await persistReportLocallyAndRemote(updated);
+    const saved = await persistReportLocallyAndRemote(updated);
     if (editingReportId === report.id) {
       setDraftNotes(updated.notes);
     }
     setInlineNoteByReportId((prev) => ({ ...prev, [report.id]: '' }));
     setInlineCandidateByReportId((prev) => ({ ...prev, [report.id]: '' }));
-    showToast('Nota añadida al informe compartido.');
+    showToast(saved ? 'Nota añadida al informe compartido.' : 'No se pudo guardar la nota en Supabase.');
   };
 
   const handleDeleteSavedReport = async (reportId: string) => {

@@ -477,7 +477,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                   </div>
                   <div>
                     <h4 className="font-black text-sm text-white">
-                      Escribiendo lotes en Firebase Supabase...
+                      Escribiendo lotes en Supabase...
                     </h4>
                     <p className="text-xs text-neutral-400 mt-0.5">
                       Lote {importProgress.currentBatch} de {importProgress.totalBatches} ({importProgress.processed.toLocaleString()} de {importProgress.total.toLocaleString()} aspirantes)
@@ -519,7 +519,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                       Error en la Importación Masiva
                     </h4>
                     <p className="text-sm text-rose-800 max-w-lg mx-auto">
-                      No se ha podido guardar ningún registro en Firebase Supabase (<strong>{importResult.errorCount.toLocaleString()} aspirantes rechazados</strong>).
+                      No se ha podido guardar ningún registro en Supabase (<strong>{importResult.errorCount.toLocaleString()} aspirantes rechazados</strong>).
                     </p>
                   </div>
 
@@ -527,7 +527,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                   {importResult.errors && importResult.errors.length > 0 && (
                     <div className="text-left bg-white/90 p-4 rounded-2xl border border-rose-200 text-xs font-mono text-rose-900 max-h-40 overflow-y-auto space-y-1">
                       <p className="font-bold text-rose-950 uppercase font-sans text-[11px]">
-                        Diagnóstico del servidor Firebase:
+                        Diagnóstico de importación:
                       </p>
                       {importResult.errors.slice(0, 5).map((err, i) => (
                         <p key={i} className="text-rose-700 break-words">• {err}</p>

@@ -1,5 +1,5 @@
 import { SchoolRecord, INITIAL_SCHOOLS, FundacionSettings, INITIAL_FUNDACION_SETTINGS } from '../data/settingsMock';
-import { Candidate, CandidateDetailed, VacancyItem, InterviewEvent, ArchiveRecordCandidate, ArchiveRecordVacancy, ComparativeReport } from '../types';
+import { Candidate, CandidateDetailed, VacancyItem, CalendarEvent, ArchiveRecordCandidate, ArchiveRecordVacancy, ComparativeReport } from '../types';
 import {
   getSupabaseClient, fetchCandidatesFromSupabase, fetchSchoolsFromSupabase, fetchVacanciesFromSupabase, invalidateCandidatesCache,
   saveCandidateToSupabase, deleteMultipleCandidatesFromSupabase, batchUpsertCandidatesToSupabase,
@@ -63,8 +63,8 @@ export const deleteArchivedCandidate = (id: string) => deleteAppRecord('archived
 export const subscribeArchivedVacancies = (cb: (items: ArchiveRecordVacancy[]) => void) => subscribeAppRecords('archived_vacancies', cb);
 export const saveArchivedVacancy = (record: ArchiveRecordVacancy) => upsertAppRecord('archived_vacancies', record);
 export const deleteArchivedVacancy = (id: string) => deleteAppRecord('archived_vacancies', id);
-export const subscribeEvents = (cb: (items: InterviewEvent[]) => void) => subscribeAppRecords('events', cb);
-export const saveEvent = (record: InterviewEvent) => upsertAppRecord('events', record);
+export const subscribeEvents = (cb: (items: CalendarEvent[]) => void) => subscribeAppRecords('events', cb);
+export const saveEvent = (record: CalendarEvent) => upsertAppRecord('events', record);
 export const deleteEvent = (id: string) => deleteAppRecord('events', id);
 export const subscribeComparativeReports = (cb: (items: ComparativeReport[]) => void) => subscribeAppRecords('comparative_reports', cb);
 export const saveComparativeReport = (record: ComparativeReport) => upsertAppRecord('comparative_reports', record);

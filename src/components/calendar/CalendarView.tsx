@@ -30,15 +30,17 @@ import {
 import { CalendarEvent, CalendarEventType, CalendarAlert, ThemeConfig } from '../../types';
 import {
   CALENDAR_CATEGORIES,
-  INITIAL_CALENDAR_EVENTS,
   INITIAL_ALERTS
 } from '../../data/calendarMock';
 import { SchoolRecord } from '../../data/settingsMock';
 import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
 import { EventDetailModal } from './EventDetailModal';
+import { deleteEvent as deleteCalendarEvent } from '../../services/supabaseData';
 
 interface CalendarViewProps {
   theme: ThemeConfig;
+  events?: CalendarEvent[];
+  onSaveEvent: (event: CalendarEvent) => Promise<void>;
   onBackToPanel?: () => void;
   onOpenCandidateProfile?: (candidateId: string) => void;
 }
@@ -47,6 +49,8 @@ type CalendarViewMode = 'mes' | 'semana' | 'dia' | 'agenda';
 
 export const CalendarView: React.FC<CalendarViewProps> = ({
   theme,
+  events: remoteEvents = [],
+  onSaveEvent,
   onBackToPanel,
   onOpenCandidateProfile,
 }) => {
@@ -78,7 +82,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   );
 
   // Events & Alerts Store State
-  const [events, setEvents] = useState<CalendarEvent[]>(INITIAL_CALENDAR_EVENTS);
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [alerts, setAlerts] = useState<CalendarAlert[]>(INITIAL_ALERTS);
 
   // Modals & Interactivity
@@ -89,6 +93,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [lastSyncTime, setLastSyncTime] = useState('Hace 3 min');
   const [activeAlertTab, setActiveAlertTab] = useState<'hoy' | 'esta_semana' | 'proximos_15_dias'>('hoy');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  React.useEffect(() => setEvents(remoteEvents), [remoteEvents]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -138,7 +144,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     setIsModalOpen(true);
   };
 
-  const handleSaveEvent = (savedEvent: CalendarEvent) => {
+  const handleSaveEvent = async (savedEvent: CalendarEvent) => {
+    try {
+      await onSaveEvent(savedEvent);
+    } catch (error) {
+      console.error('[Supabase] Error guardando evento:', error);
+      showToast('No se pudo guardar el evento en Supabase.');
+      return;
+    }
     const exists = events.some((e) => e.id === savedEvent.id);
     if (exists) {
       setEvents(events.map((e) => (e.id === savedEvent.id ? savedEvent : e)));
@@ -149,7 +162,15 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     }
   };
 
-  const handleDeleteEvent = (id: string) => {
+  const handleDeleteEvent = async (id: string) => {
+    try {
+      const event = events.find((item) => item.id === id);
+      if (event) await deleteCalendarEvent(id);
+    } catch (error) {
+      console.error('[Supabase] Error eliminando evento:', error);
+      showToast('No se pudo eliminar el evento de Supabase.');
+      return;
+    }
     setEvents(events.filter((e) => e.id !== id));
     showToast(`Evento eliminado correctamente.`);
   };
