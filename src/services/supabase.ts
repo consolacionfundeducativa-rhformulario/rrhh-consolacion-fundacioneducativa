@@ -1,8 +1,9 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { Candidate, CandidateDetailed, VacancyItem, InterviewEvent } from '../types';
+import { Candidate, CandidateDetailed, VacancyItem, InterviewEvent, GoogleFormSyncLog } from '../types';
 import { SchoolRecord, INITIAL_SCHOOLS } from '../data/settingsMock';
 import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
 import { autoHealCandidate } from './canonicalCandidates';
+import { mapFormFieldsToCandidate } from '../utils/csvParser';
 
 const CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v1';
 const CANDIDATES_CACHE_TTL = 5 * 60 * 1000;
@@ -206,32 +207,66 @@ export async function fetchCandidatesFromSupabase(): Promise<{
   const detailedMap: Record<string, CandidateDetailed> = {};
 
   allRows.forEach((row: any) => {
-    const rawSummary: Candidate = {
-      id: row.id,
-      name: row.name,
-      email: row.email,
-      phone: row.phone || '',
-      specialty: row.specialty || '',
-      department: row.department || '',
-      stage: row.stage || 'revision',
-      stageLabel: row.stage_label || 'Revisión Curricular',
-      source: row.source || 'Portal Claustro',
-      experienceYears: Number(row.experience_years) || 0,
-      education: row.education || '',
-      bilingualLevel: row.bilingual_level || 'B2',
-      rating: Number(row.rating) || 4.5,
-      appliedDate: row.applied_date || '',
-      tags: Array.isArray(row.tags) ? row.tags : [],
-    };
+    const hasDetailedPersonal = Boolean(row.detailed && row.detailed.personal && row.detailed.personal.nombre);
+    const hasRawData = Boolean(row.raw_data && typeof row.raw_data === 'object' && Object.keys(row.raw_data).length > 0);
 
-    const rawDetailed: CandidateDetailed =
-      row.detailed && Object.keys(row.detailed).length > 0
-        ? {
-            ...getEmptyCandidateDetails(rawSummary),
-            ...row.detailed,
-            id: row.id,
-          }
-        : getEmptyCandidateDetails(rawSummary);
+    let rawSummary: Candidate;
+    let rawDetailed: CandidateDetailed;
+
+    if (!hasDetailedPersonal && hasRawData) {
+      const flatRaw: Record<string, string> = {};
+      Object.entries(row.raw_data).forEach(([k, v]) => {
+        flatRaw[k] = Array.isArray(v) ? v.join(', ') : String(v ?? '');
+      });
+      const hydrated = mapFormFieldsToCandidate(flatRaw, {
+        sourceTag: 'Google Forms',
+        submittedAtIso: row.raw_data.submittedAtIso || row.created_at,
+        responseId: row.raw_data.googleFormResponseId,
+      });
+      rawSummary = {
+        ...hydrated.summary,
+        id: row.id,
+        name: row.name || hydrated.summary.name,
+        email: row.email || hydrated.summary.email,
+        phone: row.phone || hydrated.summary.phone,
+        stage: row.stage || hydrated.summary.stage,
+        stageLabel: row.stage_label || hydrated.summary.stageLabel,
+        appliedDate: row.applied_date || hydrated.summary.appliedDate,
+        tags: Array.isArray(row.tags) && row.tags.length > 0 ? row.tags : hydrated.summary.tags,
+      };
+      rawDetailed = {
+        ...hydrated.detailed,
+        ...(row.detailed || {}),
+        id: row.id,
+      };
+    } else {
+      rawSummary = {
+        id: row.id,
+        name: row.name,
+        email: row.email,
+        phone: row.phone || '',
+        specialty: row.specialty || '',
+        department: row.department || '',
+        stage: row.stage || 'revision',
+        stageLabel: row.stage_label || 'Revisión Curricular',
+        source: row.source || 'Portal Claustro',
+        experienceYears: Number(row.experience_years) || 0,
+        education: row.education || '',
+        bilingualLevel: row.bilingual_level || 'B2',
+        rating: Number(row.rating) || 4.5,
+        appliedDate: row.applied_date || '',
+        tags: Array.isArray(row.tags) ? row.tags : [],
+      };
+
+      rawDetailed =
+        row.detailed && Object.keys(row.detailed).length > 0
+          ? {
+              ...getEmptyCandidateDetails(rawSummary),
+              ...row.detailed,
+              id: row.id,
+            }
+          : getEmptyCandidateDetails(rawSummary);
+    }
 
     // Auto-heal accents, shifted columns (specialty, department, stages), and school preferences
     const { healedSummary, healedDetailed } = autoHealCandidate(rawSummary, rawDetailed);
@@ -551,15 +586,17 @@ export async function deleteAppRecords(recordType: AppRecordType, ids: string[])
   if (error) throw new Error(`Error eliminando ${recordType} de Supabase: ${error.message}`);
 }
 
+let appRecordChannelSeq = 0;
+
 export function subscribeAppRecords<T>(recordType: AppRecordType, callback: (records: T[]) => void): () => void {
   let active = true;
   const refresh = () => fetchAppRecords<T>(recordType).then((rows) => { if (active) callback(rows); }).catch((error) => console.error(error));
   void refresh();
-  const channel = getSupabaseClient()?.channel(`app-records-${recordType}`)
+  const channelName = `app-records-${recordType}-${++appRecordChannelSeq}`;
+  const channel = getSupabaseClient()?.channel(channelName)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'app_records', filter: `record_type=eq.${recordType}` }, refresh)
     .subscribe();
-  const timer = window.setInterval(refresh, 30_000);
-  return () => { active = false; window.clearInterval(timer); if (channel) void getSupabaseClient()?.removeChannel(channel); };
+  return () => { active = false; if (channel) void getSupabaseClient()?.removeChannel(channel); };
 }
 
 export async function saveSchoolToSupabase(school: SchoolRecord): Promise<void> {
@@ -574,51 +611,373 @@ export async function deleteSchoolFromSupabase(id: string): Promise<void> {
 }
 
 // ==============================================================================
-// SCRIPT DE GOOGLE FORMS A SUPABASE AUTOMÁTICO (Apps Script)
+// GOOGLE FORMS SYNC LOGS SERVICE (PostgreSQL)
 // ==============================================================================
-export const GOOGLE_APPS_SCRIPT_SAMPLE = `/**
- * Código para Google Apps Script (Extensiones > Apps Script en la hoja de cálculo de Google Forms).
- * Envía cada nueva respuesta del formulario directamente a Supabase al instante.
+export interface FetchSyncLogsResult {
+  logs: GoogleFormSyncLog[];
+  missingTable: boolean;
+  error?: string;
+}
+
+export async function fetchGoogleFormSyncLogsFromSupabase(limit = 150): Promise<FetchSyncLogsResult> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return { logs: [], missingTable: false, error: 'Supabase no está configurado.' };
+  }
+
+  const { data, error } = await client
+    .from('google_form_sync_logs')
+    .select('*')
+    .order('submitted_at', { ascending: false, nullsFirst: false })
+    .order('synced_at', { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    const isMissing = error.code === '42P01' || /does not exist/i.test(error.message);
+    return {
+      logs: [],
+      missingTable: isMissing,
+      error: isMissing
+        ? 'Falta crear la tabla "google_form_sync_logs" en Supabase.'
+        : error.message,
+    };
+  }
+
+  const logs: GoogleFormSyncLog[] = (data || []).map((row: any) => ({
+    id: row.id,
+    formId: row.form_id,
+    responseId: row.response_id || undefined,
+    candidateId: row.candidate_id || undefined,
+    candidateName: row.candidate_name || undefined,
+    candidateEmail: row.candidate_email || undefined,
+    submittedAt: row.submitted_at || row.synced_at || new Date().toISOString(),
+    syncedAt: row.synced_at || new Date().toISOString(),
+    origin: row.origin || 'google_forms_api',
+    status: row.status === 'error' ? 'error' : 'success',
+    errorMessage: row.error_message || undefined,
+    errorDetails: row.error_details || undefined,
+    rawPayload: row.raw_payload || undefined,
+  }));
+
+  return { logs, missingTable: false };
+}
+
+export async function upsertGoogleFormSyncLogsToSupabase(logs: GoogleFormSyncLog[]): Promise<{ missingTable: boolean; error?: string }> {
+  const client = getSupabaseClient();
+  if (!client || logs.length === 0) {
+    return { missingTable: false };
+  }
+
+  const rows = logs.map((log) => ({
+    id: log.id,
+    form_id: log.formId,
+    response_id: log.responseId || null,
+    candidate_id: log.candidateId || null,
+    candidate_name: log.candidateName || null,
+    candidate_email: log.candidateEmail || null,
+    submitted_at: log.submittedAt || new Date().toISOString(),
+    synced_at: log.syncedAt || new Date().toISOString(),
+    origin: log.origin || 'google_forms_api',
+    status: log.status,
+    error_message: log.errorMessage || null,
+    error_details: log.errorDetails || {},
+    raw_payload: log.rawPayload || {},
+  }));
+
+  const { error } = await client.from('google_form_sync_logs').upsert(rows, { onConflict: 'id' });
+  if (error) {
+    const isMissing = error.code === '42P01' || /does not exist/i.test(error.message);
+    return {
+      missingTable: isMissing,
+      error: error.message,
+    };
+  }
+  return { missingTable: false };
+}
+
+// ==============================================================================
+// SCRIPT DE GOOGLE FORMS A SUPABASE EN TIEMPO REAL (Apps Script)
+// ==============================================================================
+export function buildGoogleFormsAppsScript(
+  supabaseUrl?: string,
+  supabaseAnonKey?: string,
+  formId = '1Y1aQBCk-nWzGs58-7xUS172Rx2v1EjkvzNmswxHJQ2k'
+): string {
+  const safeUrl = supabaseUrl || 'https://TU-PROYECTO.supabase.co';
+  const safeKey = supabaseAnonKey || 'TU-VITE-SUPABASE-ANON-KEY';
+
+  return `/**
+ * PUSH INSTANTÁNEO (<1s) DESDE GOOGLE FORMS -> SUPABASE (Colegios Consolación)
+ * Sin esperas ni sondeos: se dispara en el milisegundo en que alguien envía el formulario.
+ *
+ * INSTALACIÓN EN TU GOOGLE FORM (1 minuto):
+ * 1. Abre tu Google Form -> icono de 3 puntos (⋮) arriba a la derecha -> "Editor de secuencias de comandos".
+ * 2. Borra cualquier código previo, pega este script completo y pulsa Guardar (Ctrl+S).
+ * 3. Opcional: selecciona "testSupabasePush" arriba y pulsa "Ejecutar" para verificar conexión y permisos.
+ * 4. En el menú izquierdo haz clic en el icono del reloj ("Activadores") -> "+ Añadir activador":
+ *    - Función que se ejecutará: onFormSubmitRealtime
+ *    - Seleccionar origen del evento: Del formulario
+ *    - Seleccionar tipo de evento: Al enviarse el formulario
+ *    - Pulsa Guardar y autoriza. ¡Listo!
  */
-function onFormSubmit(e) {
-  var SUPABASE_URL = "https://TU-PROYECTO.supabase.co";
-  var SUPABASE_ANON_KEY = "TU-CLAVE-ANON-KEY";
+var SUPABASE_URL = "${safeUrl}";
+var SUPABASE_ANON_KEY = "${safeKey}";
+var FORM_ID = "${formId}";
 
-  var row = e.namedValues;
-  var dni = (row['DNI'] ? row['DNI'][0] : (row['DNI '] ? row['DNI '][0] : '')).trim();
-  var nombre = (row['Nombre'] ? row['Nombre'][0] : '').trim();
-  var apellidos = (row['Apellidos'] ? row['Apellidos'][0] : (row[' '] ? row[' '][0] : '')).trim();
-  var id = 'cand-' + (dni ? dni.toLowerCase().replace(/\\s/g, '') : Date.now());
+function onFormSubmitRealtime(e) {
+  var responseId = "push-" + Date.now();
+  var submittedIso = new Date().toISOString();
+  var raw = {};
+  var candId = "";
+  var fullName = "Aspirante Google Forms";
+  var email = "";
 
-  var payload = {
-    id: id,
-    name: nombre + ' ' + apellidos,
-    email: (row['Email de contacto'] ? row['Email de contacto'][0] : '').trim(),
-    phone: (row['Teléfono de contacto'] ? row['Teléfono de contacto'][0] : '').trim(),
-    specialty: (row['1ª Titulación: Estudios de Grado/Licenciatura'] ? row['1ª Titulación: Estudios de Grado/Licenciatura'][0] : 'Docencia'),
-    department: (row['Etapa'] ? row['Etapa'][0] : 'Educación Primaria'),
-    stage: 'revision',
-    stage_label: 'Revisión Curricular',
-    source: 'Google Forms',
-    bilingual_level: (row['Nivel de Idiomas (acreditados) [Inglés]'] ? row['Nivel de Idiomas (acreditados) [Inglés]'][0] : 'B2'),
-    education: (row['1ª Titulación: Estudios de Grado/Licenciatura'] ? row['1ª Titulación: Estudios de Grado/Licenciatura'][0] : 'Grado'),
-    rating: 4.8,
-    applied_date: Utilities.formatDate(new Date(), "Europe/Madrid", "dd/MM/yyyy"),
-    raw_data: row,
-    updated_at: new Date().toISOString()
-  };
+  try {
+    if (e && e.response) {
+      responseId = e.response.getId();
+      submittedIso = e.response.getTimestamp().toISOString();
+      var itemResponses = e.response.getItemResponses();
 
-  var options = {
-    method: 'post',
-    contentType: 'application/json',
+      for (var i = 0; i < itemResponses.length; i++) {
+        var ir = itemResponses[i];
+        var item = ir.getItem();
+        var title = String(item.getTitle() || "").trim();
+        var itemType = item.getType();
+        var ans = ir.getResponse();
+
+        if (itemType === FormApp.ItemType.GRID && Array.isArray(ans)) {
+          var gridRows = item.asGridItem().getRows();
+          for (var g = 0; g < gridRows.length; g++) {
+            var valG = ans[g] ? String(ans[g]).trim() : "";
+            if (valG) raw[title + " [" + gridRows[g] + "]"] = valG;
+          }
+        } else if (itemType === FormApp.ItemType.CHECKBOX_GRID && Array.isArray(ans)) {
+          var cbRows = item.asCheckboxGridItem().getRows();
+          for (var c = 0; c < cbRows.length; c++) {
+            var rowAns = Array.isArray(ans[c]) ? ans[c].join(", ").trim() : String(ans[c] || "").trim();
+            if (rowAns) raw[title + " [" + cbRows[c] + "]"] = rowAns;
+          }
+        } else if (itemType === FormApp.ItemType.FILE_UPLOAD) {
+          var fileIds = Array.isArray(ans) ? ans : [ans];
+          var links = [];
+          for (var f = 0; f < fileIds.length; f++) {
+            if (fileIds[f]) links.push("https://drive.google.com/open?id=" + String(fileIds[f]).trim());
+          }
+          if (links.length > 0) raw[title] = links.join(", ");
+        } else {
+          raw[title] = Array.isArray(ans) ? ans.join(", ").trim() : String(ans || "").trim();
+        }
+      }
+
+      if (!raw["Email de contacto"] && e.response.getRespondentEmail) {
+        var respEmail = e.response.getRespondentEmail();
+        if (respEmail) raw["Email"] = respEmail;
+      }
+      raw["Marca temporal"] = Utilities.formatDate(new Date(submittedIso), "Europe/Madrid", "dd/MM/yyyy HH:mm:ss");
+    } else if (e && e.namedValues) {
+      for (var key in e.namedValues) {
+        var joined = e.namedValues[key].join(", ").trim();
+        if (joined) raw[key] = joined;
+      }
+    }
+
+    raw["submittedAtIso"] = submittedIso;
+    raw["googleFormResponseId"] = responseId;
+
+    var getF = function() {
+      for (var i = 0; i < arguments.length; i++) {
+        var k = arguments[i];
+        if (raw[k] !== undefined && String(raw[k]).trim() !== "") return String(raw[k]).trim();
+      }
+      return "";
+    };
+
+    var dni = getF("DNI ", "DNI", "DNI / NIE", "DNI/NIE").toUpperCase().replace(/\\s+/g, "");
+    var nombre = getF("Nombre") || "Aspirante";
+    var apellidos = getF("Apellidos");
+    fullName = apellidos ? (nombre + " " + apellidos) : nombre;
+    email = getF("Email de contacto", "Email", "Correo electrónico");
+    var phone = getF("Teléfono de contacto", "Teléfono");
+    var fechaNac = getF("Fecha de nacimiento");
+    var ciudad = getF("Ciudad de residencia", "Localidad");
+    var provincia = getF("Provincia");
+
+    var tit1 = getF("1ª Titulación: Estudios de Grado/Licenciatura") || "Docencia Colegiada";
+    var univ1 = getF("Universidad 1ª Titulación");
+    var anio1 = getF("Año de finalización 1ª Titulación");
+    var tit2 = getF("2ª Titulación (opcional): Estudios de Grado/Licenciatura");
+    var univ2 = getF("Universidad 2ª Titulación");
+    var anio2 = getF("Año de finalización 2ª Titulación");
+
+    var espInf = getF("Especialidad Maestro/a en Educación Infantil");
+    var espPri = getF("Especialidad Maestro/a en Educación Primaria");
+    var master = getF("Estudios de Máster");
+    var univMaster = getF("Universidad del Máster");
+    var anioMaster = getF("Año de finalización del Máster");
+    var deca = /s[ií]/i.test(getF("DECA"));
+
+    var ingles = getF("Nivel de Idiomas (acreditados) [Inglés]");
+    var frances = getF("Nivel de Idiomas (acreditados) [Francés]");
+    var catalan = getF("Nivel de Idiomas (acreditados) [Catalán]");
+    var valenciano = getF("Nivel de Idiomas (acreditados) [Valenciano]");
+    var certIngles = getF("Certificación del Inglés (entidad/instituto/organización que acredita el título)");
+    var capacitacion = getF("Certificado de capacitación para la enseñanza de idiomas");
+
+    var practicas = getF("¿Has realizado prácticas curriculares en alguno de nuestros centros?");
+    var centroPracticas = getF("En caso afirmativo en la pregunta anterior, por favor indica el centro");
+    var vinculacion = getF("Vinculación con la familia Consolación");
+    var etapa = getF("Etapa") || "Educación Primaria";
+    var colegiosRaw = getF("Colegio(s) de interés ", "Colegio(s) de interés");
+    var vacante = getF("Nombre de la vacante (si aplica)");
+    var comoConocio = getF("¿Cómo has conocido la oferta?");
+    var cvUrl = getF("Mi CV", "Enlace CV");
+    if (cvUrl && cvUrl.indexOf("http") !== 0) {
+      cvUrl = "https://drive.google.com/open?id=" + cvUrl.split(",")[0].trim();
+    }
+
+    candId = dni ? ("cand-" + dni.toLowerCase().replace(/[^a-z0-9]/g, "")) : ("cand-gf-" + responseId);
+    var appliedDate = Utilities.formatDate(new Date(submittedIso), "Europe/Madrid", "dd/MM/yyyy");
+    var colegiosList = colegiosRaw ? colegiosRaw.split(/[,;\\n]/).map(function(s){ return s.trim(); }).filter(Boolean) : [];
+    var tags = ["Google Forms", "Push Instantáneo"];
+    if (deca) tags.push("DECA");
+    if (ingles) tags.push("Inglés " + ingles);
+    if (valenciano) tags.push("Valenciano " + valenciano);
+    if (catalan) tags.push("Catalán " + catalan);
+
+    var detailedPayload = {
+      id: candId,
+      refId: "Ref: GF/" + appliedDate.slice(-4),
+      driveFolderUrl: cvUrl || "https://drive.google.com/drive/folders/1KCdGQnnyx4KQi4sJptFvyoCpdZsS9jVq",
+      estadoGeneral: "En Proceso",
+      personal: {
+        dni: dni,
+        apellidos: apellidos,
+        nombre: nombre,
+        fechaNacimiento: fechaNac,
+        telefono: phone,
+        email: email || (candId + "@consolacion.edu"),
+        ciudad: ciudad,
+        provincia: provincia,
+        cvArchivo: cvUrl ? ("CV_" + nombre + "_" + apellidos.replace(/\\s+/g, "_") + ".pdf") : "",
+        cvTamano: "Enlace Google Drive"
+      },
+      titulacion: {
+        primeraTitulacion: { estudios: tit1, universidad: univ1, anioFinalizacion: anio1 },
+        segundaTitulacion: tit2 ? { estudios: tit2, universidad: univ2, anioFinalizacion: anio2 } : undefined,
+        especialidades: {
+          infantil: Boolean(espInf) && !/^no$/i.test(espInf),
+          primaria: Boolean(espPri) && !/^no$/i.test(espPri)
+        },
+        master: { estudios: master, universidad: univMaster, anioFinalizacion: anioMaster, deca: deca },
+        idiomas: {
+          ingles: ingles,
+          frances: frances,
+          catalan: catalan,
+          valenciano: valenciano,
+          certificacionIngles: certIngles,
+          certificadoCapacitacion: Boolean(capacitacion) && !/^no$/i.test(capacitacion)
+        }
+      },
+      postulaA: {
+        practicasCurriculares: /s[ií]/i.test(practicas),
+        centroPracticas: centroPracticas,
+        vinculacionConsolacion: vinculacion,
+        nivelesEducativos: [etapa],
+        colegiosInteres: colegiosList,
+        vacanteEspecifica: vacante,
+        comoConocioOferta: comoConocio,
+        cvNombreArchivo: cvUrl ? ("CV_" + nombre + ".pdf") : "",
+        cvTamano: "Enlace Google Drive"
+      }
+    };
+
+    var candidatePayload = {
+      id: candId,
+      name: fullName,
+      email: email || (candId + "@consolacion.edu"),
+      phone: phone,
+      specialty: tit1,
+      department: etapa,
+      stage: "revision",
+      stage_label: "Revisión Curricular",
+      source: "Portal Claustro",
+      experience_years: 3,
+      education: tit1,
+      bilingual_level: ingles || (valenciano || catalan ? "C1" : "No especificado"),
+      rating: 4.8,
+      applied_date: appliedDate,
+      tags: tags,
+      detailed: detailedPayload,
+      raw_data: raw,
+      updated_at: new Date().toISOString()
+    };
+
+    postToSupabase("/rest/v1/candidates", candidatePayload);
+    postToSupabase("/rest/v1/google_form_sync_logs", {
+      id: FORM_ID + "__" + responseId,
+      form_id: FORM_ID,
+      response_id: responseId,
+      candidate_id: candId,
+      candidate_name: fullName,
+      candidate_email: email || candidatePayload.email,
+      submitted_at: submittedIso,
+      synced_at: new Date().toISOString(),
+      origin: "apps_script_push",
+      status: "success",
+      raw_payload: raw
+    });
+  } catch (err) {
+    try {
+      postToSupabase("/rest/v1/google_form_sync_logs", {
+        id: FORM_ID + "__" + responseId + "__err",
+        form_id: FORM_ID,
+        response_id: responseId,
+        candidate_id: candId || null,
+        candidate_name: fullName,
+        candidate_email: email || null,
+        submitted_at: submittedIso,
+        synced_at: new Date().toISOString(),
+        origin: "apps_script_push",
+        status: "error",
+        error_message: String(err && err.message ? err.message : err),
+        raw_payload: raw
+      });
+    } catch (_) {}
+  }
+}
+
+function testSupabasePush() {
+  var res = UrlFetchApp.fetch(SUPABASE_URL + "/rest/v1/google_form_sync_logs?select=id&limit=1", {
+    method: "get",
+    muteHttpExceptions: true,
     headers: {
-      'apikey': SUPABASE_ANON_KEY,
-      'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
-      'Prefer': 'resolution=merge-duplicates'
+      "apikey": SUPABASE_ANON_KEY,
+      "Authorization": "Bearer " + SUPABASE_ANON_KEY
+    }
+  });
+  Logger.log("HTTP " + res.getResponseCode() + " -> " + res.getContentText());
+}
+
+function postToSupabase(path, payload) {
+  var res = UrlFetchApp.fetch(SUPABASE_URL + path, {
+    method: "post",
+    contentType: "application/json",
+    muteHttpExceptions: true,
+    headers: {
+      "apikey": SUPABASE_ANON_KEY,
+      "Authorization": "Bearer " + SUPABASE_ANON_KEY,
+      "Prefer": "resolution=merge-duplicates,return=minimal"
     },
     payload: JSON.stringify(payload)
-  };
-
-  UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/candidates', options);
+  });
+  var code = res.getResponseCode();
+  if (code >= 400) {
+    throw new Error("Supabase HTTP " + code + ": " + res.getContentText());
+  }
 }
 `;
+}
+
+export const GOOGLE_APPS_SCRIPT_SAMPLE = buildGoogleFormsAppsScript();
+
+

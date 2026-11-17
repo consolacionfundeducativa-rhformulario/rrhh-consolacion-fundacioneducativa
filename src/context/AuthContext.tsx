@@ -1,12 +1,13 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { User } from '@firebase/auth';
 import {
-  auth,
   loginWithGoogle,
   logoutFromFirebase,
   subscribeAuthUser,
   isUserAdmin,
-  ADMIN_EMAILS
+  ADMIN_EMAILS,
+  connectGoogleWorkspace,
+  subscribeWorkspaceToken,
 } from '../services/firebaseAuth';
 
 export interface AppUser {
@@ -23,6 +24,8 @@ interface AuthContextType {
   loading: boolean;
   isAdmin: boolean;
   isAuthorized: boolean;
+  workspaceToken: string | null;
+  connectWorkspace: () => Promise<string | null>;
   loginGoogle: () => Promise<void>;
   selectPredefinedAdmin: (email: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -39,8 +42,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [workspaceToken, setWorkspaceToken] = useState<string | null>(null);
 
   useEffect(() => {
+    const unsubToken = subscribeWorkspaceToken((token) => {
+      setWorkspaceToken(token);
+    });
     // 1. Check for active Firebase Auth session
     const unsubscribe = subscribeAuthUser((firebaseUser: User | null) => {
       if (firebaseUser && firebaseUser.email) {
@@ -79,8 +86,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     });
 
-    return () => unsubscribe();
+    return () => {
+      unsubToken();
+      unsubscribe();
+    };
   }, []);
+
+  const connectWorkspace = async (): Promise<string | null> => {
+    setAuthError(null);
+    const { user: fbUser, accessToken } = await connectGoogleWorkspace();
+    if (fbUser?.email && isUserAdmin(fbUser.email)) {
+      const appUser: AppUser = {
+        uid: fbUser.uid,
+        email: fbUser.email,
+        displayName: fbUser.displayName || fbUser.email.split('@')[0],
+        photoURL: fbUser.photoURL,
+        role: 'admin',
+        isGoogleAuth: true,
+      };
+      setUser(appUser);
+      try {
+        localStorage.setItem(LOCAL_STORAGE_ADMIN_KEY, JSON.stringify(appUser));
+      } catch (_) {}
+    }
+    return accessToken;
+  };
 
   const loginGoogle = async () => {
     setAuthError(null);
@@ -184,6 +214,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loading,
         isAdmin,
         isAuthorized,
+        workspaceToken,
+        connectWorkspace,
         loginGoogle,
         selectPredefinedAdmin,
         logout,

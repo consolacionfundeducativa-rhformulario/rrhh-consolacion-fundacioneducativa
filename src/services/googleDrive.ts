@@ -1,39 +1,26 @@
-import { GoogleAuthProvider, signInWithPopup } from '@firebase/auth';
-import { auth } from './firebaseAuth';
+import {
+  connectGoogleWorkspace,
+  getWorkspaceAccessToken,
+  setWorkspaceAccessToken,
+} from './firebaseAuth';
 
 export const PARENT_DRIVE_FOLDER_ID = '1KCdGQnnyx4KQi4sJptFvyoCpdZsS9jVq';
 export const BASE_DRIVE_FOLDER_URL = `https://drive.google.com/drive/folders/${PARENT_DRIVE_FOLDER_ID}`;
 
-let cachedDriveToken: string | null = null;
-
 export const setCachedDriveToken = (token: string | null) => {
-  cachedDriveToken = token;
+  setWorkspaceAccessToken(token);
 };
 
 export const getCachedDriveToken = (): string | null => {
-  return cachedDriveToken;
+  return getWorkspaceAccessToken();
 };
 
 /**
- * Initiates Google OAuth Popup to grant Drive folder & file creation access.
+ * Initiates Google OAuth Popup to grant Workspace (Drive & Forms) access.
  */
 export async function authenticateGoogleDrive(): Promise<string> {
-  const provider = new GoogleAuthProvider();
-  provider.addScope('https://www.googleapis.com/auth/drive.file');
-  provider.setCustomParameters({
-    prompt: 'select_account',
-  });
-
-  const result = await signInWithPopup(auth, provider);
-  const credential = GoogleAuthProvider.credentialFromResult(result);
-  const token = credential?.accessToken;
-
-  if (!token) {
-    throw new Error('No se pudo obtener el token de acceso de Google Drive.');
-  }
-
-  cachedDriveToken = token;
-  return token;
+  const { accessToken } = await connectGoogleWorkspace();
+  return accessToken;
 }
 
 export interface DriveFolderResult {
@@ -52,7 +39,7 @@ export async function createCandidateDriveFolder(
   explicitToken?: string | null
 ): Promise<DriveFolderResult> {
   const folderName = (apellidos || 'DOCUMENTACIÓN ASPIRANTE').toUpperCase().trim();
-  const token = explicitToken || cachedDriveToken;
+  const token = explicitToken || getWorkspaceAccessToken();
 
   if (token) {
     try {
@@ -109,7 +96,7 @@ export async function uploadFileToDriveFolder(
   mimeType = 'application/pdf',
   explicitToken?: string | null
 ): Promise<{ fileId: string; webViewLink: string }> {
-  const token = explicitToken || cachedDriveToken;
+  const token = explicitToken || getWorkspaceAccessToken();
   if (!token) {
     throw new Error('Se requiere un token de acceso de Google Drive activo.');
   }
@@ -157,7 +144,7 @@ export async function syncCandidateFolderAndFilesToDrive(
   documents: { name: string; content?: string | Blob; mimeType?: string }[],
   explicitToken?: string | null
 ): Promise<{ folderId: string; folderUrl: string; uploadedFiles: { name: string; url: string }[] }> {
-  let token = explicitToken || cachedDriveToken;
+  let token = explicitToken || getWorkspaceAccessToken();
   if (!token) {
     token = await authenticateGoogleDrive();
   }

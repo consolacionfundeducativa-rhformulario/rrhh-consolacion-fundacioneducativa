@@ -1,10 +1,18 @@
-import { SchoolRecord, INITIAL_SCHOOLS, FundacionSettings, INITIAL_FUNDACION_SETTINGS } from '../data/settingsMock';
-import { Candidate, CandidateDetailed, VacancyItem, CalendarEvent, ArchiveRecordCandidate, ArchiveRecordVacancy, ComparativeReport } from '../types';
+import {
+  SchoolRecord,
+  INITIAL_SCHOOLS,
+  FundacionSettings,
+  INITIAL_FUNDACION_SETTINGS,
+  GoogleIntegrationSettings,
+  INITIAL_GOOGLE_SETTINGS,
+} from '../data/settingsMock';
+import { Candidate, CandidateDetailed, VacancyItem, CalendarEvent, ArchiveRecordCandidate, ArchiveRecordVacancy, ComparativeReport, GoogleFormSyncLog } from '../types';
 import {
   getSupabaseClient, fetchCandidatesFromSupabase, fetchSchoolsFromSupabase, fetchVacanciesFromSupabase, invalidateCandidatesCache,
   saveCandidateToSupabase, deleteMultipleCandidatesFromSupabase, batchUpsertCandidatesToSupabase,
   saveVacancyToSupabase, deleteVacancyFromSupabase, saveSchoolToSupabase, deleteSchoolFromSupabase,
   upsertSchoolsToSupabase, fetchAppRecords, upsertAppRecord, deleteAppRecord, subscribeAppRecords,
+  fetchGoogleFormSyncLogsFromSupabase, upsertGoogleFormSyncLogsToSupabase, FetchSyncLogsResult,
 } from './supabase';
 
 export interface BatchImportProgress {
@@ -16,14 +24,15 @@ export interface BatchImportProgress {
   currentCandidateName?: string;
 }
 
+let tableChannelSeq = 0;
+
 function subscribeTable<T>(table: string, read: () => Promise<T>, callback: (value: T) => void): () => void {
   let active = true;
   const refresh = () => read().then((value) => { if (active) callback(value); }).catch((error) => console.error(`[Supabase] ${table}`, error));
   void refresh();
-  const channel = getSupabaseClient()?.channel(`data-${table}`)
+  const channel = getSupabaseClient()?.channel(`data-${table}-${++tableChannelSeq}`)
     .on('postgres_changes', { event: '*', schema: 'public', table }, refresh).subscribe();
-  const timer = window.setInterval(refresh, 30_000);
-  return () => { active = false; window.clearInterval(timer); if (channel) void getSupabaseClient()?.removeChannel(channel); };
+  return () => { active = false; if (channel) void getSupabaseClient()?.removeChannel(channel); };
 }
 
 export async function ensureSchoolsInitialized(): Promise<void> {
@@ -48,13 +57,12 @@ export function subscribeCandidates(callback: (candidates: Candidate[], detailed
     void read().then((result) => { if (active) callback(result.candidates, result.detailedMap); }).catch((error) => console.error('[Supabase] candidates', error));
   };
   void refresh();
-  const channel = getSupabaseClient()?.channel('data-candidates')
+  const channel = getSupabaseClient()?.channel(`data-candidates-${++tableChannelSeq}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'candidates' }, () => {
       window.clearTimeout(realtimeTimer);
-      realtimeTimer = window.setTimeout(() => refresh(true), 1000);
+      realtimeTimer = window.setTimeout(() => refresh(true), 400);
     }).subscribe();
-  const timer = window.setInterval(() => refresh(), 30_000);
-  return () => { active = false; window.clearInterval(timer); window.clearTimeout(realtimeTimer); if (channel) void getSupabaseClient()?.removeChannel(channel); };
+  return () => { active = false; window.clearTimeout(realtimeTimer); if (channel) void getSupabaseClient()?.removeChannel(channel); };
 }
 export const subscribeVacancies = (callback: (vacancies: VacancyItem[]) => void) => subscribeTable('vacancies', fetchVacanciesFromSupabase, callback);
 
@@ -81,8 +89,22 @@ export const deleteComparativeReport = (id: string) => deleteAppRecord('comparat
 export const subscribeFundacionSettings = (cb: (value: FundacionSettings) => void) => subscribeAppRecords<FundacionSettings & { id: string }>('settings', (rows) => cb(rows.find((r) => r.id === 'fundacion') || INITIAL_FUNDACION_SETTINGS));
 export const saveFundacionSettingsRemote = (value: FundacionSettings) => upsertAppRecord('settings', { ...value, id: 'fundacion' });
 
+export const subscribeGoogleFormsSettings = (cb: (value: GoogleIntegrationSettings) => void) =>
+  subscribeAppRecords<GoogleIntegrationSettings & { id: string }>('settings', (rows) => {
+    const found = rows.find((r) => r.id === 'google_forms_config');
+    cb(found ? { ...INITIAL_GOOGLE_SETTINGS, ...found } : INITIAL_GOOGLE_SETTINGS);
+  });
+export const saveGoogleFormsSettingsRemote = (value: GoogleIntegrationSettings) =>
+  upsertAppRecord('settings', { ...value, id: 'google_forms_config' });
+
+export const fetchGoogleFormSyncLogs = (limit = 150) => fetchGoogleFormSyncLogsFromSupabase(limit);
+export const upsertGoogleFormSyncLogs = (logs: GoogleFormSyncLog[]) => upsertGoogleFormSyncLogsToSupabase(logs);
+export const subscribeGoogleFormSyncLogs = (callback: (result: FetchSyncLogsResult) => void) =>
+  subscribeTable('google_form_sync_logs', () => fetchGoogleFormSyncLogsFromSupabase(150), callback);
+
 export async function deleteAllCandidates(): Promise<number> {
   const { candidates } = await fetchCandidatesFromSupabase();
   await deleteMultipleCandidatesFromSupabase(candidates.map((candidate) => candidate.id));
   return candidates.length;
 }
+

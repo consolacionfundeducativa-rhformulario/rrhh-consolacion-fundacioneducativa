@@ -164,4 +164,30 @@ CREATE POLICY "Allow all operations for settings" ON public.settings FOR ALL USI
 DROP POLICY IF EXISTS "Allow all operations for app_records" ON public.app_records;
 CREATE POLICY "Allow all operations for app_records" ON public.app_records FOR ALL USING (true) WITH CHECK (true);
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.candidates, public.schools, public.vacancies, public.admins, public.events, public.settings, public.app_records TO anon, authenticated;
+-- 8. Registro de envíos en tiempo real y errores desde Google Forms hacia Supabase
+CREATE TABLE IF NOT EXISTS public.google_form_sync_logs (
+    id TEXT PRIMARY KEY,
+    form_id TEXT NOT NULL,
+    response_id TEXT,
+    candidate_id TEXT,
+    candidate_name TEXT,
+    candidate_email TEXT,
+    submitted_at TIMESTAMPTZ,
+    synced_at TIMESTAMPTZ DEFAULT NOW(),
+    origin TEXT NOT NULL DEFAULT 'google_forms_api',
+    status TEXT NOT NULL CHECK (status IN ('success', 'error')),
+    error_message TEXT,
+    error_details JSONB DEFAULT '{}'::jsonb,
+    raw_payload JSONB DEFAULT '{}'::jsonb
+);
+
+CREATE INDEX IF NOT EXISTS idx_gforms_logs_submitted_desc ON public.google_form_sync_logs(submitted_at DESC NULLS LAST, synced_at DESC);
+CREATE INDEX IF NOT EXISTS idx_gforms_logs_status ON public.google_form_sync_logs(status);
+CREATE INDEX IF NOT EXISTS idx_gforms_logs_form_id ON public.google_form_sync_logs(form_id);
+
+ALTER TABLE public.google_form_sync_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow all operations for google_form_sync_logs" ON public.google_form_sync_logs;
+CREATE POLICY "Allow all operations for google_form_sync_logs" ON public.google_form_sync_logs FOR ALL USING (true) WITH CHECK (true);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.candidates, public.schools, public.vacancies, public.admins, public.events, public.settings, public.app_records, public.google_form_sync_logs TO anon, authenticated;
+

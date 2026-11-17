@@ -459,3 +459,22 @@ export interface ComparativeReport {
   createdAt: string;
   updatedAt: string;
 }
+
+export type GoogleFormSyncOrigin = 'google_forms_api' | 'apps_script_push' | 'manual_sync';
+
+export interface GoogleFormSyncLog {
+  id: string;
+  formId: string;
+  responseId?: string;
+  candidateId?: string;
+  candidateName?: string;
+  candidateEmail?: string;
+  submittedAt: string; // ISO timestamp from Google Form
+  syncedAt: string; // ISO timestamp when written/attempted in Supabase
+  origin: GoogleFormSyncOrigin;
+  status: 'success' | 'error';
+  errorMessage?: string;
+  errorDetails?: Record<string, any>;
+  rawPayload?: Record<string, any>;
+}
+

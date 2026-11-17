@@ -135,7 +135,7 @@ export function cleanAccentedText(str: string): string {
     .trim();
 }
 
-function normHeader(h: string): string {
+export function normHeader(h: string): string {
   return cleanAccentedText(h || '')
     .toLowerCase()
     .normalize('NFD')
@@ -279,6 +279,289 @@ export function mapEtapaAndNiveles(rawEtapa: string): {
   return { department, stageCode, niveles };
 }
 
+function formatAppliedDateEs(rawTimestamp?: string, isoFallback?: string): string {
+  if (rawTimestamp && rawTimestamp.trim()) {
+    const datePart = rawTimestamp.trim().split(/[\sT]/)[0];
+    const parts = datePart.split(/[\/-]/);
+    if (parts.length === 3) {
+      if (parts[0].length === 4) {
+        // YYYY-MM-DD -> DD/MM/YYYY
+        return `${parts[2].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[0]}`;
+      }
+      // D/M/YYYY -> DD/MM/YYYY
+      return `${parts[0].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[2]}`;
+    }
+    return datePart;
+  }
+  if (isoFallback) {
+    const parsed = new Date(isoFallback);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toLocaleDateString('es-ES', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      });
+    }
+  }
+  return new Date().toLocaleDateString('es-ES', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
+
+export interface MapFormFieldsOptions {
+  rowNumber?: number;
+  startRefNumber?: number;
+  indexOffset?: number;
+  sourceTag?: string;
+  submittedAtIso?: string;
+  responseId?: string;
+  respondentEmail?: string;
+  seenDnis?: Set<string>;
+}
+
+/**
+ * Maps a flat header->value dictionary (from Google Forms API or CSV row)
+ * into full Claustro Candidate + CandidateDetailed models.
+ */
+export function mapFormFieldsToCandidate(
+  rawFields: Record<string, string>,
+  options: MapFormFieldsOptions = {}
+): ParsedCsvCandidate {
+  const {
+    rowNumber = 1,
+    startRefNumber = 1,
+    indexOffset = 0,
+    sourceTag = 'Google Forms',
+    submittedAtIso,
+    responseId,
+    respondentEmail,
+    seenDnis,
+  } = options;
+
+  const normMap: Record<string, string> = {};
+  Object.entries(rawFields).forEach(([key, val]) => {
+    const n = normHeader(key);
+    if (n && normMap[n] === undefined) {
+      normMap[n] = (val ?? '').trim();
+    }
+  });
+
+  const getField = (...aliases: string[]): string => {
+    for (const a of aliases) {
+      const na = normHeader(a);
+      if (normMap[na] !== undefined && normMap[na] !== '') {
+        return normMap[na];
+      }
+    }
+    return '';
+  };
+
+  const regNum = getField('nregistro', 'noregistro', 'numeroderegistro');
+  const timestamp = getField('fechaderegistro', 'fecharegistro', 'marcatemporal');
+  const dni = getField('dninie', 'dni', 'nie', 'nif', 'documento');
+  const apellidos = getField('apellidos', 'apellido');
+  const nombre = getField('nombre');
+  const fechaNac = getField('fechadenacimiento', 'fechanacimiento', 'fechanac');
+  const telefono = getField('telefono', 'telefonodecontacto', 'movil');
+  const email = getField('emaildecontacto', 'correoelectronico', 'correo', 'email', 'direcciondecorreoelectronico') || (respondentEmail || '').trim();
+  const ciudad = getField('localidad', 'ciudadderesidencia', 'ciudad', 'municipio');
+  const provincia = getField('provincia');
+
+  const tit1 = getField('titulacion1', '1titulacionestudiosdegradolicenciatura', '1titulacion', 'titulacion');
+  const univ1 = getField('universidad1', 'universidad1titulacion');
+  const anio1 = getField('ano1', 'anodefinalizacion1titulacion');
+
+  const tit2 = getField('titulacion2', '2titulacionopcionalestudiosdegradolicenciatura', '2titulacion');
+  const univ2 = getField('universidad2', 'universidad2titulacion');
+  const anio2 = getField('ano2', 'anodefinalizacion2titulacion');
+
+  const espInfantil = getField('colp', 'especialidadmaestroaeneducacioninfantil');
+  const espPrimaria = getField('colq', 'especialidadmaestroaeneducacionprimaria');
+
+  const master = getField('masterformacioncomplementaria', 'estudiosdemaster', 'master');
+  const univMaster = getField('centrodelmasterformacion', 'universidaddelmaster');
+  const anioMaster = getField('anomasterformacion', 'anodefinalizaciondelmaster');
+
+  const decaStr = getField('colu', 'deca');
+  const deca = /s[ií]/i.test(decaStr);
+
+  const nivelIngles = getField('colv', 'niveldeidiomasacreditadosingles', 'ingles');
+  const nivelFrances = getField('colw', 'niveldeidiomasacreditadosfrances', 'frances');
+  const nivelCatalan = getField('colx', 'niveldeidiomasacreditadoscatalan', 'catalan');
+  const nivelValenciano = getField('coly', 'niveldeidiomasacreditadosvalenciano', 'valenciano');
+
+  const certIngles = getField(
+    'acreditacioncentrodeidiomas',
+    'certificaciondelinglesentidadinstitutoorganizacionqueacreditaeltitulo',
+    'certificaciondelingles'
+  );
+  const capacitacion = getField(
+    'otrosidiomas',
+    'certificadodecapacitacionparalaensenanzadeidiomas',
+    'capacitacion'
+  );
+
+  const practicas = getField('colab', 'hasrealizadopracticascurricularesenalgunodenuestroscentros');
+  const centroPracticas = getField('colac', 'encasoafirmativoenlapreguntaanteriorporfavorindicaelcentro');
+  const vinculacion = getField('vinculacionconlainstitucion', 'vinculacionconlafamiliaconsolacion');
+
+  const etapa = getField('etapaeducativadeinteres', 'etapa') || 'Educación Primaria';
+  const colegiosInteres = getField('localidadesdeinteres', 'colegiosdeinteres', 'colegiosinteres');
+  const vacanteEspecifica = getField('colag', 'nombredelavacantesiaplica', 'nombrevacante');
+  const comoConocio = getField('colah', 'comohasconocidalaoferta');
+  const observacionesExtra = getField('columna36', 'observaciones', 'comentarios');
+
+  let cvUrl = getField('enlacecv', 'micv', 'cv', 'curriculum');
+  if (!cvUrl) {
+    const driveVal = Object.values(rawFields).find(
+      (v) => typeof v === 'string' && (v.includes('drive.google.com') || v.startsWith('http'))
+    );
+    if (driveVal) cvUrl = driveVal.trim();
+  }
+
+  const cleanNombre = cleanAccentedText(nombre || 'Aspirante');
+  const cleanApellidos = cleanAccentedText(apellidos || '');
+  const fullName = cleanApellidos ? `${cleanNombre} ${cleanApellidos}` : cleanNombre;
+
+  const cleanDni = dni.toUpperCase().replace(/\s/g, '');
+  let candId = cleanDni
+    ? `cand-${cleanDni.toLowerCase().replace(/[^a-z0-9]/g, '')}`
+    : responseId
+      ? `cand-gf-${responseId.toLowerCase().replace(/[^a-z0-9_-]/g, '')}`
+      : `cand-csv-${Date.now()}-${rowNumber}`;
+
+  if (cleanDni && seenDnis?.has(cleanDni)) {
+    candId = `${candId}-${rowNumber}`;
+  }
+  if (cleanDni && seenDnis) {
+    seenDnis.add(cleanDni);
+  }
+
+  const parsedRegNum = regNum && /^\d+$/.test(regNum.trim()) ? regNum.trim() : '';
+  const refNum = parsedRegNum || String(startRefNumber + indexOffset).padStart(2, '0');
+
+  const tags: string[] = [sourceTag];
+  if (deca) tags.push('DECA');
+  if (nivelIngles) tags.push(`Inglés ${nivelIngles}`);
+  if (nivelValenciano) tags.push(`Valenciano ${nivelValenciano}`);
+  if (nivelCatalan) tags.push(`Catalán ${nivelCatalan}`);
+  if (/s[ií]/i.test(practicas)) tags.push('Prácticas Consolación');
+
+  const etapaInfo = mapEtapaAndNiveles(etapa);
+  const anioParsed = parseInt(anio1, 10);
+
+  const summary: Candidate = {
+    id: candId,
+    name: fullName,
+    email: email || `${cleanDni.toLowerCase() || 'aspirante'}@consolacion.edu`,
+    phone: telefono || '600000000',
+    department: etapaInfo.department,
+    specialty: cleanAccentedText(tit1) || 'Docencia Colegiada',
+    stage: 'revision',
+    stageLabel: 'Revisión Curricular',
+    source: 'Portal Claustro',
+    experienceYears: !Number.isNaN(anioParsed) && anioParsed > 1950
+      ? Math.max(1, new Date().getFullYear() - anioParsed)
+      : 3,
+    education: cleanAccentedText(tit1) || 'Grado Universitario',
+    bilingualLevel: nivelIngles || (nivelValenciano || nivelCatalan ? 'C1' : 'No especificado'),
+    rating: 4.8,
+    appliedDate: formatAppliedDateEs(timestamp, submittedAtIso),
+    tags,
+    city: cleanAccentedText(ciudad),
+    province: cleanAccentedText(provincia),
+  };
+
+  const empty = getEmptyCandidateDetails(summary);
+
+  const detailed: CandidateDetailed = {
+    ...empty,
+    id: candId,
+    refId: `Ref: ${refNum}/2026`,
+    driveFolderUrl: cvUrl || 'https://drive.google.com/drive/folders/1KCdGQnnyx4KQi4sJptFvyoCpdZsS9jVq',
+    estadoGeneral: 'En Proceso',
+    personal: {
+      dni: cleanDni,
+      apellidos: cleanApellidos,
+      nombre: cleanNombre,
+      fechaNacimiento: cleanAccentedText(fechaNac),
+      telefono,
+      email: summary.email,
+      ciudad: cleanAccentedText(ciudad),
+      provincia: cleanAccentedText(provincia),
+      cvArchivo: cvUrl ? `CV_${cleanNombre}_${cleanApellidos.replace(/\s+/g, '_')}.pdf` : '',
+      cvTamano: 'Enlace Google Drive',
+    },
+    titulacion: {
+      primeraTitulacion: {
+        estudios: cleanAccentedText(tit1),
+        universidad: cleanAccentedText(univ1),
+        anioFinalizacion: anio1,
+      },
+      segundaTitulacion: tit2
+        ? {
+            estudios: cleanAccentedText(tit2),
+            universidad: cleanAccentedText(univ2),
+            anioFinalizacion: anio2,
+          }
+        : undefined,
+      especialidades: {
+        infantil: /infantil|religi[oó]n|audici[oó]n|pedagog[ií]a|ingl[eé]s|m[uú]sica|f[ií]sica/i.test(espInfantil) || /infantil/i.test(espPrimaria) || /s[ií]/i.test(espInfantil),
+        primaria: /primaria|audici[oó]n|pedagog[ií]a|ingl[eé]s|m[uú]sica|f[ií]sica|religi[oó]n|franc[eé]s/i.test(espPrimaria) || /s[ií]/i.test(espPrimaria),
+      },
+      master: {
+        estudios: cleanAccentedText(master),
+        universidad: cleanAccentedText(univMaster),
+        anioFinalizacion: anioMaster,
+        deca,
+      },
+      idiomas: {
+        ingles: nivelIngles,
+        frances: nivelFrances,
+        catalan: nivelCatalan,
+        valenciano: nivelValenciano,
+        certificacionIngles: cleanAccentedText(certIngles),
+        certificadoCapacitacion: /s[ií]|valencian|catal[aá]n|ingl[eé]s|capacitaci/i.test(capacitacion),
+      },
+    },
+    postulaA: {
+      practicasCurriculares: /s[ií]/i.test(practicas),
+      centroPracticas: cleanAccentedText(centroPracticas),
+      vinculacionConsolacion: cleanAccentedText(vinculacion),
+      nivelesEducativos: etapaInfo.niveles,
+      colegiosInteres: mapColegiosInteres(colegiosInteres),
+      vacanteEspecifica: cleanAccentedText(vacanteEspecifica),
+      comoConocioOferta: cleanAccentedText(comoConocio),
+      cvNombreArchivo: cvUrl ? `CV_${cleanNombre}_${cleanApellidos.replace(/\s+/g, '_')}.pdf` : '',
+      cvTamano: 'Enlace Google Drive',
+      comentarios: cleanAccentedText(observacionesExtra),
+    },
+    administracion: {
+      ...empty.administracion,
+      nif: cleanDni,
+      driveSyncStatus: cvUrl ? 'sincronizado' : 'pendiente',
+      ultimaSincronizacionDrive: cvUrl ? `Sincronizado vía ${sourceTag}` : 'Pendiente',
+    },
+    valoracion: {
+      ...empty.valoracion,
+      entrevista: {
+        fecha: new Date().toISOString().split('T')[0],
+        entrevistadores: ['Comité de Selección Colegios Consolación'],
+        resultado: 'En Proceso',
+      },
+    },
+  };
+
+  return {
+    summary,
+    detailed,
+    raw: rawFields,
+    rowNumber,
+  };
+}
+
 /**
  * Maps parsed CSV rows into Candidate and CandidateDetailed models.
  */
@@ -291,23 +574,6 @@ export function convertCsvRowsToCandidates(
   }
 
   const headerRow = rows[0];
-  const colMap: Record<string, number> = {};
-
-  headerRow.forEach((col, idx) => {
-    const n = normHeader(col);
-    colMap[n] = idx;
-  });
-
-  const getCol = (row: string[], ...aliases: string[]): string | undefined => {
-    for (const a of aliases) {
-      const na = normHeader(a);
-      if (colMap[na] !== undefined) {
-        return (row[colMap[na]] ?? '').trim();
-      }
-    }
-    return undefined;
-  };
-
   const candidates: ParsedCsvCandidate[] = [];
   const errors: string[] = [];
   const seenDnis = new Set<string>();
@@ -316,208 +582,23 @@ export function convertCsvRowsToCandidates(
     const row = rows[r];
     if (row.length === 0 || row.every((c) => !c.trim())) continue;
 
-    // Detect if col 0 is "Nº registro" (38-column revised CSV export)
-    const hasRegCol = colMap['nregistro'] !== undefined || colMap['noregistro'] !== undefined || colMap['numeroderegistro'] !== undefined;
-    const offset = hasRegCol ? 1 : 0;
-
-    const regNum = getCol(row, 'nregistro', 'noregistro', 'numeroderegistro') ?? (hasRegCol ? (row[0] || '') : '');
-    const timestamp = getCol(row, 'fechaderegistro', 'fecharegistro', 'marcatemporal') ?? (row[0 + offset] || '');
-    const dni = getCol(row, 'dninie', 'dni', 'nie', 'nif', 'documento') ?? (row[1 + offset] || '');
-    const apellidos = getCol(row, 'apellidos') ?? (row[2 + offset] || '');
-    const nombre = getCol(row, 'nombre') ?? (row[3 + offset] || '');
-    const fechaNac = getCol(row, 'fechadenacimiento', 'fechanacimiento', 'fechanac') ?? (row[4 + offset] || '');
-    const telefono = getCol(row, 'telefono', 'telefonodecontacto', 'movil') ?? (row[5 + offset] || '');
-    const email = getCol(row, 'email', 'emaildecontacto', 'correo', 'correoelectronico') ?? (row[6 + offset] || '');
-    const ciudad = getCol(row, 'localidad', 'ciudadderesidencia', 'ciudad', 'municipio') ?? (row[7 + offset] || '');
-    const provincia = getCol(row, 'provincia') ?? (row[8 + offset] || '');
-
-    const tit1 = getCol(row, 'titulacion1', '1titulacionestudiosdegradolicenciatura', '1titulacion', 'titulacion') ?? (row[9 + offset] || '');
-    const univ1 = getCol(row, 'universidad1', 'universidad1titulacion') ?? (row[10 + offset] || '');
-    const anio1 = getCol(row, 'ano1', 'anodefinalizacion1titulacion') ?? (row[11 + offset] || '');
-
-    const tit2 = getCol(row, 'titulacion2', '2titulacionopcionalestudiosdegradolicenciatura', '2titulacion') ?? (row[12 + offset] || '');
-    const univ2 = getCol(row, 'universidad2', 'universidad2titulacion') ?? (row[13 + offset] || '');
-    const anio2 = getCol(row, 'ano2', 'anodefinalizacion2titulacion') ?? (row[14 + offset] || '');
-
-    const espInfantil = getCol(row, 'colp', 'especialidadmaestroaeneducacioninfantil') ?? (row[15 + offset] || '');
-    const espPrimaria = getCol(row, 'colq', 'especialidadmaestroaeneducacionprimaria') ?? (row[16 + offset] || '');
-
-    const master = getCol(row, 'masterformacioncomplementaria', 'estudiosdemaster', 'master') ?? (row[17 + offset] || '');
-    const univMaster = getCol(row, 'centrodelmasterformacion', 'universidaddelmaster') ?? (row[18 + offset] || '');
-    const anioMaster = getCol(row, 'anomasterformacion', 'anodefinalizaciondelmaster') ?? (row[19 + offset] || '');
-
-    const decaStr = getCol(row, 'colu', 'deca') ?? (row[20 + offset] || '');
-    const deca = /s[ií]/i.test(decaStr);
-
-    const nivelIngles = getCol(row, 'colv', 'niveldeidiomasacreditadosingles', 'ingles') ?? (row[21 + offset] || '');
-    const nivelFrances = getCol(row, 'colw', 'niveldeidiomasacreditadosfrances', 'frances') ?? (row[22 + offset] || '');
-    const nivelCatalan = getCol(row, 'colx', 'niveldeidiomasacreditadoscatalan', 'catalan') ?? (row[23 + offset] || '');
-    const nivelValenciano = getCol(row, 'coly', 'niveldeidiomasacreditadosvalenciano', 'valenciano') ?? (row[24 + offset] || '');
-
-    const certIngles = getCol(row, 'acreditacioncentrodeidiomas', 'certificaciondelinglesentidadinstitutoorganizacionqueacreditaeltitulo', 'certificaciondelingles') ?? (row[25 + offset] || '');
-    const capacitacion = getCol(row, 'otrosidiomas', 'certificadodecapacitacionparalaensenanzadeidiomas', 'capacitacion') ?? (row[26 + offset] || '');
-
-    const practicas = getCol(row, 'colab', 'hasrealizadopracticascurricularesenalgunodenuestroscentros') ?? (row[27 + offset] || '');
-    const centroPracticas = getCol(row, 'colac', 'encasoafirmativoenlapreguntaanteriorporfavorindicaelcentro') ?? (row[28 + offset] || '');
-    const vinculacion = getCol(row, 'vinculacionconlainstitucion', 'vinculacionconlafamiliaconsolacion') ?? (row[29 + offset] || '');
-
-    const etapa = getCol(row, 'etapaeducativadeinteres', 'etapa') ?? (row[30 + offset] || 'Educación Primaria');
-    const colegiosInteres = getCol(row, 'localidadesdeinteres', 'colegiosdeinteres', 'colegiosinteres') ?? (row[31 + offset] || '');
-    const vacanteEspecifica = getCol(row, 'colag', 'nombredelavacantesiaplica', 'nombrevacante') ?? (row[32 + offset] || '');
-    const comoConocio = getCol(row, 'colah', 'comohasconocidalaoferta') ?? (row[33 + offset] || '');
-
-    // CV Drive URL: search in dedicated header or scan row for google drive link
-    let cvUrl = getCol(row, 'enlacecv', 'micv', 'cv', 'curriculum') || '';
-    if (!cvUrl) {
-      const driveMatch = row.find((c) => c.includes('drive.google.com') || c.includes('http'));
-      if (driveMatch) cvUrl = driveMatch;
-    }
-
-    // Name formatting
-    const cleanNombre = cleanAccentedText(nombre.trim() || 'Aspirante');
-    const cleanApellidos = cleanAccentedText(apellidos.trim() || '');
-    const fullName = cleanApellidos ? `${cleanNombre} ${cleanApellidos}` : cleanNombre;
-
-    // Unique Candidate ID based on clean DNI or timestamp + row
-    const cleanDni = dni.toUpperCase().replace(/\s/g, '');
-    let candId = cleanDni ? `cand-${cleanDni.toLowerCase()}` : `cand-csv-${Date.now()}-${r}`;
-
-    // Handle duplicate DNIs inside the file
-    if (cleanDni && seenDnis.has(cleanDni)) {
-      candId = `cand-${cleanDni.toLowerCase()}-${r}`;
-    }
-    if (cleanDni) {
-      seenDnis.add(cleanDni);
-    }
-
-    const parsedRegNum = regNum && /^\d+$/.test(regNum.trim()) ? regNum.trim() : '';
-    const refNum = parsedRegNum || String(startRefNumber + candidates.length).padStart(2, '0');
-
-    // Tags
-    const tags: string[] = ['Importación CSV'];
-    if (deca) tags.push('DECA');
-    if (nivelIngles) tags.push(`Inglés ${nivelIngles}`);
-    if (nivelValenciano) tags.push(`Valenciano ${nivelValenciano}`);
-    if (nivelCatalan) tags.push(`Catalán ${nivelCatalan}`);
-    if (/s[ií]/i.test(practicas)) tags.push('Prácticas Consolación');
-
-    const etapaInfo = mapEtapaAndNiveles(etapa);
-
-    const summary: Candidate = {
-      id: candId,
-      name: fullName,
-      email: email || `${cleanDni.toLowerCase() || 'aspirante'}@consolacion.edu`,
-      phone: telefono || '600000000',
-      department: etapaInfo.department,
-      specialty: cleanAccentedText(tit1) || 'Docencia Colegiada',
-      stage: 'revision',
-      stageLabel: 'Revisión Curricular',
-      source: 'Portal Claustro',
-      experienceYears: anio1 ? Math.max(1, new Date().getFullYear() - parseInt(anio1, 10)) : 3,
-      education: cleanAccentedText(tit1) || 'Grado Universitario',
-      bilingualLevel: nivelIngles || (nivelValenciano || nivelCatalan ? 'C1' : 'No especificado'),
-      rating: 4.8,
-      appliedDate: timestamp ? timestamp.split(' ')[0] : new Date().toLocaleDateString('es-ES'),
-      tags,
-      city: cleanAccentedText(ciudad),
-      province: cleanAccentedText(provincia)
-    };
-
-    const empty = getEmptyCandidateDetails(summary);
-
-    const detailed: CandidateDetailed = {
-      ...empty,
-      id: candId,
-      refId: `Ref: ${refNum}/2026`,
-      driveFolderUrl: cvUrl || 'https://drive.google.com/drive/folders/12Of2Jo3kHKBzmPlZYHid67f7_vRIFd4y',
-      estadoGeneral: 'En Proceso',
-      personal: {
-        dni: cleanDni,
-        apellidos: cleanApellidos,
-        nombre: cleanNombre,
-        fechaNacimiento: cleanAccentedText(fechaNac),
-        telefono,
-        email,
-        ciudad: cleanAccentedText(ciudad),
-        provincia: cleanAccentedText(provincia),
-        cvArchivo: cvUrl ? `CV_${cleanNombre}_${cleanApellidos.replace(/\s+/g, '_')}.pdf` : '',
-        cvTamano: 'Enlace Google Drive'
-      },
-      titulacion: {
-        primeraTitulacion: {
-          estudios: cleanAccentedText(tit1),
-          universidad: cleanAccentedText(univ1),
-          anioFinalizacion: anio1
-        },
-        segundaTitulacion: tit2
-          ? {
-              estudios: cleanAccentedText(tit2),
-              universidad: cleanAccentedText(univ2),
-              anioFinalizacion: anio2
-            }
-          : undefined,
-        especialidades: {
-          infantil: /infantil/i.test(espInfantil) || /infantil/i.test(espPrimaria) || /s[ií]/i.test(espInfantil),
-          primaria: /primaria|audici[oó]n|pedagog[ií]a|ingl[eé]s|m[uú]sica|f[ií]sica|religi[oó]n|franc[eé]s/i.test(espPrimaria) || /s[ií]/i.test(espPrimaria)
-        },
-        master: {
-          estudios: cleanAccentedText(master),
-          universidad: cleanAccentedText(univMaster),
-          anioFinalizacion: anioMaster,
-          deca
-        },
-        idiomas: {
-          ingles: nivelIngles,
-          frances: nivelFrances,
-          catalan: nivelCatalan,
-          valenciano: nivelValenciano,
-          certificacionIngles: cleanAccentedText(certIngles),
-          certificadoCapacitacion: /s[ií]|valencian|catal[aá]n|ingl[eé]s|capacitaci/i.test(capacitacion)
-        }
-      },
-      postulaA: {
-        practicasCurriculares: /s[ií]/i.test(practicas),
-        centroPracticas: cleanAccentedText(centroPracticas),
-        vinculacionConsolacion: cleanAccentedText(vinculacion),
-        nivelesEducativos: etapaInfo.niveles,
-        colegiosInteres: mapColegiosInteres(colegiosInteres),
-        vacanteEspecifica: cleanAccentedText(vacanteEspecifica),
-        comoConocioOferta: cleanAccentedText(comoConocio),
-        cvNombreArchivo: cvUrl ? `CV_${cleanNombre}_${cleanApellidos.replace(/\s+/g, '_')}.pdf` : '',
-        cvTamano: 'Enlace Google Drive'
-      },
-      administracion: {
-        ...empty.administracion,
-        nif: cleanDni,
-        driveSyncStatus: cvUrl ? 'sincronizado' : 'pendiente',
-        ultimaSincronizacionDrive: cvUrl ? 'Sincronizado vía Google Forms' : 'Pendiente'
-      },
-      valoracion: {
-        ...empty.valoracion,
-        entrevista: {
-          fecha: new Date().toISOString().split('T')[0],
-          entrevistadores: ['Comité de Selección Colegios Consolación'],
-          resultado: 'En Proceso'
-        }
-      }
-    };
-
-    // Store raw original values for record preservation
     const rawMap: Record<string, string> = {};
     headerRow.forEach((h, cIdx) => {
-      const key = (h || '').trim();
-      if (key) {
-        rawMap[key] = row[cIdx] || '';
-      }
+      const key = (h || '').trim() || `Col_${cIdx}`;
+      rawMap[key] = row[cIdx] || '';
     });
 
-    candidates.push({
-      summary,
-      detailed,
-      raw: rawMap,
-      rowNumber: r + 1
-    });
+    candidates.push(
+      mapFormFieldsToCandidate(rawMap, {
+        rowNumber: r + 1,
+        startRefNumber,
+        indexOffset: candidates.length,
+        sourceTag: 'Importación CSV',
+        seenDnis,
+      })
+    );
   }
 
   return { candidates, errors };
 }
+

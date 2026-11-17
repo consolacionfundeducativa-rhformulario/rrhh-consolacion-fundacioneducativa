@@ -518,7 +518,13 @@ export const INITIAL_TAXONOMY_COLORS: TaxonomyColorSetting[] = [
 export interface GoogleIntegrationSettings {
   driveFolderRootId: string;
   driveFolderRootUrl: string;
+  googleFormId: string;
   googleFormUrl: string;
+  googleFormResponderUrl: string;
+  linkedSheetId: string;
+  linkedSheetUrl: string;
+  autoSyncEnabled: boolean;
+  syncIntervalSeconds: number;
   webhookUrl: string;
   expedientePrefijo: string;
   expedienteFormato: string;
@@ -529,16 +535,22 @@ export interface GoogleIntegrationSettings {
 }
 
 export const INITIAL_GOOGLE_SETTINGS: GoogleIntegrationSettings = {
-  driveFolderRootId: '1A2b3C4d5E_ClaustroRootConsolacion2026',
-  driveFolderRootUrl: 'https://drive.google.com/drive/folders/1A2b3C4d5E_ClaustroRootConsolacion2026',
-  googleFormUrl: 'https://docs.google.com/forms/d/e/1FAIpQLSe_ClaustroDocentesConsolacion2026/viewform',
-  webhookUrl: 'https://script.google.com/macros/s/AKfycby-ClaustroWebhookApp/exec',
+  driveFolderRootId: '1KCdGQnnyx4KQi4sJptFvyoCpdZsS9jVq',
+  driveFolderRootUrl: 'https://drive.google.com/drive/folders/1KCdGQnnyx4KQi4sJptFvyoCpdZsS9jVq',
+  googleFormId: '1Y1aQBCk-nWzGs58-7xUS172Rx2v1EjkvzNmswxHJQ2k',
+  googleFormUrl: 'https://docs.google.com/forms/d/1Y1aQBCk-nWzGs58-7xUS172Rx2v1EjkvzNmswxHJQ2k/edit',
+  googleFormResponderUrl: '',
+  linkedSheetId: '',
+  linkedSheetUrl: '',
+  autoSyncEnabled: false,
+  syncIntervalSeconds: 0,
+  webhookUrl: '',
   expedientePrefijo: '2026',
   expedienteFormato: '00/YYYY',
-  ultimoNumeroEmitido: 8,
-  siguienteNumero: '09/2026',
-  syncEstado: 'Sincronizado',
-  ultimaSincronizacion: 'Hoy, 09:30 AM'
+  ultimoNumeroEmitido: 0,
+  siguienteNumero: '01/2026',
+  syncEstado: 'Pendiente',
+  ultimaSincronizacion: 'Pendiente de conexión Workspace'
 };
 
 export interface UserPermissionItem {

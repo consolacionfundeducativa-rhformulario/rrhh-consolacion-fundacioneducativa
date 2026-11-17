@@ -65,6 +65,7 @@ import {
   saveSchool,
   deleteSchool,
   saveFundacionSettingsRemote,
+  subscribeGoogleFormsSettings,
 } from '../../services/supabaseData';
 import { SchoolDetailModal } from './SchoolDetailModal';
 import { ExcelImportSchoolsModal } from './ExcelImportSchoolsModal';
@@ -72,6 +73,7 @@ import { AddDropdownItemModal } from './AddDropdownItemModal';
 import { ThemeSettingsTab } from './ThemeSettingsTab';
 import { BackupRestoreTab } from './BackupRestoreTab';
 import { CsvImporterTab } from './CsvImporterTab';
+import { GoogleFormsIntegrationTab } from './GoogleFormsIntegrationTab';
 import { isSupabaseConfigured } from '../../services/supabase';
 
 interface SettingsViewProps {
@@ -199,12 +201,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // Tab 3: Taxonomías y Colores State
   const [taxonomyColors, setTaxonomyColors] = useState<TaxonomyColorSetting[]>(INITIAL_TAXONOMY_COLORS);
 
-  // Tab 4: Integración Google State
+  // Tab 4: Integración Google State (Synced with Supabase)
   const [googleSettings, setGoogleSettings] = useState<GoogleIntegrationSettings>(INITIAL_GOOGLE_SETTINGS);
-  const [testingWebhook, setTestingWebhook] = useState(false);
   const [isGoogleFormPreviewOpen, setIsGoogleFormPreviewOpen] = useState(false);
-  const [isSimulatingIngestion, setIsSimulatingIngestion] = useState(false);
-  const [simulationLogs, setSimulationLogs] = useState<string[]>([]);
+
+  React.useEffect(() => {
+    const unsubGoogle = subscribeGoogleFormsSettings((remoteCfg) => {
+      setGoogleSettings(remoteCfg);
+    });
+    return () => unsubGoogle();
+  }, []);
 
   // Tab 5: Usuarios State
   const [users] = useState<UserPermissionItem[]>(INITIAL_USERS);
@@ -571,71 +577,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     showToast('Color actualizado para la taxonomía.');
   };
 
-  // =========================================================================
-  // Handlers for Tab 4: Integración Google
-  // =========================================================================
-  const handleTestWebhook = () => {
-    setTestingWebhook(true);
-    setTimeout(() => {
-      setTestingWebhook(false);
-      setGoogleSettings({
-        ...googleSettings,
-        syncEstado: 'Sincronizado',
-        ultimaSincronizacion: 'Justo ahora'
-      });
-      showToast('Conectividad confirmada con Google Apps Script y Google Forms (Status 200 OK).');
-    }, 1200);
-  };
-
-  const handleSaveGoogleSettings = (e: React.FormEvent) => {
-    e.preventDefault();
-    showToast('Parámetros de Google Drive y prefijo de expediente guardados con éxito.');
-  };
-
+  // Sync state badge helper for Integración Google tab
   const handleRunSimulation = () => {
-    setIsSimulatingIngestion(true);
-    setSimulationLogs([
-      'Iniciando simulación de captura desde Google Forms...',
-      'Conectando con el Webhook de Google Apps Script...'
-    ]);
-    setTimeout(() => {
-      setSimulationLogs((prev) => [
-        ...prev,
-        '✓ Webhook recibido: Respuesta #09 detectada en Google Forms (Marta Gómez Beltrán - DNI: 51234987L)'
-      ]);
-    }, 600);
-    setTimeout(() => {
-      setSimulationLogs((prev) => [
-        ...prev,
-        '✓ Correlativo oficial asignado: Ref: 09/2026'
-      ]);
-    }, 1200);
-    setTimeout(() => {
-      setSimulationLogs((prev) => [
-        ...prev,
-        '✓ Creada subcarpeta en Google Drive: "09_2026_Marta_Gomez_Beltran" en la carpeta raíz'
-      ]);
-    }, 1800);
-    setTimeout(() => {
-      setSimulationLogs((prev) => [
-        ...prev,
-        '✓ Archivos CV.pdf y Titulos.pdf archivados y vinculados en Pestaña 4: Documentación'
-      ]);
-    }, 2400);
-    setTimeout(() => {
-      setSimulationLogs((prev) => [
-        ...prev,
-        '✓ Datos colocados en sus 5 pestañas: Pestaña 1 (Personal) · Pestaña 2 (Matemáticas UCM / Máster UAH / C1) · Pestaña 3 (Colegio 09 Madrid Chamartín) · Pestaña 5 (Estado: En Proceso)'
-      ]);
-    }, 3000);
-    setTimeout(() => {
-      setSimulationLogs((prev) => [
-        ...prev,
-        'Completado: El aspirante ya está disponible en CANDIDATOS con todos sus campos ubicados.'
-      ]);
-      setIsSimulatingIngestion(false);
-      showToast('Candidatura importada y colocada en su lugar correspondiente con éxito.');
-    }, 3600);
+    setActiveTab('integracion');
+    showToast('Usa "Conectar Google Forms y Drive" o "Sincronizar Todo Ahora" para importar respuestas reales a Supabase.');
   };
 
   const moduleGroups: { title: string; subtitle: string; items: ModuleDef[] }[] = [
@@ -1893,348 +1838,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* =========================================================================
-          MÓDULO 4: INTEGRACIÓN GOOGLE FORMS & DRIVE
+          MÓDULO 4: INTEGRACIÓN GOOGLE FORMS & SUPABASE EN TIEMPO REAL
          ========================================================================= */}
       {activeTab === 'integracion' && (
-        <div className="space-y-4">
-          {/* Cabecera y Prueba */}
-          <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 flex items-center justify-center shrink-0">
-                <Cloud className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-base sm:text-lg font-bold text-neutral-950">
-                    Google Forms, Webhook y Google Drive
-                  </h3>
-                  <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
-                    <CheckCircle className="w-3.5 h-3.5" />
-                    <span>{googleSettings.syncEstado}</span>
-                  </span>
-                </div>
-                <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
-                  Las respuestas de Google Forms llegan vía webhook y se colocan automáticamente en cada pestaña de Candidatos y en Drive.
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleTestWebhook}
-              disabled={testingWebhook}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-900 border border-sky-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <RefreshCw className={`w-4 h-4 text-sky-700 ${testingWebhook ? 'animate-spin' : ''}`} />
-              <span>{testingWebhook ? 'Probando...' : 'Probar Conexión'}</span>
-            </button>
-          </div>
-
-          {/* 1. Enlace al Formulario */}
-          <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <span className="text-sm font-bold text-neutral-900 flex items-center gap-2">
-                <FileText className="w-4 h-4 text-sky-600" />
-                <span>Enlace público al Formulario de Inscripción</span>
-              </span>
-              <span className="text-xs font-medium text-sky-700 bg-sky-50 px-2.5 py-0.5 rounded-md border border-sky-200">
-                Público para candidatos
-              </span>
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-              <input
-                type="text"
-                value={googleSettings.googleFormUrl}
-                onChange={(e) => setGoogleSettings({ ...googleSettings, googleFormUrl: e.target.value })}
-                className="flex-1 px-3.5 py-2.5 font-mono text-xs rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-900 focus:outline-none focus:border-sky-600 select-all"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText(googleSettings.googleFormUrl);
-                  showToast('Enlace de Google Forms copiado al portapapeles.');
-                }}
-                className="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Copy className="w-4 h-4" />
-                <span>Copiar</span>
-              </button>
-              <a
-                href={googleSettings.googleFormUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <ExternalLink className="w-4 h-4" />
-                <span>Abrir</span>
-              </a>
-              <button
-                type="button"
-                onClick={() => setIsGoogleFormPreviewOpen(true)}
-                className="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-900 border border-purple-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <FileText className="w-4 h-4 text-purple-700" />
-                <span>Vista Previa</span>
-              </button>
-            </div>
-          </div>
-
-          {/* 2. Mapeo de Campos */}
-          <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs space-y-3">
-            <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
-              <div>
-                <h4 className="text-sm sm:text-base font-bold text-neutral-950">
-                  Mapeo Automático de Google Forms a Claustro
-                </h4>
-                <p className="text-xs text-neutral-500">
-                  Cómo se distribuye cada campo recibido en las pestañas de la ficha del candidato.
-                </p>
-              </div>
-              <Database className="w-5 h-5 text-sky-600 shrink-0" />
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-neutral-50 text-neutral-600 font-semibold border-b border-neutral-200">
-                    <th className="py-2.5 px-3.5">Campo en Google Forms</th>
-                    <th className="py-2.5 px-3.5">Destino en Claustro</th>
-                    <th className="py-2.5 px-3.5">Pestaña</th>
-                    <th className="py-2.5 px-3.5">Tratamiento automático</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100">
-                  {[
-                    {
-                      formField: 'Nombre y Apellidos',
-                      claustroDest: 'Nombre completo',
-                      tab: '1. Personal',
-                      tabColor: 'bg-blue-50 text-blue-800 border-blue-200',
-                      action: 'Genera iniciales y subcarpeta en Drive'
-                    },
-                    {
-                      formField: 'DNI / NIE',
-                      claustroDest: 'Documento Oficial',
-                      tab: '1. Personal',
-                      tabColor: 'bg-blue-50 text-blue-800 border-blue-200',
-                      action: 'Validación de letra y control de duplicados'
-                    },
-                    {
-                      formField: 'Teléfono y Correo',
-                      claustroDest: 'Contacto Directo',
-                      tab: '1. Personal',
-                      tabColor: 'bg-blue-50 text-blue-800 border-blue-200',
-                      action: 'Activa envíos y citaciones por email'
-                    },
-                    {
-                      formField: 'Titulación Universitaria y Máster',
-                      claustroDest: 'Formación Académica',
-                      tab: '2. Titulación',
-                      tabColor: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-                      action: 'Verifica requisitos docentes LOMLOE'
-                    },
-                    {
-                      formField: 'Idiomas y Capacitació',
-                      claustroDest: 'Acreditación Lingüística',
-                      tab: '2. Titulación',
-                      tabColor: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-                      action: 'Asigna niveles para filtrado bilingüe'
-                    },
-                    {
-                      formField: 'Colegios y Etapas Solicitadas',
-                      claustroDest: 'Centros y Etapas',
-                      tab: '3. Postula a',
-                      tabColor: 'bg-purple-50 text-purple-800 border-purple-200',
-                      action: 'Vincula con los 17 colegios y la Sede y aplica taxonomías'
-                    },
-                    {
-                      formField: 'Archivos Adjuntos (CV, Títulos)',
-                      claustroDest: 'Carpeta Google Drive',
-                      tab: '4. Administración',
-                      tabColor: 'bg-amber-50 text-amber-800 border-amber-200',
-                      action: 'Archiva en Drive y enlaza en la ficha'
-                    },
-                    {
-                      formField: 'Marca Temporal',
-                      claustroDest: 'Número de Expediente',
-                      tab: '5. Valoración',
-                      tabColor: 'bg-neutral-100 text-neutral-800 border-neutral-200',
-                      action: 'Asigna referencia correlativa y fase inicial'
-                    }
-                  ].map((row, idx) => (
-                    <tr key={idx} className="hover:bg-neutral-50/70">
-                      <td className="py-2.5 px-3.5 font-semibold text-neutral-900">{row.formField}</td>
-                      <td className="py-2.5 px-3.5 text-neutral-700">{row.claustroDest}</td>
-                      <td className="py-2.5 px-3.5">
-                        <span className={`px-2 py-0.5 rounded-md font-semibold text-xs border whitespace-nowrap ${row.tabColor}`}>
-                          {row.tab}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3.5 text-neutral-600">{row.action}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* 3. Simulador en Vivo */}
-          <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs space-y-3.5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h4 className="text-sm sm:text-base font-bold text-neutral-950 flex items-center gap-2">
-                  <Terminal className="w-4 h-4 text-sky-600" />
-                  <span>Simulador de Ingesta desde Google Forms</span>
-                </h4>
-                <p className="text-xs text-neutral-500">
-                  Ejecuta una prueba para comprobar la recepción y colocación de datos.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleRunSimulation}
-                disabled={isSimulatingIngestion}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
-              >
-                <Zap className="w-4 h-4" />
-                <span>{isSimulatingIngestion ? 'Procesando...' : 'Simular Ingesta'}</span>
-              </button>
-            </div>
-
-            <div className="p-4 rounded-xl bg-neutral-950 text-neutral-200 font-mono text-xs space-y-2 border border-neutral-800 min-h-[110px]">
-              <div className="flex items-center justify-between pb-2 border-b border-neutral-800 text-neutral-400">
-                <span className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span>Webhook Listener Activo</span>
-                </span>
-                <span>Último sync: {googleSettings.ultimaSincronizacion}</span>
-              </div>
-
-              {simulationLogs.length === 0 ? (
-                <div className="py-3 text-center text-neutral-500">
-                  Pulsa "Simular Ingesta" para probar la recepción automática de una candidatura.
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  {simulationLogs.map((log, i) => (
-                    <div
-                      key={i}
-                      className={
-                        log.startsWith('✓')
-                          ? 'text-emerald-400'
-                          : log.startsWith('Completado')
-                          ? 'text-amber-300 font-semibold'
-                          : 'text-neutral-300'
-                      }
-                    >
-                      {log}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* 4. Parámetros Técnicos Drive & Correlativo */}
-          <form onSubmit={handleSaveGoogleSettings} className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs space-y-4 text-xs sm:text-sm">
-            <h4 className="font-bold text-sm sm:text-base text-neutral-950">
-              Almacenamiento en Google Drive y Numeración de Expedientes
-            </h4>
-
-            <div>
-              <label className="block text-xs font-semibold text-neutral-700 mb-1.5 flex items-center gap-1.5">
-                <FolderOpen className="w-4 h-4 text-amber-600" />
-                <span>ID de la Carpeta Raíz en Google Drive</span>
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={googleSettings.driveFolderRootId}
-                  onChange={(e) => setGoogleSettings({ ...googleSettings, driveFolderRootId: e.target.value })}
-                  className="w-full px-3.5 py-2.5 font-mono text-xs rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-900"
-                />
-                <a
-                  href={googleSettings.driveFolderRootUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="px-3.5 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                  <span>Abrir Drive</span>
-                </a>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                URL del Webhook (Google Apps Script)
-              </label>
-              <input
-                type="url"
-                value={googleSettings.webhookUrl}
-                onChange={(e) => setGoogleSettings({ ...googleSettings, webhookUrl: e.target.value })}
-                className="w-full px-3.5 py-2.5 text-xs font-mono rounded-xl border border-neutral-200 bg-neutral-50 text-neutral-900"
-              />
-            </div>
-
-            <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-3">
-              <span className="font-semibold text-xs text-neutral-800 block">
-                Numeración correlativa de expedientes
-              </span>
-
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="block text-xs text-neutral-600 mb-1">Año / Prefijo</label>
-                  <input
-                    type="text"
-                    value={googleSettings.expedientePrefijo}
-                    onChange={(e) => setGoogleSettings({ ...googleSettings, expedientePrefijo: e.target.value })}
-                    className="w-full px-3 py-2 font-mono font-semibold text-center text-xs rounded-xl border border-neutral-200 bg-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs text-neutral-600 mb-1">Formato</label>
-                  <input
-                    type="text"
-                    value={googleSettings.expedienteFormato}
-                    onChange={(e) => setGoogleSettings({ ...googleSettings, expedienteFormato: e.target.value })}
-                    className="w-full px-3 py-2 font-mono text-center text-xs rounded-xl border border-neutral-200 bg-white"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs text-neutral-600 mb-1">Último emitido</label>
-                  <input
-                    type="number"
-                    value={googleSettings.ultimoNumeroEmitido}
-                    onChange={(e) => setGoogleSettings({ ...googleSettings, ultimoNumeroEmitido: parseInt(e.target.value, 10) })}
-                    className="w-full px-3 py-2 font-mono font-semibold text-center text-xs rounded-xl border border-neutral-200 bg-white tabular-nums"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs text-neutral-600 mb-1">Próximo código</label>
-                  <div className="w-full px-3 py-2 font-mono font-semibold text-center text-xs rounded-xl border border-sky-200 bg-sky-50 text-sky-900 tabular-nums">
-                    {googleSettings.siguienteNumero}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-2 flex justify-end">
-              <button
-                type="submit"
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold cursor-pointer"
-              >
-                <Save className="w-4 h-4" />
-                <span>Guardar Parámetros</span>
-              </button>
-            </div>
-          </form>
-        </div>
+        <GoogleFormsIntegrationTab
+          googleSettings={googleSettings}
+          setGoogleSettings={setGoogleSettings}
+          showToast={showToast}
+          onOpenPreview={() => setIsGoogleFormPreviewOpen(true)}
+        />
       )}
 
       {/* =========================================================================
