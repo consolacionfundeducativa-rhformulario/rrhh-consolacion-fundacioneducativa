@@ -199,6 +199,10 @@ export async function migrateSchoolsToFirestore(): Promise<void> {
       await batch.commit();
       console.log(`[Firebase] ${schoolsToSeed.length} colegios migrados con éxito a Firestore.`);
     } else {
+      const col08 = snap.docs.find((d) => d.id === 'col-08');
+      if (col08 && col08.data()?.zona !== 'Sede') {
+        await setDoc(doc(db, collectionPath, 'col-08'), { zona: 'Sede' }, { merge: true });
+      }
       console.log(`[Firebase] Colegios ya existentes en Firestore (${snap.size} centros).`);
     }
   } catch (error) {

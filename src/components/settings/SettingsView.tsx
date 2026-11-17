@@ -354,7 +354,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleRestoreOfficialSchools = () => {
     const restored = resetSchoolsToOfficialDefault();
     setSchools(restored);
-    showToast('Directorio restaurado con los datos oficiales completos de los 18 colegios.');
+    showToast('Directorio restaurado con los datos oficiales completos (17 colegios y 1 Sede).');
   };
 
   const filteredSchools = (Array.isArray(schools) ? schools : []).filter((s) => {
@@ -621,10 +621,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       items: [
         {
           id: 'colegios',
-          label: 'Colegios y Centros',
-          desc: 'Directorio de sedes',
+          label: 'Colegios y Sede',
+          desc: '17 colegios y la Sede',
           icon: Building,
-          badge: `${schools.length}`,
+          badge: `${schools.filter((s) => s.zona !== 'Sede').length} + ${schools.filter((s) => s.zona === 'Sede').length}`,
           color: 'blue'
         },
         {
@@ -700,6 +700,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   ];
 
   const totalDocentes = schools.reduce((acc, s) => acc + (s.totalDocentes || 0), 0);
+  const colegiosCount = schools.filter((s) => s.zona !== 'Sede').length;
+  const sedeCount = schools.filter((s) => s.zona === 'Sede').length;
 
   return (
     <div className="space-y-6 pb-12">
@@ -715,7 +717,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 Ajustes y Configuración
               </h2>
               <p className="text-sm text-neutral-600 mt-0.5">
-                Organiza los colegios, listas maestras, colores, integraciones y copias de seguridad desde un único lugar.
+                Organiza los colegios, la Sede, listas maestras, colores, integraciones y copias de seguridad desde un único lugar.
               </p>
             </div>
           </div>
@@ -723,8 +725,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           {/* Resumen rápido y acceso a PostgreSQL */}
           <div className="flex items-center gap-2.5 flex-wrap shrink-0">
             <div className="px-3.5 py-2 rounded-xl bg-blue-50 border border-blue-200 text-center">
-              <span className="font-bold text-base text-blue-950 block tabular-nums leading-tight">{schools.length}</span>
-              <span className="text-xs font-medium text-blue-700">Colegios</span>
+              <span className="font-bold text-base text-blue-950 block tabular-nums leading-tight">
+                {sedeCount > 0 ? `${colegiosCount} + ${sedeCount}` : colegiosCount}
+              </span>
+              <span className="text-xs font-medium text-blue-700">
+                {sedeCount > 0 ? 'Colegios y Sede' : 'Colegios'}
+              </span>
             </div>
             <div className="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
               <span className="font-bold text-base text-emerald-950 block tabular-nums leading-tight">{totalDocentes}</span>
@@ -838,10 +844,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2.5 shrink-0">
+              <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
                 <span className="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-xs font-semibold text-blue-900 tabular-nums">
-                  {schools.length} colegios
+                  {colegiosCount} colegios
                 </span>
+                {sedeCount > 0 && (
+                  <span className="px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-xs font-semibold text-indigo-900 tabular-nums">
+                    {sedeCount} Sede
+                  </span>
+                )}
                 <span className="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900 tabular-nums">
                   {totalDocentes} docentes
                 </span>
@@ -1038,7 +1049,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition-colors cursor-pointer flex items-center gap-1.5"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Restaurar datos oficiales (18 colegios)</span>
+                  <span>Restaurar datos oficiales (17 colegios + Sede)</span>
                 </button>
               </div>
             </div>
@@ -2013,7 +2024,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       claustroDest: 'Centros y Etapas',
                       tab: '3. Postula a',
                       tabColor: 'bg-purple-50 text-purple-800 border-purple-200',
-                      action: 'Vincula con los 18 colegios y aplica taxonomías'
+                      action: 'Vincula con los 17 colegios y la Sede y aplica taxonomías'
                     },
                     {
                       formField: 'Archivos Adjuntos (CV, Títulos)',

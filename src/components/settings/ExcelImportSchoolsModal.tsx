@@ -425,10 +425,10 @@ export const ExcelImportSchoolsModal: React.FC<ExcelImportSchoolsModalProps> = (
                   ? 'bg-blue-700 text-white shadow-xs'
                   : 'bg-white text-blue-800 hover:bg-blue-50 border border-blue-200'
               }`}
-              title="Cargar los 18 colegios oficiales de Fundación Consolación con datos completos"
+              title="Cargar los 17 colegios oficiales y la Sede de Fundación Consolación con datos completos"
             >
               <Sparkles className="w-4 h-4 text-amber-400" />
-              <span>Datos Completos Consolación (18 Centros)</span>
+              <span>Datos Completos Consolación (17 Colegios + Sede)</span>
             </button>
           </div>
 

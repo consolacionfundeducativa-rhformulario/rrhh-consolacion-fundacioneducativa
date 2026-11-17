@@ -15,7 +15,7 @@ export const LISTA_COLEGIOS: SchoolOption[] = [
   { codigo: 'COL-CAS-02', nombre: 'Colegio Ntra. Sra. Consolación-Castellón', ciudad: 'Castellón de la Plana', zona: 'Levante' },
   { codigo: 'COL-CIU-06', nombre: 'Colegio Ntra. Sra. Consolación-Ciutadella', ciudad: 'Ciutadella de Menorca', zona: 'MENORCA' },
   { codigo: 'COL-ESP-07', nombre: 'Colegio Ntra. Sra. Consolación-Espinardo', ciudad: 'Espinardo', zona: 'MURCIA' },
-  { codigo: 'COL-CEN-08', nombre: 'Sede Central Fundación Consolación-Madrid', ciudad: 'Madrid', zona: 'ZONA CENTRO' },
+  { codigo: 'COL-CEN-08', nombre: 'Sede Central Fundación Consolación-Madrid', ciudad: 'Madrid', zona: 'Sede' },
   { codigo: 'COL-MAD-01', nombre: 'Colegio Ntra. Sra. Consolación-Madrid', ciudad: 'Madrid - Chamartín', zona: 'ZONA CENTRO' },
   { codigo: 'COL-NUL-10', nombre: 'Colegio Ntra. Sra. Consolación-Nules', ciudad: 'Nules', zona: 'Levante' },
   { codigo: 'COL-OND-11', nombre: 'Colegio Ntra. Sra. Consolación-Onda', ciudad: 'Onda', zona: 'Levante' },

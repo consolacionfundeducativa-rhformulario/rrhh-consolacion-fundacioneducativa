@@ -458,6 +458,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     { value: 'zona-levante', label: 'Levante (Castellón)' },
     { value: 'zona-murcia', label: 'Murcia (Caravaca y Espinardo)' },
     { value: 'zona-centro', label: 'Zona Centro (Madrid y Toledo)' },
+    { value: 'zona-sede', label: 'Sede (Fundación Consolación - Madrid)' },
     { value: 'zona-zaragoza', label: 'Zaragoza' },
     { value: 'zona-menorca', label: 'Menorca' },
     { value: 'zona-tarragona', label: 'Tarragona (Reus y Tortosa)' },

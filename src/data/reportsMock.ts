@@ -15,6 +15,7 @@ export const TAXONOMY_ZONAS: TaxonomyTag[] = [
   { id: 'zona-levante', name: 'Levante (incluye Provincia Castellón)', category: 'zona', colorBg: 'bg-amber-100', colorText: 'text-amber-900', colorBorder: 'border-amber-300' },
   { id: 'zona-murcia', name: 'MURCIA (incluye Caravaca y Espinardo)', category: 'zona', colorBg: 'bg-emerald-100', colorText: 'text-emerald-900', colorBorder: 'border-emerald-300' },
   { id: 'zona-centro', name: 'ZONA CENTRO (incluye Madrid, Quintanar y Villacañas)', category: 'zona', colorBg: 'bg-blue-100', colorText: 'text-blue-900', colorBorder: 'border-blue-300' },
+  { id: 'zona-sede', name: 'Sede (Fundación Consolación - Madrid)', category: 'zona', colorBg: 'bg-indigo-100', colorText: 'text-indigo-900', colorBorder: 'border-indigo-300' },
   { id: 'zona-zaragoza', name: 'ZARAGOZA', category: 'zona', colorBg: 'bg-violet-100', colorText: 'text-violet-900', colorBorder: 'border-violet-300' },
   { id: 'zona-menorca', name: 'MENORCA', category: 'zona', colorBg: 'bg-cyan-100', colorText: 'text-cyan-900', colorBorder: 'border-cyan-300' },
   { id: 'zona-tarragona', name: 'TARRAGONA (incluye Reus y Tortosa)', category: 'zona', colorBg: 'bg-rose-100', colorText: 'text-rose-900', colorBorder: 'border-rose-300' },
@@ -188,6 +189,7 @@ export const TIME_TO_HIRE_BY_ZONE = [
   { zona: 'Levante (Castellón)', promedioDias: 18, vacantesCubiertas: 8, satisfaccion: '98%' },
   { zona: 'MURCIA (Caravaca y Espinardo)', promedioDias: 19, vacantesCubiertas: 3, satisfaccion: '95%' },
   { zona: 'ZONA CENTRO (Madrid, Quintanar y Villacañas)', promedioDias: 21, vacantesCubiertas: 6, satisfaccion: '96%' },
+  { zona: 'Sede (Fundación Consolación)', promedioDias: 15, vacantesCubiertas: 2, satisfaccion: '99%' },
   { zona: 'ZARAGOZA', promedioDias: 17, vacantesCubiertas: 2, satisfaccion: '97%' },
   { zona: 'MENORCA', promedioDias: 20, vacantesCubiertas: 2, satisfaccion: '94%' },
   { zona: 'TARRAGONA (Reus y Tortosa)', promedioDias: 16, vacantesCubiertas: 5, satisfaccion: '95%' }
@@ -222,7 +224,16 @@ export function schoolBelongsToZona(schoolName: string, zonaId: string): boolean
     case 'zona-murcia':
       return /caravaca|espinardo|murcia/.test(str);
     case 'zona-centro':
-      return /madrid|chamartin|sede central|quintanar|villacanas|toledo|centro/.test(str);
+      if (
+        /sede central|fundacion consolacion|col-cen-08/.test(str) &&
+        !/chamartin|ntra\.?\s*sra|nuestra senora|quintanar|villacanas/.test(str)
+      ) {
+        return false;
+      }
+      return /madrid|chamartin|quintanar|villacanas|toledo|centro/.test(str);
+    case 'zona-sede':
+      if (/sin sede/.test(str)) return false;
+      return /sede central|sede consolacion|fundacion consolacion|col-cen-08|\bsede\b/.test(str);
     case 'zona-zaragoza':
       return /zaragoza|aragon/.test(str);
     case 'zona-menorca':
@@ -235,19 +246,20 @@ export function schoolBelongsToZona(schoolName: string, zonaId: string): boolean
 }
 
 export function resolveZonaIdsFromStrings(texts: string[], fallbackLocation = ''): string[] {
-  const combined = normText(texts.join(' | '));
   const zones = new Set<string>();
 
   const matchZonas = (str: string) => {
+    if (!str) return;
     if (schoolBelongsToZona(str, 'zona-levante')) zones.add('zona-levante');
     if (schoolBelongsToZona(str, 'zona-murcia')) zones.add('zona-murcia');
     if (schoolBelongsToZona(str, 'zona-centro')) zones.add('zona-centro');
+    if (schoolBelongsToZona(str, 'zona-sede')) zones.add('zona-sede');
     if (schoolBelongsToZona(str, 'zona-zaragoza')) zones.add('zona-zaragoza');
     if (schoolBelongsToZona(str, 'zona-menorca')) zones.add('zona-menorca');
     if (schoolBelongsToZona(str, 'zona-tarragona')) zones.add('zona-tarragona');
   };
 
-  matchZonas(combined);
+  texts.filter(Boolean).forEach((t) => matchZonas(normText(t)));
 
   // Only inspect fallbackLocation if caller explicitly passed fallbackLocation
   if (zones.size === 0 && fallbackLocation) {

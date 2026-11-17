@@ -36,28 +36,33 @@ export const saveFundacionSettings = (settings: FundacionSettings) => {
 };
 
 /**
- * Normaliza las zonas a las 6 zonas oficiales de Fundación Educativa Consolación:
+ * Normaliza las zonas a las categorías oficiales de Fundación Educativa Consolación (17 colegios + Sede):
  * 1. Levante (incluye Provincia Castellón)
  * 2. MURCIA (incluye Caravaca y Espinardo)
- * 3. ZONA CENTRO (incluye Madrid, Quintanar de la Orden y Villacañas)
- * 4. ZARAGOZA
- * 5. MENORCA
- * 6. TARRAGONA (incluye Reus y Tortosa)
+ * 3. ZONA CENTRO (incluye Madrid Chamartín, Quintanar de la Orden y Villacañas)
+ * 4. Sede (Sede Central Fundación Consolación - Madrid)
+ * 5. ZARAGOZA
+ * 6. MENORCA
+ * 7. TARRAGONA (incluye Reus y Tortosa)
  */
 export const normalizeSchoolZone = (rawZona?: string, schoolCodigo?: string, schoolCiudad?: string): string => {
   const c = (schoolCodigo || '').replace(/\D/g, '').padStart(2, '0');
   const ciudad = (schoolCiudad || '').toLowerCase();
   const z = (rawZona || '').trim();
 
-  // 1. Mapeo por código oficial de centro (18 colegios)
+  // 1. Mapeo por código oficial de centro (17 colegios + 1 Sede)
+  if (c === '08') return 'Sede';
   if (['01', '02', '03', '05', '10', '11', '16', '17'].includes(c)) return 'Levante';
   if (['04', '07'].includes(c)) return 'MURCIA';
-  if (['08', '09', '12', '15'].includes(c)) return 'ZONA CENTRO';
+  if (['09', '12', '15'].includes(c)) return 'ZONA CENTRO';
   if (c === '18') return 'ZARAGOZA';
   if (c === '06') return 'MENORCA';
   if (['13', '14'].includes(c)) return 'TARRAGONA';
 
-  // 2. Mapeo por municipio / ciudad
+  // 2. Respetar zona explícita Sede antes del fallback por municipio
+  if (/^sede/i.test(z)) return 'Sede';
+
+  // 3. Mapeo por municipio / ciudad
   if (ciudad.includes('caravaca') || ciudad.includes('espinardo')) return 'MURCIA';
   if (ciudad.includes('madrid') || ciudad.includes('quintanar') || ciudad.includes('villacañas') || ciudad.includes('villacanas') || ciudad.includes('toledo')) return 'ZONA CENTRO';
   if (ciudad.includes('zaragoza')) return 'ZARAGOZA';
@@ -65,7 +70,7 @@ export const normalizeSchoolZone = (rawZona?: string, schoolCodigo?: string, sch
   if (ciudad.includes('reus') || ciudad.includes('tortosa')) return 'TARRAGONA';
   if (ciudad.includes('castell') || ciudad.includes('alcora') || ciudad.includes('benicarl') || ciudad.includes('burriana') || ciudad.includes('nules') || ciudad.includes('onda') || ciudad.includes('vila-real') || ciudad.includes('vinar')) return 'Levante';
 
-  // 3. Mapeo por valor previo de zona
+  // 4. Mapeo por valor previo de zona
   if (/^murcia/i.test(z)) return 'MURCIA';
   if (/^(centro|madrid|la mancha|toledo|zona centro)/i.test(z)) return 'ZONA CENTRO';
   if (/^(zaragoza|arag[oó]n)/i.test(z)) return 'ZARAGOZA';

@@ -80,7 +80,7 @@ export const LoginView: React.FC = () => {
               Claustro Talento
             </h2>
             <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-              Sistema de Selección y Gestión del Cuerpo Docente de los 18 colegios de la Fundación.
+              Sistema de Selección y Gestión del Cuerpo Docente de los 17 colegios y la Sede de la Fundación.
             </p>
           </div>
 

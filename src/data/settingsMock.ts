@@ -45,8 +45,15 @@ export const COLEGIOS_ZONAS: ColegiosZonaConfig[] = [
     id: 'ZONA CENTRO',
     nombre: 'ZONA CENTRO',
     descripcion: 'ZONA CENTRO (incluye Madrid, Quintanar de la Orden y Villacañas)',
-    incluye: 'Madrid (Sede Central y Chamartín), Quintanar de la Orden y Villacañas',
+    incluye: 'Madrid (Chamartín), Quintanar de la Orden y Villacañas',
     badgeClass: 'bg-blue-100 text-blue-900 border-blue-300'
+  },
+  {
+    id: 'Sede',
+    nombre: 'Sede',
+    descripcion: 'Sede (Fundación Consolación - Madrid)',
+    incluye: 'Sede Central Fundación Educativa Consolación (Madrid)',
+    badgeClass: 'bg-indigo-100 text-indigo-900 border-indigo-300'
   },
   {
     id: 'ZARAGOZA',
@@ -198,7 +205,7 @@ export const INITIAL_SCHOOLS: SchoolRecord[] = [
     ciudad: 'Madrid',
     provincia: 'Madrid',
     comunidadAutonoma: 'Comunidad de Madrid',
-    zona: 'ZONA CENTRO',
+    zona: 'Sede',
     direccion: 'Calle Madre María Rosa Molas, 4, 28036 Madrid',
     telefono: '91 350 48 00',
     tutorRrhhNombre: 'Dña. Elena Santos Ruiz (Directora RRHH)',
