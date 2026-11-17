@@ -122,6 +122,16 @@ CREATE TABLE IF NOT EXISTS public.settings (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 7. Datos auxiliares de la aplicación (archivo, eventos e informes guardados)
+CREATE TABLE IF NOT EXISTS public.app_records (
+    id TEXT NOT NULL,
+    record_type TEXT NOT NULL CHECK (record_type IN ('archived_candidates', 'archived_vacancies', 'events', 'comparative_reports', 'settings')),
+    data JSONB NOT NULL DEFAULT '{}'::jsonb,
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    PRIMARY KEY (record_type, id)
+);
+CREATE INDEX IF NOT EXISTS idx_app_records_type_updated ON public.app_records(record_type, updated_at DESC);
+
 -- ==============================================================================
 -- PRE-REGISTRO DE SUPERADMINISTRADORES AUTORIZADOS
 -- ==============================================================================
@@ -143,6 +153,7 @@ ALTER TABLE public.vacancies ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.admins ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.app_records ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY "Allow all operations for candidates" ON public.candidates FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow all operations for schools" ON public.schools FOR ALL USING (true) WITH CHECK (true);
@@ -150,3 +161,7 @@ CREATE POLICY "Allow all operations for vacancies" ON public.vacancies FOR ALL U
 CREATE POLICY "Allow all operations for admins" ON public.admins FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow all operations for events" ON public.events FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow all operations for settings" ON public.settings FOR ALL USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow all operations for app_records" ON public.app_records;
+CREATE POLICY "Allow all operations for app_records" ON public.app_records FOR ALL USING (true) WITH CHECK (true);
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.candidates, public.schools, public.vacancies, public.admins, public.events, public.settings, public.app_records TO anon, authenticated;

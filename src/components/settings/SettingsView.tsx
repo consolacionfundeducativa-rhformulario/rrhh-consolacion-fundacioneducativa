@@ -63,16 +63,16 @@ import {
 } from '../../utils/fundacionStorage';
 import {
   subscribeSchools,
-  saveSchoolToFirestore,
-  deleteSchoolFromFirestore
-} from '../../services/firebase';
+  saveSchool,
+  deleteSchool,
+  saveFundacionSettingsRemote,
+} from '../../services/supabaseData';
 import { SchoolDetailModal } from './SchoolDetailModal';
 import { ExcelImportSchoolsModal } from './ExcelImportSchoolsModal';
 import { AddDropdownItemModal } from './AddDropdownItemModal';
 import { ThemeSettingsTab } from './ThemeSettingsTab';
 import { BackupRestoreTab } from './BackupRestoreTab';
 import { CsvImporterTab } from './CsvImporterTab';
-import { SupabaseConfigModal } from './SupabaseConfigModal';
 import { isSupabaseConfigured } from '../../services/supabase';
 
 interface SettingsViewProps {
@@ -175,9 +175,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSelectTheme
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>('colegios');
-  const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
 
-  // Tab 1: Colegios State (Synced with Firestore)
+  // Tab 1: Colegios State (Synced with Supabase)
   const [schools, setSchools] = useState<SchoolRecord[]>(getSchoolsSettings());
 
   React.useEffect(() => {
@@ -227,9 +226,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setTimeout(() => setToastMessage(null), 3800);
   };
 
+  const persistFundacionSettings = (settings: FundacionSettings) => {
+    saveFundacionSettings(settings);
+    void saveFundacionSettingsRemote(settings).catch((error) => {
+      console.error('[Supabase] Error guardando ajustes de Fundación:', error);
+      showToast('No se pudieron guardar los ajustes en Supabase.');
+    });
+  };
+
   const handleSaveFundacion = (e: React.FormEvent) => {
     e.preventDefault();
-    saveFundacionSettings(fundacionSettings);
+    persistFundacionSettings(fundacionSettings);
     showToast('Membrete, datos de la Fundación y logo oficial guardados con éxito.');
   };
 
@@ -242,7 +249,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         if (result) {
           const updated = { ...fundacionSettings, logoUrl: result };
           setFundacionSettings(updated);
-          saveFundacionSettings(updated);
+          persistFundacionSettings(updated);
           showToast('Logo oficial de la fundación educativa subido y actualizado correctamente.');
         }
       };
@@ -267,7 +274,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
     saveSchoolsSettings(updated);
     try {
-      await saveSchoolToFirestore(school);
+      await saveSchool(school);
     } catch (e) {
       console.error(e);
     }
@@ -278,7 +285,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setSchools(updated);
     saveSchoolsSettings(updated);
     try {
-      await deleteSchoolFromFirestore(schoolId);
+      await deleteSchool(schoolId);
     } catch (e) {
       console.error(e);
     }
@@ -303,6 +310,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       }));
       setSchools(cleared);
       saveSchoolsSettings(cleared);
+      void Promise.all(cleared.map((school) => saveSchool(school))).catch(console.error);
       showToast('Se ha vaciado el contenido de las fichas de todos los colegios.');
     }
   };
@@ -310,6 +318,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleApplySchoolsFromExcel = (updatedSchools: SchoolRecord[]) => {
     setSchools(updatedSchools);
     saveSchoolsSettings(updatedSchools);
+    void Promise.all(updatedSchools.map((school) => saveSchool(school))).catch(console.error);
     showToast(`Se han sincronizado ${updatedSchools.length} fichas de colegios desde Excel con éxito.`);
   };
 
@@ -354,6 +363,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleRestoreOfficialSchools = () => {
     const restored = resetSchoolsToOfficialDefault();
     setSchools(restored);
+    void Promise.all(restored.map((school) => saveSchool(school))).catch(console.error);
     showToast('Directorio restaurado con los datos oficiales completos (17 colegios y 1 Sede).');
   };
 
@@ -737,26 +747,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <span className="text-xs font-medium text-emerald-700">Docentes</span>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setIsSupabaseModalOpen(true)}
-              className={`px-3.5 py-2 rounded-xl border text-left transition-colors cursor-pointer flex items-center gap-2.5 whitespace-nowrap shrink-0 ${
+            <div
+              className={`px-3.5 py-2 rounded-xl border text-left flex items-center gap-2.5 whitespace-nowrap shrink-0 ${
                 isSupabaseConfigured()
                   ? 'bg-emerald-50 border-emerald-300 hover:bg-emerald-100 text-emerald-950'
                   : 'bg-amber-50 border-amber-300 hover:bg-amber-100 text-amber-950'
               }`}
-              title="Configurar conexión a Supabase (PostgreSQL)"
+              title="La conexión se configura en las variables de entorno del despliegue"
             >
               <Database className={`w-4 h-4 shrink-0 ${isSupabaseConfigured() ? 'text-emerald-700' : 'text-amber-700'}`} />
               <div>
                 <span className="text-xs font-semibold block leading-tight">
-                  {isSupabaseConfigured() ? 'Supabase Conectado' : 'Conectar Supabase'}
+                  {isSupabaseConfigured() ? 'Supabase configurado' : 'Configurar en Vercel'}
                 </span>
                 <span className={`text-xs ${isSupabaseConfigured() ? 'text-emerald-700' : 'text-amber-700'}`}>
                   Base de datos SQL
                 </span>
               </div>
-            </button>
+            </div>
           </div>
         </div>
 
@@ -2335,7 +2343,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     onClick={() => {
                       const updated = { ...fundacionSettings, logoUrl: DEFAULT_SYSTEM_LOGO_URL };
                       setFundacionSettings(updated);
-                      saveFundacionSettings(updated);
+                      persistFundacionSettings(updated);
                       showToast('Logotipo oficial del sistema restaurado correctamente.');
                     }}
                     className="px-3 py-2 rounded-xl bg-white border border-neutral-200 hover:bg-neutral-100 text-neutral-700 text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
@@ -2653,12 +2661,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      {/* Supabase PostgreSQL Config Modal */}
-      <SupabaseConfigModal
-        isOpen={isSupabaseModalOpen}
-        onClose={() => setIsSupabaseModalOpen(false)}
-        onConnectionSuccess={() => showToast('Conexión con Supabase PostgreSQL establecida correctamente.')}
-      />
     </div>
   );
 };

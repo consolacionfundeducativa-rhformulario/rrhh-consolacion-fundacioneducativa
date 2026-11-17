@@ -47,9 +47,9 @@ import { getCandidateDetails } from '../../data/candidateDetailsMock';
 import { autoHealCandidate, healBrokenSpanishText } from '../../services/canonicalCandidates';
 import {
   subscribeComparativeReports,
-  saveComparativeReportToFirestore,
-  deleteComparativeReportFromFirestore
-} from '../../services/firebase';
+  saveComparativeReport,
+  deleteComparativeReport
+} from '../../services/supabaseData';
 import { ComparePrintModal } from './ComparePrintModal';
 import { ShareCommitteeModal } from './ShareCommitteeModal';
 
@@ -571,22 +571,18 @@ export const CompareView: React.FC<CompareViewProps> = ({
   }, []);
 
   const persistReportLocallyAndRemote = async (report: ComparativeReport): Promise<boolean> => {
-    setReports((prev) => {
-      const next = [report, ...prev.filter((r) => r.id !== report.id)].sort((a, b) =>
-        (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt)
-      );
-      try {
-        localStorage.setItem(REPORTS_LOCAL_KEY, JSON.stringify(next));
-      } catch {
-        // Ignore storage quota errors
-      }
-      return next;
-    });
     try {
-      await saveComparativeReportToFirestore(report);
+      await saveComparativeReport(report);
+      setReports((prev) => {
+        const next = [report, ...prev.filter((r) => r.id !== report.id)].sort((a, b) =>
+          (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt)
+        );
+        try { localStorage.setItem(REPORTS_LOCAL_KEY, JSON.stringify(next)); } catch { /* Cache is optional. */ }
+        return next;
+      });
       return true;
     } catch (err) {
-      console.warn('[CompareView] Informe guardado localmente; sincronización remota pendiente:', err);
+      console.error('[CompareView] No se pudo guardar el informe en Supabase:', err);
       return false;
     }
   };
@@ -699,7 +695,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
         showToast(
           remoteOk
             ? 'Informe comparativo y notas guardados correctamente.'
-            : 'Informe guardado localmente (sin conexión con Firestore en este momento).'
+            : 'No se pudo guardar el informe en Supabase.'
         );
       }
     } finally {
@@ -772,23 +768,20 @@ export const CompareView: React.FC<CompareViewProps> = ({
   };
 
   const handleDeleteSavedReport = async (reportId: string) => {
-    setReports((prev) => {
-      const next = prev.filter((r) => r.id !== reportId);
-      try {
-        localStorage.setItem(REPORTS_LOCAL_KEY, JSON.stringify(next));
-      } catch {
-        // Ignore
-      }
-      return next;
-    });
-    if (editingReportId === reportId) resetReportEditor();
-    setConfirmDeleteReportId(null);
     try {
-      await deleteComparativeReportFromFirestore(reportId);
+      await deleteComparativeReport(reportId);
+      setReports((prev) => {
+        const next = prev.filter((r) => r.id !== reportId);
+        try { localStorage.setItem(REPORTS_LOCAL_KEY, JSON.stringify(next)); } catch { /* Cache is optional. */ }
+        return next;
+      });
+      if (editingReportId === reportId) resetReportEditor();
+      setConfirmDeleteReportId(null);
+      showToast('Informe comparativo eliminado.');
     } catch (err) {
-      console.warn('[CompareView] Error eliminando informe en Firestore:', err);
+      console.error('[CompareView] Error eliminando informe en Supabase:', err);
+      showToast('No se pudo eliminar el informe en Supabase.');
     }
-    showToast('Informe comparativo eliminado.');
   };
 
   const handlePrintSavedReport = (report: ComparativeReport) => {

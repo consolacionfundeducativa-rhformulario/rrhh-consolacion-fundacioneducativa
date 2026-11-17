@@ -39,7 +39,7 @@ import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionSt
 import { MOCK_CANDIDATES } from '../../data/mockData';
 import { VacancyFormModal } from './VacancyFormModal';
 import { VacancyCandidateMatchModal } from './VacancyCandidateMatchModal';
-import { saveVacancyToFirestore, deleteVacancyFromFirestore } from '../../services/firebase';
+import { saveVacancy, deleteVacancy } from '../../services/supabaseData';
 
 interface VacanciesViewProps {
   theme: ThemeConfig;
@@ -158,28 +158,28 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
       : [savedItem, ...vacancies];
     updateVacanciesState(updated);
     try {
-      await saveVacancyToFirestore(savedItem);
+      await saveVacancy(savedItem);
       showToast(
         exists
-          ? `Convocatoria ${savedItem.numRegistro} actualizada con éxito en Firestore.`
+          ? `Convocatoria ${savedItem.numRegistro} actualizada con éxito en Supabase.`
           : publishImmediately
-          ? `Nueva vacante ${savedItem.numRegistro} publicada en el portal oficial y Firestore.`
-          : `Nueva vacante ${savedItem.numRegistro} guardada como borrador en Firestore.`
+          ? `Nueva vacante ${savedItem.numRegistro} publicada en el portal oficial y Supabase.`
+          : `Nueva vacante ${savedItem.numRegistro} guardada como borrador en Supabase.`
       );
     } catch (e) {
       console.error(e);
-      showToast(`Error al sincronizar vacante con Firestore`);
+      showToast(`Error al sincronizar vacante con Supabase`);
     }
   };
 
   const handleDeleteVacancy = async (id: string, title: string) => {
     updateVacanciesState(vacancies.filter((v) => v.id !== id));
     try {
-      await deleteVacancyFromFirestore(id);
-      showToast(`Convocatoria "${title}" eliminada de Firestore.`);
+      await deleteVacancy(id);
+      showToast(`Convocatoria "${title}" eliminada de Supabase.`);
     } catch (e) {
       console.error(e);
-      showToast('Error al eliminar vacante de Firestore');
+      showToast('Error al eliminar vacante de Supabase');
     }
   };
 

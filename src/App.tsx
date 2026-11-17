@@ -21,6 +21,7 @@ import { MOTIVOS_CANDIDATOS_CONFIG, MOTIVOS_VACANTES_CONFIG } from './data/archi
 import { getCandidateDetails } from './data/candidateDetailsMock';
 import {
   getFundacionSettings,
+  saveFundacionSettings,
   getSchoolsSettings,
   saveSchoolsSettings,
   resolveSchoolRecord,
@@ -50,23 +51,23 @@ import {
   subscribeCandidates,
   subscribeVacancies,
   subscribeSchools,
-  migrateSchoolsToFirestore,
-  syncInitialCandidatesToFirestore,
-  saveCandidateToFirestore,
-  deleteMultipleCandidatesFromFirestore,
-  saveVacancyToFirestore,
-  deleteVacancyFromFirestore,
+  subscribeFundacionSettings,
+  ensureSchoolsInitialized,
+  saveCandidate,
+  deleteCandidates,
+  saveVacancy,
+  deleteVacancy,
   subscribeArchivedCandidates,
-  saveArchivedCandidateToFirestore,
-  deleteArchivedCandidateFromFirestore,
+  saveArchivedCandidate,
+  deleteArchivedCandidate,
   subscribeArchivedVacancies,
-  saveArchivedVacancyToFirestore,
-  deleteArchivedVacancyFromFirestore,
-} from './services/firebase';
+  saveArchivedVacancy,
+  deleteArchivedVacancy,
+} from './services/supabaseData';
 import {
-  isSupabaseConfigured,
   fetchCandidatesFromSupabase,
   fetchVacanciesFromSupabase,
+  fetchAppRecords,
 } from './services/supabase';
 
 export default function App() {
@@ -89,7 +90,12 @@ export default function App() {
     };
   }, []);
 
-  // Candidates, Vacancies & Archive global state synced with Firestore
+  React.useEffect(() => subscribeFundacionSettings((settings) => {
+    setFundacion(settings);
+    saveFundacionSettings(settings);
+  }), []);
+
+  // Candidates, Vacancies & Archive global state synced with Supabase
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const [candidateDetailedMap, setCandidateDetailedMap] = useState<Record<string, any>>({});
   const [vacancies, setVacancies] = useState<VacancyItem[]>([]);
@@ -104,54 +110,33 @@ export default function App() {
     let unsubArchivedVacancies = () => {};
 
     const loadData = async () => {
-      // If Supabase is configured, prioritize PostgreSQL
-      if (isSupabaseConfigured()) {
-        try {
-          const [candRes, vacRes] = await Promise.all([
-            fetchCandidatesFromSupabase(),
-            fetchVacanciesFromSupabase(),
-          ]);
-          if (candRes.candidates.length > 0) {
-            setCandidates(candRes.candidates);
-            setCandidateDetailedMap(candRes.detailedMap);
-          }
-          if (vacRes.length > 0) {
-            setVacancies(vacRes);
-          }
-        } catch (e) {
-          console.warn('[Supabase initial load failed, falling back to Firestore]', e);
-        }
+      try {
+        const [candRes, vacRes, archivedCand, archivedVac] = await Promise.all([
+          fetchCandidatesFromSupabase(), fetchVacanciesFromSupabase(),
+          fetchAppRecords<ArchiveRecordCandidate>('archived_candidates'),
+          fetchAppRecords<ArchiveRecordVacancy>('archived_vacancies'),
+        ]);
+        setCandidates(candRes.candidates);
+        setCandidateDetailedMap(candRes.detailedMap);
+        setVacancies(vacRes);
+        setArchivedCandidates(archivedCand);
+        setArchivedVacancies(archivedVac);
+      } catch (error) {
+        console.error('[Supabase initial load failed]', error);
       }
 
-      // Keep Firestore synced as baseline
-      migrateSchoolsToFirestore().catch(console.error);
-      syncInitialCandidatesToFirestore().catch(console.error);
-
-      // Keep local school cache synced with Firestore so Vacantes/Calendario reflect Ajustes immediately
+      // Seed the official school directory only when Supabase has no rows.
+      ensureSchoolsInitialized().catch(console.error);
       unsubSchools = subscribeSchools((liveSchools) => {
         if (liveSchools && liveSchools.length > 0) {
           saveSchoolsSettings(liveSchools);
         }
       });
-
-      // Real-time subscription to Candidates (Firestore only when Supabase is not configured)
       unsubCandidates = subscribeCandidates((liveCandidates, detailedMap) => {
-        if (!isSupabaseConfigured()) {
-          setCandidates(liveCandidates);
-          if (detailedMap && Object.keys(detailedMap).length > 0) {
-            setCandidateDetailedMap(detailedMap);
-          }
-        }
+        setCandidates(liveCandidates);
+        setCandidateDetailedMap(detailedMap);
       });
-
-      // Real-time subscription to Vacancies (Firestore only when Supabase is not configured)
-      unsubVacancies = subscribeVacancies((liveVacancies) => {
-        if (!isSupabaseConfigured()) {
-          setVacancies(liveVacancies);
-        }
-      });
-
-      // Real-time subscriptions to Archived Candidates & Vacancies in Firestore
+      unsubVacancies = subscribeVacancies(setVacancies);
       unsubArchivedCandidates = subscribeArchivedCandidates((records) => {
         setArchivedCandidates(records);
       });
@@ -162,26 +147,16 @@ export default function App() {
 
     loadData();
 
-    // Listen for Supabase connection changes and batch updates
+    // Refresh the cached candidate data after imports.
     const handleSupabaseEvent = async () => {
-      if (isSupabaseConfigured()) {
-        try {
-          const [candRes, vacRes] = await Promise.all([
-            fetchCandidatesFromSupabase(),
-            fetchVacanciesFromSupabase(),
-          ]);
-          setCandidates(candRes.candidates);
-          setCandidateDetailedMap(candRes.detailedMap);
-          if (vacRes.length > 0) {
-            setVacancies(vacRes);
-          }
-        } catch (e) {
-          console.error('[Supabase reload error]', e);
-        }
+      try {
+        const candRes = await fetchCandidatesFromSupabase();
+        setCandidates(candRes.candidates);
+        setCandidateDetailedMap(candRes.detailedMap);
+      } catch (e) {
+        console.error('[Supabase reload error]', e);
       }
     };
-
-    window.addEventListener('supabase_config_changed', handleSupabaseEvent);
     window.addEventListener('supabase_candidates_updated', handleSupabaseEvent);
 
     return () => {
@@ -190,7 +165,6 @@ export default function App() {
       unsubSchools();
       unsubArchivedCandidates();
       unsubArchivedVacancies();
-      window.removeEventListener('supabase_config_changed', handleSupabaseEvent);
       window.removeEventListener('supabase_candidates_updated', handleSupabaseEvent);
     };
   }, []);
@@ -283,12 +257,12 @@ export default function App() {
 
     try {
       await Promise.all(
-        newArchiveRecords.map((rec) => saveArchivedCandidateToFirestore(rec))
+        newArchiveRecords.map((rec) => saveArchivedCandidate(rec))
       );
-      await deleteMultipleCandidatesFromFirestore(idsToArchive);
+      await deleteCandidates(idsToArchive);
     } catch (error) {
       console.error('Error al persistir archivo de candidatos:', error);
-      showToast('Error al sincronizar el archivo en Firestore.');
+      showToast('Error al sincronizar el archivo en Supabase.');
     }
   };
 
@@ -326,8 +300,8 @@ export default function App() {
     setArchivedVacancies((prev) => [newRecord, ...prev]);
 
     try {
-      await saveArchivedVacancyToFirestore(newRecord);
-      await deleteVacancyFromFirestore(vac.id);
+      await saveArchivedVacancy(newRecord);
+      await deleteVacancy(vac.id);
     } catch (error) {
       console.error('Error al archivar vacante:', error);
       showToast('Error al guardar el archivo de la vacante.');
@@ -365,12 +339,12 @@ export default function App() {
     }));
 
     try {
-      await saveCandidateToFirestore(restoredCand, restoredDetailed);
-      await deleteArchivedCandidateFromFirestore(record.id);
+      await saveCandidate(restoredCand, restoredDetailed);
+      await deleteArchivedCandidate(record.id);
       showToast(`Expediente de ${restoredCand.name} reactivado en Candidatos.`);
     } catch (error) {
       console.error('Error al reactivar candidato:', error);
-      showToast('Error al reactivar el candidato en Firestore.');
+      showToast('Error al reactivar el candidato en Supabase.');
     }
   };
 
@@ -405,12 +379,12 @@ export default function App() {
     );
 
     try {
-      await saveVacancyToFirestore(restoredVac);
-      await deleteArchivedVacancyFromFirestore(record.id);
+      await saveVacancy(restoredVac);
+      await deleteArchivedVacancy(record.id);
       showToast(`Convocatoria ${restoredVac.numRegistro} reactivada en Vacantes.`);
     } catch (error) {
       console.error('Error al reactivar vacante:', error);
-      showToast('Error al reactivar la vacante en Firestore.');
+      showToast('Error al reactivar la vacante en Supabase.');
     }
   };
 
@@ -544,11 +518,11 @@ export default function App() {
               onDeleteCandidates={async (idsToRemove) => {
                 setCandidates((prev) => prev.filter((c) => !idsToRemove.includes(c.id)));
                 try {
-                  await deleteMultipleCandidatesFromFirestore(idsToRemove);
+                  await deleteCandidates(idsToRemove);
                   showToast(`Se han eliminado ${idsToRemove.length} candidatos del sistema.`);
                 } catch (e) {
                   console.error(e);
-                  showToast('Error al eliminar candidatos de Firestore.');
+                  showToast('Error al eliminar candidatos de Supabase.');
                 }
               }}
               onArchiveCandidates={handleArchiveCandidatesList}
@@ -715,8 +689,8 @@ export default function App() {
             candidateIds: []
           };
           try {
-            await saveVacancyToFirestore(newVac);
-            showToast(`Convocatoria ${newVac.numRegistro} creada y registrada en Firestore.`);
+            await saveVacancy(newVac);
+            showToast(`Convocatoria ${newVac.numRegistro} creada y registrada en Supabase.`);
           } catch (e) {
             console.error(e);
             showToast(`Convocatoria creada: ${title}`);

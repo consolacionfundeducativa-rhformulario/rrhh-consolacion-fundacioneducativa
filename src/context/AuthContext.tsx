@@ -1,14 +1,13 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { User } from 'firebase/auth';
+import { User } from '@firebase/auth';
 import {
   auth,
   loginWithGoogle,
   logoutFromFirebase,
   subscribeAuthUser,
   isUserAdmin,
-  ADMIN_EMAILS,
-  syncAdminUserToFirestore
-} from '../services/firebase';
+  ADMIN_EMAILS
+} from '../services/firebaseAuth';
 
 export interface AppUser {
   uid: string;
@@ -150,13 +149,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.setItem(LOCAL_STORAGE_ADMIN_KEY, JSON.stringify(appUser));
       } catch (_) {}
 
-      // Sync to Firestore admins collection
-      await syncAdminUserToFirestore({
-        uid: appUser.uid,
-        email: appUser.email,
-        displayName: appUser.displayName,
-        photoURL: null
-      });
     } catch (err: any) {
       console.error('[Auth] Error seleccionando administrador:', err);
       setAuthError('Error activando la cuenta de administrador.');

@@ -21,13 +21,9 @@ import {
   decodeCsvBuffer
 } from '../../utils/csvParser';
 import {
-  batchSaveCandidatesToFirestore,
+  batchUpsertCandidates,
   BatchImportProgress
-} from '../../services/firebase';
-import {
-  isSupabaseConfigured,
-  batchUpsertCandidatesToSupabase
-} from '../../services/supabase';
+} from '../../services/supabaseData';
 
 interface CsvImporterTabProps {
   theme: ThemeConfig;
@@ -142,7 +138,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  // Execute Batch Import to Supabase or Firestore
+  // Import candidate records into Supabase in batches.
   const handleExecuteImport = async () => {
     if (parsedCandidates.length === 0) return;
 
@@ -155,66 +151,36 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
       formRawData: c.raw
     }));
 
-    const useSupabase = isSupabaseConfigured();
-
-    if (useSupabase) {
-      setImportProgress({
-        total: parsedCandidates.length,
-        processed: 0,
-        currentBatch: 1,
-        totalBatches: Math.ceil(parsedCandidates.length / 500),
-        percentage: 0
-      });
-
-      try {
-        const res = await batchUpsertCandidatesToSupabase(payload, (p) => {
-          setImportProgress({
-            total: p.total,
-            processed: p.processed,
-            currentBatch: Math.ceil(p.processed / 500),
-            totalBatches: Math.ceil(p.total / 500),
-            percentage: p.percentage
-          });
-        });
-
-        setSavedCount(res.successCount);
-        setImportCompleted(true);
-        setIsImporting(false);
-        window.dispatchEvent(new Event('supabase_candidates_updated'));
-        showToast(`¡Importación completada en Supabase PostgreSQL! ${res.successCount.toLocaleString()} candidatos insertados sin límites.`);
-        if (onCandidatesImported) {
-          onCandidatesImported();
-        }
-      } catch (err: any) {
-        setIsImporting(false);
-        showToast('Error durante la importación a Supabase: ' + (err.message || 'error desconocido'));
-      }
-      return;
-    }
-
     setImportProgress({
       total: parsedCandidates.length,
       processed: 0,
-      currentBatch: 0,
-      totalBatches: Math.ceil(parsedCandidates.length / 250),
+      currentBatch: 1,
+      totalBatches: Math.ceil(parsedCandidates.length / 500),
       percentage: 0
     });
 
     try {
-      const res = await batchSaveCandidatesToFirestore(payload, (p) => {
-        setImportProgress(p);
+      const res = await batchUpsertCandidates(payload, (p) => {
+        setImportProgress({
+          total: p.total,
+          processed: p.processed,
+          currentBatch: Math.ceil(p.processed / 500),
+          totalBatches: Math.ceil(p.total / 500),
+          percentage: p.percentage
+        });
       });
 
       setSavedCount(res.successCount);
       setImportCompleted(true);
       setIsImporting(false);
-      showToast(`¡Importación completada! Se han registrado ${res.successCount.toLocaleString()} expedientes en Firestore.`);
+      window.dispatchEvent(new Event('supabase_candidates_updated'));
+      showToast(`¡Importación completada en Supabase! ${res.successCount.toLocaleString()} candidatos guardados.`);
       if (onCandidatesImported) {
         onCandidatesImported();
       }
     } catch (err: any) {
       setIsImporting(false);
-      showToast('Error durante la importación a Firestore: ' + (err.message || 'error desconocido'));
+      showToast('Error durante la importación a Supabase: ' + (err.message || 'error desconocido'));
     }
   };
 
@@ -261,7 +227,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
           </h3>
 
           <p className="text-xs sm:text-sm text-neutral-600 font-medium mt-1 max-w-3xl leading-relaxed">
-            Carga el archivo exportado desde tu Google Sheets / Google Forms con las 34 columnas oficiales. El sistema valida los datos en tiempo real, calcula baremación automática e inserta los expedientes por lotes directamente en Cloud Firestore.
+            Carga el archivo exportado desde tu Google Sheets / Google Forms con las 34 columnas oficiales. El sistema valida los datos en tiempo real, calcula baremación automática e inserta los expedientes por lotes directamente en Cloud Supabase.
           </p>
         </div>
 
@@ -355,10 +321,10 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
                   <Database className={`w-4 h-4 ${isImporting ? 'animate-spin' : ''}`} />
                   <span>
                     {isImporting
-                      ? 'Importando a Firestore...'
+                      ? 'Importando a Supabase...'
                       : importCompleted
                       ? '✓ Importación Completada'
-                      : `Importar ${parsedCandidates.length.toLocaleString()} Candidatos a Firestore`}
+                      : `Importar ${parsedCandidates.length.toLocaleString()} Candidatos a Supabase`}
                   </span>
                 </button>
               </div>
@@ -406,7 +372,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
           </div>
 
           <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 text-[11px] text-neutral-600">
-            🔒 <strong>Lotes de 250 registros</strong> para garantizar alta velocidad y estabilidad en Firestore sin sobrecargar la cuota de escritura.
+            🔒 <strong>Lotes de 250 registros</strong> para garantizar alta velocidad y estabilidad en Supabase sin sobrecargar la cuota de escritura.
           </div>
         </div>
       </div>
@@ -417,7 +383,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
           <div className="flex items-center justify-between text-xs font-bold text-neutral-800">
             <span className="flex items-center gap-2 text-purple-900 font-black">
               <RefreshCw className="w-4 h-4 animate-spin text-purple-700" />
-              Sincronizando con Cloud Firestore (Lote {importProgress.currentBatch} de {importProgress.totalBatches})
+              Sincronizando con Cloud Supabase (Lote {importProgress.currentBatch} de {importProgress.totalBatches})
             </span>
             <span className="font-mono text-neutral-600">
               {importProgress.processed} / {importProgress.total} registros ({importProgress.percentage}%)
@@ -447,7 +413,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
                 ¡{savedCount.toLocaleString()} Expedientes Docentes Guardados con Éxito!
               </h4>
               <p className="text-xs text-emerald-800 font-medium mt-0.5">
-                Todos los candidatos han sido creados en la colección oficial de Cloud Firestore y ya están accesibles en el Directorio General y en los filtros de selección.
+                Todos los candidatos han sido creados en la colección oficial de Cloud Supabase y ya están accesibles en el Directorio General y en los filtros de selección.
               </p>
             </div>
           </div>

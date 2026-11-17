@@ -1,5 +1,5 @@
-import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth';
-import { auth } from './firebase';
+import { GoogleAuthProvider, signInWithPopup } from '@firebase/auth';
+import { auth } from './firebaseAuth';
 
 export const PARENT_DRIVE_FOLDER_ID = '1KCdGQnnyx4KQi4sJptFvyoCpdZsS9jVq';
 export const BASE_DRIVE_FOLDER_URL = `https://drive.google.com/drive/folders/${PARENT_DRIVE_FOLDER_ID}`;

@@ -104,7 +104,7 @@ export const DistributionBlock: React.FC<DistributionBlockProps> = ({
             <Layers className="w-10 h-10 text-neutral-400 mx-auto mb-2" />
             <p className="text-sm font-bold text-neutral-700">Sin candidatos registrados</p>
             <p className="text-xs text-neutral-500 mt-1 max-w-sm mx-auto">
-              El panel de distribución y fuentes de captación se actualizará automáticamente en cuanto se registren o importen candidaturas a Firestore.
+              El panel de distribución y fuentes de captación se actualizará automáticamente en cuanto se registren o importen candidaturas a Supabase.
             </p>
             <button
               onClick={onViewAllCandidates}

@@ -24,10 +24,7 @@ import {
 import { FormImportView } from './FormImportView';
 import { NewCandidateModal } from './NewCandidateModal';
 import { MassiveCsvImportModal } from './MassiveCsvImportModal';
-import {
-  isSupabaseConfigured,
-  saveCandidateToSupabase,
-} from '../../services/supabase';
+import { isSupabaseConfigured } from '../../services/supabase';
 import {
   autoHealCandidate,
 } from '../../services/canonicalCandidates';
@@ -58,7 +55,7 @@ import { TabValoracion } from './TabValoracion';
 import { CandidatePrintModal } from './CandidatePrintModal';
 import { DirectoryPrintModal } from './DirectoryPrintModal';
 import { Printer, FileSpreadsheet, Trash2, ChevronLeft, ChevronsLeft, ChevronsRight } from 'lucide-react';
-import { saveCandidateToFirestore, deleteMultipleCandidatesFromFirestore } from '../../services/firebase';
+import { saveCandidate, deleteCandidates } from '../../services/supabaseData';
 import { createCandidateDriveFolder } from '../../services/googleDrive';
 import { resolveZonaIdsFromStrings } from '../../data/reportsMock';
 
@@ -332,10 +329,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     const cand = candidatesList.find((c) => c.id === currentCandidateId);
     if (cand) {
       try {
-        if (isSupabaseConfigured()) {
-          await saveCandidateToSupabase(cand, updated);
-        }
-        await saveCandidateToFirestore(cand, updated);
+        await saveCandidate(cand, updated);
       } catch (e) {
         console.error(e);
       }
@@ -364,18 +358,11 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     };
 
     try {
-      if (isSupabaseConfigured()) {
-        await saveCandidateToSupabase(summaryCand, currentDetailed);
-      }
-      await saveCandidateToFirestore(summaryCand, currentDetailed);
-      showFeedback(
-        isSupabaseConfigured()
-          ? 'Ficha del docente guardada correctamente en Supabase y Firestore.'
-          : 'Ficha del docente guardada correctamente en Firestore.'
-      );
+      await saveCandidate(summaryCand, currentDetailed);
+      showFeedback('Ficha del docente guardada correctamente en Supabase.');
     } catch (e) {
       console.error(e);
-      showFeedback('Ficha guardada localmente.');
+      showFeedback('No se pudo guardar la ficha en Supabase.');
     }
   };
 
@@ -612,14 +599,14 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     setIsDeleteModalOpen(false);
     setCandidatesToDelete([]);
     try {
-      await deleteMultipleCandidatesFromFirestore(idsToRemove);
+      await deleteCandidates(idsToRemove);
       if (onDeleteCandidates) {
         onDeleteCandidates(idsToRemove);
       }
       showFeedback(`Se han eliminado ${idsToRemove.length} candidatos de la base de datos.`);
     } catch (e) {
       console.error(e);
-      showFeedback('Error al eliminar candidatos de Firestore.');
+      showFeedback('Error al eliminar candidatos de Supabase.');
     }
   };
 
@@ -677,7 +664,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
           archiveObservaciones
         );
       } else {
-        await deleteMultipleCandidatesFromFirestore(Array.from(archivedIds));
+        await deleteCandidates(Array.from(archivedIds));
       }
       showFeedback(
         itemsToArchive.length === 1
@@ -796,7 +783,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     setCurrentCandidateId(newId);
     setViewMode('profile');
     try {
-      saveCandidateToFirestore(newCandidate, newDetailed, sub).catch(console.error);
+      saveCandidate(newCandidate, newDetailed, sub).catch(console.error);
     } catch (e) {
       console.error(e);
     }
@@ -877,7 +864,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     setCurrentCandidateId(newId);
     setViewMode('profile');
     try {
-      await saveCandidateToFirestore(newCandidate, newDetailed);
+      await saveCandidate(newCandidate, newDetailed);
     } catch (e) {
       console.error(e);
     }

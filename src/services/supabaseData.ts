@@ -1,0 +1,79 @@
+import { SchoolRecord, INITIAL_SCHOOLS, FundacionSettings, INITIAL_FUNDACION_SETTINGS } from '../data/settingsMock';
+import { Candidate, CandidateDetailed, VacancyItem, InterviewEvent, ArchiveRecordCandidate, ArchiveRecordVacancy, ComparativeReport } from '../types';
+import {
+  getSupabaseClient, fetchCandidatesFromSupabase, fetchSchoolsFromSupabase, fetchVacanciesFromSupabase, invalidateCandidatesCache,
+  saveCandidateToSupabase, deleteMultipleCandidatesFromSupabase, batchUpsertCandidatesToSupabase,
+  saveVacancyToSupabase, deleteVacancyFromSupabase, saveSchoolToSupabase, deleteSchoolFromSupabase,
+  upsertSchoolsToSupabase, fetchAppRecords, upsertAppRecord, deleteAppRecord, subscribeAppRecords,
+} from './supabase';
+
+function subscribeTable<T>(table: string, read: () => Promise<T>, callback: (value: T) => void): () => void {
+  let active = true;
+  const refresh = () => read().then((value) => { if (active) callback(value); }).catch((error) => console.error(`[Supabase] ${table}`, error));
+  void refresh();
+  const channel = getSupabaseClient()?.channel(`data-${table}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table }, refresh).subscribe();
+  const timer = window.setInterval(refresh, 30_000);
+  return () => { active = false; window.clearInterval(timer); if (channel) void getSupabaseClient()?.removeChannel(channel); };
+}
+
+export async function ensureSchoolsInitialized(): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) throw new Error('Supabase no está configurado.');
+  const { data, error } = await client.from('schools').select('id').limit(1);
+  if (error) throw new Error(`No se pudo comprobar el directorio de colegios en Supabase: ${error.message}`);
+  if (!data?.length) await upsertSchoolsToSupabase(INITIAL_SCHOOLS);
+}
+export function subscribeSchools(callback: (schools: SchoolRecord[]) => void): () => void {
+  return subscribeTable('schools', fetchSchoolsFromSupabase, callback);
+}
+export const saveSchool = saveSchoolToSupabase;
+export const deleteSchool = deleteSchoolFromSupabase;
+
+export function subscribeCandidates(callback: (candidates: Candidate[], detailed: Record<string, CandidateDetailed>) => void): () => void {
+  const read = () => fetchCandidatesFromSupabase();
+  let active = true;
+  let realtimeTimer = 0;
+  const refresh = (force = false) => {
+    if (force) invalidateCandidatesCache();
+    void read().then((result) => { if (active) callback(result.candidates, result.detailedMap); }).catch((error) => console.error('[Supabase] candidates', error));
+  };
+  void refresh();
+  const channel = getSupabaseClient()?.channel('data-candidates')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'candidates' }, () => {
+      window.clearTimeout(realtimeTimer);
+      realtimeTimer = window.setTimeout(() => refresh(true), 1000);
+    }).subscribe();
+  const timer = window.setInterval(() => refresh(), 30_000);
+  return () => { active = false; window.clearInterval(timer); window.clearTimeout(realtimeTimer); if (channel) void getSupabaseClient()?.removeChannel(channel); };
+}
+export const subscribeVacancies = (callback: (vacancies: VacancyItem[]) => void) => subscribeTable('vacancies', fetchVacanciesFromSupabase, callback);
+
+export async function saveCandidate(candidate: Candidate, detailed?: CandidateDetailed, raw?: Record<string, any>): Promise<void> {
+  await saveCandidateToSupabase(candidate, detailed, raw);
+}
+export const deleteCandidates = (ids: string[]) => deleteMultipleCandidatesFromSupabase(ids);
+export const batchUpsertCandidates = batchUpsertCandidatesToSupabase;
+export const saveVacancy = saveVacancyToSupabase;
+export const deleteVacancy = deleteVacancyFromSupabase;
+
+export const subscribeArchivedCandidates = (cb: (items: ArchiveRecordCandidate[]) => void) => subscribeAppRecords('archived_candidates', cb);
+export const saveArchivedCandidate = (record: ArchiveRecordCandidate) => upsertAppRecord('archived_candidates', record);
+export const deleteArchivedCandidate = (id: string) => deleteAppRecord('archived_candidates', id);
+export const subscribeArchivedVacancies = (cb: (items: ArchiveRecordVacancy[]) => void) => subscribeAppRecords('archived_vacancies', cb);
+export const saveArchivedVacancy = (record: ArchiveRecordVacancy) => upsertAppRecord('archived_vacancies', record);
+export const deleteArchivedVacancy = (id: string) => deleteAppRecord('archived_vacancies', id);
+export const subscribeEvents = (cb: (items: InterviewEvent[]) => void) => subscribeAppRecords('events', cb);
+export const saveEvent = (record: InterviewEvent) => upsertAppRecord('events', record);
+export const deleteEvent = (id: string) => deleteAppRecord('events', id);
+export const subscribeComparativeReports = (cb: (items: ComparativeReport[]) => void) => subscribeAppRecords('comparative_reports', cb);
+export const saveComparativeReport = (record: ComparativeReport) => upsertAppRecord('comparative_reports', record);
+export const deleteComparativeReport = (id: string) => deleteAppRecord('comparative_reports', id);
+export const subscribeFundacionSettings = (cb: (value: FundacionSettings) => void) => subscribeAppRecords<FundacionSettings & { id: string }>('settings', (rows) => cb(rows.find((r) => r.id === 'fundacion') || INITIAL_FUNDACION_SETTINGS));
+export const saveFundacionSettingsRemote = (value: FundacionSettings) => upsertAppRecord('settings', { ...value, id: 'fundacion' });
+
+export async function deleteAllCandidates(): Promise<number> {
+  const { candidates } = await fetchCandidatesFromSupabase();
+  await deleteMultipleCandidatesFromSupabase(candidates.map((candidate) => candidate.id));
+  return candidates.length;
+}

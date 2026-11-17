@@ -29,14 +29,9 @@ import {
   decodeCsvBuffer
 } from '../../utils/csvParser';
 import {
-  batchSaveCandidatesToFirestore,
+  batchUpsertCandidates,
   BatchImportProgress
-} from '../../services/firebase';
-import {
-  batchUpsertCandidatesToSupabase,
-  isSupabaseConfigured
-} from '../../services/supabase';
-import { SupabaseConfigModal } from '../settings/SupabaseConfigModal';
+} from '../../services/supabaseData';
 
 interface MassiveCsvImportModalProps {
   isOpen: boolean;
@@ -73,7 +68,6 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
     errorCount: number;
     errors: string[];
   } | null>(null);
-  const [isSupabaseModalOpen, setIsSupabaseModalOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   if (!isOpen) return null;
@@ -144,8 +138,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
   const handleStartImport = async () => {
     if (parsedCandidates.length === 0) return;
 
-    const useSupabase = isSupabaseConfigured();
-    const chunkSize = useSupabase ? 500 : 250;
+    const chunkSize = 500;
 
     setIsImporting(true);
     setImportProgress({
@@ -163,26 +156,16 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
         formRawData: c.raw
       }));
 
-      let res: { successCount: number; errorCount: number; errors: string[] };
-
-      if (useSupabase) {
-        // Fast PostgreSQL batch ingestion in Supabase (no daily read/write quotas)
-        res = await batchUpsertCandidatesToSupabase(payload, (p) => {
-          setImportProgress({
-            total: p.total,
-            processed: p.processed,
-            currentBatch: Math.ceil(p.processed / chunkSize),
-            totalBatches: Math.ceil(p.total / chunkSize),
-            percentage: p.percentage,
-            currentCandidateName: p.currentName
-          });
+      const res = await batchUpsertCandidates(payload, (p) => {
+        setImportProgress({
+          total: p.total,
+          processed: p.processed,
+          currentBatch: Math.ceil(p.processed / chunkSize),
+          totalBatches: Math.ceil(p.total / chunkSize),
+          percentage: p.percentage,
+          currentCandidateName: p.currentName
         });
-      } else {
-        // Fallback to Firestore
-        res = await batchSaveCandidatesToFirestore(payload, (p) => {
-          setImportProgress(p);
-        });
-      }
+      });
 
       setImportResult({
         successCount: res.successCount,
@@ -228,26 +211,13 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                 <h3 className="text-xl sm:text-2xl font-black text-neutral-950 tracking-tight">
                   Importador Masivo CSV (hasta 5.000 filas)
                 </h3>
-                {isSupabaseConfigured() ? (
-                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-300 flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                    <span>Supabase PostgreSQL Activo</span>
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setIsSupabaseModalOpen(true)}
-                    className="text-[10px] font-black uppercase tracking-wider text-amber-900 bg-amber-50 hover:bg-amber-100 px-2.5 py-0.5 rounded-md border border-amber-300 flex items-center gap-1 cursor-pointer transition-colors"
-                  >
-                    <Sparkles className="w-3 h-3 text-amber-600" />
-                    <span>Conectar Supabase (Sin Límites)</span>
-                  </button>
-                )}
+                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-300 flex items-center gap-1">
+                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                  <span>Base de datos Supabase</span>
+                </span>
               </div>
               <p className="text-xs sm:text-sm text-neutral-600 font-medium mt-0.5">
-                {isSupabaseConfigured()
-                  ? 'Conectado a PostgreSQL en Supabase: importación directa sin topes de lectura o cuotas diarias.'
-                  : 'Procesamiento por lotes directos con mapeo completo de 34 cabeceras oficiales.'}
+                'Importación directa a Supabase PostgreSQL, procesada por lotes.'
               </p>
             </div>
           </div>
@@ -507,7 +477,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                   </div>
                   <div>
                     <h4 className="font-black text-sm text-white">
-                      Escribiendo lotes en Firebase Firestore...
+                      Escribiendo lotes en Firebase Supabase...
                     </h4>
                     <p className="text-xs text-neutral-400 mt-0.5">
                       Lote {importProgress.currentBatch} de {importProgress.totalBatches} ({importProgress.processed.toLocaleString()} de {importProgress.total.toLocaleString()} aspirantes)
@@ -549,7 +519,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                       Error en la Importación Masiva
                     </h4>
                     <p className="text-sm text-rose-800 max-w-lg mx-auto">
-                      No se ha podido guardar ningún registro en Firebase Firestore (<strong>{importResult.errorCount.toLocaleString()} aspirantes rechazados</strong>).
+                      No se ha podido guardar ningún registro en Firebase Supabase (<strong>{importResult.errorCount.toLocaleString()} aspirantes rechazados</strong>).
                     </p>
                   </div>
 
@@ -689,9 +659,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                   <>
                     <Database className="w-4 h-4 text-amber-300" />
                     <span>
-                      {isSupabaseConfigured()
-                        ? `Iniciar Importación en Supabase PostgreSQL (${parsedCandidates.length.toLocaleString()})`
-                        : `Iniciar Importación a Base de Datos (${parsedCandidates.length.toLocaleString()})`}
+                      {`Importar ${parsedCandidates.length.toLocaleString()} candidatos a Supabase`}
                     </span>
                   </>
                 )}
@@ -701,11 +669,6 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
         </div>
       </div>
 
-      {/* Supabase Interactive Config Modal */}
-      <SupabaseConfigModal
-        isOpen={isSupabaseModalOpen}
-        onClose={() => setIsSupabaseModalOpen(false)}
-      />
     </div>
   );
 };
