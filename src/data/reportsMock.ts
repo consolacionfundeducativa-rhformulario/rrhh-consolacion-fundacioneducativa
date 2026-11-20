@@ -67,6 +67,7 @@ export interface FilterTemplate {
   filters: {
     etapas: string[];
     zonas: string[];
+    colegioId?: string;
     materias: string[];
     estados: string[];
     idiomas: string[];
@@ -159,6 +160,8 @@ export const CANDIDATES_REPORT_DATA: CandidateReportRow[] = [];
 export interface VacancyReportRow {
   id: string;
   codigo: string;
+  schoolId?: string;
+  codigoColegio?: string;
   colegio: string;
   zonaId: string;
   zonaIds: string[];
@@ -573,6 +576,8 @@ export const mapVacancyToReportRow = (vac: VacancyItem): VacancyReportRow => {
   return {
     id: vac.id,
     codigo: vac.numRegistro || vac.id,
+    schoolId: resolvedSchool?.id || '',
+    codigoColegio: resolvedSchool?.codigo || vac.codigoColegio || '',
     colegio: vac.nombreColegio || '—',
     zonaId: zonaIdPrincipal,
     zonaIds,

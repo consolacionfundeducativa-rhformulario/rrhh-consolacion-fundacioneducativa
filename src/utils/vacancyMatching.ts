@@ -142,7 +142,7 @@ function hasValidEnglishCredential(inglesRaw?: string, bilingualRaw?: string, ta
   return { hasIngles: false, level: '' };
 }
 
-function matchesTargetSchoolDirectly(
+export function matchesTargetSchoolDirectly(
   interestText: string,
   targetSchool?: SchoolRecord,
   vacancyCode?: string,

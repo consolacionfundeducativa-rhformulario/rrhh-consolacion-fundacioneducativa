@@ -61,6 +61,9 @@ import {
   mapVacancyToReportRow,
   schoolBelongsToZona
 } from '../../data/reportsMock';
+import { SchoolRecord } from '../../data/settingsMock';
+import { getSchoolsSettings } from '../../utils/fundacionStorage';
+import { matchesTargetSchoolDirectly } from '../../utils/vacancyMatching';
 import { getCandidateDetails } from '../../data/candidateDetailsMock';
 import { autoHealCandidate } from '../../services/canonicalCandidates';
 import { CandidatePrintModal } from '../candidates/CandidatePrintModal';
@@ -124,13 +127,37 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   // Search Query
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Taxonomies Filter State
+  // Taxonomies & School Filter State
   const [selectedZonas, setSelectedZonas] = useState<string[]>([]);
+  const [selectedColegioId, setSelectedColegioId] = useState<string>('');
   const [selectedEtapas, setSelectedEtapas] = useState<string[]>([]);
   const [selectedMaterias, setSelectedMaterias] = useState<string[]>([]);
   const [selectedEstados, setSelectedEstados] = useState<string[]>([]);
   const [selectedIdiomas, setSelectedIdiomas] = useState<string[]>([]);
   const [onlyDeca, setOnlyDeca] = useState<boolean>(false);
+
+  const [schools, setSchools] = useState<SchoolRecord[]>(() =>
+    [...getSchoolsSettings()].sort((a, b) =>
+      (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true })
+    )
+  );
+
+  useEffect(() => {
+    const syncSchools = () => {
+      setSchools(
+        [...getSchoolsSettings()].sort((a, b) =>
+          (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true })
+        )
+      );
+    };
+    window.addEventListener('schools_settings_changed', syncSchools);
+    return () => window.removeEventListener('schools_settings_changed', syncSchools);
+  }, []);
+
+  const selectedSchool = useMemo(
+    () => schools.find((s) => s.id === selectedColegioId) || null,
+    [schools, selectedColegioId]
+  );
 
   // Pagination for 4,000+ records
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -180,7 +207,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedZonas, selectedEtapas, selectedMaterias, selectedEstados, selectedIdiomas, onlyDeca, activeMode]);
+  }, [searchQuery, selectedZonas, selectedColegioId, selectedEtapas, selectedMaterias, selectedEstados, selectedIdiomas, onlyDeca, activeMode]);
 
   const handleDeleteCandidate = (id: string) => {
     setDeletedCandidateIds((prev) => new Set(prev).add(id));
@@ -232,6 +259,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     setActiveTemplateId(tmpl.id);
     setSelectedEtapas(tmpl.filters.etapas);
     setSelectedZonas(tmpl.filters.zonas);
+    setSelectedColegioId(tmpl.filters.colegioId || '');
     setSelectedMaterias(tmpl.filters.materias);
     setSelectedEstados(tmpl.filters.estados);
     setSelectedIdiomas(tmpl.filters.idiomas);
@@ -250,6 +278,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       filters: {
         etapas: selectedEtapas,
         zonas: selectedZonas,
+        colegioId: selectedColegioId || undefined,
         materias: selectedMaterias,
         estados: selectedEstados,
         idiomas: selectedIdiomas,
@@ -266,6 +295,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const handleResetFilters = () => {
     setSelectedZonas([]);
+    setSelectedColegioId('');
     setSelectedEtapas([]);
     setSelectedMaterias([]);
     setSelectedEstados([]);
@@ -297,6 +327,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
         const matchesZona =
           selectedZonas.length === 0 || cand.zonaIds.some((z) => selectedZonas.includes(z));
+        const matchesColegio =
+          !selectedSchool ||
+          cand.colegiosTodos.some((colText) => matchesTargetSchoolDirectly(colText, selectedSchool));
         const matchesEtapa =
           selectedEtapas.length === 0 || cand.etapas.some((e) => selectedEtapas.includes(e));
         const matchesMateria =
@@ -310,6 +343,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         return (
           matchesSearch &&
           matchesZona &&
+          matchesColegio &&
           matchesEtapa &&
           matchesMateria &&
           matchesEstado &&
@@ -318,6 +352,24 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         );
       })
       .map((cand) => {
+        if (selectedSchool && cand.colegiosTodos.length > 0) {
+          const matchingSchools = cand.colegiosTodos.filter((s) =>
+            matchesTargetSchoolDirectly(s, selectedSchool)
+          );
+          if (matchingSchools.length > 0) {
+            const otherCount = cand.colegiosTodos.length - matchingSchools.length;
+            const displayPref =
+              otherCount > 0 ? `${matchingSchools[0]} (+${otherCount} más)` : matchingSchools[0];
+            return {
+              ...cand,
+              colegioPreferente: displayPref,
+              colegiosTodos: [
+                ...matchingSchools,
+                ...cand.colegiosTodos.filter((s) => !matchingSchools.includes(s)),
+              ],
+            };
+          }
+        }
         if (zoneOnlyIds.length > 0 && cand.colegiosTodos.length > 0) {
           const matchingSchools = cand.colegiosTodos.filter((s) =>
             zoneOnlyIds.some((z) => schoolBelongsToZona(s, z))
@@ -342,7 +394,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         }
         return cand;
       });
-  }, [candidatesData, searchQuery, selectedZonas, selectedEtapas, selectedMaterias, selectedEstados, selectedIdiomas, onlyDeca]);
+  }, [candidatesData, searchQuery, selectedZonas, selectedSchool, selectedEtapas, selectedMaterias, selectedEstados, selectedIdiomas, onlyDeca]);
 
   // Pagination for candidates list
   const totalPages = Math.max(1, Math.ceil(filteredCandidates.length / pageSize));
@@ -368,6 +420,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       const matchesZona =
         selectedZonas.length === 0 || vac.zonaIds.some((z) => selectedZonas.includes(z));
+      const matchesColegio =
+        !selectedSchool ||
+        (Boolean(vac.schoolId) && vac.schoolId === selectedSchool.id) ||
+        matchesTargetSchoolDirectly(vac.colegio, selectedSchool, vac.codigoColegio, vac.colegio);
       const matchesEtapa =
         selectedEtapas.length === 0 || selectedEtapas.includes(vac.etapa);
       const matchesMateria =
@@ -375,9 +431,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       const matchesEstado =
         selectedEstados.length === 0 || selectedEstados.includes(vac.estadoCategoria);
 
-      return matchesSearch && matchesZona && matchesEtapa && matchesMateria && matchesEstado;
+      return matchesSearch && matchesZona && matchesColegio && matchesEtapa && matchesMateria && matchesEstado;
     });
-  }, [vacanciesData, searchQuery, selectedZonas, selectedEtapas, selectedMaterias, selectedEstados]);
+  }, [vacanciesData, searchQuery, selectedZonas, selectedSchool, selectedEtapas, selectedMaterias, selectedEstados]);
 
   // Batch Selection Handlers
   const handleToggleSelectAllCandidates = () => {
@@ -510,18 +566,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const totalActiveFilterCount =
     selectedZonas.length +
+    (selectedColegioId ? 1 : 0) +
     selectedEtapas.length +
     selectedMaterias.length +
     selectedEstados.length +
     (activeMode !== 'vacantes' ? selectedIdiomas.length + (onlyDeca ? 1 : 0) : 0);
 
-  // Live tabular counts per taxonomy option for current mode dataset
+  // Live tabular counts per taxonomy option and school for current mode dataset
   const taxonomyCounts = useMemo(() => {
     const zonas: Record<string, number> = {};
     const etapas: Record<string, number> = {};
     const materias: Record<string, number> = {};
     const idiomas: Record<string, number> = {};
     const estados: Record<string, number> = {};
+    const schoolCounts: Record<string, number> = {};
     let decaCount = 0;
 
     if (activeMode === 'vacantes') {
@@ -530,6 +588,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         etapas[v.etapa] = (etapas[v.etapa] || 0) + 1;
         for (const m of v.materiaKeys) materias[m] = (materias[m] || 0) + 1;
         estados[v.estadoCategoria] = (estados[v.estadoCategoria] || 0) + 1;
+        for (const s of schools) {
+          if (
+            (v.schoolId && v.schoolId === s.id) ||
+            matchesTargetSchoolDirectly(v.colegio, s, v.codigoColegio, v.colegio)
+          ) {
+            schoolCounts[s.id] = (schoolCounts[s.id] || 0) + 1;
+          }
+        }
       }
     } else {
       for (const c of candidatesData) {
@@ -539,11 +605,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         for (const i of c.idiomaKeys) idiomas[i] = (idiomas[i] || 0) + 1;
         estados[c.estado] = (estados[c.estado] || 0) + 1;
         if (c.deca) decaCount += 1;
+        if (c.colegiosTodos.length > 0) {
+          for (const s of schools) {
+            if (c.colegiosTodos.some((colText) => matchesTargetSchoolDirectly(colText, s))) {
+              schoolCounts[s.id] = (schoolCounts[s.id] || 0) + 1;
+            }
+          }
+        }
       }
     }
 
-    return { zonas, etapas, materias, idiomas, estados, decaCount };
-  }, [activeMode, candidatesData, vacanciesData]);
+    return { zonas, etapas, materias, idiomas, estados, schoolCounts, decaCount };
+  }, [activeMode, candidatesData, vacanciesData, schools]);
 
   useEffect(() => {
     if (activeMode === 'vacantes' && activeFilterTab === 'idioma') {
@@ -677,8 +750,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
               <p className="text-xs sm:text-[13px] text-slate-600 mt-0.5">
                 {activeMode === 'vacantes'
-                  ? 'Localiza vacantes por texto, zona colegial, etapa educativa, departamento o estado.'
-                  : 'Filtra aspirantes por zona, etapa educativa, especialidad, idiomas acreditados, DECA o estado.'}
+                  ? 'Localiza vacantes por texto, colegio, zona colegial, etapa educativa, departamento o estado.'
+                  : 'Filtra aspirantes por colegio, zona, etapa educativa, especialidad, idiomas acreditados, DECA o estado.'}
               </p>
             </div>
           </div>
@@ -707,18 +780,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           </div>
         </div>
 
-        {/* Fila principal de búsqueda, plantillas rápidas y guardado */}
+        {/* Fila principal de búsqueda, colegio desplegable, plantillas rápidas y guardado */}
         <div className="p-5 space-y-4">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
-            <div className="lg:col-span-6 relative flex items-center">
+            <div className="lg:col-span-4 relative flex items-center">
               <Search className="w-4 h-4 text-slate-500 absolute left-3.5 pointer-events-none" />
               <input
                 type="text"
                 aria-label="Buscar aspirantes o vacantes"
                 placeholder={
                   activeMode === 'vacantes'
-                    ? 'Buscar por código, puesto, colegio, motivo o finalista...'
-                    : 'Buscar por nombre, DNI, ref (#01/2026), etapa, asignatura o colegio...'
+                    ? 'Buscar por código, puesto, colegio, motivo...'
+                    : 'Buscar por nombre, DNI, ref (#01/2026), etapa...'
                 }
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -736,7 +809,40 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               )}
             </div>
 
-            <div className="lg:col-span-4">
+            {/* Desplegable compacto de Colegio (sin ampliar el espacio vertical) */}
+            <div className="lg:col-span-3 relative flex items-center">
+              <Building
+                className={`w-4 h-4 absolute left-3.5 pointer-events-none ${
+                  selectedColegioId ? 'text-blue-700' : 'text-slate-500'
+                }`}
+              />
+              <select
+                aria-label="Filtrar por colegio"
+                value={selectedColegioId}
+                onChange={(e) => {
+                  setActiveTemplateId(null);
+                  setSelectedColegioId(e.target.value);
+                }}
+                className={`w-full h-11 pl-9 pr-3 text-sm font-semibold rounded-xl border focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 cursor-pointer transition-colors truncate ${
+                  selectedColegioId
+                    ? 'border-blue-500 bg-blue-50/50 text-blue-950'
+                    : 'border-slate-300 hover:border-slate-400 bg-white text-slate-800'
+                }`}
+              >
+                <option value="">Todos los colegios ({schools.length})</option>
+                {schools.map((s) => {
+                  const count = taxonomyCounts.schoolCounts[s.id] || 0;
+                  const shortName = s.nombre.replace(/^Colegio\s*/i, '').trim();
+                  return (
+                    <option key={s.id} value={s.id}>
+                      [{s.codigo}] {shortName} ({s.ciudad}) · {count.toLocaleString('es-ES')}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
+            <div className="lg:col-span-3">
               <select
                 aria-label="Seleccionar plantilla rápida"
                 value={activeTemplateId || ''}
@@ -782,6 +888,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 >
                   <span>Texto: &ldquo;{searchQuery.trim()}&rdquo;</span>
                   <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+              {selectedSchool && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTemplateId(null);
+                    setSelectedColegioId('');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-950 border border-sky-300 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                >
+                  <span>
+                    Colegio: [{selectedSchool.codigo}] {selectedSchool.nombre} ({selectedSchool.ciudad})
+                  </span>
+                  <X className="w-3.5 h-3.5 text-sky-700" />
                 </button>
               )}
               {selectedZonas.map((id) => {
