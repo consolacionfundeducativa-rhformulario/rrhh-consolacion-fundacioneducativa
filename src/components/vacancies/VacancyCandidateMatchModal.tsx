@@ -12,17 +12,18 @@ import {
   GraduationCap,
   Briefcase,
   ShieldCheck,
-  AlertTriangle,
-  Filter,
+  RotateCcw,
 } from 'lucide-react';
 import { VacancyItem, Candidate, CandidateDetailed } from '../../types';
 import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
+import { TAXONOMY_ZONAS } from '../../data/reportsMock';
 import {
   CribaFilterOptions,
   DEFAULT_CRIBA_OPTIONS,
   evaluateCandidateForVacancy,
   matchesCribaOptions,
 } from '../../utils/vacancyMatching';
+import { CandidateColegiosInteresBadge } from './CandidateColegiosInteresBadge';
 
 interface VacancyCandidateMatchModalProps {
   isOpen: boolean;
@@ -58,6 +59,14 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     [vacancy.codigoColegio, vacancy.nombreColegio, schools]
   );
 
+  const sortedSchools = useMemo(
+    () =>
+      [...schools].sort((a, b) =>
+        (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true })
+      ),
+    [schools]
+  );
+
   const evaluations = useMemo(() => {
     const list = allCandidates.map((cand) =>
       evaluateCandidateForVacancy(cand, candidateDetailedMap?.[cand.id], vacancy, schools)
@@ -78,16 +87,11 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    setTimeout(() => setToastMessage(null), 3200);
   };
 
-  const strictEligibleEvaluations = evaluations.filter((ev) => ev.passesAllCriba);
-  const unassignedEligibleIds = strictEligibleEvaluations
-    .filter((ev) => !assignedCandidateIds.includes(ev.candidate.id))
-    .map((ev) => ev.candidate.id);
-
   const filteredEvaluations = evaluations.filter((ev) => {
-    if (!matchesCribaOptions(ev, cribaOptions)) return false;
+    if (!matchesCribaOptions(ev, cribaOptions, schools)) return false;
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -103,76 +107,146 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     return true;
   });
 
-  const handleAssignAllEligible = () => {
-    if (unassignedEligibleIds.length === 0) return;
-    if (onAssignMultipleCandidates) {
-      onAssignMultipleCandidates(vacancy.id, unassignedEligibleIds);
-    } else {
-      unassignedEligibleIds.forEach((id) => onAssignCandidate(vacancy.id, id));
+  const unassignedFilteredIds = filteredEvaluations
+    .filter((ev) => !assignedCandidateIds.includes(ev.candidate.id))
+    .map((ev) => ev.candidate.id);
+
+  const strictEligibleCount = evaluations.filter((ev) => ev.passesAllCriba).length;
+
+  const locationDropdownValue = cribaOptions.filterSchoolId
+    ? `school:${cribaOptions.filterSchoolId}`
+    : cribaOptions.filterZonaId
+    ? `zona:${cribaOptions.filterZonaId}`
+    : !cribaOptions.enforceZona
+    ? 'any_location'
+    : cribaOptions.zonaMode === 'exact_school_only'
+    ? 'exact_school_only'
+    : 'zona_or_school';
+
+  const handleLocationDropdownChange = (val: string) => {
+    if (val === 'zona_or_school') {
+      setCribaOptions((prev) => ({
+        ...prev,
+        enforceZona: true,
+        zonaMode: 'zona_or_school',
+        filterZonaId: '',
+        filterSchoolId: '',
+      }));
+    } else if (val === 'exact_school_only') {
+      setCribaOptions((prev) => ({
+        ...prev,
+        enforceZona: true,
+        zonaMode: 'exact_school_only',
+        filterZonaId: '',
+        filterSchoolId: '',
+      }));
+    } else if (val === 'any_location') {
+      setCribaOptions((prev) => ({
+        ...prev,
+        enforceZona: false,
+        zonaMode: 'zona_or_school',
+        filterZonaId: '',
+        filterSchoolId: '',
+      }));
+    } else if (val.startsWith('zona:')) {
+      setCribaOptions((prev) => ({
+        ...prev,
+        enforceZona: true,
+        zonaMode: 'zona_or_school',
+        filterZonaId: val.slice(5),
+        filterSchoolId: '',
+      }));
+    } else if (val.startsWith('school:')) {
+      setCribaOptions((prev) => ({
+        ...prev,
+        enforceZona: true,
+        zonaMode: 'zona_or_school',
+        filterZonaId: '',
+        filterSchoolId: val.slice(7),
+      }));
     }
-    showToast(
-      `¡${unassignedEligibleIds.length} candidatos que superan la criba asignados a ${vacancy.numRegistro}!`
-    );
   };
 
-  const toggleCriba = (key: keyof CribaFilterOptions) => {
+  const handleAssignFiltered = () => {
+    if (unassignedFilteredIds.length === 0) return;
+    if (onAssignMultipleCandidates) {
+      onAssignMultipleCandidates(vacancy.id, unassignedFilteredIds);
+    } else {
+      unassignedFilteredIds.forEach((id) => onAssignCandidate(vacancy.id, id));
+    }
+    showToast(`${unassignedFilteredIds.length} candidatos asignados a ${vacancy.numRegistro}`);
+  };
+
+  const toggleCriba = (
+    key: 'enforceTitulacion' | 'enforceExperiencia' | 'enforceRequisitos'
+  ) => {
     setCribaOptions((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const handleResetFilters = () => {
+    setCribaOptions(DEFAULT_CRIBA_OPTIONS);
+    setSearchQuery('');
+    setMinAfinidad(0);
+  };
+
   const activeRequirementsSummary = [
-    vacancy.requiereMasterHabilitacion ? 'Máster/CAP' : null,
+    vacancy.requiereMasterHabilitacion ? 'Máster' : null,
     vacancy.requiereDeca ? 'DECA' : null,
     vacancy.requiereCatalan ? 'Catalán' : null,
     vacancy.requiereIngles ? 'Inglés' : null,
   ].filter(Boolean) as string[];
 
+  const hasCustomFilters =
+    locationDropdownValue !== 'zona_or_school' ||
+    !cribaOptions.enforceTitulacion ||
+    !cribaOptions.enforceExperiencia ||
+    !cribaOptions.enforceRequisitos ||
+    searchQuery.trim() !== '' ||
+    minAfinidad > 0;
+
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-5xl w-full my-6 shadow-2xl border-2 border-neutral-300 flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        {/* TOP HEADER */}
-        <div className="px-6 py-5 bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 text-white flex items-center justify-between gap-4 shrink-0 border-b border-white/10">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-12 h-12 rounded-2xl bg-amber-400 text-slate-950 flex items-center justify-center font-black shadow-md shrink-0">
-              <Sparkles className="w-6 h-6" />
+    <div className="fixed inset-0 z-50 bg-neutral-950/65 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5 overflow-y-auto">
+      <div className="bg-white rounded-3xl max-w-5xl w-full my-4 shadow-2xl border border-neutral-200 flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        {/* CABECERA CLARA Y SENCILLA */}
+        <div className="px-6 py-5 bg-white border-b border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0">
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs font-mono font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-lg border border-blue-200">
+                {vacancy.numRegistro}
+              </span>
+              <span className="text-xs font-semibold text-neutral-600 truncate">
+                {targetSchool?.nombre || vacancy.nombreColegio?.split('(')[0] || 'Sin centro'}
+                {targetSchool?.zona ? ` · ${targetSchool.zona}` : ''}
+              </span>
             </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-mono font-black uppercase text-amber-300 bg-white/10 px-2 py-0.5 rounded">
-                  {vacancy.numRegistro}
-                </span>
-                <span className="text-xs text-blue-200 font-bold truncate">
-                  [{targetSchool?.codigo || vacancy.codigoColegio || '—'}]{' '}
-                  {targetSchool?.nombre || vacancy.nombreColegio?.split('(')[0] || 'Sin centro'}
-                  {targetSchool?.zona ? ` · Zona: ${targetSchool.zona}` : ''}
-                </span>
-              </div>
-              <h3 className="text-base sm:text-lg font-black text-white mt-0.5">
-                Selector Automático y Criba de Candidatos
-              </h3>
-              <p className="text-xs text-blue-200 font-medium truncate">
-                Plaza: {vacancy.puestoVacante || 'Sin denominación'} · Etapa: {vacancy.etapa || '—'} ·{' '}
-                {vacancy.etapa === 'PAS'
-                  ? vacancy.subcategoriaPas || vacancy.nombreAsignatura || 'Sin especialidad'
-                  : vacancy.nombreAsignatura || 'Sin especialidad'}
-              </p>
-            </div>
+            <h3 className="text-xl font-black text-neutral-950">
+              Selección de candidatos
+            </h3>
+            <p className="text-xs sm:text-sm text-neutral-600 truncate">
+              {vacancy.puestoVacante || 'Sin denominación'}
+              {vacancy.etapa ? ` · ${vacancy.etapa}` : ''}
+              {(vacancy.etapa === 'PAS' ? vacancy.subcategoriaPas : vacancy.nombreAsignatura)
+                ? ` · ${vacancy.etapa === 'PAS' ? vacancy.subcategoriaPas : vacancy.nombreAsignatura}`
+                : ''}
+            </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {unassignedEligibleIds.length > 0 && (
+          <div className="flex items-center gap-2.5 shrink-0">
+            {unassignedFilteredIds.length > 0 && (
               <button
                 type="button"
-                onClick={handleAssignAllEligible}
-                className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
-                title="Asignar automáticamente solo a los candidatos que pasan los 3 pilares de criba"
+                onClick={handleAssignFiltered}
+                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-all flex items-center gap-2 cursor-pointer"
               >
-                <Sparkles className="w-4 h-4" />
-                <span>Asignar elegibles ({unassignedEligibleIds.length})</span>
+                <Sparkles className="w-4 h-4 text-amber-200" />
+                <span>Asignar aptos ({unassignedFilteredIds.length})</span>
               </button>
             )}
             <button
+              type="button"
               onClick={onClose}
-              className="p-2.5 rounded-2xl bg-white/10 hover:bg-rose-600 text-white transition-colors cursor-pointer"
+              className="p-2.5 rounded-xl text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer"
+              aria-label="Cerrar"
             >
               <X className="w-5 h-5" />
             </button>
@@ -191,321 +265,298 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
           </div>
         )}
 
-        {/* CRIBA CRITERIA BAR & ACTIVE FILTERS */}
-        <div className="px-6 py-3.5 bg-slate-50 border-b border-neutral-200 space-y-3 text-xs shrink-0">
-          {/* Active Criba Toggles */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 font-black text-slate-800 uppercase tracking-wider text-[11px]">
-              <Filter className="w-3.5 h-3.5 text-blue-700" />
-              <span>Criba automática obligatoria:</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => toggleCriba('enforceZona')}
-                className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
-                  cribaOptions.enforceZona
-                    ? 'bg-blue-600 text-white border-blue-700 shadow-2xs'
-                    : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
-                }`}
-              >
-                <MapPin className="w-3.5 h-3.5" />
-                <span>1. Zona / Interés CV</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleCriba('enforceTitulacion')}
-                className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
-                  cribaOptions.enforceTitulacion
-                    ? 'bg-emerald-600 text-white border-emerald-700 shadow-2xs'
-                    : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
-                }`}
-              >
-                <GraduationCap className="w-3.5 h-3.5" />
-                <span>2. Titulación y Etapa</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleCriba('enforceExperiencia')}
-                className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
-                  cribaOptions.enforceExperiencia
-                    ? 'bg-amber-600 text-white border-amber-700 shadow-2xs'
-                    : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
-                }`}
-              >
-                <Briefcase className="w-3.5 h-3.5" />
-                <span>3a. Experiencia ({vacancy.experienciaMinima || 0}+ a.)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleCriba('enforceRequisitos')}
-                className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
-                  cribaOptions.enforceRequisitos
-                    ? 'bg-purple-600 text-white border-purple-700 shadow-2xs'
-                    : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
-                }`}
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>
-                  3b. Requisitos{' '}
-                  {activeRequirementsSummary.length > 0
-                    ? `(${activeRequirementsSummary.join(', ')})`
-                    : '(Ninguno extra)'}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Search and Summary Counts */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <div className="relative flex-1 min-w-[220px] max-w-md">
+        {/* BARRA DE FILTROS AMIGABLE Y COMPACTA */}
+        <div className="px-6 py-4 bg-neutral-50 border-b border-neutral-200 space-y-3 shrink-0">
+          {/* Fila 1: Buscador + Desplegable único de Zona / Colegio de interés + Contador */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+            <div className="md:col-span-5 relative">
               <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar por nombre, titulación, ciudad o colegio de interés..."
-                className="w-full pl-10 pr-4 py-2 text-xs font-semibold rounded-xl border border-neutral-300 focus:outline-none focus:border-blue-600 bg-white text-neutral-900"
+                placeholder="Buscar por nombre, titulación o colegio..."
+                className="w-full h-10 pl-10 pr-8 text-sm rounded-xl border border-neutral-300 focus:outline-none focus:border-blue-600 bg-white text-neutral-900"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
             </div>
 
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-neutral-300">
-                <span className="font-bold text-neutral-700">Afinidad mín.:</span>
+            <div className="md:col-span-5 relative flex items-center">
+              <MapPin className="w-4 h-4 text-blue-600 absolute left-3.5 pointer-events-none" />
+              <select
+                aria-label="Filtrar por Zona o Colegio de interés"
+                value={locationDropdownValue}
+                onChange={(e) => handleLocationDropdownChange(e.target.value)}
+                className="w-full h-10 pl-10 pr-3 rounded-xl border border-neutral-300 bg-white text-sm font-semibold text-neutral-800 focus:outline-none focus:border-blue-600 cursor-pointer truncate"
+              >
+                <option value="zona_or_school">Colegio de la vacante o su zona</option>
+                <option value="exact_school_only">Solo este colegio exacto</option>
+                <option value="any_location">Cualquier zona (sin filtro)</option>
+                <optgroup label="Por zona de interés">
+                  {TAXONOMY_ZONAS.filter((z) => z.id !== 'zona-sin-sede').map((z) => (
+                    <option key={z.id} value={`zona:${z.id}`}>
+                      Zona: {z.name}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label="Por colegio de interés concreto">
+                  {sortedSchools.map((s) => (
+                    <option key={s.id} value={`school:${s.id}`}>
+                      [{s.codigo}] {s.nombre.replace(/^Colegio\s*/i, '').trim()} ({s.ciudad})
+                    </option>
+                  ))}
+                </optgroup>
+              </select>
+            </div>
+
+            <div className="md:col-span-2 text-right">
+              <span className="inline-flex items-center px-3 py-1.5 rounded-xl bg-white border border-neutral-200 text-xs font-bold text-neutral-700">
+                {filteredEvaluations.length} de {allCandidates.length}
+              </span>
+            </div>
+          </div>
+
+          {/* Fila 2: Criterios sencillos + Afinidad + Reset */}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-neutral-500 font-semibold mr-1">Criterios:</span>
+
+              <button
+                type="button"
+                onClick={() => toggleCriba('enforceTitulacion')}
+                className={`px-3 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  cribaOptions.enforceTitulacion
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                    : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
+                }`}
+              >
+                <GraduationCap className="w-3.5 h-3.5" />
+                <span>Titulación y etapa</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => toggleCriba('enforceExperiencia')}
+                className={`px-3 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  cribaOptions.enforceExperiencia
+                    ? 'bg-amber-50 text-amber-800 border-amber-300'
+                    : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
+                }`}
+              >
+                <Briefcase className="w-3.5 h-3.5" />
+                <span>Experiencia ({vacancy.experienciaMinima || 0}+ años)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => toggleCriba('enforceRequisitos')}
+                className={`px-3 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  cribaOptions.enforceRequisitos
+                    ? 'bg-purple-50 text-purple-800 border-purple-300'
+                    : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>
+                  Requisitos
+                  {activeRequirementsSummary.length > 0
+                    ? ` (${activeRequirementsSummary.join(', ')})`
+                    : ''}
+                </span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-neutral-300">
+                <span className="text-neutral-500">Afinidad:</span>
                 <select
                   value={minAfinidad}
                   onChange={(e) => setMinAfinidad(parseInt(e.target.value, 10))}
-                  className="bg-transparent font-black text-blue-900 focus:outline-none cursor-pointer"
+                  className="bg-transparent font-semibold text-neutral-900 focus:outline-none cursor-pointer"
                 >
-                  <option value="0">Todas (0%)</option>
-                  <option value="60">Media (≥ 60%)</option>
-                  <option value="75">Alta (≥ 75%)</option>
-                  <option value="85">Excelente (≥ 85%)</option>
+                  <option value="0">Todas</option>
+                  <option value="60">≥ 60%</option>
+                  <option value="75">≥ 75%</option>
+                  <option value="85">≥ 85%</option>
                 </select>
               </div>
 
-              <span className="text-xs font-black text-emerald-900 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
-                {strictEligibleEvaluations.length} pasan toda la criba · Mostrando {filteredEvaluations.length} de{' '}
-                {allCandidates.length}
-              </span>
+              {hasCustomFilters && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="inline-flex items-center gap-1 text-blue-700 hover:underline font-semibold cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Restablecer</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
 
-        {/* CANDIDATE RANKING LIST */}
-        <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-3 bg-neutral-50/60">
+        {/* LISTADO LIMPIO Y ESPACIOSO DE CANDIDATOS */}
+        <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-3 bg-white">
           {filteredEvaluations.length === 0 ? (
-            <div className="p-10 text-center text-neutral-500 bg-white rounded-3xl border border-neutral-200 space-y-3">
-              <Users className="w-11 h-11 text-neutral-300 mx-auto" />
+            <div className="py-12 px-6 text-center text-neutral-500 bg-neutral-50 rounded-2xl border border-neutral-200 space-y-3">
+              <Users className="w-10 h-10 text-neutral-300 mx-auto" />
               <div>
-                <p className="font-black text-base text-neutral-900">
-                  Ningún candidato cumple todos los filtros de criba activos
+                <p className="font-bold text-base text-neutral-900">
+                  No hay candidatos que coincidan con estos filtros
                 </p>
-                <p className="text-xs text-neutral-500 mt-1 max-w-lg mx-auto">
-                  Se están exigiendo los criterios de Zona geográfica/centros de interés del CV, Titulación/Etapa,{' '}
-                  {vacancy.experienciaMinima || 0} años de experiencia
-                  {activeRequirementsSummary.length > 0
-                    ? ` y requisitos (${activeRequirementsSummary.join(', ')})`
-                    : ''}
-                  . Puedes desactivar temporalmente algún filtro superior para revisar perfiles cercanos.
+                <p className="text-xs sm:text-sm text-neutral-500 mt-1 max-w-md mx-auto">
+                  Prueba ampliando el filtro de ubicación o desactivando algún criterio para ver más perfiles disponibles.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  setCribaOptions({
-                    enforceZona: false,
-                    enforceTitulacion: false,
-                    enforceExperiencia: false,
-                    enforceRequisitos: false,
-                  })
-                }
-                className="px-4 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-xs font-bold cursor-pointer"
-              >
-                Ver todos los candidatos sin criba para diagnosticar descartes
-              </button>
+              <div className="flex items-center justify-center gap-2 flex-wrap pt-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCribaOptions({
+                      enforceZona: false,
+                      enforceTitulacion: false,
+                      enforceExperiencia: false,
+                      enforceRequisitos: false,
+                      zonaMode: 'zona_or_school',
+                      filterZonaId: '',
+                      filterSchoolId: '',
+                    })
+                  }
+                  className="px-4 py-2 rounded-xl bg-white border border-neutral-300 hover:bg-neutral-100 text-neutral-800 text-xs font-bold cursor-pointer"
+                >
+                  Ver todos los candidatos ({allCandidates.length})
+                </button>
+              </div>
             </div>
           ) : (
-            filteredEvaluations.map((ev, index) => {
+            filteredEvaluations.map((ev) => {
               const isAssigned = assignedCandidateIds.includes(ev.candidate.id);
 
               return (
                 <div
                   key={ev.candidate.id}
-                  className={`p-4 sm:p-5 rounded-2xl border-2 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white ${
+                  className={`p-4 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                     isAssigned
-                      ? 'border-purple-300 bg-purple-50/40'
+                      ? 'border-purple-200 bg-purple-50/35'
                       : ev.passesAllCriba
-                      ? 'border-emerald-200 hover:border-blue-400 shadow-2xs'
-                      : 'border-neutral-200 opacity-90'
+                      ? 'border-neutral-200 hover:border-blue-300 bg-white'
+                      : 'border-neutral-200/80 bg-neutral-50/50'
                   }`}
                 >
                   <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                    {/* Rank Number Badge */}
+                    {/* Avatar sencillo */}
                     <div
-                      className={`w-9 h-9 rounded-xl font-black text-xs flex items-center justify-center shrink-0 shadow-2xs ${
-                        !ev.passesAllCriba
-                          ? 'bg-rose-100 text-rose-800 border border-rose-200'
-                          : index === 0
-                          ? 'bg-amber-400 text-slate-950'
-                          : index === 1
-                          ? 'bg-slate-300 text-slate-900'
-                          : index === 2
-                          ? 'bg-amber-700 text-white'
-                          : 'bg-neutral-100 text-neutral-700'
+                      className={`w-10 h-10 rounded-full font-bold text-xs flex items-center justify-center shrink-0 ${
+                        ev.passesAllCriba
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-neutral-200 text-neutral-700'
                       }`}
                     >
-                      #{index + 1}
+                      {ev.candidate.name
+                        .split(' ')
+                        .map((n) => n[0])
+                        .slice(0, 2)
+                        .join('')}
                     </div>
 
-                    <div className="min-w-0 flex-1 space-y-2">
-                      {/* Header Name + Score + Assigned */}
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      {/* Nombre + Estado claro */}
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h4 className="font-black text-sm sm:text-base text-neutral-950">
+                        <h4 className="font-bold text-sm sm:text-base text-neutral-950">
                           {ev.candidate.name}
                         </h4>
-                        <span className="text-[11px] font-mono font-bold text-neutral-500">
-                          ({ev.detailed.refId})
-                        </span>
+
                         {ev.passesAllCriba ? (
-                          <span className="text-[10px] font-black text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300">
-                            ✓ Apto Criba Completa ({ev.afinidad}%)
+                          <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                            Apto · {ev.afinidad}%
                           </span>
                         ) : (
-                          <span className="text-[10px] font-black text-rose-800 bg-rose-50 px-2 py-0.5 rounded border border-rose-200 flex items-center gap-1">
-                            <AlertTriangle className="w-3 h-3" />
-                            <span>No pasa criba ({ev.afinidad}%)</span>
+                          <span
+                            className="text-xs font-medium text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200"
+                            title={ev.failedReasons.join(' | ')}
+                          >
+                            {ev.failedReasons[0] || `Afinidad ${ev.afinidad}%`}
                           </span>
                         )}
+
                         {isAssigned && (
-                          <span className="text-[10px] font-black text-purple-800 bg-purple-100 px-2 py-0.5 rounded border border-purple-200">
-                            ✓ Asignado a esta plaza
+                          <span className="text-xs font-semibold text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-full border border-purple-200">
+                            ✓ Asignado
                           </span>
                         )}
                       </div>
 
-                      {/* 3-Pillar Breakdown */}
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px]">
-                        {/* Pilar 1: Zona */}
-                        <div
-                          className={`px-2.5 py-1.5 rounded-xl border ${
-                            ev.passesZona
-                              ? 'bg-blue-50/70 border-blue-200 text-blue-950'
-                              : 'bg-rose-50/80 border-rose-200 text-rose-950'
-                          }`}
-                        >
-                          <span className="font-black block">
-                            1. Zona/Interés: {ev.passesZona ? '✓' : '✕'} {ev.zoneLabel}
-                          </span>
-                          <span className="text-[10px] opacity-80 block truncate">
-                            {ev.candidateInterestSchools.length > 0
-                              ? `Colegios CV: ${ev.candidateInterestSchools.join(', ')}`
-                              : ev.candidateResidence
-                              ? `Localidad: ${ev.candidateResidence}`
-                              : 'Sin centros ni localidad en CV'}
-                          </span>
-                        </div>
+                      {/* Titulación, experiencia y requisitos relevantes en una línea limpia */}
+                      <div className="flex items-center gap-2 flex-wrap text-xs text-neutral-600">
+                        <span className="font-medium text-neutral-800">
+                          {ev.candidateTitulacion}
+                        </span>
+                        <span className="text-neutral-300">·</span>
+                        <span>{ev.candidateExperienceYears} años exp.</span>
 
-                        {/* Pilar 2: Titulación */}
-                        <div
-                          className={`px-2.5 py-1.5 rounded-xl border ${
-                            ev.passesTitulacion
-                              ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
-                              : 'bg-rose-50/80 border-rose-200 text-rose-950'
-                          }`}
-                        >
-                          <span className="font-black block truncate" title={ev.candidateTitulacion}>
-                            2. Titulación: {ev.passesTitulacion ? '✓' : '✕'} {ev.candidateTitulacion}
-                          </span>
-                          <span className="text-[10px] opacity-80 block truncate">
-                            Etapas CV: {ev.candidateEtapas.join(', ')} · {ev.titulationLabel}
-                          </span>
-                        </div>
-
-                        {/* Pilar 3: Experiencia & Requisitos */}
-                        <div
-                          className={`px-2.5 py-1.5 rounded-xl border ${
-                            ev.passesExperiencia && ev.passesRequisitos
-                              ? 'bg-amber-50/70 border-amber-200 text-amber-950'
-                              : 'bg-rose-50/80 border-rose-200 text-rose-950'
-                          }`}
-                        >
-                          <span className="font-black block">
-                            3. Exp: {ev.candidateExperienceYears}a{' '}
-                            {ev.passesExperiencia ? '✓' : `(Req. ${ev.requiredExperienceYears}a ✕)`}
-                          </span>
-                          <span className="text-[10px] opacity-80 block truncate">
-                            {ev.failedReasons.length > 0
-                              ? ev.failedReasons.filter((r) => !r.startsWith('Zona') && !r.startsWith('Titulación')).join(' · ') || 'Cumple experiencia'
-                              : 'Cumple todos los requisitos'}
-                          </span>
-                        </div>
+                        {(vacancy.requiereMasterHabilitacion || ev.hasMaster) && (
+                          <>
+                            <span className="text-neutral-300">·</span>
+                            <span className={ev.passesMaster ? 'text-emerald-700 font-medium' : 'text-rose-700 font-medium'}>
+                              Máster: {ev.hasMaster ? 'Sí' : 'No'}
+                            </span>
+                          </>
+                        )}
+                        {(vacancy.requiereDeca || ev.hasDeca) && (
+                          <>
+                            <span className="text-neutral-300">·</span>
+                            <span className={ev.passesDeca ? 'text-emerald-700 font-medium' : 'text-rose-700 font-medium'}>
+                              DECA: {ev.hasDeca ? 'Sí' : 'No'}
+                            </span>
+                          </>
+                        )}
+                        {(vacancy.requiereCatalan || ev.hasCatalan) && (
+                          <>
+                            <span className="text-neutral-300">·</span>
+                            <span className={ev.passesCatalan ? 'text-emerald-700 font-medium' : 'text-rose-700 font-medium'}>
+                              Catalán: {ev.hasCatalan ? ev.catalanLevel : 'No'}
+                            </span>
+                          </>
+                        )}
+                        {(vacancy.requiereIngles || ev.hasIngles) && (
+                          <>
+                            <span className="text-neutral-300">·</span>
+                            <span className={ev.passesIngles ? 'text-emerald-700 font-medium' : 'text-rose-700 font-medium'}>
+                              Inglés: {ev.hasIngles ? ev.inglesLevel : 'No'}
+                            </span>
+                          </>
+                        )}
                       </div>
 
-                      {/* Specific Requirement Badges (Máster / DECA / Catalán / Inglés) */}
-                      <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-                        <span
-                          className={`font-semibold px-2 py-0.5 rounded border ${
-                            vacancy.requiereMasterHabilitacion
-                              ? ev.hasMaster
-                                ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
-                                : 'bg-rose-50 text-rose-800 border-rose-200'
-                              : 'bg-neutral-100 text-neutral-700 border-neutral-200'
-                          }`}
-                        >
-                          Máster: {ev.hasMaster ? 'Sí' : 'No'}
-                        </span>
-                        <span
-                          className={`font-semibold px-2 py-0.5 rounded border ${
-                            vacancy.requiereDeca
-                              ? ev.hasDeca
-                                ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
-                                : 'bg-rose-50 text-rose-800 border-rose-200'
-                              : 'bg-neutral-100 text-neutral-700 border-neutral-200'
-                          }`}
-                        >
-                          DECA: {ev.hasDeca ? 'Sí' : 'No'}
-                        </span>
-                        <span
-                          className={`font-semibold px-2 py-0.5 rounded border ${
-                            vacancy.requiereCatalan
-                              ? ev.hasCatalan
-                                ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
-                                : 'bg-rose-50 text-rose-800 border-rose-200'
-                              : 'bg-neutral-100 text-neutral-700 border-neutral-200'
-                          }`}
-                        >
-                          Catalán: {ev.hasCatalan ? ev.catalanLevel : 'No'}
-                        </span>
-                        <span
-                          className={`font-semibold px-2 py-0.5 rounded border ${
-                            vacancy.requiereIngles
-                              ? ev.hasIngles
-                                ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
-                                : 'bg-rose-50 text-rose-800 border-rose-200'
-                              : 'bg-neutral-100 text-neutral-700 border-neutral-200'
-                          }`}
-                        >
-                          Inglés: {ev.hasIngles ? ev.inglesLevel : ev.inglesLevel || 'Sin acreditar'}
-                        </span>
-                      </div>
+                      {/* Colegios de interés: visible y con tarjeta completa al pasar el ratón */}
+                      <CandidateColegiosInteresBadge
+                        evaluation={ev}
+                        targetSchool={targetSchool}
+                        vacancyCode={vacancy.codigoColegio}
+                        vacancyName={vacancy.nombreColegio}
+                        compact
+                      />
                     </div>
                   </div>
 
-                  {/* Actions */}
-                  <div className="flex items-center gap-2 shrink-0 self-end lg:self-center">
+                  {/* Acciones simples a la derecha */}
+                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
                     {onOpenCandidateProfile && (
                       <button
                         type="button"
                         onClick={() => onOpenCandidateProfile(ev.candidate.id)}
-                        className="px-3 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
-                        title="Abrir expediente completo del candidato"
+                        className="px-3 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
                       >
-                        <ExternalLink className="w-3.5 h-3.5 text-neutral-600" />
-                        <span>Ver Ficha</span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Ver ficha</span>
                       </button>
                     )}
 
@@ -514,20 +565,16 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                         type="button"
                         onClick={() => {
                           onAssignCandidate(vacancy.id, ev.candidate.id);
-                          showToast(`¡Candidato/a ${ev.candidate.name} asignado/a a la vacante!`);
+                          showToast(`${ev.candidate.name} asignado/a a la vacante`);
                         }}
-                        className={`px-4 py-2 rounded-xl text-white text-xs font-black shadow-xs transition-all active:scale-98 flex items-center gap-1.5 cursor-pointer ${
-                          ev.passesAllCriba
-                            ? 'bg-blue-600 hover:bg-blue-700'
-                            : 'bg-amber-600 hover:bg-amber-700'
-                        }`}
+                        className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
                       >
-                        <Plus className="w-4 h-4 text-amber-200" />
-                        <span>{ev.passesAllCriba ? 'Asignar a Plaza' : 'Asignar igualmente'}</span>
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Asignar</span>
                       </button>
                     ) : (
-                      <span className="px-4 py-2 rounded-xl bg-purple-100 text-purple-900 text-xs font-black border border-purple-200 flex items-center gap-1.5">
-                        <Check className="w-4 h-4 text-purple-700" />
+                      <span className="px-3.5 py-2 rounded-xl bg-purple-100 text-purple-800 text-xs font-bold flex items-center gap-1.5">
+                        <Check className="w-3.5 h-3.5" />
                         <span>Asignado</span>
                       </span>
                     )}
@@ -538,17 +585,17 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
           )}
         </div>
 
-        {/* FOOTER */}
-        <div className="px-6 py-4 bg-white border-t border-neutral-200 flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-500 shrink-0">
+        {/* PIE SENCILLO */}
+        <div className="px-6 py-3.5 bg-neutral-50 border-t border-neutral-200 flex items-center justify-between gap-3 text-xs text-neutral-500 shrink-0">
           <span>
-            Criba automática sobre Zona/Interés CV ({vacancy.codigoColegio || 'Centro'}), Titulación/Etapa, Experiencia (
-            {vacancy.experienciaMinima || 0}+ años) y Requisitos.
+            {strictEligibleCount} candidatos cumplen todos los requisitos de la vacante.
           </span>
           <button
+            type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-neutral-900 text-white font-black hover:bg-neutral-800 cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white font-bold cursor-pointer"
           >
-            Cerrar Asistente
+            Cerrar
           </button>
         </div>
       </div>

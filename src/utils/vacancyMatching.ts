@@ -34,6 +34,8 @@ export interface CandidateVacancyEvaluation {
   vacancyZoneLabel: string;
   candidateInterestSchools: string[];
   candidateDeclaredZonas: string[];
+  candidateDeclaredZonaIds: string[];
+  vacancyZonaIds: string[];
   candidateResidence: string;
   // Pilar 2: Titulación, etapa y especialidad
   passesTitulacion: boolean;
@@ -66,8 +68,13 @@ export interface CandidateVacancyEvaluation {
   afinidad: number;
 }
 
+export type ZonaCribaMode = 'zona_or_school' | 'exact_school_only';
+
 export interface CribaFilterOptions {
   enforceZona: boolean;
+  zonaMode?: ZonaCribaMode;
+  filterZonaId?: string;
+  filterSchoolId?: string;
   enforceTitulacion: boolean;
   enforceExperiencia: boolean;
   enforceRequisitos: boolean;
@@ -75,6 +82,9 @@ export interface CribaFilterOptions {
 
 export const DEFAULT_CRIBA_OPTIONS: CribaFilterOptions = {
   enforceZona: true,
+  zonaMode: 'zona_or_school',
+  filterZonaId: '',
+  filterSchoolId: '',
   enforceTitulacion: true,
   enforceExperiencia: true,
   enforceRequisitos: true,
@@ -657,6 +667,8 @@ export function evaluateCandidateForVacancy(
     vacancyZoneLabel,
     candidateInterestSchools: rawInterests,
     candidateDeclaredZonas: declaredZonaIds.map((id) => ZONA_DISPLAY_MAP[id] || id),
+    candidateDeclaredZonaIds: declaredZonaIds,
+    vacancyZonaIds,
     candidateResidence: candResidence,
     passesTitulacion,
     etapaMatch,
@@ -689,9 +701,32 @@ export function evaluateCandidateForVacancy(
 
 export function matchesCribaOptions(
   evalResult: CandidateVacancyEvaluation,
-  options: CribaFilterOptions
+  options: CribaFilterOptions,
+  schoolsList?: SchoolRecord[]
 ): boolean {
-  if (options.enforceZona && !evalResult.passesZona) return false;
+  const schools = schoolsList && schoolsList.length > 0 ? schoolsList : getSchoolsSettings();
+
+  if (options.filterSchoolId) {
+    const targetSchool = schools.find((s) => s.id === options.filterSchoolId);
+    if (targetSchool) {
+      const hasSchoolMatch = evalResult.candidateInterestSchools.some((colText) =>
+        matchesTargetSchoolDirectly(colText, targetSchool, targetSchool.codigo, targetSchool.nombre)
+      );
+      if (!hasSchoolMatch) return false;
+    }
+  } else if (options.filterZonaId) {
+    const effectiveZones =
+      evalResult.candidateDeclaredZonaIds.length > 0
+        ? evalResult.candidateDeclaredZonaIds
+        : resolveZonaIdsFromStrings([evalResult.candidateResidence], evalResult.candidateResidence);
+    if (!effectiveZones.includes(options.filterZonaId)) return false;
+  } else if (options.enforceZona) {
+    if (!evalResult.passesZona) return false;
+    if (options.zonaMode === 'exact_school_only' && evalResult.zoneStatus !== 'exact_school') {
+      return false;
+    }
+  }
+
   if (options.enforceTitulacion && !evalResult.passesTitulacion) return false;
   if (options.enforceExperiencia && !evalResult.passesExperiencia) return false;
   if (options.enforceRequisitos && !evalResult.passesRequisitos) return false;

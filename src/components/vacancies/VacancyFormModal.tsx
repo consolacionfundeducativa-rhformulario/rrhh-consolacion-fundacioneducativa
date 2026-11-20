@@ -58,7 +58,9 @@ import {
   evaluateCandidateForVacancy,
   matchesCribaOptions,
 } from '../../utils/vacancyMatching';
+import { TAXONOMY_ZONAS } from '../../data/reportsMock';
 import { VacancyFichaPrintModal } from './VacancyFichaPrintModal';
+import { CandidateColegiosInteresBadge } from './CandidateColegiosInteresBadge';
 
 type VacancyFormState = Omit<VacancyItem, 'etapa' | 'prioridad'> & {
   etapa: VacancyEtapa | '';
@@ -303,6 +305,11 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     return map;
   }, [candidateEvaluations]);
 
+  const targetVacancySchool = useMemo(
+    () => resolveSchoolRecord(formData.codigoColegio, formData.nombreColegio, schools),
+    [formData.codigoColegio, formData.nombreColegio, schools]
+  );
+
   if (!isOpen) return null;
 
   const updateRegistrationCodeIfCreating = (nextState: VacancyFormState, nextCurso = cursoCodigo) => {
@@ -381,12 +388,63 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   const assignedCandidateIds = formData.candidateIds || [];
   const assignedCandidates = candidatePool.filter((c) => assignedCandidateIds.includes(c.id));
 
-  // Selector automático: SOLO los candidatos que pasan los 3 pilares estrictos (Zona/Interés, Titulación/Etapa, Exp.+Requisitos)
-  const strictCribaEvaluations = candidateEvaluations.filter((ev) => ev.passesAllCriba);
-  // Pestaña "Afines (Criba)": respeta los checks activos de cribaOptions
   const activeCribaEvaluations = candidateEvaluations.filter((ev) =>
-    matchesCribaOptions(ev, cribaOptions)
+    matchesCribaOptions(ev, cribaOptions, schools)
   );
+
+  const locationDropdownValue = cribaOptions.filterSchoolId
+    ? `school:${cribaOptions.filterSchoolId}`
+    : cribaOptions.filterZonaId
+    ? `zona:${cribaOptions.filterZonaId}`
+    : !cribaOptions.enforceZona
+    ? 'any_location'
+    : cribaOptions.zonaMode === 'exact_school_only'
+    ? 'exact_school_only'
+    : 'zona_or_school';
+
+  const handleLocationDropdownChange = (val: string) => {
+    if (val === 'zona_or_school') {
+      setCribaOptions((prev) => ({
+        ...prev,
+        enforceZona: true,
+        zonaMode: 'zona_or_school',
+        filterZonaId: '',
+        filterSchoolId: '',
+      }));
+    } else if (val === 'exact_school_only') {
+      setCribaOptions((prev) => ({
+        ...prev,
+        enforceZona: true,
+        zonaMode: 'exact_school_only',
+        filterZonaId: '',
+        filterSchoolId: '',
+      }));
+    } else if (val === 'any_location') {
+      setCribaOptions((prev) => ({
+        ...prev,
+        enforceZona: false,
+        zonaMode: 'zona_or_school',
+        filterZonaId: '',
+        filterSchoolId: '',
+      }));
+    } else if (val.startsWith('zona:')) {
+      setCribaOptions((prev) => ({
+        ...prev,
+        enforceZona: true,
+        zonaMode: 'zona_or_school',
+        filterZonaId: val.slice(5),
+        filterSchoolId: '',
+      }));
+    } else if (val.startsWith('school:')) {
+      setCribaOptions((prev) => ({
+        ...prev,
+        enforceZona: true,
+        zonaMode: 'zona_or_school',
+        filterZonaId: '',
+        filterSchoolId: val.slice(7),
+      }));
+    }
+  };
 
   const filteredEvaluations = candidateEvaluations.filter((ev) => {
     const cand = ev.candidate;
@@ -407,7 +465,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
       return assignedCandidateIds.includes(cand.id);
     }
     if (candidateTabFilter === 'recommended') {
-      return matchesCribaOptions(ev, cribaOptions);
+      return matchesCribaOptions(ev, cribaOptions, schools);
     }
     return true;
   });
@@ -454,9 +512,9 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   };
 
   const handleAssignRecommended = () => {
-    if (strictCribaEvaluations.length === 0) return;
+    if (activeCribaEvaluations.length === 0) return;
     const currentSet = new Set(formData.candidateIds || []);
-    strictCribaEvaluations.forEach((ev) => currentSet.add(ev.candidate.id));
+    activeCribaEvaluations.forEach((ev) => currentSet.add(ev.candidate.id));
     const next = Array.from(currentSet);
     setFormData({
       ...formData,
@@ -552,8 +610,8 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-4xl w-full my-6 shadow-2xl border-2 border-neutral-200 animate-in fade-in zoom-in-95 duration-200 max-h-[92vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+      <div className="bg-white rounded-3xl max-w-5xl w-full my-4 shadow-2xl border-2 border-neutral-200 animate-in fade-in zoom-in-95 duration-200 max-h-[92vh] flex flex-col overflow-hidden">
         {/* Modal Header */}
         <div className="px-6 py-5 bg-gradient-to-r from-blue-700 via-indigo-600 to-sky-600 text-white flex items-center justify-between shrink-0 shadow-sm">
           <div className="flex items-center gap-3.5">
@@ -1459,530 +1517,6 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                 </p>
               </div>
 
-              {/* CAMPO DE ASIGNACIÓN DE CANDIDATOS (MÚLTIPLES) DE LOS QUE YA HAY EN LA APP */}
-              <div className="md:col-span-12 p-5 sm:p-6 rounded-3xl bg-white border-2 border-purple-200/90 shadow-sm space-y-4">
-                {/* Header del campo */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-neutral-100">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white flex items-center justify-center shadow-xs">
-                      <Users className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <label className="text-sm font-black text-neutral-950 block">
-                          Asignar Candidatos a la Vacante (Múltiples)
-                        </label>
-                        <span className="text-xs font-black text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-full border border-purple-200">
-                          {assignedCandidates.length === 0
-                            ? 'Sin asignar'
-                            : `${assignedCandidates.length} ${assignedCandidates.length === 1 ? 'candidato asignado' : 'candidatos asignados'}`}
-                        </span>
-                      </div>
-                      <p className="text-xs text-neutral-500 font-medium mt-0.5">
-                        Selecciona uno o varios aspirantes de la bolsa activa de la app para vincularlos a esta convocatoria.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Acciones rápidas en la cabecera */}
-                  <div className="flex items-center gap-2 flex-wrap shrink-0">
-                    <button
-                      type="button"
-                      disabled={strictCribaEvaluations.length === 0}
-                      onClick={handleAssignRecommended}
-                      className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition-all flex items-center gap-1.5 ${
-                        strictCribaEvaluations.length > 0
-                          ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300 cursor-pointer'
-                          : 'bg-neutral-100 text-neutral-400 border-neutral-200 cursor-not-allowed'
-                      }`}
-                      title="Selector automático: asigna SOLO candidatos que pasan Zona/Interés CV + Titulación/Etapa + Experiencia + Requisitos (DECA/Catalán/Inglés/Máster)"
-                    >
-                      <Sparkles className={`w-3.5 h-3.5 ${strictCribaEvaluations.length > 0 ? 'text-amber-600' : 'text-neutral-400'}`} />
-                      <span>
-                        {strictCribaEvaluations.length > 0
-                          ? `Asignar selector automático (${strictCribaEvaluations.length})`
-                          : '0 cumplen toda la criba'}
-                      </span>
-                    </button>
-
-                    {assignedCandidates.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleRemoveAllAssigned}
-                        className="px-2.5 py-1.5 rounded-xl text-neutral-500 hover:text-rose-600 hover:bg-rose-50 border border-neutral-200 text-xs font-bold transition-all flex items-center gap-1 cursor-pointer"
-                        title="Desasignar todos los candidatos de esta plaza"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Desasignar todos</span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => setIsCandidateCatalogExpanded(!isCandidateCatalogExpanded)}
-                      className="px-3 py-1.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 text-xs font-bold transition-all cursor-pointer"
-                    >
-                      {isCandidateCatalogExpanded ? 'Ocultar catálogo' : 'Abrir catálogo'}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Bloque 1: Perfiles Actualmente Asignados (Tarjetas / Pills) */}
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-black text-neutral-700 uppercase tracking-wider">
-                      Perfiles actualmente asignados a esta plaza ({assignedCandidates.length})
-                    </span>
-                    {assignedCandidates.length > 0 && onViewLinkedCandidates && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          onViewLinkedCandidates(itemForPrint);
-                        }}
-                        className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
-                      >
-                        <span>Ver detalle completo</span>
-                        <ChevronRight className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-
-                  {assignedCandidates.length === 0 ? (
-                    <div className="p-4 rounded-2xl bg-neutral-50 border border-dashed border-neutral-300 text-center">
-                      <p className="text-xs text-neutral-600 font-medium">
-                        No hay candidatos asignados a esta vacante todavía.
-                      </p>
-                      <p className="text-[11px] text-neutral-400 mt-0.5">
-                        Utiliza la criba automática inferior (Zona/Interés CV, Titulación, Experiencia y Requisitos) para asignar perfiles aptos.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                      {assignedCandidates.map((cand) => {
-                        const ev = evaluationById.get(cand.id);
-                        return (
-                          <div
-                            key={cand.id}
-                            className={`p-3 rounded-2xl border flex items-center justify-between gap-2.5 group transition-all shadow-2xs ${
-                              ev && !ev.passesAllCriba
-                                ? 'bg-amber-50/70 border-amber-300 hover:border-amber-400'
-                                : 'bg-purple-50/60 border-purple-200 hover:border-purple-400'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-600 text-white font-black text-xs flex items-center justify-center shrink-0 shadow-2xs">
-                                {cand.name.split(' ').map((n) => n[0]).slice(0, 2).join('')}
-                              </div>
-                              <div className="min-w-0">
-                                <p className="font-black text-xs text-neutral-950 truncate">
-                                  {cand.name}
-                                </p>
-                                <p className="text-[11px] text-neutral-600 truncate">
-                                  {cand.specialty}
-                                </p>
-                                <div className="flex items-center gap-1.5 text-[10px] text-neutral-500 mt-0.5 flex-wrap">
-                                  {ev && (
-                                    <span
-                                      className={`font-bold px-1.5 py-0.2 rounded border ${
-                                        ev.passesAllCriba
-                                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                          : 'bg-rose-50 text-rose-800 border-rose-200'
-                                      }`}
-                                      title={ev.failedReasons.join(' | ') || 'Pasa toda la criba'}
-                                    >
-                                      {ev.passesAllCriba ? `Criba OK (${ev.afinidad}%)` : `Aviso criba (${ev.failedReasons.length})`}
-                                    </span>
-                                  )}
-                                  <span className="font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded">
-                                    {cand.stageLabel}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-1 shrink-0">
-                              {onOpenCandidateProfile && (
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenCandidateProfile(cand.id)}
-                                  className="p-1 text-neutral-400 hover:text-blue-600 rounded-lg hover:bg-white transition-colors cursor-pointer"
-                                  title="Ver perfil"
-                                >
-                                  <ExternalLink className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveCandidate(cand.id)}
-                                className="p-1 text-neutral-400 hover:text-rose-600 rounded-lg hover:bg-rose-100 transition-colors cursor-pointer"
-                                title="Desasignar de la plaza"
-                              >
-                                <X className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Bloque 2: Selector Desplegable de Candidatos Disponibles con Criba Multi-Criterio */}
-                {isCandidateCatalogExpanded && (
-                  <div className="pt-3 border-t border-neutral-100 space-y-3">
-                    {/* Filtros de Criba Automática */}
-                    <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-black text-slate-800 flex items-center gap-1.5">
-                          <Filter className="w-3.5 h-3.5 text-purple-600" />
-                          <span>Filtros de criba automática (pestaña «Afines / Criba»):</span>
-                        </span>
-                        <span className="text-[11px] font-bold text-slate-600">
-                          {strictCribaEvaluations.length} candidatos cumplen los 3 pilares completos
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCribaOptions((prev) => ({ ...prev, enforceZona: !prev.enforceZona }))
-                          }
-                          className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
-                            cribaOptions.enforceZona
-                              ? 'bg-blue-600 text-white border-blue-700'
-                              : 'bg-white text-neutral-600 border-neutral-300'
-                          }`}
-                        >
-                          <MapPin className="w-3 h-3" />
-                          <span>1. Zona / Interés CV</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCribaOptions((prev) => ({ ...prev, enforceTitulacion: !prev.enforceTitulacion }))
-                          }
-                          className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
-                            cribaOptions.enforceTitulacion
-                              ? 'bg-emerald-600 text-white border-emerald-700'
-                              : 'bg-white text-neutral-600 border-neutral-300'
-                          }`}
-                        >
-                          <GraduationCap className="w-3 h-3" />
-                          <span>2. Titulación y Etapa</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCribaOptions((prev) => ({ ...prev, enforceExperiencia: !prev.enforceExperiencia }))
-                          }
-                          className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
-                            cribaOptions.enforceExperiencia
-                              ? 'bg-amber-600 text-white border-amber-700'
-                              : 'bg-white text-neutral-600 border-neutral-300'
-                          }`}
-                        >
-                          <Briefcase className="w-3 h-3" />
-                          <span>3a. Experiencia ({formData.experienciaMinima || 0}+ a.)</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCribaOptions((prev) => ({ ...prev, enforceRequisitos: !prev.enforceRequisitos }))
-                          }
-                          className={`px-2.5 py-1 rounded-xl border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
-                            cribaOptions.enforceRequisitos
-                              ? 'bg-purple-600 text-white border-purple-700'
-                              : 'bg-white text-neutral-600 border-neutral-300'
-                          }`}
-                        >
-                          <ShieldCheck className="w-3 h-3" />
-                          <span>
-                            3b. Requisitos (
-                            {[
-                              formData.requiereMasterHabilitacion ? 'Máster' : null,
-                              formData.requiereDeca ? 'DECA' : null,
-                              formData.requiereCatalan ? 'Catalán' : null,
-                              formData.requiereIngles ? 'Inglés' : null,
-                            ]
-                              .filter(Boolean)
-                              .join(', ') || 'Sin extras'}
-                            )
-                          </span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                      {/* Buscador de candidatos */}
-                      <div className="relative flex-1">
-                        <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="text"
-                          value={candidateSearchQuery}
-                          onChange={(e) => setCandidateSearchQuery(e.target.value)}
-                          placeholder="Buscar por nombre, titulación, especialidad, ciudad o colegio de interés..."
-                          className="w-full pl-10 pr-8 py-2 text-xs font-medium rounded-xl border border-neutral-200 focus:outline-none focus:border-purple-600 bg-neutral-50/60 focus:bg-white text-neutral-900 shadow-2xs"
-                        />
-                        {candidateSearchQuery && (
-                          <button
-                            type="button"
-                            onClick={() => setCandidateSearchQuery('')}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Pestañas de filtrado rápido */}
-                      <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={() => setCandidateTabFilter('recommended')}
-                          className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1 cursor-pointer ${
-                            candidateTabFilter === 'recommended'
-                              ? 'bg-amber-500 text-white shadow-2xs'
-                              : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
-                          }`}
-                        >
-                          <Sparkles className="w-3 h-3" />
-                          <span>Afines / Criba ({activeCribaEvaluations.length})</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setCandidateTabFilter('assigned')}
-                          className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                            candidateTabFilter === 'assigned'
-                              ? 'bg-purple-600 text-white shadow-2xs'
-                              : 'bg-purple-50 text-purple-800 border border-purple-200 hover:bg-purple-100'
-                          }`}
-                        >
-                          Asignados ({assignedCandidates.length})
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setCandidateTabFilter('all')}
-                          className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                            candidateTabFilter === 'all'
-                              ? 'bg-neutral-900 text-white shadow-2xs'
-                              : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
-                          }`}
-                        >
-                          Todos ({candidatePool.length})
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Acciones de selección múltiple rápida */}
-                    <div className="flex items-center justify-between text-xs text-neutral-500">
-                      <span>Mostrando {filteredEvaluations.length} candidatos</span>
-                      {filteredEvaluations.length > 0 && (
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={handleAssignAllFiltered}
-                            className="font-bold text-purple-700 hover:underline cursor-pointer"
-                          >
-                            Marcar todos los mostrados ({filteredEvaluations.length})
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Lista con scroll de candidatos seleccionables */}
-                    <div className="max-h-72 overflow-y-auto divide-y divide-neutral-100 rounded-2xl border border-neutral-200 bg-white">
-                      {filteredEvaluations.length === 0 ? (
-                        <div className="p-6 text-center text-neutral-400 space-y-2">
-                          <Users className="w-8 h-8 mx-auto opacity-50" />
-                          <p className="text-xs font-bold text-neutral-700">
-                            {candidateTabFilter === 'recommended'
-                              ? 'Ningún candidato cumple los filtros de criba seleccionados'
-                              : 'No se encontraron candidatos con ese criterio'}
-                          </p>
-                          {candidateTabFilter === 'recommended' && (
-                            <p className="text-[11px] text-neutral-500">
-                              Revisa el colegio/zona, etapa/especialidad, años mínimos o requisitos (DECA/Catalán/Inglés), o cambia a «Todos» para ver el motivo de descarte.
-                            </p>
-                          )}
-                        </div>
-                      ) : (
-                        filteredEvaluations.map((ev) => {
-                          const cand = ev.candidate;
-                          const isAssigned = assignedCandidateIds.includes(cand.id);
-
-                          return (
-                            <div
-                              key={cand.id}
-                              onClick={() => handleToggleCandidate(cand.id)}
-                              className={`p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 cursor-pointer transition-colors ${
-                                isAssigned
-                                  ? 'bg-purple-50/70 hover:bg-purple-100/60'
-                                  : ev.passesAllCriba
-                                  ? 'hover:bg-emerald-50/40'
-                                  : 'hover:bg-neutral-50'
-                              }`}
-                            >
-                              <div className="flex items-start gap-3 min-w-0 flex-1">
-                                {/* Checkbox interactivo */}
-                                <div
-                                  className={`w-5 h-5 mt-0.5 rounded-md border-2 flex items-center justify-center transition-all shrink-0 ${
-                                    isAssigned
-                                      ? 'border-purple-600 bg-purple-600 text-white'
-                                      : 'border-neutral-300 bg-white'
-                                  }`}
-                                >
-                                  {isAssigned && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                                </div>
-
-                                {/* Avatar */}
-                                <div className="w-8 h-8 rounded-full bg-neutral-200 text-neutral-800 font-black text-xs flex items-center justify-center shrink-0">
-                                  {cand.name.split(' ').map((n) => n[0]).slice(0, 2).join('')}
-                                </div>
-
-                                {/* Información del candidato + desglose criba */}
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    <h5 className="font-bold text-xs text-neutral-950">
-                                      {cand.name}
-                                    </h5>
-                                    {ev.passesAllCriba ? (
-                                      <span className="text-[10px] font-black text-emerald-800 bg-emerald-100 px-2 py-0.2 rounded-md border border-emerald-300 flex items-center gap-1">
-                                        <Sparkles className="w-2.5 h-2.5" />
-                                        <span>Apto Criba ({ev.afinidad}%)</span>
-                                      </span>
-                                    ) : (
-                                      <span
-                                        className="text-[10px] font-bold text-rose-800 bg-rose-50 px-2 py-0.2 rounded-md border border-rose-200 flex items-center gap-1"
-                                        title={ev.failedReasons.join(' | ')}
-                                      >
-                                        <AlertTriangle className="w-2.5 h-2.5" />
-                                        <span>No pasa criba</span>
-                                      </span>
-                                    )}
-                                    <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded">
-                                      {cand.rating} ★
-                                    </span>
-                                  </div>
-
-                                  <p className="text-[11px] text-neutral-700 truncate mt-0.5">
-                                    {ev.candidateTitulacion} ·{' '}
-                                    <span className="text-neutral-500">
-                                      {ev.candidateInterestSchools.length > 0
-                                        ? `Centros CV: ${ev.candidateInterestSchools.slice(0, 2).join(', ')}${
-                                            ev.candidateInterestSchools.length > 2
-                                              ? ` (+${ev.candidateInterestSchools.length - 2})`
-                                              : ''
-                                          }`
-                                        : ev.candidateResidence || 'Sin centro/ciudad en CV'}
-                                    </span>
-                                  </p>
-
-                                  {/* Mini pills de los 3 pilares */}
-                                  <div className="flex items-center gap-1.5 flex-wrap mt-1 text-[10px]">
-                                    <span
-                                      className={`px-1.5 py-0.5 rounded font-semibold border ${
-                                        ev.passesZona
-                                          ? 'bg-blue-50 text-blue-800 border-blue-200'
-                                          : 'bg-rose-50 text-rose-800 border-rose-200'
-                                      }`}
-                                    >
-                                      Zona: {ev.passesZona ? '✓' : '✕'} {ev.zoneLabel}
-                                    </span>
-                                    <span
-                                      className={`px-1.5 py-0.5 rounded font-semibold border ${
-                                        ev.passesTitulacion
-                                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                          : 'bg-rose-50 text-rose-800 border-rose-200'
-                                      }`}
-                                    >
-                                      Titul.: {ev.passesTitulacion ? '✓' : '✕'}
-                                    </span>
-                                    <span
-                                      className={`px-1.5 py-0.5 rounded font-semibold border ${
-                                        ev.passesExperiencia
-                                          ? 'bg-neutral-100 text-neutral-700 border-neutral-200'
-                                          : 'bg-rose-50 text-rose-800 border-rose-200'
-                                      }`}
-                                    >
-                                      Exp: {ev.candidateExperienceYears}a
-                                    </span>
-                                    {(formData.requiereMasterHabilitacion || ev.hasMaster) && (
-                                      <span
-                                        className={`px-1.5 py-0.5 rounded font-semibold border ${
-                                          formData.requiereMasterHabilitacion
-                                            ? ev.passesMaster
-                                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                              : 'bg-rose-50 text-rose-800 border-rose-200'
-                                            : 'bg-neutral-100 text-neutral-600 border-neutral-200'
-                                        }`}
-                                      >
-                                        Máster: {ev.hasMaster ? 'Sí' : 'No'}
-                                      </span>
-                                    )}
-                                    {(formData.requiereDeca || ev.hasDeca) && (
-                                      <span
-                                        className={`px-1.5 py-0.5 rounded font-semibold border ${
-                                          formData.requiereDeca
-                                            ? ev.passesDeca
-                                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                              : 'bg-rose-50 text-rose-800 border-rose-200'
-                                            : 'bg-neutral-100 text-neutral-600 border-neutral-200'
-                                        }`}
-                                      >
-                                        DECA: {ev.hasDeca ? 'Sí' : 'No'}
-                                      </span>
-                                    )}
-                                    {(formData.requiereCatalan || ev.hasCatalan) && (
-                                      <span
-                                        className={`px-1.5 py-0.5 rounded font-semibold border ${
-                                          formData.requiereCatalan
-                                            ? ev.passesCatalan
-                                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                              : 'bg-rose-50 text-rose-800 border-rose-200'
-                                            : 'bg-neutral-100 text-neutral-600 border-neutral-200'
-                                        }`}
-                                      >
-                                        Cat: {ev.hasCatalan ? ev.catalanLevel : 'No'}
-                                      </span>
-                                    )}
-                                    {(formData.requiereIngles || ev.hasIngles) && (
-                                      <span
-                                        className={`px-1.5 py-0.5 rounded font-semibold border ${
-                                          formData.requiereIngles
-                                            ? ev.passesIngles
-                                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                              : 'bg-rose-50 text-rose-800 border-rose-200'
-                                            : 'bg-neutral-100 text-neutral-600 border-neutral-200'
-                                        }`}
-                                      >
-                                        Ing: {ev.hasIngles ? ev.inglesLevel : 'No'}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-
-                              <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                                <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
-                                  {cand.stageLabel}
-                                </span>
-                              </div>
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-
               {/* Observaciones / Notas internas (Área de texto enriquecido / textarea) */}
               <div className="md:col-span-12">
                 <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">
@@ -1995,6 +1529,354 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                   placeholder="Detalles sobre horario lectivo, bilingüismo, coordinación docente, criterios específicos de baremación o notas del tribunal..."
                   className="w-full px-4 py-3 text-sm font-medium rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-purple-600 bg-white text-neutral-950 shadow-2xs placeholder:text-neutral-400"
                 />
+              </div>
+              {/* Selección y Asignación de Candidatos (integrada de forma clara y sencilla) */}
+              <div className="md:col-span-12 pt-4 border-t border-purple-200/80 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="text-sm font-black text-neutral-900 flex items-center gap-2">
+                      <Users className="w-4 h-4 text-purple-600" />
+                      <span>Selección y Criba de Candidatos</span>
+                    </span>
+                    <span className="text-xs font-bold text-purple-800 bg-purple-100 px-2.5 py-0.5 rounded-full">
+                      {assignedCandidates.length === 0
+                        ? 'Sin asignar'
+                        : `${assignedCandidates.length} ${assignedCandidates.length === 1 ? 'asignado' : 'asignados'}`}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      disabled={activeCribaEvaluations.length === 0}
+                      onClick={handleAssignRecommended}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                        activeCribaEvaluations.length > 0
+                          ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs cursor-pointer'
+                          : 'bg-neutral-100 text-neutral-400 border border-neutral-200 cursor-not-allowed'
+                      }`}
+                    >
+                      <Sparkles className="w-3.5 h-3.5 text-amber-200" />
+                      <span>
+                        {activeCribaEvaluations.length > 0
+                          ? `Autoseleccionar (${activeCribaEvaluations.length} aptos)`
+                          : '0 candidatos aptos'}
+                      </span>
+                    </button>
+
+                    {assignedCandidates.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleRemoveAllAssigned}
+                        className="px-3 py-2 rounded-xl text-neutral-600 hover:text-rose-700 hover:bg-rose-50 border border-neutral-300 bg-white text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Limpiar</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setIsCandidateCatalogExpanded(!isCandidateCatalogExpanded)}
+                      className="px-3 py-2 rounded-xl bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-300 text-xs font-semibold transition-all cursor-pointer"
+                    >
+                      {isCandidateCatalogExpanded ? 'Ocultar lista' : 'Ver lista'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Candidatos ya asignados (resumen claro) */}
+                {assignedCandidates.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {assignedCandidates.map((cand) => {
+                      const ev = evaluationById.get(cand.id);
+                      return (
+                        <div
+                          key={cand.id}
+                          className="p-3 rounded-2xl bg-white border border-purple-200 flex items-center justify-between gap-2 shadow-2xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-bold text-xs text-neutral-950 truncate">{cand.name}</p>
+                            <p className="text-[11px] text-neutral-500 truncate">
+                              {cand.specialty}
+                              {ev ? ` · ${ev.afinidad}% afinidad` : ''}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {onOpenCandidateProfile && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenCandidateProfile(cand.id)}
+                                className="p-1 text-neutral-400 hover:text-blue-600 rounded-lg hover:bg-neutral-100 cursor-pointer"
+                                title="Ver ficha"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveCandidate(cand.id)}
+                              className="p-1 text-neutral-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 cursor-pointer"
+                              title="Quitar"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Buscador y criba sencilla */}
+                {isCandidateCatalogExpanded && (
+                  <div className="bg-white rounded-2xl border border-neutral-200 p-4 space-y-3.5">
+                    {/* Fila única de búsqueda y ubicación */}
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+                      <div className="md:col-span-5 relative">
+                        <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={candidateSearchQuery}
+                          onChange={(e) => setCandidateSearchQuery(e.target.value)}
+                          placeholder="Buscar por nombre, titulación o colegio..."
+                          className="w-full h-10 pl-9 pr-8 text-xs sm:text-sm rounded-xl border border-neutral-300 focus:outline-none focus:border-blue-600 bg-white text-neutral-900"
+                        />
+                        {candidateSearchQuery && (
+                          <button
+                            type="button"
+                            onClick={() => setCandidateSearchQuery('')}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="md:col-span-4 relative flex items-center">
+                        <MapPin className="w-4 h-4 text-blue-600 absolute left-3 pointer-events-none" />
+                        <select
+                          aria-label="Filtrar por Zona o Colegio de interés"
+                          value={locationDropdownValue}
+                          onChange={(e) => handleLocationDropdownChange(e.target.value)}
+                          className="w-full h-10 pl-9 pr-3 rounded-xl border border-neutral-300 bg-white text-xs sm:text-sm font-semibold text-neutral-800 focus:outline-none focus:border-blue-600 cursor-pointer truncate"
+                        >
+                          <option value="zona_or_school">Colegio de la vacante o su zona</option>
+                          <option value="exact_school_only">Solo este colegio exacto</option>
+                          <option value="any_location">Cualquier zona (sin filtro)</option>
+                          <optgroup label="Por zona de interés">
+                            {TAXONOMY_ZONAS.filter((z) => z.id !== 'zona-sin-sede').map((z) => (
+                              <option key={z.id} value={`zona:${z.id}`}>
+                                Zona: {z.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Por colegio de interés concreto">
+                            {schools.map((s) => (
+                              <option key={s.id} value={`school:${s.id}`}>
+                                [{s.codigo}] {s.nombre.replace(/^Colegio\s*/i, '').trim()} ({s.ciudad})
+                              </option>
+                            ))}
+                          </optgroup>
+                        </select>
+                      </div>
+
+                      <div className="md:col-span-3 flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setCandidateTabFilter('recommended')}
+                          className={`px-2.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+                            candidateTabFilter === 'recommended'
+                              ? 'bg-blue-600 text-white'
+                              : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                          }`}
+                        >
+                          Aptos ({activeCribaEvaluations.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCandidateTabFilter('assigned')}
+                          className={`px-2.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+                            candidateTabFilter === 'assigned'
+                              ? 'bg-purple-600 text-white'
+                              : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                          }`}
+                        >
+                          Asig. ({assignedCandidates.length})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCandidateTabFilter('all')}
+                          className={`px-2.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+                            candidateTabFilter === 'all'
+                              ? 'bg-neutral-900 text-white'
+                              : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                          }`}
+                        >
+                          Todos ({candidatePool.length})
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Criterios suaves en una fila */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1 border-t border-neutral-100">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-neutral-500 font-medium">Criterios:</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCribaOptions((prev) => ({
+                              ...prev,
+                              enforceTitulacion: !prev.enforceTitulacion,
+                            }))
+                          }
+                          className={`px-2.5 py-1 rounded-lg border font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                            cribaOptions.enforceTitulacion
+                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                              : 'bg-white text-neutral-500 border-neutral-200 hover:bg-neutral-50'
+                          }`}
+                        >
+                          <GraduationCap className="w-3.5 h-3.5" />
+                          <span>Titulación</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCribaOptions((prev) => ({
+                              ...prev,
+                              enforceExperiencia: !prev.enforceExperiencia,
+                            }))
+                          }
+                          className={`px-2.5 py-1 rounded-lg border font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                            cribaOptions.enforceExperiencia
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : 'bg-white text-neutral-500 border-neutral-200 hover:bg-neutral-50'
+                          }`}
+                        >
+                          <Briefcase className="w-3.5 h-3.5" />
+                          <span>Experiencia ({formData.experienciaMinima || 0}+ a.)</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCribaOptions((prev) => ({
+                              ...prev,
+                              enforceRequisitos: !prev.enforceRequisitos,
+                            }))
+                          }
+                          className={`px-2.5 py-1 rounded-lg border font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                            cribaOptions.enforceRequisitos
+                              ? 'bg-purple-50 text-purple-800 border-purple-200'
+                              : 'bg-white text-neutral-500 border-neutral-200 hover:bg-neutral-50'
+                          }`}
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          <span>Requisitos</span>
+                        </button>
+                      </div>
+
+                      {filteredEvaluations.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleAssignAllFiltered}
+                          className="text-xs font-bold text-blue-700 hover:underline cursor-pointer"
+                        >
+                          Asignar mostrados ({filteredEvaluations.length})
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Lista limpia de candidatos */}
+                    <div className="min-h-[240px] max-h-[420px] overflow-y-auto divide-y divide-neutral-100 rounded-xl border border-neutral-200">
+                      {filteredEvaluations.length === 0 ? (
+                        <div className="p-8 text-center text-neutral-500 space-y-2">
+                          <Users className="w-9 h-9 mx-auto text-neutral-300" />
+                          <p className="text-sm font-bold text-neutral-800">
+                            No hay candidatos con estos filtros
+                          </p>
+                          <p className="text-xs text-neutral-500">
+                            Puedes cambiar la ubicación arriba o pulsar «Todos» para ver la bolsa completa.
+                          </p>
+                        </div>
+                      ) : (
+                        filteredEvaluations.map((ev) => {
+                          const cand = ev.candidate;
+                          const isAssigned = assignedCandidateIds.includes(cand.id);
+
+                          return (
+                            <div
+                              key={cand.id}
+                              onClick={() => handleToggleCandidate(cand.id)}
+                              className={`p-3.5 flex items-start justify-between gap-3 cursor-pointer transition-colors ${
+                                isAssigned ? 'bg-purple-50/60 hover:bg-purple-50' : 'hover:bg-neutral-50'
+                              }`}
+                            >
+                              <div className="flex items-start gap-3 min-w-0 flex-1">
+                                <div
+                                  className={`w-5 h-5 mt-0.5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                                    isAssigned
+                                      ? 'border-purple-600 bg-purple-600 text-white'
+                                      : 'border-neutral-300 bg-white'
+                                  }`}
+                                >
+                                  {isAssigned && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                                </div>
+
+                                <div className="min-w-0 flex-1 space-y-1">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="font-bold text-sm text-neutral-950">{cand.name}</span>
+                                    {ev.passesAllCriba ? (
+                                      <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                                        Apto · {ev.afinidad}%
+                                      </span>
+                                    ) : (
+                                      <span
+                                        className="text-[11px] font-medium text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200"
+                                        title={ev.failedReasons.join(' | ')}
+                                      >
+                                        {ev.failedReasons[0] || `Afinidad ${ev.afinidad}%`}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <p className="text-xs text-neutral-600 truncate">
+                                    {ev.candidateTitulacion} · {ev.candidateExperienceYears} años exp.
+                                  </p>
+
+                                  <div onClick={(e) => e.stopPropagation()}>
+                                    <CandidateColegiosInteresBadge
+                                      evaluation={ev}
+                                      targetSchool={targetVacancySchool}
+                                      vacancyCode={formData.codigoColegio}
+                                      vacancyName={formData.nombreColegio}
+                                      compact
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-2 shrink-0">
+                                {onOpenCandidateProfile && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onOpenCandidateProfile(cand.id);
+                                    }}
+                                    className="px-2.5 py-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <ExternalLink className="w-3.5 h-3.5" />
+                                    <span>Ficha</span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
