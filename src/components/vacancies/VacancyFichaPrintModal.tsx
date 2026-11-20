@@ -194,7 +194,7 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
               <h2 className="text-xs font-bold uppercase tracking-wider text-blue-900 border-b border-slate-200 pb-1">
                 2. Etapa, Especialidad y Requisitos
               </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                 <div className="p-2.5 rounded-lg border border-slate-200">
                   <span className="text-slate-500 block text-[11px]">Etapa Educativa</span>
                   <span className="font-bold text-slate-900">{ETAPA_FULL_LABEL[vacancy.etapa] || vacancy.etapa || '—'}</span>
@@ -210,15 +210,21 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg border border-slate-200">
+                  <span className="text-slate-500 block text-[11px]">Experiencia y Plazas</span>
+                  <span className="font-bold text-slate-900 tabular-nums">
+                    {vacancy.experienciaMinima ?? 0} años · {vacancy.plazas || 1} {(vacancy.plazas || 1) > 1 ? 'plazas' : 'plaza'}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-lg border border-slate-200">
                   <span className="text-slate-500 block text-[11px]">Máster / Habilitación</span>
                   <span className="font-bold text-slate-900">
                     {vacancy.requiereMasterHabilitacion ? 'Sí requerido' : 'No requerido'}
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">Experiencia y Plazas</span>
-                  <span className="font-bold text-slate-900 tabular-nums">
-                    {vacancy.experienciaMinima ?? 0} años · {vacancy.plazas || 1} {(vacancy.plazas || 1) > 1 ? 'plazas' : 'plaza'}
+                  <span className="text-slate-500 block text-[11px]">DECA / Catalán / Inglés</span>
+                  <span className="font-bold text-slate-900 block">
+                    DECA: {vacancy.requiereDeca ? 'Sí req.' : 'No'} · Catalán: {vacancy.requiereCatalan ? 'Sí req.' : 'No'} · Inglés: {vacancy.requiereIngles ? 'Sí req.' : 'No'}
                   </span>
                 </div>
               </div>

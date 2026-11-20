@@ -582,6 +582,21 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                                   Máster Req.
                                 </span>
                               )}
+                              {vac.requiereDeca && (
+                                <span className="text-[10px] font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200">
+                                  DECA Req.
+                                </span>
+                              )}
+                              {vac.requiereCatalan && (
+                                <span className="text-[10px] font-bold text-sky-900 bg-sky-100 px-2 py-0.5 rounded-md border border-sky-200">
+                                  Catalán Req.
+                                </span>
+                              )}
+                              {vac.requiereIngles && (
+                                <span className="text-[10px] font-bold text-indigo-900 bg-indigo-100 px-2 py-0.5 rounded-md border border-indigo-200">
+                                  Inglés Req.
+                                </span>
+                              )}
                             </div>
                             <p className="text-xs text-neutral-800 font-bold">
                               {especialidadText}
@@ -798,6 +813,26 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                     <span className="text-xs font-bold text-neutral-800 bg-neutral-100 px-2.5 py-1 rounded-lg border border-neutral-200">
                       {especialidadText}
                     </span>
+                    {vac.requiereMasterHabilitacion && (
+                      <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200">
+                        Máster Req.
+                      </span>
+                    )}
+                    {vac.requiereDeca && (
+                      <span className="text-[10px] font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200">
+                        DECA Req.
+                      </span>
+                    )}
+                    {vac.requiereCatalan && (
+                      <span className="text-[10px] font-bold text-sky-900 bg-sky-100 px-2 py-0.5 rounded-md border border-sky-200">
+                        Catalán Req.
+                      </span>
+                    )}
+                    {vac.requiereIngles && (
+                      <span className="text-[10px] font-bold text-indigo-900 bg-indigo-100 px-2 py-0.5 rounded-md border border-indigo-200">
+                        Inglés Req.
+                      </span>
+                    )}
                   </div>
 
                   {/* Responsable */}

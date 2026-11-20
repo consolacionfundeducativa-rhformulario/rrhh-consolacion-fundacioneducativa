@@ -231,12 +231,44 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                         <span className="font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                           {item.afinidad}% Afinidad
                         </span>
-                        <span className="font-semibold text-neutral-700 bg-neutral-100 px-2 py-0.5 rounded">
-                          DECA: Sí
-                        </span>
-                        <span className="font-semibold text-neutral-700 bg-neutral-100 px-2 py-0.5 rounded">
-                          Inglés: {item.detailed.titulacion.idiomas?.ingles || 'B2'}
-                        </span>
+                        {(() => {
+                          const hasDeca = Boolean(item.detailed.titulacion.master?.deca);
+                          const catLevel = item.detailed.titulacion.idiomas?.catalan?.trim();
+                          const hasCatalan = Boolean(catLevel && catLevel.toLowerCase() !== 'no' && catLevel.toLowerCase() !== 'ninguno');
+                          const engLevel = item.detailed.titulacion.idiomas?.ingles?.trim();
+                          const hasIngles = Boolean(engLevel && engLevel.toLowerCase() !== 'no' && engLevel.toLowerCase() !== 'ninguno');
+                          return (
+                            <>
+                              <span className={`font-semibold px-2 py-0.5 rounded ${
+                                vacancy.requiereDeca
+                                  ? hasDeca
+                                    ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                                    : 'bg-rose-50 text-rose-800 border border-rose-200'
+                                  : 'text-neutral-700 bg-neutral-100'
+                              }`}>
+                                DECA: {hasDeca ? 'Sí' : 'No'}
+                              </span>
+                              <span className={`font-semibold px-2 py-0.5 rounded ${
+                                vacancy.requiereCatalan
+                                  ? hasCatalan
+                                    ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                                    : 'bg-rose-50 text-rose-800 border border-rose-200'
+                                  : 'text-neutral-700 bg-neutral-100'
+                              }`}>
+                                Catalán: {hasCatalan ? catLevel : 'No'}
+                              </span>
+                              <span className={`font-semibold px-2 py-0.5 rounded ${
+                                vacancy.requiereIngles
+                                  ? hasIngles
+                                    ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
+                                    : 'bg-rose-50 text-rose-800 border border-rose-200'
+                                  : 'text-neutral-700 bg-neutral-100'
+                              }`}>
+                                Inglés: {hasIngles ? engLevel : 'Sin acreditar'}
+                              </span>
+                            </>
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>

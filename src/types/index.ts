@@ -265,6 +265,9 @@ export interface VacancyItem {
   subcategoriaPas?: string;
   nombreAsignatura: string;
   requiereMasterHabilitacion: boolean;
+  requiereDeca?: boolean;
+  requiereCatalan?: boolean;
+  requiereIngles?: boolean;
   experienciaMinima: number; // en años
   motivoVacante: string;
   motivoCobertura: string;

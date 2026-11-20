@@ -468,6 +468,50 @@ export async function upsertSchoolsToSupabase(schools: SchoolRecord[]): Promise<
 // ==============================================================================
 // VACANCIES SERVICE (PostgreSQL)
 // ==============================================================================
+type VacancyReqMeta = {
+  requiereDeca?: boolean;
+  requiereCatalan?: boolean;
+  requiereIngles?: boolean;
+};
+
+async function fetchVacancyReqMetaMap(client: ReturnType<typeof getSupabaseClient>): Promise<Record<string, VacancyReqMeta>> {
+  if (!client) return {};
+  try {
+    const { data, error } = await client
+      .from('settings')
+      .select('data')
+      .eq('id', 'vacancy_requirements_meta')
+      .maybeSingle();
+    if (!error && data?.data && typeof data.data === 'object') {
+      return data.data as Record<string, VacancyReqMeta>;
+    }
+  } catch {
+    // ignore fallback error
+  }
+  return {};
+}
+
+async function saveVacancyReqMetaEntry(
+  client: ReturnType<typeof getSupabaseClient>,
+  vacancyId: string,
+  meta: VacancyReqMeta
+): Promise<void> {
+  if (!client) return;
+  const current = await fetchVacancyReqMetaMap(client);
+  const next = {
+    ...current,
+    [vacancyId]: meta,
+  };
+  await client.from('settings').upsert(
+    {
+      id: 'vacancy_requirements_meta',
+      data: next,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'id' }
+  );
+}
+
 export async function fetchVacanciesFromSupabase(): Promise<VacancyItem[]> {
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase no está configurado. Define VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.');
@@ -477,37 +521,51 @@ export async function fetchVacanciesFromSupabase(): Promise<VacancyItem[]> {
     throw new Error(`Error al cargar vacantes desde Supabase: ${error?.message || 'respuesta vacía'}`);
   }
 
-  return data.map((r: any) => ({
-    id: r.id,
-    numRegistro: r.num_registro,
-    fechaRegistro: r.fecha_registro,
-    codigoColegio: r.codigo_colegio,
-    nombreColegio: r.nombre_colegio,
-    puestoVacante: r.puesto_vacante,
-    etapa: r.etapa,
-    nombreAsignatura: r.nombre_asignatura,
-    requiereMasterHabilitacion: r.requiere_master_habilitacion,
-    experienciaMinima: Number(r.experiencia_minima) || 0,
-    motivoVacante: r.motivo_vacante,
-    motivoCobertura: r.motivo_cobertura,
-    canalReclutamiento: r.canal_reclutamiento,
-    estadoProceso: r.estado_proceso,
-    prioridad: r.prioridad,
-    responsableSeleccion: r.responsable_seleccion,
-    totalCandidatos: Number(r.total_candidatos) || 0,
-    plazas: Number(r.plazas) || 1,
-    publicada: r.publicada ?? true,
-    fechaLimite: r.fecha_limite,
-    observaciones: r.observaciones,
-    candidateIds: Array.isArray(r.candidate_ids) ? r.candidate_ids : [],
-  }));
+  const needsMetaFallback = data.some(
+    (r: any) =>
+      r.requiere_deca === undefined &&
+      r.requiere_catalan === undefined &&
+      r.requiere_ingles === undefined
+  );
+  const metaMap = needsMetaFallback ? await fetchVacancyReqMetaMap(client) : {};
+
+  return data.map((r: any) => {
+    const fallbackMeta = metaMap[r.id] || {};
+    return {
+      id: r.id,
+      numRegistro: r.num_registro,
+      fechaRegistro: r.fecha_registro,
+      codigoColegio: r.codigo_colegio,
+      nombreColegio: r.nombre_colegio,
+      puestoVacante: r.puesto_vacante,
+      etapa: r.etapa,
+      nombreAsignatura: r.nombre_asignatura,
+      requiereMasterHabilitacion: r.requiere_master_habilitacion,
+      requiereDeca: r.requiere_deca ?? fallbackMeta.requiereDeca ?? false,
+      requiereCatalan: r.requiere_catalan ?? fallbackMeta.requiereCatalan ?? false,
+      requiereIngles: r.requiere_ingles ?? fallbackMeta.requiereIngles ?? false,
+      experienciaMinima: Number(r.experiencia_minima) || 0,
+      motivoVacante: r.motivo_vacante,
+      motivoCobertura: r.motivo_cobertura,
+      canalReclutamiento: r.canal_reclutamiento,
+      estadoProceso: r.estado_proceso,
+      prioridad: r.prioridad,
+      responsableSeleccion: r.responsable_seleccion,
+      totalCandidatos: Number(r.total_candidatos) || 0,
+      plazas: Number(r.plazas) || 1,
+      publicada: r.publicada ?? true,
+      fechaLimite: r.fecha_limite,
+      observaciones: r.observaciones,
+      candidateIds: Array.isArray(r.candidate_ids) ? r.candidate_ids : [],
+    };
+  });
 }
 
 export async function saveVacancyToSupabase(vac: VacancyItem): Promise<void> {
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase no está configurado. Define VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.');
 
-  const payload = {
+  const basePayload = {
     id: vac.id,
     num_registro: vac.numRegistro,
     fecha_registro: vac.fechaRegistro,
@@ -533,8 +591,34 @@ export async function saveVacancyToSupabase(vac: VacancyItem): Promise<void> {
     updated_at: new Date().toISOString(),
   };
 
-  const { error } = await client.from('vacancies').upsert(payload, { onConflict: 'id' });
+  const extendedPayload = {
+    ...basePayload,
+    requiere_deca: Boolean(vac.requiereDeca),
+    requiere_catalan: Boolean(vac.requiereCatalan),
+    requiere_ingles: Boolean(vac.requiereIngles),
+  };
+
+  const { error } = await client.from('vacancies').upsert(extendedPayload, { onConflict: 'id' });
   if (error) {
+    const msg = (error.message || '').toLowerCase();
+    const isMissingColumn =
+      error.code === 'PGRST204' ||
+      error.code === '42703' ||
+      msg.includes('requiere_deca') ||
+      msg.includes('requiere_catalan') ||
+      msg.includes('requiere_ingles');
+    if (isMissingColumn) {
+      const { error: baseError } = await client.from('vacancies').upsert(basePayload, { onConflict: 'id' });
+      if (baseError) {
+        throw new Error(`Error en Supabase: ${baseError.message}`);
+      }
+      await saveVacancyReqMetaEntry(client, vac.id, {
+        requiereDeca: Boolean(vac.requiereDeca),
+        requiereCatalan: Boolean(vac.requiereCatalan),
+        requiereIngles: Boolean(vac.requiereIngles),
+      });
+      return;
+    }
     throw new Error(`Error en Supabase: ${error.message}`);
   }
 }

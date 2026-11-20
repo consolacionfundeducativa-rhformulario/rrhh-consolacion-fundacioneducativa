@@ -121,6 +121,9 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     subcategoriaPas: '',
     nombreAsignatura: '',
     requiereMasterHabilitacion: false,
+    requiereDeca: false,
+    requiereCatalan: false,
+    requiereIngles: false,
     experienciaMinima: 0,
     motivoVacante: '',
     motivoCobertura: '',
@@ -196,6 +199,9 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         nombreColegio: matched
           ? `${matched.nombre} (${matched.ciudad})`
           : vacancyToEdit.nombreColegio,
+        requiereDeca: Boolean(vacancyToEdit.requiereDeca),
+        requiereCatalan: Boolean(vacancyToEdit.requiereCatalan),
+        requiereIngles: Boolean(vacancyToEdit.requiereIngles),
         candidateIds: vacancyToEdit.candidateIds || [],
         totalCandidatos: vacancyToEdit.candidateIds ? vacancyToEdit.candidateIds.length : (vacancyToEdit.totalCandidatos || 0),
       });
@@ -239,6 +245,9 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         subcategoriaPas: '',
         nombreAsignatura: '',
         requiereMasterHabilitacion: false,
+        requiereDeca: false,
+        requiereCatalan: false,
+        requiereIngles: false,
         experienciaMinima: 0,
         motivoVacante: '',
         motivoCobertura: '',
@@ -601,6 +610,21 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
             <span className="text-[10px] font-bold uppercase text-neutral-500 block">Responsable</span>
             <span className="font-bold text-neutral-900 truncate block" title={formData.responsableSeleccion || 'Sin asignar'}>
               {formData.responsableSeleccion || 'Sin asignar'}
+            </span>
+          </div>
+          <div className="col-span-2 sm:col-span-3 lg:col-span-6 pt-1.5 border-t border-neutral-200/70 flex flex-wrap items-center gap-2 text-[11px]">
+            <span className="font-bold uppercase text-neutral-500 mr-1">Requisitos:</span>
+            <span className={`px-2 py-0.5 rounded font-semibold border ${formData.requiereMasterHabilitacion ? 'bg-emerald-50 text-emerald-900 border-emerald-200' : 'bg-white text-neutral-500 border-neutral-200'}`}>
+              Máster: {formData.requiereMasterHabilitacion ? 'Sí' : 'No'}
+            </span>
+            <span className={`px-2 py-0.5 rounded font-semibold border ${formData.requiereDeca ? 'bg-amber-50 text-amber-900 border-amber-200' : 'bg-white text-neutral-500 border-neutral-200'}`}>
+              DECA: {formData.requiereDeca ? 'Sí' : 'No'}
+            </span>
+            <span className={`px-2 py-0.5 rounded font-semibold border ${formData.requiereCatalan ? 'bg-sky-50 text-sky-900 border-sky-200' : 'bg-white text-neutral-500 border-neutral-200'}`}>
+              Catalán: {formData.requiereCatalan ? 'Sí' : 'No'}
+            </span>
+            <span className={`px-2 py-0.5 rounded font-semibold border ${formData.requiereIngles ? 'bg-indigo-50 text-indigo-900 border-indigo-200' : 'bg-white text-neutral-500 border-neutral-200'}`}>
+              Inglés: {formData.requiereIngles ? 'Sí' : 'No'}
             </span>
           </div>
         </div>
@@ -989,6 +1013,152 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                 <p className="text-[11px] text-neutral-500 font-medium mt-1">
                   Vacantes a cubrir.
                 </p>
+              </div>
+
+              {/* Requisitos de Titulación e Idiomas: DECA / Catalán / Inglés */}
+              <div className="md:col-span-12 pt-3 border-t border-emerald-200/80">
+                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-3">
+                  Requisitos Adicionales de Habilitación e Idiomas (¿Son requeridos?)
+                </label>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {/* DECA */}
+                  <div className="p-3.5 rounded-2xl border-2 border-emerald-200/70 bg-white space-y-2.5">
+                    <div>
+                      <span className="text-xs font-black text-neutral-900 uppercase tracking-wide block">
+                        DECA
+                      </span>
+                      <span className="text-[11px] text-neutral-500">
+                        Declaración Eclesiástica de Competencia Académica
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
+                          formData.requiereDeca
+                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
+                            : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="deca_req"
+                          checked={Boolean(formData.requiereDeca) === true}
+                          onChange={() => setFormData({ ...formData, requiereDeca: true })}
+                          className="w-3.5 h-3.5 text-emerald-600"
+                        />
+                        <span>Sí requerido</span>
+                      </label>
+                      <label
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
+                          !formData.requiereDeca
+                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
+                            : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="deca_req"
+                          checked={Boolean(formData.requiereDeca) === false}
+                          onChange={() => setFormData({ ...formData, requiereDeca: false })}
+                          className="w-3.5 h-3.5 text-emerald-600"
+                        />
+                        <span>No requerido</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* CATALÁN */}
+                  <div className="p-3.5 rounded-2xl border-2 border-emerald-200/70 bg-white space-y-2.5">
+                    <div>
+                      <span className="text-xs font-black text-neutral-900 uppercase tracking-wide block">
+                        Catalán
+                      </span>
+                      <span className="text-[11px] text-neutral-500">
+                        Acreditación / Capacitación lingüística
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
+                          formData.requiereCatalan
+                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
+                            : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="catalan_req"
+                          checked={Boolean(formData.requiereCatalan) === true}
+                          onChange={() => setFormData({ ...formData, requiereCatalan: true })}
+                          className="w-3.5 h-3.5 text-emerald-600"
+                        />
+                        <span>Sí requerido</span>
+                      </label>
+                      <label
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
+                          !formData.requiereCatalan
+                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
+                            : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="catalan_req"
+                          checked={Boolean(formData.requiereCatalan) === false}
+                          onChange={() => setFormData({ ...formData, requiereCatalan: false })}
+                          className="w-3.5 h-3.5 text-emerald-600"
+                        />
+                        <span>No requerido</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* INGLÉS */}
+                  <div className="p-3.5 rounded-2xl border-2 border-emerald-200/70 bg-white space-y-2.5">
+                    <div>
+                      <span className="text-xs font-black text-neutral-900 uppercase tracking-wide block">
+                        Inglés
+                      </span>
+                      <span className="text-[11px] text-neutral-500">
+                        Titulación o nivel acreditado B2 / C1 / C2
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
+                          formData.requiereIngles
+                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
+                            : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="ingles_req"
+                          checked={Boolean(formData.requiereIngles) === true}
+                          onChange={() => setFormData({ ...formData, requiereIngles: true })}
+                          className="w-3.5 h-3.5 text-emerald-600"
+                        />
+                        <span>Sí requerido</span>
+                      </label>
+                      <label
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
+                          !formData.requiereIngles
+                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
+                            : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="ingles_req"
+                          checked={Boolean(formData.requiereIngles) === false}
+                          onChange={() => setFormData({ ...formData, requiereIngles: false })}
+                          className="w-3.5 h-3.5 text-emerald-600"
+                        />
+                        <span>No requerido</span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
