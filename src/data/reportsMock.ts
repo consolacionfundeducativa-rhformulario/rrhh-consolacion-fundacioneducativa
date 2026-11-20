@@ -523,6 +523,23 @@ export const mapCandidateToReportRow = (
   };
 };
 
+function computeOpenDays(fechaStr?: string): number {
+  const raw = (fechaStr || '').trim();
+  if (!raw) return 0;
+  let parsed: Date | null = null;
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
+    parsed = new Date(raw.slice(0, 10));
+  } else {
+    const m = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    if (m) {
+      parsed = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+    }
+  }
+  if (!parsed || Number.isNaN(parsed.getTime())) return 0;
+  const diffDays = Math.floor((Date.now() - parsed.getTime()) / (1000 * 60 * 60 * 24));
+  return Math.max(0, diffDays);
+}
+
 export const mapVacancyToReportRow = (vac: VacancyItem): VacancyReportRow => {
   const resolvedSchool = resolveSchoolRecord(vac.codigoColegio, vac.nombreColegio);
   const resolvedZonas = resolveZonaIdsFromStrings([
@@ -551,22 +568,24 @@ export const mapVacancyToReportRow = (vac: VacancyItem): VacancyReportRow => {
     ? 'Entrevistado'
     : 'En Proceso';
 
+  const diasAbierta = computeOpenDays(vac.fechaRegistro);
+
   return {
     id: vac.id,
     codigo: vac.numRegistro || vac.id,
-    colegio: vac.nombreColegio || 'Colegio Consolación',
+    colegio: vac.nombreColegio || '—',
     zonaId: zonaIdPrincipal,
     zonaIds,
     etapa: vac.etapa,
     materiaKeys,
     puesto: vac.puestoVacante,
-    motivoCobertura: vac.motivoCobertura || 'Externa',
-    diasAbierta: 1,
+    motivoCobertura: vac.motivoCobertura || '—',
+    diasAbierta,
     plazas: vac.plazas || 1,
     candidatosTotal: vac.totalCandidatos || vac.candidateIds?.length || 0,
     estado: vac.estadoProceso,
     estadoCategoria,
-    fechaPublicacion: vac.fechaRegistro || 'Hoy',
-    timeToHireEstimado: 30,
+    fechaPublicacion: vac.fechaRegistro || '—',
+    timeToHireEstimado: diasAbierta,
   };
 };

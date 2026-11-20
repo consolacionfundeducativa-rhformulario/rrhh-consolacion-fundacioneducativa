@@ -26,7 +26,8 @@ import {
   X,
   ArrowUpRight,
   BookOpen,
-  GraduationCap
+  GraduationCap,
+  FileText
 } from 'lucide-react';
 import { VacancyItem, VacancyStatus, VacancyEtapa, VacancyPriority, ThemeConfig, Candidate } from '../../types';
 import {
@@ -37,7 +38,13 @@ import { SchoolRecord } from '../../data/settingsMock';
 import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
 import { VacancyFormModal } from './VacancyFormModal';
 import { VacancyCandidateMatchModal } from './VacancyCandidateMatchModal';
+import { VacancyFichaPrintModal } from './VacancyFichaPrintModal';
 import { saveVacancy, deleteVacancy } from '../../services/supabaseData';
+import {
+  buildVacancyRegistrationNumber,
+  formatVacancyCourseCode,
+  getAcademicCourseLabelFromCode,
+} from '../../utils/vacancyCode';
 
 interface VacanciesViewProps {
   theme: ThemeConfig;
@@ -47,6 +54,7 @@ interface VacanciesViewProps {
   candidates?: Candidate[];
   vacancies?: VacancyItem[];
   onUpdateVacancies?: (vacancies: VacancyItem[]) => void;
+  academicYear?: string;
 }
 
 export const VacanciesView: React.FC<VacanciesViewProps> = ({
@@ -57,6 +65,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
   candidates,
   vacancies: propVacancies,
   onUpdateVacancies,
+  academicYear,
 }) => {
   const candidatePool = candidates || [];
 
@@ -108,6 +117,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
   const [editingVacancy, setEditingVacancy] = useState<VacancyItem | null>(null);
   const [selectedVacancyForLinkedCandidates, setSelectedVacancyForLinkedCandidates] = useState<VacancyItem | null>(null);
   const [selectedVacancyForMatching, setSelectedVacancyForMatching] = useState<VacancyItem | null>(null);
+  const [selectedVacancyForFicha, setSelectedVacancyForFicha] = useState<VacancyItem | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const handleAssignCandidateFromMatch = (vacancyId: string, candidateId: string) => {
@@ -137,7 +147,13 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const nextRegistrationNumber = `VAC-2026-00${vacancies.length + 1}`;
+  const resolvedAcademicYearLabel =
+    academicYear || getAcademicCourseLabelFromCode(formatVacancyCourseCode());
+
+  const nextRegistrationNumber = buildVacancyRegistrationNumber({
+    cursoOrDate: academicYear,
+    existingVacancies: vacancies,
+  });
 
   const handleOpenCreateModal = () => {
     setEditingVacancy(null);
@@ -237,7 +253,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
               <span className="text-xs font-black uppercase tracking-wider text-amber-800 bg-amber-100 px-3 py-1 rounded-full border border-amber-300">
                 GESTIÓN DE PLAZAS DOCENTES Y PAS
               </span>
-              <span className="text-xs text-neutral-500 font-bold">· Curso Escolar 2026/27</span>
+              <span className="text-xs text-neutral-500 font-bold">· Curso Escolar {resolvedAcademicYearLabel}</span>
             </div>
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-neutral-950 mt-1">
               Convocatorias de Vacantes
@@ -482,8 +498,12 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                 ) : (
                   filteredVacancies.map((vac) => {
                     const stConfig = VACANCY_STATUS_CONFIG[vac.estadoProceso] || VACANCY_STATUS_CONFIG['Abierta'];
-                    const prConfig = PRIORIDADES_CONFIG[vac.prioridad] || PRIORIDADES_CONFIG['Normal'];
+                    const prConfig = vac.prioridad ? PRIORIDADES_CONFIG[vac.prioridad] : null;
                     const etapaStyle = etapaColorBadge[vac.etapa] || { bg: 'bg-neutral-100 border-neutral-300', text: 'text-neutral-800' };
+                    const especialidadText =
+                      vac.etapa === 'PAS'
+                        ? (vac.subcategoriaPas || vac.nombreAsignatura || 'Sin especificar')
+                        : (vac.nombreAsignatura || 'Sin especificar');
 
                     return (
                       <tr
@@ -494,19 +514,27 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                         {/* Nº Registro & Puesto */}
                         <td className="py-4.5 pl-6 pr-4">
                           <div className="flex items-start gap-3">
-                            <span className="font-mono font-black text-[11px] px-2.5 py-1 rounded-xl bg-neutral-100 text-neutral-700 border border-neutral-300 shrink-0 mt-0.5">
-                              {vac.numRegistro}
+                            <span className="font-mono font-black text-[11px] px-2.5 py-1 rounded-xl bg-neutral-100 text-neutral-800 border border-neutral-300 shrink-0 mt-0.5">
+                              {vac.numRegistro || '—'}
                             </span>
                             <div className="space-y-1">
                               <p className="font-black text-base text-neutral-950 group-hover:text-blue-600 transition-colors leading-snug">
-                                {vac.puestoVacante}
+                                {vac.puestoVacante || 'Sin denominación'}
                               </p>
                               <div className="flex items-center gap-2 text-xs text-neutral-500 flex-wrap">
-                                <span className="font-bold text-neutral-700">{vac.plazas} {vac.plazas > 1 ? 'plazas' : 'plaza'}</span>
-                                <span className="text-neutral-300">·</span>
-                                <span>{vac.motivoVacante}</span>
-                                <span className="text-neutral-300">·</span>
-                                <span className="font-mono text-neutral-500">Alta: {vac.fechaRegistro}</span>
+                                <span className="font-bold text-neutral-700">{vac.plazas || 1} {(vac.plazas || 1) > 1 ? 'plazas' : 'plaza'}</span>
+                                {vac.motivoVacante && (
+                                  <>
+                                    <span className="text-neutral-300">·</span>
+                                    <span>{vac.motivoVacante}</span>
+                                  </>
+                                )}
+                                {vac.fechaRegistro && (
+                                  <>
+                                    <span className="text-neutral-300">·</span>
+                                    <span className="font-mono text-neutral-500">Alta: {vac.fechaRegistro}</span>
+                                  </>
+                                )}
                               </div>
                             </div>
                           </div>
@@ -516,11 +544,13 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                         <td className="py-4.5 px-4">
                           {(() => {
                             const resolvedSchool = resolveSchoolRecord(vac.codigoColegio, vac.nombreColegio, schools);
-                            const displayCode = resolvedSchool?.codigo || vac.codigoColegio;
-                            const displayName = resolvedSchool ? resolvedSchool.nombre : vac.nombreColegio.split('(')[0].trim();
+                            const displayCode = resolvedSchool?.codigo || vac.codigoColegio || '—';
+                            const displayName = resolvedSchool
+                              ? resolvedSchool.nombre
+                              : (vac.nombreColegio ? vac.nombreColegio.split('(')[0].trim() : 'Sin centro');
                             const displayCity = resolvedSchool
                               ? resolvedSchool.ciudad
-                              : vac.nombreColegio.split('(')[1]?.replace(')', '').trim() || '';
+                              : (vac.nombreColegio ? vac.nombreColegio.split('(')[1]?.replace(')', '').trim() || '' : '');
                             return (
                               <div className="space-y-1">
                                 <p className="font-black text-sm text-neutral-950 flex items-center gap-1.5">
@@ -545,13 +575,8 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                           <div className="space-y-1.5">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className={`text-[11px] font-black px-2.5 py-0.5 rounded-lg border ${etapaStyle.bg} ${etapaStyle.text}`}>
-                                {vac.etapa}
+                                {vac.etapa || '—'}
                               </span>
-                              {vac.etapa === 'PAS' && vac.subcategoriaPas && (
-                                <span className="text-[10px] font-black text-teal-800 bg-teal-100 px-2 py-0.5 rounded-md border border-teal-200">
-                                  {vac.subcategoriaPas}
-                                </span>
-                              )}
                               {vac.requiereMasterHabilitacion && (
                                 <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200">
                                   Máster Req.
@@ -559,17 +584,23 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                               )}
                             </div>
                             <p className="text-xs text-neutral-800 font-bold">
-                              {vac.nombreAsignatura}
+                              {especialidadText}
                             </p>
                           </div>
                         </td>
 
                         {/* Prioridad */}
                         <td className="py-4.5 px-3 text-center">
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border ${prConfig.badge}`}>
-                            <span className={`w-2 h-2 rounded-full ${prConfig.dot}`} />
-                            <span>{vac.prioridad}</span>
-                          </span>
+                          {prConfig ? (
+                            <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border ${prConfig.badge}`}>
+                              <span className={`w-2 h-2 rounded-full ${prConfig.dot}`} />
+                              <span>{vac.prioridad}</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-xl text-xs font-medium bg-neutral-100 text-neutral-500 border border-neutral-200">
+                              —
+                            </span>
+                          )}
                         </td>
 
                         {/* Estado del Proceso */}
@@ -619,15 +650,26 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
 
                         {/* Responsable de Selección */}
                         <td className="py-4.5 px-4">
-                          <div className="flex items-center gap-1.5 text-xs text-neutral-800 font-bold">
-                            <UserCheck className="w-3.5 h-3.5 text-purple-600 shrink-0" />
-                            <span>{vac.responsableSeleccion.split('(')[0]}</span>
-                          </div>
+                          {vac.responsableSeleccion ? (
+                            <div className="flex items-center gap-1.5 text-xs text-neutral-800 font-bold">
+                              <UserCheck className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                              <span>{vac.responsableSeleccion.split('(')[0]}</span>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-neutral-400 italic">Sin asignar</span>
+                          )}
                         </td>
 
                         {/* Acciones */}
                         <td className="py-4.5 pr-6 text-right" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              onClick={() => setSelectedVacancyForFicha(vac)}
+                              className="p-2 text-indigo-700 hover:text-indigo-950 rounded-xl hover:bg-indigo-50 transition-colors cursor-pointer"
+                              title="Ver Ficha Técnica imprimible / PDF"
+                            >
+                              <FileText className="w-4 h-4" />
+                            </button>
                             <button
                               onClick={() => setSelectedVacancyForMatching(vac)}
                               className="p-2 text-amber-700 hover:text-amber-900 rounded-xl hover:bg-amber-50 transition-colors cursor-pointer"
@@ -670,8 +712,12 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredVacancies.map((vac) => {
             const stConfig = VACANCY_STATUS_CONFIG[vac.estadoProceso] || VACANCY_STATUS_CONFIG['Abierta'];
-            const prConfig = PRIORIDADES_CONFIG[vac.prioridad] || PRIORIDADES_CONFIG['Normal'];
+            const prConfig = vac.prioridad ? PRIORIDADES_CONFIG[vac.prioridad] : null;
             const etapaStyle = etapaColorBadge[vac.etapa] || { bg: 'bg-neutral-100 border-neutral-300', text: 'text-neutral-800' };
+            const especialidadText =
+              vac.etapa === 'PAS'
+                ? (vac.subcategoriaPas || vac.nombreAsignatura || 'Sin especificar')
+                : (vac.nombreAsignatura || 'Sin especificar');
 
             return (
               <div
@@ -682,14 +728,20 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                 <div className="space-y-4">
                   {/* Fila superior: Ref + Prioridad + Estado */}
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-black text-xs px-2.5 py-1 rounded-xl bg-neutral-100 text-neutral-700 border border-neutral-200">
-                      {vac.numRegistro}
+                    <span className="font-mono font-black text-xs px-2.5 py-1 rounded-xl bg-neutral-100 text-neutral-800 border border-neutral-200">
+                      {vac.numRegistro || '—'}
                     </span>
                     <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                      <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-bold border ${prConfig.badge}`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${prConfig.dot}`} />
-                        <span>{vac.prioridad}</span>
-                      </span>
+                      {prConfig ? (
+                        <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-bold border ${prConfig.badge}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${prConfig.dot}`} />
+                          <span>{vac.prioridad}</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-medium bg-neutral-100 text-neutral-500 border border-neutral-200">
+                          —
+                        </span>
+                      )}
                       <span
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-black border ${stConfig.badge}`}
                       >
@@ -702,21 +754,24 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                   {/* Título y Motivo */}
                   <div>
                     <h3 className="font-black text-lg sm:text-xl text-neutral-950 group-hover:text-blue-600 transition-colors leading-snug">
-                      {vac.puestoVacante}
+                      {vac.puestoVacante || 'Sin denominación'}
                     </h3>
                     <p className="text-xs text-neutral-500 font-semibold mt-1">
-                      {vac.motivoVacante} · Registrada {vac.fechaRegistro}
+                      {vac.motivoVacante ? `${vac.motivoVacante} · ` : ''}
+                      {vac.fechaRegistro ? `Registrada ${vac.fechaRegistro}` : ''}
                     </p>
                   </div>
 
                   {/* Colegio */}
                   {(() => {
                     const resolvedSchool = resolveSchoolRecord(vac.codigoColegio, vac.nombreColegio, schools);
-                    const displayCode = resolvedSchool?.codigo || vac.codigoColegio;
-                    const displayName = resolvedSchool ? resolvedSchool.nombre : vac.nombreColegio.split('(')[0].trim();
+                    const displayCode = resolvedSchool?.codigo || vac.codigoColegio || '—';
+                    const displayName = resolvedSchool
+                      ? resolvedSchool.nombre
+                      : (vac.nombreColegio ? vac.nombreColegio.split('(')[0].trim() : 'Sin centro');
                     const displayCity = resolvedSchool
                       ? resolvedSchool.ciudad
-                      : vac.nombreColegio.split('(')[1]?.replace(')', '').trim() || '';
+                      : (vac.nombreColegio ? vac.nombreColegio.split('(')[1]?.replace(')', '').trim() || '' : '');
                     return (
                       <div className="p-3 rounded-2xl bg-neutral-50 border border-neutral-200/80 space-y-1">
                         <p className="text-xs sm:text-sm font-bold text-neutral-900 flex items-center gap-1.5">
@@ -738,22 +793,22 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                   {/* Etapa & Especialidad */}
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`text-xs font-black px-2.5 py-1 rounded-lg border ${etapaStyle.bg} ${etapaStyle.text}`}>
-                      {vac.etapa}
+                      {vac.etapa || '—'}
                     </span>
                     <span className="text-xs font-bold text-neutral-800 bg-neutral-100 px-2.5 py-1 rounded-lg border border-neutral-200">
-                      {vac.nombreAsignatura}
+                      {especialidadText}
                     </span>
-                    {vac.etapa === 'PAS' && vac.subcategoriaPas && (
-                      <span className="text-[11px] font-black text-teal-800 bg-teal-100 px-2 py-0.5 rounded-md border border-teal-200">
-                        {vac.subcategoriaPas}
-                      </span>
-                    )}
                   </div>
 
                   {/* Responsable */}
                   <div className="flex items-center gap-2 text-xs text-neutral-600 font-semibold pt-1">
                     <UserCheck className="w-3.5 h-3.5 text-purple-600 shrink-0" />
-                    <span>Responsable: <strong className="text-neutral-800">{vac.responsableSeleccion}</strong></span>
+                    <span>
+                      Responsable:{' '}
+                      <strong className={vac.responsableSeleccion ? 'text-neutral-800' : 'text-neutral-400 font-normal italic'}>
+                        {vac.responsableSeleccion || 'Sin asignar'}
+                      </strong>
+                    </span>
                   </div>
                 </div>
 
@@ -761,7 +816,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                 <div className="pt-4 border-t border-neutral-100 flex items-center justify-between text-xs sm:text-sm">
                   <div className="flex items-center gap-2.5">
                     <span className="font-black text-neutral-800">
-                      {vac.plazas} {vac.plazas > 1 ? 'plazas' : 'plaza'}
+                      {vac.plazas || 1} {(vac.plazas || 1) > 1 ? 'plazas' : 'plaza'}
                     </span>
                     <span className="text-neutral-300">·</span>
                     <button
@@ -798,7 +853,19 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedVacancyForFicha(vac);
+                      }}
+                      className="px-2 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold text-xs flex items-center gap-1 transition-colors cursor-pointer border border-indigo-200"
+                      title="Ver Ficha Técnica imprimible y PDF"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>Ficha</span>
+                    </button>
                     <button
                       type="button"
                       onClick={(e) => {
@@ -811,10 +878,6 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                       <Sparkles className="w-3.5 h-3.5 text-amber-700" />
                       <span>Ranking IA</span>
                     </button>
-                    <span className="text-blue-600 font-black group-hover:translate-x-1 transition-transform flex items-center gap-1">
-                      <span>Gestionar</span>
-                      <ChevronRight className="w-4 h-4" />
-                    </span>
                   </div>
                 </div>
               </div>
@@ -973,6 +1036,8 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
         vacancyToEdit={editingVacancy}
         theme={theme}
         nextRegistrationNumber={nextRegistrationNumber}
+        existingVacancies={vacancies}
+        academicYear={academicYear}
         availableCandidates={candidatePool}
         onOpenCandidateProfile={onOpenCandidateProfile}
       />
@@ -987,6 +1052,19 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
           onAssignCandidate={handleAssignCandidateFromMatch}
           onOpenCandidateProfile={onOpenCandidateProfile}
           assignedCandidateIds={selectedVacancyForMatching.candidateIds || []}
+        />
+      )}
+
+      {/* Modal de Ficha Técnica Imprimible y PDF */}
+      {selectedVacancyForFicha && (
+        <VacancyFichaPrintModal
+          isOpen={true}
+          onClose={() => setSelectedVacancyForFicha(null)}
+          vacancy={selectedVacancyForFicha}
+          assignedCandidates={candidatePool.filter((c) =>
+            (selectedVacancyForFicha.candidateIds || []).includes(c.id)
+          )}
+          theme={theme}
         />
       )}
 

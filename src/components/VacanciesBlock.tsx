@@ -136,7 +136,9 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
       {/* Footer link */}
       <div className="mt-6 pt-4 border-t border-neutral-100 flex items-center justify-between text-xs sm:text-sm">
         <span className="text-neutral-500 font-medium">
-          Revisión de claustro para el 15 Oct
+          {vacancies.length === 0
+            ? 'Sin convocatorias registradas'
+            : `${vacancies.length} convocatoria${vacancies.length === 1 ? '' : 's'} en seguimiento`}
         </span>
         <button
           onClick={onViewAllVacancies}

@@ -27,6 +27,7 @@ import {
   saveSchoolsSettings,
   resolveSchoolRecord,
 } from './utils/fundacionStorage';
+import { buildVacancyRegistrationNumber } from './utils/vacancyCode';
 import { DEFAULT_SYSTEM_LOGO_URL } from './components/ConsolacionLogo';
 import { Sidebar } from './components/Sidebar';
 import { DashboardHeader } from './components/DashboardHeader';
@@ -363,21 +364,28 @@ export default function App() {
     const fallbackSchool = resolveSchoolRecord(undefined, record.colegio) || getSchoolsSettings()[0];
     const restoredVac: VacancyItem = record.originalVacancy || {
       id: record.vacancyId,
-      numRegistro: record.codigoConvocatoria,
+      numRegistro:
+        record.codigoConvocatoria ||
+        buildVacancyRegistrationNumber({
+          codigoColegio: fallbackSchool?.codigo,
+          cursoOrDate: record.cursoEscolar || academicYear,
+          etapa: record.etapa,
+          existingVacancies: vacancies,
+        }),
       puestoVacante: record.puestoVacante,
-      codigoColegio: fallbackSchool?.codigo || '01',
+      codigoColegio: fallbackSchool?.codigo || '',
       nombreColegio: fallbackSchool ? `${fallbackSchool.nombre} (${fallbackSchool.ciudad})` : record.colegio,
-      nombreAsignatura: record.asignatura,
-      etapa: (record.etapa as VacancyItem['etapa']) || 'SEC',
-      requiereMasterHabilitacion: true,
-      experienciaMinima: 1,
-      motivoVacante: 'Reactivación desde Archivo',
-      motivoCobertura: 'Cobertura Docente',
-      canalReclutamiento: 'Archivo Histórico',
-      fechaRegistro: new Date().toLocaleDateString('es-ES'),
+      nombreAsignatura: record.asignatura || '',
+      etapa: (record.etapa as VacancyItem['etapa']) || 'INF',
+      requiereMasterHabilitacion: false,
+      experienciaMinima: 0,
+      motivoVacante: '',
+      motivoCobertura: '',
+      canalReclutamiento: '',
+      fechaRegistro: new Date().toISOString().split('T')[0],
       estadoProceso: 'Abierta',
-      prioridad: 'Media',
-      responsableSeleccion: 'Comité de Selección',
+      prioridad: 'Normal',
+      responsableSeleccion: '',
       totalCandidatos: record.postulantesHistoricos || 0,
       plazas: 1,
       publicada: true,
@@ -554,6 +562,7 @@ export default function App() {
               theme={currentTheme}
               candidates={candidates}
               vacancies={vacancies}
+              academicYear={academicYear}
               onUpdateVacancies={setVacancies}
               onBackToPanel={() => setCurrentNav('panel')}
               onNavigateToCandidatesWithFilter={(vacancyTitle) => {
@@ -688,26 +697,27 @@ export default function App() {
         onClose={() => setIsNewVacancyOpen(false)}
         theme={currentTheme}
         onSuccess={async (title) => {
-          const fallbackSchool = resolveSchoolRecord('05', 'Castellón de la Plana') || getSchoolsSettings()[0];
           const newVac: VacancyItem = {
             id: `vac-${Date.now()}`,
-            numRegistro: `VAC-2026-00${vacancies.length + 1}`,
+            numRegistro: buildVacancyRegistrationNumber({
+              cursoOrDate: academicYear,
+              etapa: 'SEC',
+              existingVacancies: vacancies,
+            }),
             puestoVacante: title,
-            codigoColegio: fallbackSchool?.codigo || '05',
-            nombreColegio: fallbackSchool
-              ? `${fallbackSchool.nombre} (${fallbackSchool.ciudad})`
-              : 'Colegio Ntra. Sra. Consolación-Castellón (Castellón de la Plana)',
+            codigoColegio: '',
+            nombreColegio: '',
             nombreAsignatura: title,
             etapa: 'SEC',
             requiereMasterHabilitacion: true,
-            experienciaMinima: 1,
-            motivoVacante: 'Apertura de Convocatoria',
-            motivoCobertura: 'Ampliación de Claustro',
-            canalReclutamiento: 'Portal Claustro Consolación',
-            fechaRegistro: new Date().toLocaleDateString('es-ES'),
+            experienciaMinima: 0,
+            motivoVacante: '',
+            motivoCobertura: '',
+            canalReclutamiento: '',
+            fechaRegistro: new Date().toISOString().split('T')[0],
             estadoProceso: 'Abierta',
-            prioridad: 'Alta',
-            responsableSeleccion: 'Comité de Selección',
+            prioridad: 'Media',
+            responsableSeleccion: '',
             totalCandidatos: 0,
             plazas: 1,
             publicada: true,

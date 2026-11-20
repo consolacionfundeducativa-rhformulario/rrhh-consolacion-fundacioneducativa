@@ -1,0 +1,309 @@
+import React, { useRef, useState } from 'react';
+import { X, Printer, Download, Loader2, CheckCircle } from 'lucide-react';
+import { VacancyItem, Candidate, ThemeConfig } from '../../types';
+import { getFundacionSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
+import { exportElementToPdf, printElementCleanly, safeTriggerPrint } from '../../utils/pdfExport';
+import { ConsolacionEmblem } from '../ConsolacionEmblem';
+
+interface VacancyFichaPrintModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  vacancy: VacancyItem;
+  assignedCandidates?: Candidate[];
+  theme: ThemeConfig;
+}
+
+const ETAPA_FULL_LABEL: Record<string, string> = {
+  AULA_03: 'Aula Infantil (0-3)',
+  INF: 'Educación Infantil (INF)',
+  PRIM: 'Educación Primaria (PRIM)',
+  SEC: 'Educación Secundaria (SEC)',
+  BACH: 'Bachillerato (BACH)',
+  CFGM: 'Ciclos Formativos Grado Medio (CFGM)',
+  FP: 'Formación Profesional (FP)',
+  PAS: 'Personal de Administración y Servicios (PAS)',
+};
+
+export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
+  isOpen,
+  onClose,
+  vacancy,
+  assignedCandidates = [],
+}) => {
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  if (!isOpen) return null;
+
+  const fundacion = getFundacionSettings();
+  const school = resolveSchoolRecord(vacancy.codigoColegio, vacancy.nombreColegio);
+  const schoolCode = school?.codigo || vacancy.codigoColegio || '—';
+  const schoolName = school?.nombre || vacancy.nombreColegio || '—';
+  const schoolCity = school?.ciudad ? `${school.ciudad}${school.provincia ? ` (${school.provincia})` : ''}` : '—';
+
+  const handlePrint = async () => {
+    setToast('Preparando impresión de la ficha técnica...');
+    const ok = printElementCleanly(sheetRef.current, 'portrait');
+    if (!ok) {
+      await handleDownloadPdf();
+      return;
+    }
+    setTimeout(() => setToast(null), 3500);
+  };
+
+  const handleDownloadPdf = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    setToast('Generando documento PDF oficial de la vacante...');
+    try {
+      const safeCode = (vacancy.numRegistro || vacancy.id || 'vacante').replace(/[^a-zA-Z0-9-_]/g, '_');
+      const ok = await exportElementToPdf(sheetRef.current, {
+        filename: `ficha_vacante_${safeCode}.pdf`,
+        orientation: 'portrait',
+        format: 'a4',
+        margin: 8,
+        scale: 2,
+      });
+      if (ok) {
+        setToast('Ficha técnica descargada en PDF correctamente.');
+      } else {
+        safeTriggerPrint();
+      }
+    } catch (err) {
+      console.error('Error exportando ficha de vacante:', err);
+      safeTriggerPrint();
+    } finally {
+      setIsExporting(false);
+      setTimeout(() => setToast(null), 4000);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-[60] bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="bg-white rounded-3xl max-w-4xl w-full my-4 shadow-2xl border border-neutral-300 max-h-[94vh] flex flex-col overflow-hidden">
+        {/* Top toolbar */}
+        <div className="px-5 py-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div>
+            <p className="text-xs font-mono text-amber-300 font-bold">
+              {vacancy.numRegistro || 'Sin código'}
+            </p>
+            <h3 className="text-sm sm:text-base font-bold text-white">
+              Ficha Técnica de Vacante — {vacancy.puestoVacante || 'Sin denominación'}
+            </h3>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handlePrint}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+            >
+              <Printer className="w-4 h-4" />
+              <span>Imprimir</span>
+            </button>
+            <button
+              type="button"
+              disabled={isExporting}
+              onClick={handleDownloadPdf}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+            >
+              {isExporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+              <span>{isExporting ? 'Generando...' : 'Descargar PDF'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-600 text-white text-xs font-bold cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+              <span>Cerrar</span>
+            </button>
+          </div>
+        </div>
+
+        {toast && (
+          <div className="bg-emerald-50 border-b border-emerald-200 px-5 py-2 text-xs font-semibold text-emerald-900 flex items-center gap-2">
+            <CheckCircle className="w-4 h-4 text-emerald-600" />
+            <span>{toast}</span>
+          </div>
+        )}
+
+        {/* A4 Sheet */}
+        <div className="p-4 sm:p-8 overflow-y-auto flex-1 bg-slate-200/70 flex justify-center">
+          <div
+            ref={sheetRef}
+            className="bg-white w-full max-w-[780px] p-8 sm:p-10 shadow-lg border border-slate-300 text-slate-900 rounded-lg space-y-6"
+          >
+            {/* Header */}
+            <div className="flex items-start justify-between border-b-2 border-blue-900 pb-4 gap-4">
+              <div className="flex items-center gap-3">
+                {fundacion.logoUrl ? (
+                  <img src={fundacion.logoUrl} alt="Logo" className="w-12 h-12 object-contain shrink-0" />
+                ) : (
+                  <div className="w-11 h-11 rounded-xl bg-blue-900 text-white flex items-center justify-center p-2 shrink-0">
+                    <ConsolacionEmblem className="w-7 h-7" />
+                  </div>
+                )}
+                <div>
+                  <h1 className="font-serif text-lg font-bold text-blue-950 leading-tight">
+                    {fundacion.nombreFundacion}
+                  </h1>
+                  <p className="text-xs font-semibold text-blue-800">
+                    Ficha Oficial de Vacante y Convocatoria
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    CIF: {fundacion.cif} · {fundacion.direccionSede}
+                  </p>
+                </div>
+              </div>
+              <div className="text-right shrink-0">
+                <span className="inline-block font-mono font-bold text-xs px-2.5 py-1 rounded bg-slate-100 border border-slate-300 text-slate-900">
+                  {vacancy.numRegistro || '—'}
+                </span>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Fecha registro: {vacancy.fechaRegistro || '—'}
+                </p>
+              </div>
+            </div>
+
+            {/* Bloque 1: Identificación y Ubicación */}
+            <section className="space-y-2.5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-blue-900 border-b border-slate-200 pb-1">
+                1. Identificación y Centro de Destino
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                  <span className="text-slate-500 block text-[11px]">Puesto Vacante</span>
+                  <span className="font-bold text-sm text-slate-950">{vacancy.puestoVacante || '—'}</span>
+                </div>
+                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                  <span className="text-slate-500 block text-[11px]">Colegio / Sede (Código {schoolCode})</span>
+                  <span className="font-bold text-slate-950">{schoolName}</span>
+                  <span className="block text-[11px] text-slate-600">{schoolCity}</span>
+                </div>
+              </div>
+            </section>
+
+            {/* Bloque 2: Etapa, Especialidad y Requisitos */}
+            <section className="space-y-2.5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-blue-900 border-b border-slate-200 pb-1">
+                2. Etapa, Especialidad y Requisitos
+              </h2>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="p-2.5 rounded-lg border border-slate-200">
+                  <span className="text-slate-500 block text-[11px]">Etapa Educativa</span>
+                  <span className="font-bold text-slate-900">{ETAPA_FULL_LABEL[vacancy.etapa] || vacancy.etapa || '—'}</span>
+                </div>
+                <div className="p-2.5 rounded-lg border border-slate-200">
+                  <span className="text-slate-500 block text-[11px]">
+                    {vacancy.etapa === 'PAS' ? 'Área PAS / Especialidad' : 'Especialidad / Asignatura'}
+                  </span>
+                  <span className="font-bold text-slate-900">
+                    {vacancy.etapa === 'PAS'
+                      ? (vacancy.subcategoriaPas || vacancy.nombreAsignatura || '—')
+                      : (vacancy.nombreAsignatura || '—')}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-lg border border-slate-200">
+                  <span className="text-slate-500 block text-[11px]">Máster / Habilitación</span>
+                  <span className="font-bold text-slate-900">
+                    {vacancy.requiereMasterHabilitacion ? 'Sí requerido' : 'No requerido'}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-lg border border-slate-200">
+                  <span className="text-slate-500 block text-[11px]">Experiencia y Plazas</span>
+                  <span className="font-bold text-slate-900 tabular-nums">
+                    {vacancy.experienciaMinima ?? 0} años · {vacancy.plazas || 1} {(vacancy.plazas || 1) > 1 ? 'plazas' : 'plaza'}
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            {/* Bloque 3: Gestión, Prioridad, Estado y Responsable */}
+            <section className="space-y-2.5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-blue-900 border-b border-slate-200 pb-1">
+                3. Estado, Prioridad, Motivos y Responsable
+              </h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                <div className="p-2.5 rounded-lg border border-slate-200">
+                  <span className="text-slate-500 block text-[11px]">Estado del Proceso</span>
+                  <span className="font-bold text-slate-900">{vacancy.estadoProceso || '—'}</span>
+                </div>
+                <div className="p-2.5 rounded-lg border border-slate-200">
+                  <span className="text-slate-500 block text-[11px]">Prioridad</span>
+                  <span className="font-bold text-slate-900">{vacancy.prioridad || '—'}</span>
+                </div>
+                <div className="p-2.5 rounded-lg border border-slate-200">
+                  <span className="text-slate-500 block text-[11px]">Responsable de Selección</span>
+                  <span className="font-bold text-slate-900">{vacancy.responsableSeleccion || 'Sin asignar'}</span>
+                </div>
+                <div className="p-2.5 rounded-lg border border-slate-200">
+                  <span className="text-slate-500 block text-[11px]">Motivo de la Vacante</span>
+                  <span className="font-semibold text-slate-900">{vacancy.motivoVacante || '—'}</span>
+                </div>
+                <div className="p-2.5 rounded-lg border border-slate-200">
+                  <span className="text-slate-500 block text-[11px]">Tipo de Cobertura</span>
+                  <span className="font-semibold text-slate-900">{vacancy.motivoCobertura || '—'}</span>
+                </div>
+                <div className="p-2.5 rounded-lg border border-slate-200">
+                  <span className="text-slate-500 block text-[11px]">Canal y Fecha Límite</span>
+                  <span className="font-semibold text-slate-900">
+                    {vacancy.canalReclutamiento || '—'} {vacancy.fechaLimite ? `· Límite: ${vacancy.fechaLimite}` : ''}
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            {/* Bloque 4: Candidatos Asignados y Observaciones */}
+            <section className="space-y-2.5">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-blue-900 border-b border-slate-200 pb-1">
+                4. Candidatos Vinculados ({assignedCandidates.length}) y Observaciones
+              </h2>
+              {assignedCandidates.length > 0 ? (
+                <table className="w-full text-left text-xs border border-slate-200">
+                  <thead className="bg-slate-100 text-slate-700 font-bold">
+                    <tr>
+                      <th className="py-2 px-3">Nombre</th>
+                      <th className="py-2 px-3">Especialidad / Titulación</th>
+                      <th className="py-2 px-3">Fase</th>
+                      <th className="py-2 px-3 text-right">Baremo</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {assignedCandidates.map((c) => (
+                      <tr key={c.id}>
+                        <td className="py-2 px-3 font-semibold text-slate-900">{c.name}</td>
+                        <td className="py-2 px-3 text-slate-700">{c.specialty || c.education || '—'}</td>
+                        <td className="py-2 px-3 text-slate-700">{c.stageLabel}</td>
+                        <td className="py-2 px-3 text-right font-mono font-bold">{c.rating} ★</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p className="text-xs text-slate-500 italic">Sin candidatos vinculados a esta plaza.</p>
+              )}
+
+              {vacancy.observaciones && (
+                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+                  <span className="text-slate-500 block text-[11px] font-semibold mb-1">Observaciones</span>
+                  <p className="text-slate-800 whitespace-pre-wrap">{vacancy.observaciones}</p>
+                </div>
+              )}
+            </section>
+
+            <div className="pt-4 border-t border-slate-200 text-[11px] text-slate-500 flex items-center justify-between">
+              <span>{fundacion.nombreFundacion} · Gestión de Vacantes</span>
+              <span>Emitido el {new Date().toLocaleDateString('es-ES')}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
