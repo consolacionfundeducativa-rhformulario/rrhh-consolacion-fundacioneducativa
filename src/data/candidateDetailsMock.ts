@@ -77,7 +77,11 @@ export function getEmptyCandidateDetails(candidate?: Candidate | null): Candidat
         deca: false
       },
       idiomas: {
-        ingles: candidate?.bilingualLevel || 'B1',
+        ingles:
+          candidate?.bilingualLevel &&
+          !/no especificado|sin especificar|ninguno|no/i.test(candidate.bilingualLevel.trim())
+            ? candidate.bilingualLevel.trim()
+            : '',
         frances: '',
         catalan: '',
         valenciano: '',

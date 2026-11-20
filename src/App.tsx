@@ -561,6 +561,7 @@ export default function App() {
             <VacanciesView
               theme={currentTheme}
               candidates={candidates}
+              candidateDetailedMap={candidateDetailedMap}
               vacancies={vacancies}
               academicYear={academicYear}
               onUpdateVacancies={setVacancies}

@@ -222,9 +222,21 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">DECA / Catalán / Inglés</span>
-                  <span className="font-bold text-slate-900 block">
-                    DECA: {vacancy.requiereDeca ? 'Sí req.' : 'No'} · Catalán: {vacancy.requiereCatalan ? 'Sí req.' : 'No'} · Inglés: {vacancy.requiereIngles ? 'Sí req.' : 'No'}
+                  <span className="text-slate-500 block text-[11px]">DECA</span>
+                  <span className="font-bold text-slate-900">
+                    {vacancy.requiereDeca ? 'Sí requerido' : 'No requerido'}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-lg border border-slate-200">
+                  <span className="text-slate-500 block text-[11px]">Catalán</span>
+                  <span className="font-bold text-slate-900">
+                    {vacancy.requiereCatalan ? 'Sí requerido' : 'No requerido'}
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-lg border border-slate-200">
+                  <span className="text-slate-500 block text-[11px]">Inglés</span>
+                  <span className="font-bold text-slate-900">
+                    {vacancy.requiereIngles ? 'Sí requerido' : 'No requerido'}
                   </span>
                 </div>
               </div>

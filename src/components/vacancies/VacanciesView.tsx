@@ -29,7 +29,7 @@ import {
   GraduationCap,
   FileText
 } from 'lucide-react';
-import { VacancyItem, VacancyStatus, VacancyEtapa, VacancyPriority, ThemeConfig, Candidate } from '../../types';
+import { VacancyItem, VacancyStatus, VacancyEtapa, VacancyPriority, ThemeConfig, Candidate, CandidateDetailed } from '../../types';
 import {
   VACANCY_STATUS_CONFIG,
   PRIORIDADES_CONFIG
@@ -52,6 +52,7 @@ interface VacanciesViewProps {
   onNavigateToCandidatesWithFilter?: (vacancyTitle: string) => void;
   onOpenCandidateProfile?: (candidateId: string) => void;
   candidates?: Candidate[];
+  candidateDetailedMap?: Record<string, CandidateDetailed>;
   vacancies?: VacancyItem[];
   onUpdateVacancies?: (vacancies: VacancyItem[]) => void;
   academicYear?: string;
@@ -63,6 +64,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
   onNavigateToCandidatesWithFilter,
   onOpenCandidateProfile,
   candidates,
+  candidateDetailedMap,
   vacancies: propVacancies,
   onUpdateVacancies,
   academicYear,
@@ -120,17 +122,19 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
   const [selectedVacancyForFicha, setSelectedVacancyForFicha] = useState<VacancyItem | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const handleAssignCandidateFromMatch = (vacancyId: string, candidateId: string) => {
+  const handleAssignCandidateFromMatch = async (vacancyId: string, candidateId: string) => {
+    let targetUpdated: VacancyItem | undefined;
     const updated = vacancies.map((v) => {
       if (v.id === vacancyId) {
         const currentIds = v.candidateIds || [];
         if (!currentIds.includes(candidateId)) {
           const newIds = [...currentIds, candidateId];
-          return {
+          targetUpdated = {
             ...v,
             candidateIds: newIds,
             totalCandidatos: newIds.length,
           };
+          return targetUpdated;
         }
       }
       return v;
@@ -139,7 +143,45 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
     if (selectedVacancyForMatching && selectedVacancyForMatching.id === vacancyId) {
       setSelectedVacancyForMatching(updated.find((v) => v.id === vacancyId) || null);
     }
-    showToast('Candidato asignado a la plaza mediante el asistente de ranking automático.');
+    if (targetUpdated) {
+      try {
+        await saveVacancy(targetUpdated);
+        showToast('Candidato asignado a la plaza y sincronizado en Supabase.');
+      } catch (e) {
+        console.error(e);
+        showToast('Asignado localmente (error al guardar en Supabase).');
+      }
+    }
+  };
+
+  const handleAssignMultipleFromMatch = async (vacancyId: string, candidateIds: string[]) => {
+    if (candidateIds.length === 0) return;
+    let targetUpdated: VacancyItem | undefined;
+    const updated = vacancies.map((v) => {
+      if (v.id === vacancyId) {
+        const merged = Array.from(new Set([...(v.candidateIds || []), ...candidateIds]));
+        targetUpdated = {
+          ...v,
+          candidateIds: merged,
+          totalCandidatos: merged.length,
+        };
+        return targetUpdated;
+      }
+      return v;
+    });
+    updateVacanciesState(updated);
+    if (selectedVacancyForMatching && selectedVacancyForMatching.id === vacancyId) {
+      setSelectedVacancyForMatching(updated.find((v) => v.id === vacancyId) || null);
+    }
+    if (targetUpdated) {
+      try {
+        await saveVacancy(targetUpdated);
+        showToast(`${candidateIds.length} candidatos elegibles asignados y guardados en Supabase.`);
+      } catch (e) {
+        console.error(e);
+        showToast('Asignados localmente (error al guardar en Supabase).');
+      }
+    }
   };
 
   const showToast = (msg: string) => {
@@ -1074,6 +1116,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
         existingVacancies={vacancies}
         academicYear={academicYear}
         availableCandidates={candidatePool}
+        candidateDetailedMap={candidateDetailedMap}
         onOpenCandidateProfile={onOpenCandidateProfile}
       />
 
@@ -1084,7 +1127,9 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
           onClose={() => setSelectedVacancyForMatching(null)}
           vacancy={selectedVacancyForMatching}
           allCandidates={candidatePool}
+          candidateDetailedMap={candidateDetailedMap}
           onAssignCandidate={handleAssignCandidateFromMatch}
+          onAssignMultipleCandidates={handleAssignMultipleFromMatch}
           onOpenCandidateProfile={onOpenCandidateProfile}
           assignedCandidateIds={selectedVacancyForMatching.candidateIds || []}
         />

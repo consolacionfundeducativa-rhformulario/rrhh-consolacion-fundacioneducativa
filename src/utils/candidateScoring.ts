@@ -33,19 +33,62 @@ export const PRIORITY_LABELS: Record<PrioridadCriterio, { label: string; badge: 
   },
 };
 
+function normalizeLangRank(raw?: string): number {
+  const s = (raw || '').trim().toUpperCase();
+  if (!s || /^(NO|NINGUNO|NO ESPECIFICADO|SIN ACREDITAR|-|—)$/.test(s)) return 0;
+  if (s.includes('C2') || s.includes('NATIV') || s.includes('BILING')) return 4;
+  if (s.includes('C1')) return 3;
+  if (s.includes('B2')) return 2;
+  if (s.includes('B1') || s.includes('A2') || s.includes('A1') || s.includes('CAPACIT') || s.includes('SÍ') || s.includes('SI')) return 1;
+  return 1;
+}
+
 /**
  * Generates default criteria for CV Docentes
  */
 export function getDefaultDocenteCriteria(cand?: CandidateDetailed): CriterioBaremacion[] {
   const tit = cand?.titulacion;
-  const primTit = tit?.primeraTitulacion?.estudios || 'Grado Universitario';
-  const master = tit?.master?.estudios || 'Máster del Profesorado';
-  const deca = tit?.master?.deca ?? true;
-  const ingles = tit?.idiomas?.ingles || 'B2';
-  const valenciano = tit?.idiomas?.valenciano || 'B2';
-  const experienciaAnios = cand?.valoracion?.aspectosValorables?.experienciaEducativa?.observaciones?.match(/\d+/)?.[0] || '6';
-  const metodologias = cand?.valoracion?.aspectosValorables?.metodologias?.observaciones || 'ABP, Aprendizaje Cooperativo y Google for Education';
-  const formComp = cand?.valoracion?.aspectosValorables?.formacionComplementaria?.observaciones || 'Cursos acreditados en innovación didáctica y evaluación formativa';
+  const primTit = (tit?.primeraTitulacion?.estudios || '').trim();
+  const master = (tit?.master?.estudios || '').trim();
+  const hasRealMaster = Boolean(master && !/^(no|ninguno|sin master|n\/a|-|—)$/i.test(master));
+  const deca = Boolean(tit?.master?.deca);
+  const ingles = (tit?.idiomas?.ingles || '').trim();
+  const catalan = (tit?.idiomas?.catalan || '').trim();
+  const valenciano = (tit?.idiomas?.valenciano || '').trim();
+  const inglesRank = normalizeLangRank(ingles);
+  const cooficialRank = Math.max(
+    normalizeLangRank(catalan),
+    normalizeLangRank(valenciano),
+    tit?.idiomas?.certificadoCapacitacion ? 3 : 0
+  );
+
+  const expObs = cand?.valoracion?.aspectosValorables?.experienciaEducativa?.observaciones || '';
+  const expMatch = expObs.match(/\d+/);
+  const experienciaAnios = expMatch ? parseInt(expMatch[0], 10) : 0;
+
+  const metodologias = (cand?.valoracion?.aspectosValorables?.metodologias?.observaciones || '').trim();
+  const formComp = (cand?.valoracion?.aspectosValorables?.formacionComplementaria?.observaciones || '').trim();
+
+  const titScore = primTit && hasRealMaster ? 9.5 : primTit ? 7.5 : 4.0;
+  const formScore = formComp ? 8.5 : tit?.segundaTitulacion?.estudios ? 8.0 : 5.5;
+  const expScore = experienciaAnios >= 5 ? 9.5 : experienciaAnios >= 3 ? 8.5 : experienciaAnios >= 1 ? 7.0 : 4.5;
+  const langScore = Math.min(
+    10,
+    parseFloat(
+      (
+        4.0 +
+        (inglesRank >= 4 ? 4.0 : inglesRank === 3 ? 3.5 : inglesRank === 2 ? 2.5 : inglesRank === 1 ? 1.5 : 0) +
+        (cooficialRank >= 3 ? 2.0 : cooficialRank >= 1 ? 1.2 : 0)
+      ).toFixed(1)
+    )
+  );
+  const metScore = metodologias ? 8.8 : 6.0;
+
+  const langParts: string[] = [];
+  if (ingles) langParts.push(`Inglés: ${ingles}${tit?.idiomas?.certificacionIngles ? ` (${tit.idiomas.certificacionIngles})` : ''}`);
+  if (catalan) langParts.push(`Catalán: ${catalan}`);
+  if (valenciano) langParts.push(`Valenciano: ${valenciano}`);
+  if (tit?.idiomas?.certificadoCapacitacion) langParts.push('Capacitación acreditada');
 
   return [
     {
@@ -55,10 +98,14 @@ export function getDefaultDocenteCriteria(cand?: CandidateDetailed): CriterioBar
       descripcion: 'Grado/Licenciatura oficial y Máster de Formación del Profesorado / CAP obligatorio para docencia.',
       prioridad: 'indispensable',
       puntuacionMaxima: 10,
-      puntuacionObtenida: 9.5,
-      cumpleRequisito: true,
-      fuenteDatos: `${primTit} + ${master}`,
-      justificacion: 'Acredita titulación universitaria oficial requerida por normativa LOMLOE y habilitación pedagógica.'
+      puntuacionObtenida: titScore,
+      cumpleRequisito: Boolean(primTit),
+      fuenteDatos: primTit ? (hasRealMaster ? `${primTit} + ${master}` : primTit) : 'Titulación no especificada en el expediente',
+      justificacion: primTit
+        ? hasRealMaster
+          ? 'Acredita titulación universitaria y Máster/habilitación pedagógica registrada.'
+          : 'Acredita titulación universitaria; sin Máster de Profesorado/CAP registrado.'
+        : 'Sin titulación universitaria especificada.'
     },
     {
       id: 'doc-2',
@@ -67,10 +114,12 @@ export function getDefaultDocenteCriteria(cand?: CandidateDetailed): CriterioBar
       descripcion: 'Cursos de especialización, menciones didácticas, posgrados o doctorado en pedagogía/materia.',
       prioridad: 'alta',
       puntuacionMaxima: 10,
-      puntuacionObtenida: 8.8,
-      cumpleRequisito: true,
-      fuenteDatos: formComp,
-      justificacion: 'Aporta más de 120 horas lectivas en innovación metodológica y formación didáctica continua.'
+      puntuacionObtenida: formScore,
+      cumpleRequisito: Boolean(formComp || tit?.segundaTitulacion?.estudios),
+      fuenteDatos: formComp || tit?.segundaTitulacion?.estudios || 'Sin formación complementaria detallada',
+      justificacion: formComp
+        ? 'Consta formación complementaria registrada en el expediente.'
+        : 'Pendiente de acreditar formación complementaria específica.'
     },
     {
       id: 'doc-3',
@@ -79,10 +128,12 @@ export function getDefaultDocenteCriteria(cand?: CandidateDetailed): CriterioBar
       descripcion: 'Años lectivos impartidos en centros concertados, privados o públicos en etapas afines.',
       prioridad: 'alta',
       puntuacionMaxima: 10,
-      puntuacionObtenida: 9.2,
-      cumpleRequisito: true,
-      fuenteDatos: `${experienciaAnios} años demostrables en claustros de centros de enseñanza reglada.`,
-      justificacion: 'Trayectoria continuada en docencia en el aula con informes positivos y tutoría de grupos.'
+      puntuacionObtenida: expScore,
+      cumpleRequisito: experienciaAnios > 0,
+      fuenteDatos: experienciaAnios > 0 ? `${experienciaAnios} años registrados en el expediente.` : 'Sin experiencia previa especificada',
+      justificacion: experienciaAnios > 0
+        ? `Acredita ${experienciaAnios} años de experiencia educativa/profesional.`
+        : 'No constan años de experiencia previa registrados.'
     },
     {
       id: 'doc-4',
@@ -93,20 +144,24 @@ export function getDefaultDocenteCriteria(cand?: CandidateDetailed): CriterioBar
       puntuacionMaxima: 10,
       puntuacionObtenida: deca ? 10 : 0,
       cumpleRequisito: deca,
-      fuenteDatos: deca ? 'DECA Acreditada y aportada en el expediente' : 'Pendiente de acreditación oficial',
-      justificacion: deca ? 'Dispone de la titulación DECA oficial en vigor para centros concertados católicos.' : 'Requisito pendiente de regularizar ante la diócesis.'
+      fuenteDatos: deca ? 'DECA Acreditada en el expediente' : 'No acredita DECA',
+      justificacion: deca
+        ? 'Dispone de la titulación DECA oficial registrada.'
+        : 'El aspirante no ha indicado poseer la DECA.'
     },
     {
       id: 'doc-5',
       orden: 5,
       nombre: '5. Idiomas',
-      descripcion: 'Nivel acreditado en lengua extranjera (Inglés MCER B2/C1/C2) y lengua cooficial (Valenciano/Catalán).',
+      descripcion: 'Nivel acreditado en lengua extranjera (Inglés MCER B2/C1/C2) y lengua cooficial (Catalán/Valenciano).',
       prioridad: 'alta',
       puntuacionMaxima: 10,
-      puntuacionObtenida: ingles.includes('C1') || ingles.includes('C2') ? 9.5 : ingles.includes('B2') ? 8.0 : 6.5,
-      cumpleRequisito: true,
-      fuenteDatos: `Inglés: ${ingles} (${tit?.idiomas?.certificacionIngles || 'Acreditación Oficial'}) · Valenciano/Catalán: ${valenciano}`,
-      justificacion: 'Cumple holgadamente el requisito de bilingüismo requerido para centros plurilingües Consolación.'
+      puntuacionObtenida: langScore,
+      cumpleRequisito: inglesRank > 0 || cooficialRank > 0,
+      fuenteDatos: langParts.length > 0 ? langParts.join(' · ') : 'Sin idiomas acreditados registrados',
+      justificacion: langParts.length > 0
+        ? `Idiomas registrados: ${langParts.join(', ')}.`
+        : 'No constan acreditaciones oficiales de idiomas en el expediente.'
     },
     {
       id: 'doc-6',
@@ -115,10 +170,12 @@ export function getDefaultDocenteCriteria(cand?: CandidateDetailed): CriterioBar
       descripcion: 'Dominio de ABP, cooperativo, LOMLOE, Google Workspace for Education, iPad/Chromebook y robótica.',
       prioridad: 'alta',
       puntuacionMaxima: 10,
-      puntuacionObtenida: 9.0,
+      puntuacionObtenida: metScore,
       cumpleRequisito: true,
-      fuenteDatos: metodologias,
-      justificacion: 'Demuestra experiencia contrastada en metodologías activas y herramientas de gestión digital de aula.'
+      fuenteDatos: metodologias || 'Valoración pendiente de entrevista técnica',
+      justificacion: metodologias
+        ? 'Constan competencias metodológicas y digitales en la valoración.'
+        : 'Competencias metodológicas a contrastar en entrevista.'
     }
   ];
 }
@@ -128,9 +185,9 @@ export function getDefaultDocenteCriteria(cand?: CandidateDetailed): CriterioBar
  */
 export function getDefaultPasCriteria(cand?: CandidateDetailed): CriterioBaremacion[] {
   const tit = cand?.titulacion;
-  const primTit = tit?.primeraTitulacion?.estudios || 'Ciclo Formativo FP Grado Superior en Administración / Gestión';
-  const herramientas = cand?.valoracion?.aspectosValorables?.competenciaDigital?.observaciones || 'ERP escolar, Alexia, hojas de cálculo Excel avanzado y nóminas';
-  const experiencia = cand?.valoracion?.aspectosValorables?.experienciaEducativa?.observaciones || 'Experiencia en secretaría administrativa y atención al público escolar';
+  const primTit = (tit?.primeraTitulacion?.estudios || '').trim();
+  const herramientas = (cand?.valoracion?.aspectosValorables?.competenciaDigital?.observaciones || '').trim();
+  const experiencia = (cand?.valoracion?.aspectosValorables?.experienciaEducativa?.observaciones || '').trim();
 
   return [
     {
@@ -140,10 +197,12 @@ export function getDefaultPasCriteria(cand?: CandidateDetailed): CriterioBaremac
       descripcion: 'FP Grado Medio/Superior en Administración, Finanzas, Asistencia a Dirección o Grado afín.',
       prioridad: 'indispensable',
       puntuacionMaxima: 10,
-      puntuacionObtenida: 9.0,
-      cumpleRequisito: true,
-      fuenteDatos: primTit,
-      justificacion: 'Titulación oficial de la rama administrativa y financiera acorde a las funciones de secretaría y gestión.'
+      puntuacionObtenida: primTit ? 9.0 : 5.0,
+      cumpleRequisito: Boolean(primTit),
+      fuenteDatos: primTit || 'Titulación no especificada en el expediente',
+      justificacion: primTit
+        ? `Titulación registrada: ${primTit}.`
+        : 'Pendiente de especificar titulación oficial.'
     },
     {
       id: 'pas-2',
@@ -152,10 +211,10 @@ export function getDefaultPasCriteria(cand?: CandidateDetailed): CriterioBaremac
       descripcion: 'Cursos técnicos en fiscalidad escolar, PRL (Prevención de Riesgos), RGPD o atención al usuario.',
       prioridad: 'media',
       puntuacionMaxima: 10,
-      puntuacionObtenida: 8.5,
+      puntuacionObtenida: cand?.valoracion?.aspectosValorables?.formacionComplementaria?.checked ? 8.5 : 6.0,
       cumpleRequisito: true,
-      fuenteDatos: 'Cursos en gestión contable, protección de datos RGPD y prevención laboral.',
-      justificacion: 'Conocimientos actualizados en gestión documental y procedimientos administrativos colegiales.'
+      fuenteDatos: cand?.valoracion?.aspectosValorables?.formacionComplementaria?.observaciones || 'Pendiente de verificación documental',
+      justificacion: 'Valoración de conocimientos en gestión documental y procedimientos administrativos.'
     },
     {
       id: 'pas-3',
@@ -164,10 +223,12 @@ export function getDefaultPasCriteria(cand?: CandidateDetailed): CriterioBaremac
       descripcion: 'Años demostrables en secretaría de centros docentes, recepción, contabilidad o atención a familias.',
       prioridad: 'alta',
       puntuacionMaxima: 10,
-      puntuacionObtenida: 8.8,
-      cumpleRequisito: true,
-      fuenteDatos: experiencia,
-      justificacion: 'Familiaridad con los ciclos escolares, matriculaciones oficiales, becas y trato con familias y claustro.'
+      puntuacionObtenida: experiencia ? 8.8 : 5.5,
+      cumpleRequisito: Boolean(experiencia),
+      fuenteDatos: experiencia || 'Sin experiencia PAS detallada en observaciones',
+      justificacion: experiencia
+        ? 'Consta experiencia previa en funciones administrativas o de servicios.'
+        : 'Experiencia pendiente de contrastar en entrevista.'
     },
     {
       id: 'pas-4',
@@ -176,10 +237,12 @@ export function getDefaultPasCriteria(cand?: CandidateDetailed): CriterioBaremac
       descripcion: 'Software de gestión escolar (Alexia/Educamos), ERP, Excel contable, plataformas oficiales de Consejería.',
       prioridad: 'indispensable',
       puntuacionMaxima: 10,
-      puntuacionObtenida: 9.3,
-      cumpleRequisito: true,
-      fuenteDatos: herramientas,
-      justificacion: 'Capacidad operativa inmediata con los programas de facturación, secretaría virtual y paquetes ofimáticos.'
+      puntuacionObtenida: herramientas ? 9.0 : 6.0,
+      cumpleRequisito: Boolean(herramientas),
+      fuenteDatos: herramientas || 'Pendiente de valorar dominio de herramientas de gestión',
+      justificacion: herramientas
+        ? 'Acredita manejo de herramientas informáticas y de gestión.'
+        : 'Por validar en prueba práctica o entrevista.'
     }
   ];
 }
