@@ -8,7 +8,9 @@ interface KpiCardsProps {
   onFilterVacancies: () => void;
   onFilterCompleted: () => void;
   candidatesCount?: number;
+  advancedCandidatesCount?: number;
   vacanciesCount?: number;
+  totalVacanciesCount?: number;
   completedCount?: number;
 }
 
@@ -18,9 +20,13 @@ export const KpiCards: React.FC<KpiCardsProps> = ({
   onFilterVacancies,
   onFilterCompleted,
   candidatesCount = 0,
+  advancedCandidatesCount = 0,
   vacanciesCount = 0,
+  totalVacanciesCount,
   completedCount = 0,
 }) => {
+  const totalVacs = totalVacanciesCount ?? vacanciesCount;
+
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
       {/* Tarjeta 1: CANDIDATOS ACTIVOS */}
@@ -62,7 +68,7 @@ export const KpiCards: React.FC<KpiCardsProps> = ({
             En proceso de selección
           </span>
           <span className="font-semibold text-neutral-500">
-            6 en fase avanzada
+            {advancedCandidatesCount} en fase avanzada
           </span>
         </div>
       </div>
@@ -79,10 +85,10 @@ export const KpiCards: React.FC<KpiCardsProps> = ({
             </div>
             <div>
               <span className="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-950 block">
-                VACANTES ABIERTAS
+                VACANTES ACTIVAS
               </span>
               <span className="text-xs sm:text-sm text-neutral-500 font-medium">
-                Claustro docente
+                Claustro docente y PAS
               </span>
             </div>
           </div>
@@ -97,7 +103,11 @@ export const KpiCards: React.FC<KpiCardsProps> = ({
           </div>
           <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-amber-900 bg-amber-100 border border-amber-300 px-3 py-1 rounded-xl">
             <AlertCircle className="w-4 h-4 text-amber-700" />
-            <span>{vacanciesCount > 0 ? `${vacanciesCount} convocatorias` : 'Sin vacantes'}</span>
+            <span>
+              {totalVacs > 0
+                ? `${totalVacs} ${totalVacs === 1 ? 'convocatoria' : 'convocatorias'}`
+                : 'Sin vacantes'}
+            </span>
           </div>
         </div>
 
@@ -106,7 +116,11 @@ export const KpiCards: React.FC<KpiCardsProps> = ({
             Pendientes de cubrir
           </span>
           <span className="font-semibold text-neutral-500">
-            {vacanciesCount > 0 ? `${vacanciesCount} plazas activas` : 'Al día'}
+            {vacanciesCount > 0
+              ? `${vacanciesCount} ${vacanciesCount === 1 ? 'plaza activa' : 'plazas activas'}`
+              : totalVacs > 0
+              ? `${totalVacs} cerradas/archivadas`
+              : 'Al día'}
           </span>
         </div>
       </div>
@@ -146,10 +160,10 @@ export const KpiCards: React.FC<KpiCardsProps> = ({
 
         <div className="mt-5 pt-4 border-t border-neutral-100 flex items-center justify-between text-xs sm:text-sm">
           <span className="font-bold text-emerald-950">
-            Contrataciones y descartes
+            Contrataciones y cierres
           </span>
           <span className="font-semibold text-neutral-500">
-            Tiempo medio: 18 días
+            Datos en tiempo real
           </span>
         </div>
       </div>

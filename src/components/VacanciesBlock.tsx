@@ -1,9 +1,7 @@
-import React, { useState } from 'react';
-import { Briefcase, ArrowRight, CheckCircle2, Plus } from 'lucide-react';
-import { ThemeConfig } from '../types';
-import { DEPARTMENT_STATS } from '../data/mockData';
-
-import { VacancyItem } from '../types';
+import React from 'react';
+import { Briefcase, ArrowRight, Plus } from 'lucide-react';
+import { ThemeConfig, VacancyItem } from '../types';
+import { resolveSchoolRecord } from '../utils/fundacionStorage';
 
 interface VacanciesBlockProps {
   theme: ThemeConfig;
@@ -18,10 +16,18 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
   onNewVacancy,
   vacancies = [],
 }) => {
-  const abiertasCount = vacancies.filter((v) => v.estadoProceso === 'Abierta').length;
-  const seleccionCount = vacancies.filter((v) => ['En proceso', 'Entrevista', 'Finalista', 'Decisión'].includes(v.estadoProceso)).length;
-  const cubiertasCount = vacancies.filter((v) => ['Incorporación', 'Seguimiento', 'Cerrada'].includes(v.estadoProceso)).length;
+  const cubiertasStatuses = ['Incorporación', 'Seguimiento', 'Cerrada'];
+  const seleccionStatuses = ['En proceso', 'Entrevista', 'Finalista', 'Decisión', 'Apto para otras vacantes'];
+
+  const cubiertasCount = vacancies.filter((v) => cubiertasStatuses.includes(v.estadoProceso)).length;
   const descartadasCount = vacancies.filter((v) => v.estadoProceso === 'Descartada').length;
+  const seleccionCount = vacancies.filter((v) => seleccionStatuses.includes(v.estadoProceso)).length;
+  const abiertasCount = vacancies.filter(
+    (v) =>
+      !cubiertasStatuses.includes(v.estadoProceso) &&
+      v.estadoProceso !== 'Descartada' &&
+      !seleccionStatuses.includes(v.estadoProceso)
+  ).length;
 
   const statusSummary = [
     { label: 'Abiertas', count: abiertasCount, bg: 'bg-emerald-50 border-emerald-200 text-emerald-950', dot: 'bg-emerald-500' },
@@ -46,7 +52,7 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
 
           <button
             onClick={onNewVacancy}
-            className="text-xs sm:text-sm font-bold text-neutral-800 hover:text-neutral-950 px-4 py-2 rounded-xl border border-neutral-300 hover:bg-neutral-50 transition-colors flex items-center gap-1.5 shadow-2xs"
+            className="text-xs sm:text-sm font-bold text-neutral-800 hover:text-neutral-950 px-4 py-2 rounded-xl border border-neutral-300 hover:bg-neutral-50 transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer"
           >
             <Plus className="w-4 h-4 text-blue-600" />
             <span>Añadir Vacante</span>
@@ -71,10 +77,10 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
           ))}
         </div>
 
-        {/* Progress Bars by Academic Area or Empty State */}
-        <div className="mt-6 space-y-4">
+        {/* Lista completa (con scroll si hay muchas) de convocatorias */}
+        <div className="mt-6 space-y-3">
           <div className="flex items-center justify-between text-xs sm:text-sm font-bold text-neutral-500 uppercase tracking-wider px-1">
-            <span>Convocatorias de Selección</span>
+            <span>Convocatorias de Selección ({vacancies.length})</span>
             <span>Estado</span>
           </div>
 
@@ -87,48 +93,57 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
               </p>
               <button
                 onClick={onNewVacancy}
-                className="mt-4 text-xs font-bold px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors inline-flex items-center gap-1.5 shadow-xs"
+                className="mt-4 text-xs font-bold px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Crear Primera Vacante</span>
               </button>
             </div>
           ) : (
-            vacancies.slice(0, 4).map((vac) => {
-              const isCovered = ['Incorporación', 'Seguimiento', 'Cerrada'].includes(vac.estadoProceso);
-              return (
-                <div
-                  key={vac.id}
-                  className="p-3.5 rounded-2xl border border-neutral-100 hover:border-neutral-200 hover:bg-neutral-50/70 transition-all cursor-pointer"
-                  onClick={onViewAllVacancies}
-                >
-                  <div className="flex items-center justify-between text-xs sm:text-sm mb-1.5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-neutral-900 truncate max-w-[200px]">
-                        {vac.puestoVacante}
-                      </span>
-                      <span className="text-neutral-500 font-medium text-xs">
-                        ({vac.nombreColegio?.split('(')[1]?.replace(')', '') || vac.etapa})
+            <div className="max-h-72 overflow-y-auto space-y-2.5 pr-1">
+              {vacancies.map((vac) => {
+                const isCovered = cubiertasStatuses.includes(vac.estadoProceso);
+                const resolvedSchool = resolveSchoolRecord(vac.codigoColegio, vac.nombreColegio);
+                const schoolCity = resolvedSchool?.ciudad || vac.nombreColegio?.split('(')[1]?.replace(')', '').trim() || '';
+                return (
+                  <div
+                    key={vac.id}
+                    className="p-3.5 rounded-2xl border border-neutral-100 hover:border-neutral-200 hover:bg-neutral-50/70 transition-all cursor-pointer"
+                    onClick={onViewAllVacancies}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs sm:text-sm mb-1.5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {vac.numRegistro && (
+                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-700 border border-neutral-200 shrink-0">
+                            {vac.numRegistro}
+                          </span>
+                        )}
+                        <span className="font-bold text-neutral-900 truncate">
+                          {vac.puestoVacante || 'Sin denominación'}
+                        </span>
+                        <span className="text-neutral-500 font-medium text-xs shrink-0">
+                          ({schoolCity || vac.etapa || '—'})
+                        </span>
+                      </div>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-700 shrink-0">
+                        {vac.estadoProceso || 'Abierta'}
                       </span>
                     </div>
-                    <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-700">
-                      {vac.estadoProceso}
-                    </span>
+                    <div className="w-full bg-neutral-100 rounded-full h-2 overflow-hidden flex">
+                      <div
+                        className={`h-full rounded-full transition-all duration-700 ${
+                          isCovered ? 'bg-emerald-500 w-full' : 'bg-blue-600 w-1/2'
+                        }`}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between mt-1.5 text-xs text-neutral-500">
+                      <span>{vac.plazas || 1} {(vac.plazas || 1) > 1 ? 'plazas ofertadas' : 'plaza ofertada'}</span>
+                      <span>Límite: {vac.fechaLimite || 'Abierta'}</span>
+                    </div>
                   </div>
-                  <div className="w-full bg-neutral-100 rounded-full h-2 overflow-hidden flex">
-                    <div
-                      className={`h-full rounded-full transition-all duration-700 ${
-                        isCovered ? 'bg-emerald-500 w-full' : 'bg-blue-600 w-1/2'
-                      }`}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between mt-1.5 text-xs text-neutral-500">
-                    <span>{vac.plazas} plaza{vac.plazas > 1 ? 's' : ''} ofertada{vac.plazas > 1 ? 's' : ''}</span>
-                    <span>Límite: {vac.fechaLimite || 'Abierta'}</span>
-                  </div>
-                </div>
-              );
-            })
+                );
+              })}
+            </div>
           )}
         </div>
       </div>

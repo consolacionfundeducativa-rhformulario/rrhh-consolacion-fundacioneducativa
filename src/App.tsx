@@ -495,6 +495,19 @@ export default function App() {
               <KpiCards
                 theme={currentTheme}
                 candidatesCount={candidates.length}
+                advancedCandidatesCount={
+                  candidates.filter((c) =>
+                    ['entrevista', 'simulacion', 'oferta', 'contratado'].includes(c.stage)
+                  ).length
+                }
+                vacanciesCount={
+                  vacancies.filter((v) => !['Cerrada', 'Descartada'].includes(v.estadoProceso)).length
+                }
+                totalVacanciesCount={vacancies.length}
+                completedCount={
+                  vacancies.filter((v) => ['Cerrada', 'Incorporación', 'Seguimiento'].includes(v.estadoProceso)).length +
+                  candidates.filter((c) => ['contratado', 'descartado'].includes(c.stage)).length
+                }
                 onFilterCandidates={() => setCurrentNav('candidatos')}
                 onFilterVacancies={() => setCurrentNav('vacantes')}
                 onFilterCompleted={() => setCurrentNav('listados')}

@@ -282,6 +282,27 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     }
   }, [vacancyToEdit, isOpen]);
 
+  // Evaluación completa de criba (Zona/Interés CV, Titulación/Etapa, Experiencia y Requisitos)
+  // Debe ejecutarse antes de cualquier `return null` para mantener constante el orden de hooks en React.
+  const candidateEvaluations = useMemo(() => {
+    if (!isOpen) return [];
+    const list = candidatePool.map((cand) =>
+      evaluateCandidateForVacancy(cand, candidateDetailedMap?.[cand.id], formData, schools)
+    );
+    list.sort((a, b) => {
+      if (a.passesAllCriba !== b.passesAllCriba) return a.passesAllCriba ? -1 : 1;
+      if (b.matchScore !== a.matchScore) return b.matchScore - a.matchScore;
+      return b.candidateExperienceYears - a.candidateExperienceYears;
+    });
+    return list;
+  }, [isOpen, candidatePool, candidateDetailedMap, formData, schools]);
+
+  const evaluationById = useMemo(() => {
+    const map = new Map<string, (typeof candidateEvaluations)[number]>();
+    candidateEvaluations.forEach((ev) => map.set(ev.candidate.id, ev));
+    return map;
+  }, [candidateEvaluations]);
+
   if (!isOpen) return null;
 
   const updateRegistrationCodeIfCreating = (nextState: VacancyFormState, nextCurso = cursoCodigo) => {
@@ -356,25 +377,6 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     setCustomAsignaturaText(val);
     setFormData({ ...formData, nombreAsignatura: val });
   };
-
-  // Evaluación completa de criba (Zona/Interés CV, Titulación/Etapa, Experiencia y Requisitos)
-  const candidateEvaluations = useMemo(() => {
-    const list = candidatePool.map((cand) =>
-      evaluateCandidateForVacancy(cand, candidateDetailedMap?.[cand.id], formData, schools)
-    );
-    list.sort((a, b) => {
-      if (a.passesAllCriba !== b.passesAllCriba) return a.passesAllCriba ? -1 : 1;
-      if (b.matchScore !== a.matchScore) return b.matchScore - a.matchScore;
-      return b.candidateExperienceYears - a.candidateExperienceYears;
-    });
-    return list;
-  }, [candidatePool, candidateDetailedMap, formData, schools]);
-
-  const evaluationById = useMemo(() => {
-    const map = new Map<string, (typeof candidateEvaluations)[number]>();
-    candidateEvaluations.forEach((ev) => map.set(ev.candidate.id, ev));
-    return map;
-  }, [candidateEvaluations]);
 
   const assignedCandidateIds = formData.candidateIds || [];
   const assignedCandidates = candidatePool.filter((c) => assignedCandidateIds.includes(c.id));
