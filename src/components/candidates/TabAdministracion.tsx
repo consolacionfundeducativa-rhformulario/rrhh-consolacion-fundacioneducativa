@@ -11,23 +11,37 @@ import {
   ShieldCheck,
   Eye,
   Trash2,
-  Calendar
+  Calendar,
+  ExternalLink
 } from 'lucide-react';
 import { AdministracionInfo, DocumentUpload } from '../../types';
-import { syncCandidateFolderAndFilesToDrive } from '../../services/googleDrive';
+import {
+  getConfiguredDriveRootFolderId,
+  resolveCandidateSurnameFolderName,
+  syncCandidateFolderAndFilesToDrive
+} from '../../services/googleDrive';
 
 interface TabAdministracionProps {
   administracion: AdministracionInfo;
+  candidateApellidos?: string;
+  candidateName?: string;
+  driveFolderUrl?: string;
+  onDriveFolderLinked?: (folderUrl: string) => void;
   onChange: (updated: AdministracionInfo) => void;
 }
 
 export const TabAdministracion: React.FC<TabAdministracionProps> = ({
   administracion,
+  candidateApellidos,
+  candidateName,
+  driveFolderUrl,
+  onDriveFolderLinked,
   onChange,
 }) => {
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncSuccessMessage, setSyncSuccessMessage] = useState<string | null>(null);
   const [previewDocName, setPreviewDocName] = useState<string | null>(null);
+  const [showDriveConfirmModal, setShowDriveConfirmModal] = useState(false);
 
   const fileRefIrpf = useRef<HTMLInputElement>(null);
   const fileRefDni = useRef<HTMLInputElement>(null);
@@ -62,37 +76,52 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
     });
   };
 
+  const surnameFolderName = resolveCandidateSurnameFolderName(
+    { name: candidateName || '' },
+    { personal: { apellidos: candidateApellidos || '' } as any }
+  );
+
+  const buildDocsToUpload = () => {
+    const docsToUpload: { name: string; content?: string }[] = [];
+    if (administracion.formRetencionesIrpf.archivo) {
+      docsToUpload.push({ name: administracion.formRetencionesIrpf.archivo });
+    }
+    if (administracion.dniEscaneado.archivo) {
+      docsToUpload.push({ name: administracion.dniEscaneado.archivo });
+    }
+    if (administracion.certificadoDelitosSexuales.archivo) {
+      docsToUpload.push({ name: administracion.certificadoDelitosSexuales.archivo });
+    }
+    if (administracion.certificadoBancario.archivo) {
+      docsToUpload.push({ name: administracion.certificadoBancario.archivo });
+    }
+    if (administracion.seguridadSocialAdjunto.archivo) {
+      docsToUpload.push({ name: administracion.seguridadSocialAdjunto.archivo });
+    }
+    if (administracion.nifAdjunto.archivo) {
+      docsToUpload.push({ name: administracion.nifAdjunto.archivo });
+    }
+
+    if (docsToUpload.length === 0) {
+      docsToUpload.push({
+        name: `Expediente_Administrativo_${surnameFolderName.replace(/\s+/g, '_')}.txt`,
+        content: `Expediente de ${candidateName || surnameFolderName}\nApellidos: ${surnameFolderName}\nNIF/NIE: ${administracion.nif || '—'}\nNAF: ${administracion.numSeguridadSocial || '—'}\nIBAN: ${administracion.iban || '—'}`,
+      });
+    }
+    return docsToUpload;
+  };
+
   const handleSyncDrive = async () => {
+    setShowDriveConfirmModal(false);
     setIsSyncing(true);
     try {
-      const docsToUpload: { name: string; content?: string }[] = [];
-      if (administracion.formRetencionesIrpf.archivo) {
-        docsToUpload.push({ name: administracion.formRetencionesIrpf.archivo });
-      }
-      if (administracion.dniEscaneado.archivo) {
-        docsToUpload.push({ name: administracion.dniEscaneado.archivo });
-      }
-      if (administracion.certificadoDelitosSexuales.archivo) {
-        docsToUpload.push({ name: administracion.certificadoDelitosSexuales.archivo });
-      }
-      if (administracion.certificadoBancario.archivo) {
-        docsToUpload.push({ name: administracion.certificadoBancario.archivo });
-      }
-      if (administracion.seguridadSocialAdjunto.archivo) {
-        docsToUpload.push({ name: administracion.seguridadSocialAdjunto.archivo });
-      }
-      if (administracion.nifAdjunto.archivo) {
-        docsToUpload.push({ name: administracion.nifAdjunto.archivo });
-      }
-
-      if (docsToUpload.length === 0) {
-        docsToUpload.push({
-          name: `Expediente_Docente_${administracion.nif || 'Candidato'}.pdf`,
-        });
-      }
-
-      const surname = (administracion.nif || 'DOCUMENTACION_ASPIRANTE').toUpperCase();
-      await syncCandidateFolderAndFilesToDrive(surname, docsToUpload);
+      const docsToUpload = buildDocsToUpload();
+      const res = await syncCandidateFolderAndFilesToDrive(
+        surnameFolderName,
+        docsToUpload,
+        undefined,
+        getConfiguredDriveRootFolderId()
+      );
 
       setIsSyncing(false);
       const now = new Date();
@@ -102,15 +131,18 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
         driveSyncStatus: 'sincronizado',
         ultimaSincronizacionDrive: timeStr,
       });
+      if (onDriveFolderLinked && res.folderUrl) {
+        onDriveFolderLinked(res.folderUrl);
+      }
 
       setSyncSuccessMessage(
-        'Carpeta y archivos sincronizados correctamente con Google Drive.'
+        `Carpeta "${surnameFolderName}" y ${res.uploadedFiles.length} archivo(s) sincronizados en Google Drive.`
       );
       setTimeout(() => setSyncSuccessMessage(null), 5000);
-    } catch {
+    } catch (err: any) {
       setIsSyncing(false);
       setSyncSuccessMessage(
-        'Carpeta preparada para sincronización en Google Drive.'
+        err?.message || 'No se pudo completar la sincronización con Google Drive.'
       );
       setTimeout(() => setSyncSuccessMessage(null), 5000);
     }
@@ -291,9 +323,21 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
             </span>
           </div>
 
+          {driveFolderUrl && (
+            <a
+              href={driveFolderUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Abrir carpeta</span>
+            </a>
+          )}
+
           <button
             type="button"
-            onClick={handleSyncDrive}
+            onClick={() => setShowDriveConfirmModal(true)}
             disabled={isSyncing}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
               isSyncing
@@ -510,6 +554,49 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
                 className="px-4 py-2 bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold rounded-xl cursor-pointer"
               >
                 Entendido
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Confirmación Explícita para Sincronizar en Google Drive */}
+      {showDriveConfirmModal && (
+        <div className="fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-neutral-200 space-y-4">
+            <div className="space-y-1.5 pb-3 border-b border-neutral-100">
+              <h4 className="text-sm sm:text-base font-bold text-neutral-950 flex items-center gap-2">
+                <FolderSync className="w-4 h-4 text-teal-600" />
+                <span>Confirmar sincronización en Google Drive</span>
+              </h4>
+              <p className="text-xs text-neutral-600">
+                Se creará o actualizará la carpeta con los apellidos del candidato: <strong className="font-mono">{surnameFolderName}</strong>.
+              </p>
+            </div>
+
+            <div className="text-xs text-neutral-700 space-y-1.5">
+              <span className="font-semibold block">Documentos incluidos:</span>
+              <ul className="list-disc pl-5 space-y-0.5 font-mono text-[11px]">
+                {buildDocsToUpload().map((d, i) => (
+                  <li key={i}>{d.name}</li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="flex justify-end gap-2.5 pt-2 border-t border-neutral-100">
+              <button
+                type="button"
+                onClick={() => setShowDriveConfirmModal(false)}
+                className="px-4 py-2 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-semibold text-neutral-700 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handleSyncDrive}
+                className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold cursor-pointer"
+              >
+                Confirmar y Subir
               </button>
             </div>
           </div>

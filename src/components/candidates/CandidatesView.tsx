@@ -1684,6 +1684,18 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
             {activeTab === 4 && (
               <TabAdministracion
                 administracion={currentDetailed.administracion}
+                candidateApellidos={currentDetailed.personal.apellidos}
+                candidateName={`${currentDetailed.personal.nombre} ${currentDetailed.personal.apellidos}`.trim() || activeCand?.name}
+                driveFolderUrl={currentDetailed.driveFolderUrl}
+                onDriveFolderLinked={(folderUrl) => {
+                  setDetailedStore((prev) => ({
+                    ...prev,
+                    [currentCandidateId]: {
+                      ...prev[currentCandidateId],
+                      driveFolderUrl: folderUrl,
+                    },
+                  }));
+                }}
                 onChange={handleUpdateAdministracion}
               />
             )}

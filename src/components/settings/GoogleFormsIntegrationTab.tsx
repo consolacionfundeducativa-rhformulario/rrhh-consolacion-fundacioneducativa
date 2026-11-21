@@ -19,7 +19,7 @@ import {
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
-import { GoogleFormSyncLog } from '../../types';
+import { Candidate, CandidateDetailed, GoogleFormSyncLog } from '../../types';
 import { GoogleIntegrationSettings } from '../../data/settingsMock';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -37,10 +37,14 @@ import {
   retrySyncLogToSupabase,
   syncGoogleFormToSupabase,
 } from '../../services/googleFormsSync';
+import { GoogleDriveModule } from './GoogleDriveModule';
 
 interface GoogleFormsIntegrationTabProps {
   googleSettings: GoogleIntegrationSettings;
   setGoogleSettings: React.Dispatch<React.SetStateAction<GoogleIntegrationSettings>>;
+  candidates?: Candidate[];
+  candidateDetailedMap?: Record<string, CandidateDetailed>;
+  onCandidateUpdated?: (candidate: Candidate, detailed: CandidateDetailed) => Promise<void>;
   showToast: (msg: string) => void;
   onOpenPreview: () => void;
 }
@@ -91,6 +95,9 @@ function originLabel(origin: GoogleFormSyncLog['origin']): string {
 export const GoogleFormsIntegrationTab: React.FC<GoogleFormsIntegrationTabProps> = ({
   googleSettings,
   setGoogleSettings,
+  candidates = [],
+  candidateDetailedMap = {},
+  onCandidateUpdated,
   showToast,
   onOpenPreview,
 }) => {
@@ -105,7 +112,7 @@ export const GoogleFormsIntegrationTab: React.FC<GoogleFormsIntegrationTabProps>
   const [logFilter, setLogFilter] = useState<'all' | 'success' | 'error'>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCodeTab, setActiveCodeTab] = useState<'appscript' | 'sql'>('appscript');
-  const [isScriptOpen, setIsScriptOpen] = useState(true);
+  const [isScriptOpen, setIsScriptOpen] = useState(false);
   const [isSavingLinks, setIsSavingLinks] = useState(false);
 
   useEffect(() => {
@@ -474,6 +481,16 @@ export const GoogleFormsIntegrationTab: React.FC<GoogleFormsIntegrationTabProps>
           </div>
         </div>
       </form>
+
+      {/* MÓDULO DE GOOGLE DRIVE: CARPETA RAÍZ Y CARPETAS DE CANDIDATOS POR APELLIDOS */}
+      <GoogleDriveModule
+        googleSettings={googleSettings}
+        setGoogleSettings={setGoogleSettings}
+        candidates={candidates}
+        candidateDetailedMap={candidateDetailedMap}
+        onCandidateUpdated={onCandidateUpdated}
+        showToast={showToast}
+      />
 
       {/* ACTIVACIÓN DEL PUSH INSTANTÁNEO EN EL FORMULARIO (1 ÚNICA VEZ) */}
       <div className="bg-white rounded-2xl border border-indigo-200 shadow-2xs overflow-hidden">

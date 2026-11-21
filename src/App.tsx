@@ -54,6 +54,7 @@ import {
   subscribeVacancies,
   subscribeSchools,
   subscribeFundacionSettings,
+  subscribeGoogleFormsSettings,
   subscribeEvents,
   ensureSchoolsInitialized,
   saveCandidate,
@@ -68,6 +69,7 @@ import {
   deleteArchivedVacancy,
   saveEvent,
 } from './services/supabaseData';
+import { setConfiguredDriveRootFolderId } from './services/googleDrive';
 import {
   fetchCandidatesFromSupabase,
   fetchVacanciesFromSupabase,
@@ -97,6 +99,10 @@ export default function App() {
   React.useEffect(() => subscribeFundacionSettings((settings) => {
     setFundacion(settings);
     saveFundacionSettings(settings);
+  }), []);
+
+  React.useEffect(() => subscribeGoogleFormsSettings((cfg) => {
+    setConfiguredDriveRootFolderId(cfg.driveFolderRootId || cfg.driveFolderRootUrl);
   }), []);
 
   // Candidates, Vacancies & Archive global state synced with Supabase
@@ -665,6 +671,18 @@ export default function App() {
             /* Componente Completo para el Menú AJUSTES */
             <SettingsView
               theme={currentTheme}
+              candidates={candidates}
+              candidateDetailedMap={candidateDetailedMap}
+              onCandidateUpdated={async (updatedCand, updatedDet) => {
+                setCandidates((prev) =>
+                  prev.map((c) => (c.id === updatedCand.id ? updatedCand : c))
+                );
+                setCandidateDetailedMap((prev) => ({
+                  ...prev,
+                  [updatedCand.id]: updatedDet,
+                }));
+                await saveCandidate(updatedCand, updatedDet);
+              }}
               onBackToPanel={() => setCurrentNav('panel')}
               onSelectTheme={(id) => {
                 setThemeId(id);

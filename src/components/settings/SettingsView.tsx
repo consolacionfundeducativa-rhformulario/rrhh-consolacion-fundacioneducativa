@@ -38,7 +38,8 @@ import {
   Download
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { ThemeConfig, ThemeId } from '../../types';
+import { Candidate, CandidateDetailed, ThemeConfig, ThemeId } from '../../types';
+import { setConfiguredDriveRootFolderId } from '../../services/googleDrive';
 import { DEFAULT_SYSTEM_LOGO_URL } from '../ConsolacionLogo';
 import { GoogleFormPreviewModal } from './GoogleFormPreviewModal';
 import {
@@ -78,6 +79,9 @@ import { isSupabaseConfigured } from '../../services/supabase';
 
 interface SettingsViewProps {
   theme: ThemeConfig;
+  candidates?: Candidate[];
+  candidateDetailedMap?: Record<string, CandidateDetailed>;
+  onCandidateUpdated?: (candidate: Candidate, detailed: CandidateDetailed) => Promise<void>;
   onBackToPanel?: () => void;
   onSelectTheme?: (themeId: ThemeId) => void;
 }
@@ -173,6 +177,9 @@ const MODULE_COLOR_STYLES: Record<
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   theme,
+  candidates = [],
+  candidateDetailedMap = {},
+  onCandidateUpdated,
   onSelectTheme
 }) => {
   const [activeTab, setActiveTab] = useState<SettingsTab>('colegios');
@@ -208,6 +215,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   React.useEffect(() => {
     const unsubGoogle = subscribeGoogleFormsSettings((remoteCfg) => {
       setGoogleSettings(remoteCfg);
+      setConfiguredDriveRootFolderId(remoteCfg.driveFolderRootId || remoteCfg.driveFolderRootUrl);
     });
     return () => unsubGoogle();
   }, []);
@@ -1844,6 +1852,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <GoogleFormsIntegrationTab
           googleSettings={googleSettings}
           setGoogleSettings={setGoogleSettings}
+          candidates={candidates}
+          candidateDetailedMap={candidateDetailedMap}
+          onCandidateUpdated={onCandidateUpdated}
           showToast={showToast}
           onOpenPreview={() => setIsGoogleFormPreviewOpen(true)}
         />
