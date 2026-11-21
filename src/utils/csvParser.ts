@@ -195,6 +195,15 @@ export const SCHOOL_SHORT_MAPPING: Record<string, string> = {
   'tortosa': 'Colegio Consolación (Tortosa - Tarragona)',
 };
 
+const AMBIGUOUS_SHARED_KEYS = new Set(['castellon', 'castello', 'murcia', 'madrid']);
+
+const SORTED_SCHOOL_MAPPING_KEYS = Object.keys(SCHOOL_SHORT_MAPPING).sort((a, b) => {
+  const aAmbig = AMBIGUOUS_SHARED_KEYS.has(a) ? 1 : 0;
+  const bAmbig = AMBIGUOUS_SHARED_KEYS.has(b) ? 1 : 0;
+  if (aAmbig !== bAmbig) return aAmbig - bAmbig;
+  return b.length - a.length;
+});
+
 export function mapColegiosInteres(rawStr: string): string[] {
   if (!rawStr || !rawStr.trim()) return [];
   const cleanStr = cleanAccentedText(rawStr);
@@ -213,8 +222,19 @@ export function mapColegiosInteres(rawStr: string): string[] {
       if (!result.includes(mapped)) {
         result.push(mapped);
       }
+    } else if (/provincia|zonalevante|zonacentro|zonamurcia|todalared|todosloscentros/.test(norm)) {
+      if (!result.includes(t)) {
+        result.push(t);
+      }
     } else {
-      const matchedKey = Object.keys(SCHOOL_SHORT_MAPPING).find((key) => key.length >= 4 && (norm.includes(key) || key.includes(norm)));
+      const matchedKey = SORTED_SCHOOL_MAPPING_KEYS.find((key) => {
+        if (key.length < 4) return false;
+        // Avoid matching generic Madrid when Sede Central is meant
+        if (key === 'madrid' && /sedecentral|fundacionconsolacion|fundacioneducativa/.test(norm)) {
+          return false;
+        }
+        return norm.includes(key) || (norm.length >= 4 && key.includes(norm));
+      });
       if (matchedKey) {
         const mapped = SCHOOL_SHORT_MAPPING[matchedKey];
         if (!result.includes(mapped)) {

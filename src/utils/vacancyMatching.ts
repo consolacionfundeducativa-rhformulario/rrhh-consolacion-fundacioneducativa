@@ -2,7 +2,13 @@ import { Candidate, CandidateDetailed, VacancyEtapa, VacancyItem } from '../type
 import { SchoolRecord } from '../data/settingsMock';
 import { getCandidateDetails } from '../data/candidateDetailsMock';
 import { autoHealCandidate } from '../services/canonicalCandidates';
-import { resolveSchoolRecord, getSchoolsSettings } from './fundacionStorage';
+import {
+  resolveSchoolRecord,
+  getSchoolsSettings,
+  normalizeSchoolZone,
+  schoolZoneToZonaId,
+  LEGACY_SCHOOL_CODE_MAP,
+} from './fundacionStorage';
 import {
   resolveEtapasForCandidate,
   resolveMateriaKeysFromTexts,
@@ -30,8 +36,10 @@ export interface CandidateVacancyEvaluation {
   // Pilar 1: Zona geográfica y zonas/colegios de interés
   passesZona: boolean;
   zoneStatus: ZoneMatchStatus;
+  zonePriority: number; // 3 = exact_school, 2 = zone_match, 1 = residence_match/no_vacancy_school, 0 = mismatch/unspecified
   zoneLabel: string;
   vacancyZoneLabel: string;
+  vacancyLocation: string;
   candidateInterestSchools: string[];
   candidateDeclaredZonas: string[];
   candidateDeclaredZonaIds: string[];
@@ -152,23 +160,150 @@ function hasValidEnglishCredential(inglesRaw?: string, bilingualRaw?: string, ta
   return { hasIngles: false, level: '' };
 }
 
+export function getZonePriority(status: ZoneMatchStatus): number {
+  switch (status) {
+    case 'exact_school':
+      return 3;
+    case 'zone_match':
+      return 2;
+    case 'residence_match':
+    case 'no_vacancy_school':
+      return 1;
+    default:
+      return 0;
+  }
+}
+
+export function compareCandidateEvaluations(
+  a: CandidateVacancyEvaluation,
+  b: CandidateVacancyEvaluation
+): number {
+  if (a.passesAllCriba !== b.passesAllCriba) {
+    return a.passesAllCriba ? -1 : 1;
+  }
+  if (b.zonePriority !== a.zonePriority) {
+    return b.zonePriority - a.zonePriority;
+  }
+  if (b.matchScore !== a.matchScore) {
+    return b.matchScore - a.matchScore;
+  }
+  if (b.baremoScore !== a.baremoScore) {
+    return b.baremoScore - a.baremoScore;
+  }
+  return b.candidateExperienceYears - a.candidateExperienceYears;
+}
+
+function isZoneOnlyDeclaration(normText: string): boolean {
+  if (!normText) return false;
+  if (
+    /provincia|comunidad valenciana|region de murcia|catalun|aragon|castilla-la mancha|castilla la mancha|islas baleares|illes balears|zona levante|zona centro|zona murcia|zona tarragona|toda la zona/.test(
+      normText
+    )
+  ) {
+    return true;
+  }
+  if (normText === 'levante' || normText === 'zona centro' || normText === 'tarragona' || normText === 'toledo') {
+    return true;
+  }
+  if (/^(colegio|ntra\.?\s*sra\.?|nuestra senora)?\s*(de la\s*)?consolacion$/.test(normText)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Resuelve qué centro(s) oficiales concretos representa una entrada de `postulaA.colegiosInteres`,
+ * evitando falsos positivos por coincidencia de provincia (p. ej. "Vinaròs - Castellón" != "Castellón de la Plana",
+ * "Caravaca de la Cruz - Murcia" != "Espinardo - Murcia", "Sede Central" != "Madrid - Chamartín").
+ */
+export function resolveSchoolsFromInterestText(
+  interestText: string,
+  schoolsList?: SchoolRecord[]
+): SchoolRecord[] {
+  const schools = schoolsList && schoolsList.length > 0 ? schoolsList : getSchoolsSettings();
+  const raw = (interestText || '').trim();
+  if (!raw || schools.length === 0) return [];
+
+  const parts = raw.split(/[;\n]/).map((p) => p.trim()).filter(Boolean);
+  const resolved: SchoolRecord[] = [];
+  const seenIds = new Set<string>();
+
+  for (const part of parts) {
+    const t = norm(part);
+    if (!t || isZoneOnlyDeclaration(t)) continue;
+    if (/todos los centros|toda la red|cualquier centro|toda espana|movilidad nacional|indiferente/.test(t)) {
+      continue;
+    }
+
+    const upper = part.trim().toUpperCase();
+    // 1. Direct code / ID / legacy code match
+    const byCode = schools.find(
+      (s) =>
+        s.id.toUpperCase() === upper ||
+        s.codigo.toUpperCase() === upper ||
+        (LEGACY_SCHOOL_CODE_MAP[upper] && s.codigo.toUpperCase() === LEGACY_SCHOOL_CODE_MAP[upper])
+    );
+    if (byCode) {
+      if (!seenIds.has(byCode.id)) {
+        seenIds.add(byCode.id);
+        resolved.push(byCode);
+      }
+      continue;
+    }
+
+    // 2. Canonical specificity-scored resolution
+    const matched = resolveSchoolRecord(undefined, part, schools);
+    if (matched && !seenIds.has(matched.id)) {
+      seenIds.add(matched.id);
+      resolved.push(matched);
+    }
+  }
+
+  return resolved;
+}
+
 export function matchesTargetSchoolDirectly(
   interestText: string,
   targetSchool?: SchoolRecord,
   vacancyCode?: string,
-  vacancyName?: string
+  vacancyName?: string,
+  schoolsList?: SchoolRecord[]
 ): boolean {
   const t = norm(interestText);
-  if (!t) return false;
+  if (!t || isZoneOnlyDeclaration(t)) return false;
 
-  const targetCode = norm(targetSchool?.codigo || vacancyCode);
-  const targetName = norm(targetSchool?.nombre || vacancyName);
-  const targetCity = norm(targetSchool?.ciudad);
+  const schools = schoolsList && schoolsList.length > 0 ? schoolsList : getSchoolsSettings();
+  const resolvedTarget =
+    targetSchool || resolveSchoolRecord(vacancyCode, vacancyName, schools);
 
-  // Distinguish Sede Central (08) from Madrid Chamartín (09)
-  const isSedeTarget = targetCode === '08' || (/sede central|fundacion consolacion|fundacion educativa/.test(targetName) && !/chamartin|ntra\.?\s*sra/.test(targetName));
+  // Use canonical school resolution when the target school is a known center
+  if (resolvedTarget) {
+    const matchedInterestSchools = resolveSchoolsFromInterestText(interestText, schools);
+    if (matchedInterestSchools.length > 0) {
+      return matchedInterestSchools.some(
+        (s) =>
+          s.id === resolvedTarget.id ||
+          (resolvedTarget.codigo && s.codigo === resolvedTarget.codigo) ||
+          norm(s.nombre) === norm(resolvedTarget.nombre)
+      );
+    }
+  }
+
+  // Fallback for unregistered custom schools without code
+  const targetCode = norm(resolvedTarget?.codigo || vacancyCode);
+  const targetName = norm(resolvedTarget?.nombre || vacancyName);
+  const targetCity = norm(resolvedTarget?.ciudad);
+
+  if (targetCode && norm(interestText) === targetCode) return true;
+
+  const isSedeTarget =
+    targetCode === '08' ||
+    (/sede central|fundacion consolacion|fundacion educativa/.test(targetName) &&
+      !/chamartin|ntra\.?\s*sra/.test(targetName));
   if (isSedeTarget) {
-    return /sede central|sede consolacion|fundacion consolacion|fundacion educativa|col-cen-08|\bsede\b/.test(t);
+    return /sede central|sede consolacion|fundacion consolacion|fundacion educativa|col-cen-08|\bsede\b/.test(
+      t
+    );
   }
 
   const isMadridChamartin = targetCode === '09' || /chamartin|ntra\.?\s*sra/.test(targetName);
@@ -179,30 +314,19 @@ export function matchesTargetSchoolDirectly(
     return /chamartin|ntra\.?\s*sra|nuestra senora|\bmadrid\b/.test(t);
   }
 
-  if (targetCity && targetCity.length >= 4) {
-    // Handle common variants like Alcora/L'Alcora, Vila-real/Villarreal, Vinaròs/Vinaroz, Castellón/Castelló
-    const cityVariants = [targetCity];
-    if (targetCity.includes('alcora')) cityVariants.push('alcora', 'puertolas');
-    if (targetCity.includes('vila-real')) cityVariants.push('vilareal', 'villarreal', 'vila-real');
-    if (targetCity.includes('vinaros')) cityVariants.push('vinaros', 'vinaroz');
-    if (targetCity.includes('castellon')) cityVariants.push('castellon', 'castello');
-    if (targetCity.includes('ciutadella')) cityVariants.push('ciutadella', 'ciudadela', 'menorca');
-    if (targetCity.includes('espinardo') || targetCity.includes('murcia')) cityVariants.push('espinardo', 'murcia');
-    if (targetCity.includes('quintanar')) cityVariants.push('quintanar');
-    if (targetCity.includes('villacanas')) cityVariants.push('villacanas');
-    if (targetCity.includes('caravaca')) cityVariants.push('caravaca');
-    if (targetCity.includes('benicarlo')) cityVariants.push('benicarlo');
-    if (targetCity.includes('burriana')) cityVariants.push('burriana');
-    if (targetCity.includes('nules')) cityVariants.push('nules');
-    if (targetCity.includes('onda')) cityVariants.push('onda');
-    if (targetCity.includes('reus')) cityVariants.push('reus');
-    if (targetCity.includes('tortosa')) cityVariants.push('tortosa');
-    if (targetCity.includes('zaragoza')) cityVariants.push('zaragoza');
-
-    if (cityVariants.some((v) => t.includes(v))) return true;
-  }
-
   if (targetName && targetName.length > 6 && t.includes(targetName)) return true;
+
+  // Avoid matching generic province tokens (Castellón, Murcia) when interest names another municipality
+  if (targetCity && targetCity.length >= 4 && t.includes(targetCity)) {
+    const isCastellonCapital = targetCity.includes('castellon');
+    if (
+      isCastellonCapital &&
+      /\b(alcora|benicarlo|burriana|nules|onda|vila-?real|vilareal|villarreal|vinaro[sz])\b/.test(t)
+    ) {
+      return false;
+    }
+    return true;
+  }
 
   return false;
 }
@@ -355,20 +479,38 @@ export function evaluateCandidateForVacancy(
   const { healedSummary, healedDetailed } = autoHealCandidate(cand, baseDetailed);
 
   // --------------------------------------------------------------------------
-  // PILAR 1: ZONA GEOGRÁFICA Y COLEGIOS DE INTERÉS DEL CURRÍCULUM
+  // PILAR 1: COLEGIO, UBICACIÓN Y ZONA GEOGRÁFICA VS ELECCIÓN DEL CANDIDATO
   // --------------------------------------------------------------------------
   const targetSchool = resolveSchoolRecord(vacancy.codigoColegio, vacancy.nombreColegio, schools);
-  const vacancyZonaIds =
-    vacancy.codigoColegio || vacancy.nombreColegio
-      ? resolveZonaIdsFromStrings([
-          targetSchool?.nombre || '',
-          targetSchool?.ciudad || '',
-          targetSchool?.provincia || '',
-          targetSchool?.zona || '',
-          vacancy.nombreColegio || '',
-          vacancy.codigoColegio || '',
-        ])
-      : [];
+
+  // Resolver la zona oficial de la vacante sin contaminar Sede Central (08) con Madrid Zona Centro
+  const vacancyZonaSet = new Set<string>();
+  if (targetSchool) {
+    const normalizedSchoolZone = normalizeSchoolZone(
+      targetSchool.zona,
+      targetSchool.codigo,
+      targetSchool.ciudad
+    );
+    const canonicalZonaId = schoolZoneToZonaId(normalizedSchoolZone);
+    if (canonicalZonaId) {
+      vacancyZonaSet.add(canonicalZonaId);
+    } else {
+      resolveZonaIdsFromStrings([targetSchool.zona, targetSchool.nombre], '').forEach((z) =>
+        vacancyZonaSet.add(z)
+      );
+    }
+  } else if (vacancy.codigoColegio || vacancy.nombreColegio) {
+    resolveZonaIdsFromStrings(
+      [vacancy.nombreColegio || '', vacancy.codigoColegio || ''],
+      ''
+    ).forEach((z) => vacancyZonaSet.add(z));
+  }
+  const vacancyZonaIds = Array.from(vacancyZonaSet);
+
+  const vacancyLocation = targetSchool
+    ? [targetSchool.ciudad, targetSchool.provincia].filter(Boolean).join(', ')
+    : (vacancy.nombreColegio?.match(/\(([^)]+)\)/)?.[1] || '').trim();
+
   const vacancyZoneLabel =
     vacancyZonaIds.length > 0
       ? formatZonaList(vacancyZonaIds)
@@ -384,34 +526,59 @@ export function evaluateCandidateForVacancy(
     )
   );
 
-  const declaredZonaIds = resolveZonaIdsFromStrings(rawInterests, '');
+  // Resolver escuelas concretas elegidas por el candidato y derivar sus zonas desde Ajustes + texto
+  const declaredZonaSet = new Set<string>();
+  const matchedInterestSchoolIds = new Set<string>();
+  rawInterests.forEach((interest) => {
+    const matchedSchools = resolveSchoolsFromInterestText(interest, schools);
+    if (matchedSchools.length > 0) {
+      matchedSchools.forEach((s) => {
+        matchedInterestSchoolIds.add(s.id);
+        const sz = schoolZoneToZonaId(normalizeSchoolZone(s.zona, s.codigo, s.ciudad));
+        if (sz) declaredZonaSet.add(sz);
+      });
+    } else {
+      resolveZonaIdsFromStrings([interest], '').forEach((z) => declaredZonaSet.add(z));
+    }
+  });
+  const declaredZonaIds = Array.from(declaredZonaSet);
+
   const candCity = (healedDetailed.personal?.ciudad || healedSummary.city || '').trim();
   const candProvince = (healedDetailed.personal?.provincia || healedSummary.province || '').trim();
   const candResidence = [candCity, candProvince].filter(Boolean).join(', ');
+  // Solo coincidencias directas de localidad/provincia (sin expandir Valencia->Castellón ni Barcelona->Tarragona)
   const residenceZonaIds = resolveZonaIdsFromStrings(
     [candCity, candProvince].filter(Boolean),
-    [candCity, candProvince].filter(Boolean).join(' ')
+    ''
   );
 
   let zoneStatus: ZoneMatchStatus = 'unspecified';
   let passesZona = false;
   let zoneLabel = 'Sin zona ni centros en CV';
 
+  const isExactSchoolMatch =
+    hasGlobalInterest ||
+    (targetSchool ? matchedInterestSchoolIds.has(targetSchool.id) : false) ||
+    rawInterests.some((interest) =>
+      matchesTargetSchoolDirectly(
+        interest,
+        targetSchool,
+        vacancy.codigoColegio,
+        vacancy.nombreColegio,
+        schools
+      )
+    );
+
   if (vacancyZonaIds.length === 0 && !targetSchool && !vacancy.codigoColegio && !vacancy.nombreColegio) {
     zoneStatus = 'no_vacancy_school';
     passesZona = true;
     zoneLabel = 'Vacante sin centro asignado aún';
-  } else if (
-    hasGlobalInterest ||
-    rawInterests.some((interest) =>
-      matchesTargetSchoolDirectly(interest, targetSchool, vacancy.codigoColegio, vacancy.nombreColegio)
-    )
-  ) {
+  } else if (isExactSchoolMatch) {
     zoneStatus = 'exact_school';
     passesZona = true;
     zoneLabel = hasGlobalInterest
       ? 'Disponibilidad en toda la red'
-      : 'Solicita este colegio en su CV';
+      : `Postula a este colegio (${targetSchool?.ciudad || vacancyLocation || 'exacto'})`;
   } else if (
     declaredZonaIds.length > 0 &&
     vacancyZonaIds.some((z) => declaredZonaIds.includes(z))
@@ -427,23 +594,30 @@ export function evaluateCandidateForVacancy(
     passesZona = false;
     zoneLabel =
       declaredZonaIds.length > 0
-        ? `CV postula a: ${formatZonaList(declaredZonaIds)}`
-        : `CV postula a otros centros (${rawInterests[0]})`;
+        ? `Postula a: ${formatZonaList(declaredZonaIds)}`
+        : `Postula a otros centros (${rawInterests[0]})`;
   } else if (
     (residenceZonaIds.length > 0 && vacancyZonaIds.some((z) => residenceZonaIds.includes(z))) ||
-    (targetSchool?.provincia &&
+    (targetSchool?.codigo !== '08' &&
+      targetSchool?.provincia &&
       candProvince &&
-      norm(candProvince).includes(norm(targetSchool.provincia))) ||
-    (targetSchool?.ciudad && candCity && norm(candCity).includes(norm(targetSchool.ciudad)))
+      norm(candProvince) === norm(targetSchool.provincia)) ||
+    (targetSchool?.codigo !== '08' &&
+      targetSchool?.ciudad &&
+      candCity &&
+      (norm(candCity).includes(norm(targetSchool.ciudad)) ||
+        norm(targetSchool.ciudad).includes(norm(candCity))))
   ) {
     zoneStatus = 'residence_match';
     passesZona = true;
-    zoneLabel = `Residencia en zona (${candResidence})`;
+    zoneLabel = `Sin colegio marcado · Reside en zona (${candResidence})`;
   } else if (candCity || candProvince) {
     zoneStatus = 'residence_mismatch';
     passesZona = false;
     zoneLabel = `Residencia en otra zona (${candResidence})`;
   }
+
+  const zonePriority = getZonePriority(zoneStatus);
 
   // --------------------------------------------------------------------------
   // PILAR 2: TITULACIÓN, ETAPA EDUCATIVA Y ESPECIALIDAD
@@ -628,31 +802,31 @@ export function evaluateCandidateForVacancy(
   const baremoScore = autoVal.puntuacionGlobal;
 
   let weightedPoints = 0;
-  // Geography (max 3.0)
-  if (zoneStatus === 'exact_school') weightedPoints += 3.0;
-  else if (zoneStatus === 'zone_match') weightedPoints += 2.5;
-  else if (zoneStatus === 'residence_match' || zoneStatus === 'no_vacancy_school') weightedPoints += 1.9;
-  else weightedPoints += 0.2;
+  // Geography (max 3.5): clear separation between exact school > same zone > residence > mismatch
+  if (zoneStatus === 'exact_school') weightedPoints += 3.5;
+  else if (zoneStatus === 'zone_match') weightedPoints += 2.3;
+  else if (zoneStatus === 'residence_match' || zoneStatus === 'no_vacancy_school') weightedPoints += 1.2;
+  else weightedPoints += 0.0;
 
   // Titulacion & Specialty (max 3.0)
   if (etapaMatch && specialtyMatch) weightedPoints += 3.0;
   else if (etapaMatch || specialtyMatch) weightedPoints += 1.4;
-  else weightedPoints += 0.2;
+  else weightedPoints += 0.1;
 
   // Experiencia (max 1.5)
   if (passesExperiencia) {
     weightedPoints += Math.min(1.5, 0.9 + candidateExperienceYears * 0.12);
   } else {
-    weightedPoints += 0.3;
+    weightedPoints += 0.2;
   }
 
-  // Requisitos & Baremo (max 2.5)
+  // Requisitos & Baremo (max 2.0)
   let reqPoints = 0;
-  if (passesMaster) reqPoints += 0.5;
-  if (passesDeca) reqPoints += 0.4;
-  if (passesCatalan) reqPoints += 0.4;
-  if (passesIngles) reqPoints += 0.4;
-  reqPoints += (baremoScore / 10) * 0.8;
+  if (passesMaster) reqPoints += 0.35;
+  if (passesDeca) reqPoints += 0.3;
+  if (passesCatalan) reqPoints += 0.3;
+  if (passesIngles) reqPoints += 0.3;
+  reqPoints += (baremoScore / 10) * 0.75;
   weightedPoints += reqPoints;
 
   const matchScore = parseFloat(Math.min(10, Math.max(0.5, weightedPoints)).toFixed(1));
@@ -663,8 +837,10 @@ export function evaluateCandidateForVacancy(
     detailed: healedDetailed,
     passesZona,
     zoneStatus,
+    zonePriority,
     zoneLabel,
     vacancyZoneLabel,
+    vacancyLocation,
     candidateInterestSchools: rawInterests,
     candidateDeclaredZonas: declaredZonaIds.map((id) => ZONA_DISPLAY_MAP[id] || id),
     candidateDeclaredZonaIds: declaredZonaIds,
@@ -710,7 +886,7 @@ export function matchesCribaOptions(
     const targetSchool = schools.find((s) => s.id === options.filterSchoolId);
     if (targetSchool) {
       const hasSchoolMatch = evalResult.candidateInterestSchools.some((colText) =>
-        matchesTargetSchoolDirectly(colText, targetSchool, targetSchool.codigo, targetSchool.nombre)
+        matchesTargetSchoolDirectly(colText, targetSchool, targetSchool.codigo, targetSchool.nombre, schools)
       );
       if (!hasSchoolMatch) return false;
     }
@@ -718,7 +894,7 @@ export function matchesCribaOptions(
     const effectiveZones =
       evalResult.candidateDeclaredZonaIds.length > 0
         ? evalResult.candidateDeclaredZonaIds
-        : resolveZonaIdsFromStrings([evalResult.candidateResidence], evalResult.candidateResidence);
+        : resolveZonaIdsFromStrings([evalResult.candidateResidence], '');
     if (!effectiveZones.includes(options.filterZonaId)) return false;
   } else if (options.enforceZona) {
     if (!evalResult.passesZona) return false;

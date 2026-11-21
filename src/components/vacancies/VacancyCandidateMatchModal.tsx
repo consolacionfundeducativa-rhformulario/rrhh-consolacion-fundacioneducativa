@@ -20,6 +20,7 @@ import { TAXONOMY_ZONAS } from '../../data/reportsMock';
 import {
   CribaFilterOptions,
   DEFAULT_CRIBA_OPTIONS,
+  compareCandidateEvaluations,
   evaluateCandidateForVacancy,
   matchesCribaOptions,
 } from '../../utils/vacancyMatching';
@@ -71,15 +72,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     const list = allCandidates.map((cand) =>
       evaluateCandidateForVacancy(cand, candidateDetailedMap?.[cand.id], vacancy, schools)
     );
-    list.sort((a, b) => {
-      if (a.passesAllCriba !== b.passesAllCriba) {
-        return a.passesAllCriba ? -1 : 1;
-      }
-      if (b.matchScore !== a.matchScore) {
-        return b.matchScore - a.matchScore;
-      }
-      return b.candidateExperienceYears - a.candidateExperienceYears;
-    });
+    list.sort(compareCandidateEvaluations);
     return list;
   }, [allCandidates, candidateDetailedMap, vacancy, schools]);
 
@@ -214,10 +207,21 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
               <span className="text-xs font-mono font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-lg border border-blue-200">
                 {vacancy.numRegistro}
               </span>
-              <span className="text-xs font-semibold text-neutral-600 truncate">
+              <span className="text-xs font-semibold text-neutral-700 truncate">
                 {targetSchool?.nombre || vacancy.nombreColegio?.split('(')[0] || 'Sin centro'}
-                {targetSchool?.zona ? ` · ${targetSchool.zona}` : ''}
               </span>
+              {targetSchool && (
+                <>
+                  <span className="text-neutral-300">·</span>
+                  <span className="text-xs text-neutral-600">
+                    {targetSchool.ciudad} ({targetSchool.provincia})
+                  </span>
+                  <span className="text-neutral-300">·</span>
+                  <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200">
+                    Zona {targetSchool.zona}
+                  </span>
+                </>
+              )}
             </div>
             <h3 className="text-xl font-black text-neutral-950">
               Selección de candidatos
@@ -484,6 +488,22 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                             title={ev.failedReasons.join(' | ')}
                           >
                             {ev.failedReasons[0] || `Afinidad ${ev.afinidad}%`}
+                          </span>
+                        )}
+
+                        {ev.zoneStatus === 'exact_school' && (
+                          <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                            Colegio exacto
+                          </span>
+                        )}
+                        {ev.zoneStatus === 'zone_match' && (
+                          <span className="text-[11px] font-semibold text-blue-800 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
+                            Misma zona ({targetSchool?.zona || ev.vacancyZoneLabel})
+                          </span>
+                        )}
+                        {ev.zoneStatus === 'residence_match' && (
+                          <span className="text-[11px] font-medium text-neutral-700 bg-neutral-100 px-2 py-0.5 rounded-full border border-neutral-200">
+                            Reside en zona
                           </span>
                         )}
 

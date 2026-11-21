@@ -103,6 +103,23 @@ export const resetSchoolsToOfficialDefault = (): SchoolRecord[] => {
   return INITIAL_SCHOOLS;
 };
 
+export const schoolZoneToZonaId = (rawZona?: string): string | null => {
+  const z = (rawZona || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+  if (!z) return null;
+  if (z === 'sede' || z.includes('sede')) return 'zona-sede';
+  if (z.includes('levante') || z.includes('castellon')) return 'zona-levante';
+  if (z.includes('murcia')) return 'zona-murcia';
+  if (z.includes('centro')) return 'zona-centro';
+  if (z.includes('zaragoza') || z.includes('aragon')) return 'zona-zaragoza';
+  if (z.includes('menorca') || z.includes('ciutadella') || z.includes('balear')) return 'zona-menorca';
+  if (z.includes('tarragona') || z.includes('reus') || z.includes('tortosa') || z.includes('catalun')) return 'zona-tarragona';
+  return null;
+};
+
 /**
  * Mapa de códigos heredados (COL-*, 01-CAS, 01-CON) a los códigos oficiales configurados en Ajustes ("01".."18").
  */
@@ -135,6 +152,75 @@ const normSchoolText = (val?: string): string =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .trim();
+
+const SCHOOL_CITY_PATTERNS_BY_CODIGO: Record<string, RegExp> = {
+  '01': /\b(l['’]?\s*alcora|alcora|puertolas)\b/,
+  '02': /\bbenicarlo\b/,
+  '03': /\bburriana\b/,
+  '04': /\bcaravaca\b/,
+  '05': /\bcastell[oó]n de la plana\b|\bcastell[oó] de la plana\b/,
+  '06': /\b(ciutadella|ciudadela|menorca)\b/,
+  '07': /\bespinardo\b/,
+  '08': /\b(sede central|sede consolacion|fundacion consolacion|fundacion educativa)\b/,
+  '09': /\b(chamartin|ntra\.?\s*sra|nuestra senora)\b/,
+  '10': /\bnules\b/,
+  '11': /\bonda\b/,
+  '12': /\bquintanar\b/,
+  '13': /\breus\b/,
+  '14': /\btortosa\b/,
+  '15': /\bvillacanas\b/,
+  '16': /\b(vila-?real|villarreal)\b/,
+  '17': /\bvinaro[sz]\b/,
+  '18': /\bzaragoza\b/,
+};
+
+const scoreSchoolTextMatch = (school: SchoolRecord, rawNameNorm: string, baseNameNorm: string): number => {
+  const sName = normSchoolText(school.nombre);
+  const sCity = normSchoolText(school.ciudad);
+  const sCode = (school.codigo || '').trim().padStart(2, '0');
+
+  if (sName === rawNameNorm || (baseNameNorm && sName === baseNameNorm)) {
+    return 100;
+  }
+
+  const hasSedeText = /\b(sede central|sede consolacion|fundacion consolacion|fundacion educativa)\b/.test(rawNameNorm);
+  const hasChamartinText = /\b(chamartin|ntra\.?\s*sra|nuestra senora)\b/.test(rawNameNorm);
+
+  if (sCode === '08' && hasChamartinText && !hasSedeText) return 0;
+  if (sCode === '09' && hasSedeText && !hasChamartinText) return 0;
+
+  if (sCode === '08' && hasSedeText) return 95;
+  if (sCode === '09' && hasChamartinText) return 95;
+
+  const specificPattern = SCHOOL_CITY_PATTERNS_BY_CODIGO[sCode];
+  if (specificPattern && specificPattern.test(rawNameNorm)) {
+    return 90;
+  }
+
+  // Standalone Madrid (when not Sede Central) maps to Chamartín (09)
+  if (sCode === '09' && /\bmadrid\b/.test(rawNameNorm) && !hasSedeText) {
+    return 80;
+  }
+  // Standalone Castellón / Castelló (without other municipality tokens) maps to Castellón de la Plana (05)
+  const mentionsOtherCastellonTown = /\b(alcora|benicarlo|burriana|nules|onda|vila-?real|vilareal|villarreal|vinaro[sz]|provincia)\b/.test(rawNameNorm);
+  if (sCode === '05' && /\bcastell[oó]n?\b/.test(rawNameNorm) && !mentionsOtherCastellonTown) {
+    return 80;
+  }
+  // Standalone Murcia (without Caravaca) maps to Espinardo (07)
+  if (sCode === '07' && /\bmurcia\b/.test(rawNameNorm) && !/\b(caravaca|provincia|region)\b/.test(rawNameNorm)) {
+    return 80;
+  }
+
+  if (sCity.length > 3 && sCity !== 'madrid' && rawNameNorm.includes(sCity)) {
+    return 70;
+  }
+
+  if (baseNameNorm.length > 6 && (sName.includes(baseNameNorm) || baseNameNorm.includes(sName))) {
+    return 60;
+  }
+
+  return 0;
+};
 
 /**
  * Resuelve la ficha de centro vigente en Ajustes (getSchoolsSettings) a partir de un código
@@ -180,33 +266,33 @@ export const resolveSchoolRecord = (
     }
   }
 
-  // 4. Coincidencia por nombre o ciudad (contra lista actual de Ajustes y luego INITIAL_SCHOOLS)
+  // 4. Coincidencia por nombre o ciudad priorizando especificidad sobre orden de lista
   const rawNameNorm = normSchoolText(nombreFallback);
   const baseNameNorm = normSchoolText((nombreFallback || '').split('(')[0]);
-  if (baseNameNorm) {
-    const byName = schools.find((s) => {
-      const sName = normSchoolText(s.nombre);
-      const sCity = normSchoolText(s.ciudad);
-      return (
-        sName === baseNameNorm ||
-        sName === rawNameNorm ||
-        (baseNameNorm.length > 4 && (sName.includes(baseNameNorm) || baseNameNorm.includes(sName))) ||
-        (sCity.length > 3 && rawNameNorm.includes(sCity))
-      );
-    });
-    if (byName) return byName;
+  if (rawNameNorm) {
+    let bestMatch: SchoolRecord | undefined;
+    let bestScore = 0;
 
-    const defaultByName = INITIAL_SCHOOLS.find((s) => {
-      const sName = normSchoolText(s.nombre);
-      const sCity = normSchoolText(s.ciudad);
-      return (
-        sName === baseNameNorm ||
-        (baseNameNorm.length > 4 && (sName.includes(baseNameNorm) || baseNameNorm.includes(sName))) ||
-        (sCity.length > 3 && rawNameNorm.includes(sCity))
-      );
-    });
-    if (defaultByName) {
-      return schools.find((s) => s.id === defaultByName.id) || defaultByName;
+    for (const s of schools) {
+      const score = scoreSchoolTextMatch(s, rawNameNorm, baseNameNorm);
+      if (score > bestScore) {
+        bestScore = score;
+        bestMatch = s;
+      }
+    }
+    if (bestMatch) return bestMatch;
+
+    let bestDefault: SchoolRecord | undefined;
+    let bestDefaultScore = 0;
+    for (const s of INITIAL_SCHOOLS) {
+      const score = scoreSchoolTextMatch(s, rawNameNorm, baseNameNorm);
+      if (score > bestDefaultScore) {
+        bestDefaultScore = score;
+        bestDefault = s;
+      }
+    }
+    if (bestDefault) {
+      return schools.find((s) => s.id === bestDefault!.id) || bestDefault;
     }
   }
 

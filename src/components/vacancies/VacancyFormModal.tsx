@@ -55,6 +55,7 @@ import {
 import {
   CribaFilterOptions,
   DEFAULT_CRIBA_OPTIONS,
+  compareCandidateEvaluations,
   evaluateCandidateForVacancy,
   matchesCribaOptions,
 } from '../../utils/vacancyMatching';
@@ -291,11 +292,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     const list = candidatePool.map((cand) =>
       evaluateCandidateForVacancy(cand, candidateDetailedMap?.[cand.id], formData, schools)
     );
-    list.sort((a, b) => {
-      if (a.passesAllCriba !== b.passesAllCriba) return a.passesAllCriba ? -1 : 1;
-      if (b.matchScore !== a.matchScore) return b.matchScore - a.matchScore;
-      return b.candidateExperienceYears - a.candidateExperienceYears;
-    });
+    list.sort(compareCandidateEvaluations);
     return list;
   }, [isOpen, candidatePool, candidateDetailedMap, formData, schools]);
 

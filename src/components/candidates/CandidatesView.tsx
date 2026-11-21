@@ -111,6 +111,8 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const [selectedZone, setSelectedZone] = useState<string>('todas');
   const [selectedDepartment, setSelectedDepartment] = useState<string>('todos');
   const [selectedStage, setSelectedStage] = useState<string>('todas');
+  const [dateFrom, setDateFrom] = useState<string>('');
+  const [dateTo, setDateTo] = useState<string>('');
   const [dateSortOrder, setDateSortOrder] = useState<'default' | 'desc' | 'asc'>('default');
   const [isNewCandidateModalOpen, setIsNewCandidateModalOpen] = useState(false);
   const [isMassiveImportModalOpen, setIsMassiveImportModalOpen] = useState(false);
@@ -128,7 +130,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   // Reset page when search, filters, or sort order change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedZone, selectedDepartment, selectedStage, dateSortOrder]);
+  }, [searchQuery, selectedZone, selectedDepartment, selectedStage, dateFrom, dateTo, dateSortOrder]);
 
   const openPrintForSection = (
     sec?: 'all' | 'personal' | 'titulacion' | 'postulaA' | 'administracion' | 'valoracion'
@@ -459,6 +461,47 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     { value: 'sin-zona', label: 'Sin zona' },
   ];
 
+  const parseRegistrationDateMs = (raw?: string): number => {
+    if (!raw) return -1;
+    const clean = String(raw).trim().split(/[\sT]/)[0];
+    if (!clean) return -1;
+    const dmy = clean.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
+    if (dmy) {
+      const day = parseInt(dmy[1], 10);
+      const month = parseInt(dmy[2], 10) - 1;
+      let year = parseInt(dmy[3], 10);
+      if (year < 100) year += 2000;
+      const ms = new Date(year, month, day).getTime();
+      return Number.isNaN(ms) ? -1 : ms;
+    }
+    const ymd = clean.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
+    if (ymd) {
+      const year = parseInt(ymd[1], 10);
+      const month = parseInt(ymd[2], 10) - 1;
+      const day = parseInt(ymd[3], 10);
+      const ms = new Date(year, month, day).getTime();
+      return Number.isNaN(ms) ? -1 : ms;
+    }
+    const parsed = Date.parse(raw);
+    if (Number.isNaN(parsed)) return -1;
+    const dt = new Date(parsed);
+    return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
+  };
+
+  const getCandidateAppliedDate = (cand: Candidate): string => {
+    if (cand.appliedDate) return cand.appliedDate;
+    return autoHealCandidate(cand, detailedStore[cand.id]).healedSummary.appliedDate || '';
+  };
+
+  const dateFromMs = dateFrom ? parseRegistrationDateMs(dateFrom) : -1;
+  const dateToMs = dateTo ? parseRegistrationDateMs(dateTo) : -1;
+  const hasDateRangeFilter = dateFromMs !== -1 || dateToMs !== -1;
+
+  const formatInputDateEs = (isoDate: string) => {
+    const parts = isoDate.split('-');
+    return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoDate;
+  };
+
   const filteredCandidates = candidatesList.filter((c) => {
     const queryNorm = searchQuery.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const candDetailed = detailedStore[c.id] || getCandidateDetails(c);
@@ -505,38 +548,18 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     })();
 
     const matchesStage = selectedStage === 'todas' || c.stage === selectedStage;
-    return matchesSearch && matchesZone && matchesDept && matchesStage;
+
+    const matchesDateRange = (() => {
+      if (!hasDateRangeFilter) return true;
+      const candMs = parseRegistrationDateMs(getCandidateAppliedDate(c));
+      if (candMs === -1) return false;
+      if (dateFromMs !== -1 && candMs < dateFromMs) return false;
+      if (dateToMs !== -1 && candMs > dateToMs) return false;
+      return true;
+    })();
+
+    return matchesSearch && matchesZone && matchesDept && matchesStage && matchesDateRange;
   });
-
-  const parseRegistrationDateMs = (raw?: string): number => {
-    if (!raw) return -1;
-    const clean = String(raw).trim().split(' ')[0];
-    if (!clean) return -1;
-    const dmy = clean.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
-    if (dmy) {
-      const day = parseInt(dmy[1], 10);
-      const month = parseInt(dmy[2], 10) - 1;
-      let year = parseInt(dmy[3], 10);
-      if (year < 100) year += 2000;
-      const ms = new Date(year, month, day).getTime();
-      return Number.isNaN(ms) ? -1 : ms;
-    }
-    const ymd = clean.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
-    if (ymd) {
-      const year = parseInt(ymd[1], 10);
-      const month = parseInt(ymd[2], 10) - 1;
-      const day = parseInt(ymd[3], 10);
-      const ms = new Date(year, month, day).getTime();
-      return Number.isNaN(ms) ? -1 : ms;
-    }
-    const parsed = Date.parse(raw);
-    return Number.isNaN(parsed) ? -1 : parsed;
-  };
-
-  const getCandidateAppliedDate = (cand: Candidate): string => {
-    if (cand.appliedDate) return cand.appliedDate;
-    return autoHealCandidate(cand, detailedStore[cand.id]).healedSummary.appliedDate || '';
-  };
 
   const sortedCandidates = React.useMemo(() => {
     if (dateSortOrder === 'default') return filteredCandidates;
@@ -1026,6 +1049,53 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 <option value="asc">Fecha entrada: Más antiguos</option>
               </select>
 
+              {/* Filtro por rango de fecha (Desde / Hasta) para selección y archivo masivo */}
+              <div
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs ${
+                  hasDateRangeFilter
+                    ? 'bg-blue-50 border-blue-300 text-blue-950'
+                    : 'bg-white border-neutral-200 text-neutral-700'
+                }`}
+              >
+                <Calendar className={`w-3.5 h-3.5 shrink-0 ${hasDateRangeFilter ? 'text-blue-600' : 'text-neutral-400'}`} />
+                <label className="text-[11px] font-semibold text-neutral-500" htmlFor="cand-date-from">
+                  Desde
+                </label>
+                <input
+                  id="cand-date-from"
+                  type="date"
+                  aria-label="Fecha registro desde"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  className="bg-transparent text-xs font-medium text-neutral-900 focus:outline-none cursor-pointer"
+                />
+                <span className="text-neutral-300">–</span>
+                <label className="text-[11px] font-semibold text-neutral-500" htmlFor="cand-date-to">
+                  Hasta
+                </label>
+                <input
+                  id="cand-date-to"
+                  type="date"
+                  aria-label="Fecha registro hasta"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  className="bg-transparent text-xs font-medium text-neutral-900 focus:outline-none cursor-pointer"
+                />
+                {hasDateRangeFilter && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDateFrom('');
+                      setDateTo('');
+                    }}
+                    className="p-0.5 text-neutral-400 hover:text-neutral-800 rounded cursor-pointer"
+                    title="Limpiar filtro de fechas"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
               <span className="text-xs font-medium text-neutral-500 tabular-nums whitespace-nowrap px-1">
                 {sortedCandidates.length.toLocaleString('es-ES')} de {candidatesList.length.toLocaleString('es-ES')}
               </span>
@@ -1073,6 +1143,55 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Barra rápida de selección y archivo masivo cuando hay filtro de fecha */}
+          {hasDateRangeFilter && (
+            <div className="mb-4 px-4 py-3 rounded-2xl bg-blue-50/80 border border-blue-200 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-xs sm:text-sm text-blue-950">
+                <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
+                <span>
+                  Filtro de fecha
+                  {dateFrom ? ` desde ${formatInputDateEs(dateFrom)}` : ''}
+                  {dateTo ? ` hasta ${formatInputDateEs(dateTo)}` : ''}:{' '}
+                  <strong className="font-bold">
+                    {sortedCandidates.length.toLocaleString('es-ES')} aspirante{sortedCandidates.length === 1 ? '' : 's'}
+                  </strong>
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                {sortedCandidates.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleSelectAllFiltered}
+                      className="px-3 py-1.5 rounded-xl bg-white hover:bg-blue-100 text-blue-800 border border-blue-300 text-xs font-semibold transition-colors cursor-pointer"
+                    >
+                      Seleccionar todos ({sortedCandidates.length.toLocaleString('es-ES')})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openArchiveModal(sortedCandidates)}
+                      className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
+                    >
+                      <Archive className="w-3.5 h-3.5" />
+                      <span>Archivar por fecha ({sortedCandidates.length.toLocaleString('es-ES')})</span>
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDateFrom('');
+                    setDateTo('');
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl text-xs font-medium text-neutral-600 hover:text-neutral-900 hover:bg-white cursor-pointer"
+                >
+                  Quitar filtro
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Banner si Supabase está activo y hay pocos registros */}
           {isSupabaseConfigured() && candidatesList.length < 50 && (
@@ -1615,9 +1734,13 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       <DirectoryPrintModal
         isOpen={isDirectoryPrintModalOpen}
         onClose={() => setIsDirectoryPrintModalOpen(false)}
-        candidates={filteredCandidates}
+        candidates={
+          selectedCandidateIds.length > 0
+            ? sortedCandidates.filter((c) => selectedCandidateIds.includes(c.id))
+            : sortedCandidates
+        }
         theme={theme}
-        filterDescription={`Zona: ${ZONE_FILTER_OPTIONS.find((z) => z.value === selectedZone)?.label || 'Todas las zonas'} · Departamento: ${selectedDepartment === 'todos' ? 'Todos los Departamentos' : selectedDepartment} · Fase: ${selectedStage === 'todas' ? 'Todas las Fases' : selectedStage}${searchQuery ? ` · Búsqueda: "${searchQuery}"` : ''}`}
+        filterDescription={`Zona: ${ZONE_FILTER_OPTIONS.find((z) => z.value === selectedZone)?.label || 'Todas las zonas'} · Departamento: ${selectedDepartment === 'todos' ? 'Todos los Departamentos' : selectedDepartment} · Fase: ${selectedStage === 'todas' ? 'Todas las Fases' : selectedStage}${hasDateRangeFilter ? ` · Fecha${dateFrom ? ` desde ${formatInputDateEs(dateFrom)}` : ''}${dateTo ? ` hasta ${formatInputDateEs(dateTo)}` : ''}` : ''}${searchQuery ? ` · Búsqueda: "${searchQuery}"` : ''}`}
         totalPoolCount={candidatesList.length}
       />
 
@@ -1723,14 +1846,19 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               {/* Resumen de candidatos si hay varios o detalle del único candidato */}
               <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 max-h-36 overflow-y-auto space-y-1.5">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 block">
-                  {candidatesToArchive.length === 1 ? 'Expediente a archivar:' : `Expedientes seleccionados (${candidatesToArchive.length}):`}
+                  {candidatesToArchive.length === 1 ? 'Expediente a archivar:' : `Expedientes seleccionados (${candidatesToArchive.length.toLocaleString('es-ES')}):`}
                 </span>
-                {candidatesToArchive.map((cand) => (
+                {candidatesToArchive.slice(0, 50).map((cand) => (
                   <div key={cand.id} className="flex items-center justify-between gap-2 text-xs py-1 border-b border-neutral-200/60 last:border-none">
                     <span className="font-semibold text-neutral-900 truncate">{cand.name}</span>
                     <span className="text-neutral-500 truncate">{cand.specialty} · {cand.department}</span>
                   </div>
                 ))}
+                {candidatesToArchive.length > 50 && (
+                  <p className="text-[11px] font-semibold text-amber-800 pt-1">
+                    ...y {(candidatesToArchive.length - 50).toLocaleString('es-ES')} aspirantes más.
+                  </p>
+                )}
               </div>
 
               {/* Motivo de archivo */}

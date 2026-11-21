@@ -2,9 +2,11 @@ import React, { useRef, useState } from 'react';
 import { MapPin, Building, GraduationCap } from 'lucide-react';
 import { SchoolRecord } from '../../data/settingsMock';
 import { resolveZonaIdsFromStrings } from '../../data/reportsMock';
+import { normalizeSchoolZone, schoolZoneToZonaId } from '../../utils/fundacionStorage';
 import {
   CandidateVacancyEvaluation,
   matchesTargetSchoolDirectly,
+  resolveSchoolsFromInterestText,
 } from '../../utils/vacancyMatching';
 
 interface CandidateColegiosInteresBadgeProps {
@@ -73,7 +75,11 @@ export const CandidateColegiosInteresBadge: React.FC<CandidateColegiosInteresBad
     if (isExactMatch) {
       return 'bg-emerald-50 text-emerald-800 border-emerald-200 font-semibold';
     }
-    const zones = resolveZonaIdsFromStrings([colText]);
+    const matchedSchools = resolveSchoolsFromInterestText(colText);
+    const schoolZonaIds = matchedSchools
+      .map((s) => schoolZoneToZonaId(normalizeSchoolZone(s.zona, s.codigo, s.ciudad)))
+      .filter((z): z is string => Boolean(z));
+    const zones = schoolZonaIds.length > 0 ? schoolZonaIds : resolveZonaIdsFromStrings([colText], '');
     const inVacancyZone =
       evaluation.vacancyZonaIds.length > 0 &&
       zones.some((z) => evaluation.vacancyZonaIds.includes(z));
@@ -155,12 +161,22 @@ export const CandidateColegiosInteresBadge: React.FC<CandidateColegiosInteresBad
             </div>
             <span
               className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
-                evaluation.passesZona
+                evaluation.zoneStatus === 'exact_school'
                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  : evaluation.zoneStatus === 'zone_match'
+                  ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                  : evaluation.passesZona
+                  ? 'bg-neutral-100 text-neutral-700 border border-neutral-200'
                   : 'bg-rose-50 text-rose-700 border border-rose-200'
               }`}
             >
-              {evaluation.passesZona ? 'Coincide' : 'Otra zona'}
+              {evaluation.zoneStatus === 'exact_school'
+                ? 'Colegio exacto'
+                : evaluation.zoneStatus === 'zone_match'
+                ? 'Misma zona'
+                : evaluation.zoneStatus === 'residence_match'
+                ? 'Reside en zona'
+                : 'Otra zona'}
             </span>
           </div>
 
