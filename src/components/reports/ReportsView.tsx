@@ -95,13 +95,26 @@ const FILTER_DISPLAY_LABELS: Record<string, string> = {
   'zona-sin-sede': 'Sin sede seleccionada',
   CFGM: 'Grado Medio (Tortosa)',
   FP: 'Formación Prof. (Reus)',
-  'mat-infprim': 'Infantil y Primaria (Tutoría)',
-  'mat-ciencias': 'Ciencias, Mat. y STEM',
-  'mat-humanidades': 'Humanidades, Lengua y Rel.',
-  'mat-idiomas': 'Idiomas Extranjeros',
-  'mat-orientacion': 'Orientación y PT / AL',
-  'mat-artistica': 'Artes, Música y Ed. Física',
-  'mat-pas': 'Admin. y Servicios (PAS)',
+  'asig-infantil-primaria': 'Infantil y Primaria',
+  'asig-matematicas': 'Matemáticas',
+  'asig-lengua': 'Lengua Castellana y Lit.',
+  'asig-fisica-quimica': 'Física y Química',
+  'asig-biologia-geologia': 'Biología y Geología',
+  'asig-ingles': 'Inglés',
+  'asig-frances': 'Francés',
+  'asig-valenciano-catalan': 'Valenciano / Catalán',
+  'asig-geografia-historia': 'Geografía e Historia',
+  'asig-filosofia': 'Filosofía y Valores',
+  'asig-religion': 'Religión Católica',
+  'asig-ed-fisica': 'Educación Física',
+  'asig-plastica': 'Plástica y Dibujo',
+  'asig-musica': 'Música y Artes Escénicas',
+  'asig-tecnologia': 'Tecnología y Robótica',
+  'asig-economia': 'Economía y Empresa',
+  'asig-orientacion': 'Orientación y PT / AL',
+  'asig-clasicas': 'Latín y Clásicas',
+  'asig-fp': 'Formación Prof. y Ciclos',
+  'asig-pas': 'Admin. y Servicios (PAS)',
   CAP_VAL: 'Valenciano / Catalán',
 };
 
@@ -750,8 +763,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
               <p className="text-xs sm:text-[13px] text-slate-600 mt-0.5">
                 {activeMode === 'vacantes'
-                  ? 'Localiza vacantes por texto, colegio, zona colegial, etapa educativa, departamento o estado.'
-                  : 'Filtra aspirantes por colegio, zona, etapa educativa, especialidad, idiomas acreditados, DECA o estado.'}
+                  ? 'Localiza vacantes por texto, colegio, zona colegial, etapa educativa, asignatura, materia o estado.'
+                  : 'Filtra aspirantes por colegio, zona, etapa educativa, asignatura o materia, idiomas acreditados, DECA o estado.'}
               </p>
             </div>
           </div>
@@ -945,7 +958,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     onClick={() => toggleTaxonomy('materia', id)}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
                   >
-                    <span>Materia: {getFilterLabel(item.id, item.name)}</span>
+                    <span>Asignatura: {getFilterLabel(item.id, item.name)}</span>
                     <X className="w-3.5 h-3.5 text-amber-800" />
                   </button>
                 );
@@ -1008,7 +1021,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       { id: 'all', label: 'Todas las categorías', count: totalActiveFilterCount },
                       { id: 'zona', label: 'Zonas y sedes', count: selectedZonas.length },
                       { id: 'etapa', label: 'Etapas', count: selectedEtapas.length },
-                      { id: 'materia', label: 'Departamentos', count: selectedMaterias.length },
+                      { id: 'materia', label: 'Asignaturas y materias', count: selectedMaterias.length },
                       ...(activeMode !== 'vacantes'
                         ? [{ id: 'idioma' as const, label: 'Idiomas y DECA', count: selectedIdiomas.length + (onlyDeca ? 1 : 0) }]
                         : []),
@@ -1178,18 +1191,18 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   </div>
                 )}
 
-                {/* 3. Departamentos y materias */}
+                {/* 3. Asignaturas y materias */}
                 {(activeFilterTab === 'all' || activeFilterTab === 'materia') && (
                   <div className="py-4 first:pt-1 last:pb-1 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <BookOpen className="w-4 h-4 text-amber-600 shrink-0" />
                         <span className="text-[13px] font-bold text-slate-900">
-                          Departamentos y materias
+                          Asignaturas y materias
                         </span>
                         {selectedMaterias.length > 0 && (
                           <span className="text-xs font-semibold text-amber-800 tabular-nums">
-                            · {selectedMaterias.length} {selectedMaterias.length === 1 ? 'seleccionado' : 'seleccionados'}
+                            · {selectedMaterias.length} {selectedMaterias.length === 1 ? 'seleccionada' : 'seleccionadas'}
                           </span>
                         )}
                       </div>
@@ -1202,7 +1215,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           }}
                           className="text-xs text-amber-800 hover:text-amber-950 hover:underline font-semibold cursor-pointer whitespace-nowrap"
                         >
-                          Limpiar departamentos
+                          Limpiar asignaturas
                         </button>
                       )}
                     </div>

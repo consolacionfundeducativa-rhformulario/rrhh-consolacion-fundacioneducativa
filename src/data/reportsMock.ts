@@ -35,13 +35,26 @@ export const TAXONOMY_ETAPAS: TaxonomyTag[] = [
 ];
 
 export const TAXONOMY_MATERIAS: TaxonomyTag[] = [
-  { id: 'mat-infprim', name: 'Magisterio Infantil y Primaria (Tutoría)', category: 'materia', colorBg: 'bg-teal-100', colorText: 'text-teal-900', colorBorder: 'border-teal-300' },
-  { id: 'mat-ciencias', name: 'Ciencias, Matemáticas y STEM', category: 'materia', colorBg: 'bg-blue-100', colorText: 'text-blue-900', colorBorder: 'border-blue-300' },
-  { id: 'mat-humanidades', name: 'Humanidades, Lengua, Historia y Religión', category: 'materia', colorBg: 'bg-amber-100', colorText: 'text-amber-900', colorBorder: 'border-amber-300' },
-  { id: 'mat-idiomas', name: 'Idiomas Extranjeros (Inglés/Francés)', category: 'materia', colorBg: 'bg-emerald-100', colorText: 'text-emerald-900', colorBorder: 'border-emerald-300' },
-  { id: 'mat-orientacion', name: 'Orientación, Psicología y Pedagogía (PT/AL)', category: 'materia', colorBg: 'bg-purple-100', colorText: 'text-purple-900', colorBorder: 'border-purple-300' },
-  { id: 'mat-artistica', name: 'Artes, Música y Ed. Física', category: 'materia', colorBg: 'bg-orange-100', colorText: 'text-orange-900', colorBorder: 'border-orange-300' },
-  { id: 'mat-pas', name: 'Administración, Secretaría y Servicios (PAS)', category: 'materia', colorBg: 'bg-cyan-100', colorText: 'text-cyan-900', colorBorder: 'border-cyan-300' },
+  { id: 'asig-infantil-primaria', name: 'Infantil y Primaria (Tutoría)', category: 'materia', colorBg: 'bg-teal-100', colorText: 'text-teal-900', colorBorder: 'border-teal-300' },
+  { id: 'asig-matematicas', name: 'Matemáticas y Matemáticas Aplicadas', category: 'materia', colorBg: 'bg-blue-100', colorText: 'text-blue-900', colorBorder: 'border-blue-300' },
+  { id: 'asig-lengua', name: 'Lengua Castellana y Literatura', category: 'materia', colorBg: 'bg-amber-100', colorText: 'text-amber-900', colorBorder: 'border-amber-300' },
+  { id: 'asig-fisica-quimica', name: 'Física y Química', category: 'materia', colorBg: 'bg-sky-100', colorText: 'text-sky-900', colorBorder: 'border-sky-300' },
+  { id: 'asig-biologia-geologia', name: 'Biología y Geología', category: 'materia', colorBg: 'bg-emerald-100', colorText: 'text-emerald-900', colorBorder: 'border-emerald-300' },
+  { id: 'asig-ingles', name: 'Lengua Extranjera: Inglés', category: 'materia', colorBg: 'bg-indigo-100', colorText: 'text-indigo-900', colorBorder: 'border-indigo-300' },
+  { id: 'asig-frances', name: 'Lengua Extranjera: Francés', category: 'materia', colorBg: 'bg-violet-100', colorText: 'text-violet-900', colorBorder: 'border-violet-300' },
+  { id: 'asig-valenciano-catalan', name: 'Valenciano / Catalán', category: 'materia', colorBg: 'bg-yellow-100', colorText: 'text-yellow-900', colorBorder: 'border-yellow-300' },
+  { id: 'asig-geografia-historia', name: 'Geografía e Historia', category: 'materia', colorBg: 'bg-orange-100', colorText: 'text-orange-900', colorBorder: 'border-orange-300' },
+  { id: 'asig-filosofia', name: 'Filosofía y Valores Éticos', category: 'materia', colorBg: 'bg-stone-100', colorText: 'text-stone-900', colorBorder: 'border-stone-300' },
+  { id: 'asig-religion', name: 'Religión Católica y Moral', category: 'materia', colorBg: 'bg-fuchsia-100', colorText: 'text-fuchsia-900', colorBorder: 'border-fuchsia-300' },
+  { id: 'asig-ed-fisica', name: 'Educación Física y Psicomotricidad', category: 'materia', colorBg: 'bg-lime-100', colorText: 'text-lime-900', colorBorder: 'border-lime-300' },
+  { id: 'asig-plastica', name: 'Educación Plástica, Visual y Dibujo', category: 'materia', colorBg: 'bg-pink-100', colorText: 'text-pink-900', colorBorder: 'border-pink-300' },
+  { id: 'asig-musica', name: 'Música y Artes Escénicas', category: 'materia', colorBg: 'bg-rose-100', colorText: 'text-rose-900', colorBorder: 'border-rose-300' },
+  { id: 'asig-tecnologia', name: 'Tecnología, Programación y Robótica', category: 'materia', colorBg: 'bg-cyan-100', colorText: 'text-cyan-900', colorBorder: 'border-cyan-300' },
+  { id: 'asig-economia', name: 'Economía, ADE y Empresa', category: 'materia', colorBg: 'bg-slate-100', colorText: 'text-slate-900', colorBorder: 'border-slate-300' },
+  { id: 'asig-orientacion', name: 'Orientación Educativa, Psicopedagogía y PT/AL', category: 'materia', colorBg: 'bg-purple-100', colorText: 'text-purple-900', colorBorder: 'border-purple-300' },
+  { id: 'asig-clasicas', name: 'Latín, Griego y Cultura Clásica', category: 'materia', colorBg: 'bg-amber-100', colorText: 'text-amber-900', colorBorder: 'border-amber-300' },
+  { id: 'asig-fp', name: 'Formación Profesional y Ciclos', category: 'materia', colorBg: 'bg-indigo-100', colorText: 'text-indigo-900', colorBorder: 'border-indigo-300' },
+  { id: 'asig-pas', name: 'Administración y Servicios (PAS)', category: 'materia', colorBg: 'bg-teal-100', colorText: 'text-teal-900', colorBorder: 'border-teal-300' },
 ];
 
 export const TAXONOMY_IDIOMAS: TaxonomyTag[] = [
@@ -83,7 +96,7 @@ export const SAVED_FILTER_TEMPLATES: FilterTemplate[] = [
     filters: {
       etapas: ['SEC', 'BACH'],
       zonas: ['zona-centro'],
-      materias: ['mat-ciencias', 'mat-humanidades'],
+      materias: ['asig-matematicas', 'asig-fisica-quimica', 'asig-biologia-geologia', 'asig-lengua', 'asig-geografia-historia'],
       estados: ['En Proceso', 'Entrevistado', 'Apto'],
       idiomas: []
     }
@@ -95,7 +108,7 @@ export const SAVED_FILTER_TEMPLATES: FilterTemplate[] = [
     filters: {
       etapas: ['PRIM'],
       zonas: [],
-      materias: ['mat-idiomas', 'mat-infprim'],
+      materias: ['asig-ingles', 'asig-infantil-primaria'],
       estados: ['En Proceso', 'Apto'],
       idiomas: ['C1', 'C2']
     }
@@ -120,7 +133,7 @@ export const SAVED_FILTER_TEMPLATES: FilterTemplate[] = [
     filters: {
       etapas: ['PAS'],
       zonas: ['zona-levante'],
-      materias: ['mat-pas'],
+      materias: ['asig-pas'],
       estados: ['En Proceso', 'Entrevistado'],
       idiomas: []
     }
@@ -327,64 +340,103 @@ export function resolveMateriaKeysFromTexts(texts: string[], etapas: VacancyEtap
   const combined = normText(texts.join(' | '));
   const keys = new Set<string>();
 
-  if (
-    /matematic|fisic|quimic|biolog|geolog|ambient|ingenier|tecnolog|informatic|robotic|estadistic|arquitect|\bstem\b|sanidad|enfermer|farmac|nutricion|veterinar|ciencias naturales|naturales/.test(
-      combined
-    )
-  ) {
-    keys.add('mat-ciencias');
+  if (/maestro|magisterio|educacion infantil|educacion primaria|\binfantil\b|\bprimaria\b|aula 0-3|tutoria/.test(combined)) {
+    keys.add('asig-infantil-primaria');
+  }
+
+  if (/matematic|estadistic|algebra|calculo/.test(combined)) {
+    keys.add('asig-matematicas');
+  }
+
+  if (/lengua castellana|filologia hisp|literatura|lengua y literatura|estudios hispanicos|lengua espanola|\bcastellano\b/.test(combined)) {
+    keys.add('asig-lengua');
+  }
+
+  const withoutEdFisica = combined.replace(/educacion fisica|actividad fisica|psicomotricidad/g, ' ');
+  if (/quimic|fisica y quimic|ciencias fisic|grado en fisic|lic.*fisic|\bfisic[ao]s?\b/.test(withoutEdFisica)) {
+    keys.add('asig-fisica-quimica');
+  }
+
+  if (/biolog|geolog|ambient|ciencias naturales|\bnaturales\b|anatomia|bioquim|veterinar|enfermer|farmac|nutricion/.test(combined)) {
+    keys.add('asig-biologia-geologia');
+  }
+
+  if (/\bingles\b|\benglish\b|estudios ingleses|filologia inglesa|mencion ingles|bilingu|\bclil\b/.test(combined)) {
+    keys.add('asig-ingles');
+  }
+
+  if (/\bfrances\b|\bfrancais\b|estudios franceses|filologia francesa/.test(combined)) {
+    keys.add('asig-frances');
+  }
+
+  if (/\bvalenciano\b|\bcatalan\b|\bcatala\b|filologia catalana|lengua valenciana|lengua catalana/.test(combined)) {
+    keys.add('asig-valenciano-catalan');
+  }
+
+  if (/geografia|historia|ciencias sociales|\bsociales\b|patrimonio|arqueolog/.test(combined)) {
+    keys.add('asig-geografia-historia');
+  }
+
+  if (/filosofia|valores eticos|\betica\b|ciudadania|humanidades/.test(combined)) {
+    keys.add('asig-filosofia');
+  }
+
+  if (/religion|teologia|ciencias religiosas|moral catolica/.test(combined)) {
+    keys.add('asig-religion');
+  }
+
+  if (/educacion fisica|actividad fisica|\bcafyd\b|\binef\b|deporte|psicomotricidad/.test(combined)) {
+    keys.add('asig-ed-fisica');
+  }
+
+  const withoutHistoriaArte = combined.replace(/historia del arte|artes escenicas/g, ' ');
+  if (/plastica|dibujo|bellas artes|expresion plastica|visual y audiovisual|diseno grafico|\barte\b|\bartes\b/.test(withoutHistoriaArte)) {
+    keys.add('asig-plastica');
+  }
+
+  if (/musica|conservatorio|lenguaje musical|artes escenicas|canto|instrumento/.test(combined)) {
+    keys.add('asig-musica');
+  }
+
+  if (/tecnolog|informatic|programacion|robotic|ingenier|telecomunicacion|industrial|sistemas|\btic\b|digital/.test(combined)) {
+    keys.add('asig-tecnologia');
+  }
+
+  if (/economia|\bade\b|direccion de empresas|finanzas|comercio|marketing|\bempresa\b/.test(combined)) {
+    keys.add('asig-economia');
   }
 
   if (
-    /filologia hisp|lengua castellana|literatura|historia|geografia|filosofia|humanidades|clasic|latin|griego|periodismo|comunicacion|derecho|religion|teologia|politica|sociologia|ciencias sociales/.test(
+    /orientacion|psicolog|psicopedagog|pedagogia terapeutica|\bpedagogia\b|audicion y lenguaje|logoped|trabajo social|educacion social|\bpt\b|\bal\b|integracion social|diversidad/.test(
       combined
     )
   ) {
-    keys.add('mat-humanidades');
+    keys.add('asig-orientacion');
+  }
+
+  if (/\blatin\b|\bgriego\b|cultura clasica|filologia clasica/.test(combined)) {
+    keys.add('asig-clasicas');
+  }
+
+  if (/formacion profesional|\bcfgm\b|\bcfgs\b|ciclo formativo|grado medio|grado superior|sanitaria|sanitario|cuidados auxiliares/.test(combined)) {
+    keys.add('asig-fp');
   }
 
   if (
-    /ingles|english|frances|francais|aleman|idioma|lengua extranjera|lenguas extranjeras|traduccion|filologia moderna|estudios ingleses|\bele\b|bilingu|mencion ingles|clil/.test(
+    /\bpas\b|administracion y servicios|secretaria|recepcion|porteria|conserjeria|mantenimiento|limpieza|comedor|cocina|hosteleria|auxiliar administrativo|recursos humanos|contabilidad|gestion escolar/.test(
       combined
     )
   ) {
-    keys.add('mat-idiomas');
-  }
-
-  if (
-    /orientacion|psicolog|psicopedagog|pedagog|logoped|trabajo social|educacion social|audicion y lenguaje|pedagogia terapeutica|\bpt\b|\bal\b|integracion social|diversidad/.test(
-      combined
-    )
-  ) {
-    keys.add('mat-orientacion');
-  }
-
-  if (
-    /bellas artes|\barte\b|musica|conservatorio|educacion fisica|actividad fisica|cafyd|deporte|psicomotricidad|dibujo|plastica|diseno|audiovisual|teatro|danza/.test(
-      combined
-    )
-  ) {
-    keys.add('mat-artistica');
-  }
-
-  if (
-    /\bpas\b|administracion y direccion|\bade\b|finanzas|contabilidad|economia|turismo|secretaria|recepcion|conserjeria|mantenimiento|limpieza|comedor|cocina|auxiliar|relaciones laborales|recursos humanos|gestion escolar/.test(
-      combined
-    )
-  ) {
-    keys.add('mat-pas');
-  }
-
-  if (/maestro|magisterio|educacion infantil|educacion primaria/.test(combined)) {
-    keys.add('mat-infprim');
+    keys.add('asig-pas');
   }
 
   if (keys.size === 0) {
-    if (etapas.includes('PAS')) keys.add('mat-pas');
-    else if (etapas.includes('INF') || etapas.includes('PRIM') || etapas.includes('AULA_03')) {
-      keys.add('mat-infprim');
-    } else {
-      keys.add('mat-humanidades');
+    if (etapas.includes('PAS')) {
+      keys.add('asig-pas');
+    } else if (etapas.includes('FP') || etapas.includes('CFGM')) {
+      keys.add('asig-fp');
+    } else if (etapas.includes('INF') || etapas.includes('PRIM') || etapas.includes('AULA_03')) {
+      keys.add('asig-infantil-primaria');
     }
   }
 
@@ -409,6 +461,9 @@ export const mapCandidateToReportRow = (
   const zonaIds = matchedZonas.length > 0 ? matchedZonas : ['zona-sin-sede'];
   const zonaIdPrincipal = zonaIds[0];
 
+  const valNivel = (healedDetailed.titulacion?.idiomas?.valenciano || '').trim().toUpperCase();
+  const catNivel = (healedDetailed.titulacion?.idiomas?.catalan || '').trim().toUpperCase();
+
   const materiaKeys = resolveMateriaKeysFromTexts(
     [
       healedSummary.specialty,
@@ -418,6 +473,10 @@ export const mapCandidateToReportRow = (
       healedDetailed.titulacion?.master?.estudios || '',
       healedDetailed.postulaA?.vacanteEspecifica || '',
       healedSummary.department,
+      healedDetailed.titulacion?.especialidades?.infantil ? 'Educación Infantil' : '',
+      healedDetailed.titulacion?.especialidades?.primaria ? 'Educación Primaria' : '',
+      /^(B2|C1|C2)$/.test(valNivel) ? 'Valenciano' : '',
+      /^(B2|C1|C2)$/.test(catNivel) ? 'Catalán' : '',
     ],
     etapas
   );
@@ -505,7 +564,7 @@ export const mapCandidateToReportRow = (
     etapas,
     etapaLabel: etapas.join(', '),
     asignatura: healedSummary.specialty || 'General',
-    materiaKey: materiaKeys[0] || 'mat-humanidades',
+    materiaKey: materiaKeys[0] || '',
     materiaKeys,
     zonaId: zonaIdPrincipal,
     zonaIds,
