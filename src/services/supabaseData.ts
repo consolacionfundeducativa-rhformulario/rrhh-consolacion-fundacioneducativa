@@ -100,28 +100,154 @@ export const subscribeGoogleFormsSettings = (cb: (value: GoogleIntegrationSettin
 export const saveGoogleFormsSettingsRemote = (value: GoogleIntegrationSettings) =>
   upsertAppRecord('settings', { ...value, id: 'google_forms_config' });
 
-export const subscribeDropdownsSettings = (cb: (value: DropdownSettingsBundle) => void) =>
-  subscribeAppRecords<DropdownSettingsBundle & { id: string }>('settings', (rows) => {
+async function readLegacySettingsRow<T>(id: string): Promise<T | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  try {
+    const { data, error } = await client
+      .from('settings')
+      .select('data, updated_at')
+      .eq('id', id)
+      .maybeSingle();
+    if (!error && data?.data) {
+      return {
+        ...(data.data as Record<string, any>),
+        updatedAt: (data.data as any)?.updatedAt || data.updated_at || undefined,
+      } as T;
+    }
+  } catch {
+    // ignore fallback read errors
+  }
+  return null;
+}
+
+async function writeLegacySettingsRow(id: string, payload: Record<string, any>, updatedAt: string): Promise<boolean> {
+  const client = getSupabaseClient();
+  if (!client) return false;
+  try {
+    const { error } = await client
+      .from('settings')
+      .upsert({ id, data: payload, updated_at: updatedAt }, { onConflict: 'id' });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+function pickNewerUpdatedAt(a?: string, b?: string): 'a' | 'b' {
+  const ta = a ? Date.parse(a) : 0;
+  const tb = b ? Date.parse(b) : 0;
+  return tb > ta ? 'b' : 'a';
+}
+
+export const subscribeDropdownsSettings = (cb: (value: DropdownSettingsBundle) => void) => {
+  let active = true;
+  let lastEmittedKey = '';
+  const emitIfValid = (candidate?: (DropdownSettingsBundle & { updatedAt?: string }) | null) => {
+    if (!active || !candidate || !candidate.data) return;
+    const key = `${candidate.updatedAt || ''}:${Object.keys(candidate.data).length}`;
+    if (key && key === lastEmittedKey) return;
+    lastEmittedKey = key;
+    cb({
+      data: candidate.data,
+      labels: candidate.labels || INITIAL_DROPDOWN_CATEGORY_LABELS,
+      updatedAt: candidate.updatedAt,
+    });
+  };
+
+  void (async () => {
+    const [legacyRow, appRows] = await Promise.all([
+      readLegacySettingsRow<DropdownSettingsBundle & { updatedAt?: string }>('dropdowns_config'),
+      fetchAppRecords<DropdownSettingsBundle & { id: string; updatedAt?: string }>('settings').catch(() => []),
+    ]);
+    const appRow = appRows.find((r) => r.id === 'dropdowns_config') || null;
+    if (appRow && legacyRow) {
+      emitIfValid(pickNewerUpdatedAt(appRow.updatedAt, legacyRow.updatedAt) === 'b' ? legacyRow : appRow);
+    } else {
+      emitIfValid(appRow || legacyRow);
+    }
+  })();
+
+  return subscribeAppRecords<DropdownSettingsBundle & { id: string; updatedAt?: string }>('settings', (rows) => {
     const found = rows.find((r) => r.id === 'dropdowns_config');
     if (found && found.data) {
-      cb({
-        data: found.data,
-        labels: found.labels || INITIAL_DROPDOWN_CATEGORY_LABELS,
-      });
+      emitIfValid(found);
     }
   });
-export const saveDropdownsSettingsRemote = (value: DropdownSettingsBundle) =>
-  upsertAppRecord('settings', { ...value, id: 'dropdowns_config' });
+};
 
-export const subscribeTaxonomiesSettings = (cb: (items: TaxonomyColorSetting[]) => void) =>
-  subscribeAppRecords<{ id: string; items?: TaxonomyColorSetting[] }>('settings', (rows) => {
+export const saveDropdownsSettingsRemote = async (value: DropdownSettingsBundle): Promise<void> => {
+  const updatedAt = value.updatedAt || new Date().toISOString();
+  const payload = {
+    id: 'dropdowns_config',
+    data: value.data,
+    labels: value.labels,
+    updatedAt,
+  };
+  let appRecordsOk = false;
+  let appRecordsErr: unknown = null;
+  try {
+    await upsertAppRecord('settings', payload);
+    appRecordsOk = true;
+  } catch (err) {
+    appRecordsErr = err;
+  }
+  const legacyOk = await writeLegacySettingsRow('dropdowns_config', payload, updatedAt);
+  if (!appRecordsOk && !legacyOk) {
+    throw (appRecordsErr instanceof Error ? appRecordsErr : new Error('No se pudo guardar Tablas Maestras en Supabase.'));
+  }
+};
+
+export const subscribeTaxonomiesSettings = (cb: (items: TaxonomyColorSetting[], updatedAt?: string) => void) => {
+  let active = true;
+  let lastEmittedKey = '';
+  const emitIfValid = (candidate?: { items?: TaxonomyColorSetting[]; updatedAt?: string } | null) => {
+    if (!active || !candidate || !Array.isArray(candidate.items) || candidate.items.length === 0) return;
+    const key = `${candidate.updatedAt || ''}:${candidate.items.length}`;
+    if (key && key === lastEmittedKey) return;
+    lastEmittedKey = key;
+    cb(candidate.items, candidate.updatedAt);
+  };
+
+  void (async () => {
+    const [legacyRow, appRows] = await Promise.all([
+      readLegacySettingsRow<{ items?: TaxonomyColorSetting[]; updatedAt?: string }>('taxonomies_config'),
+      fetchAppRecords<{ id: string; items?: TaxonomyColorSetting[]; updatedAt?: string }>('settings').catch(() => []),
+    ]);
+    const appRow = appRows.find((r) => r.id === 'taxonomies_config') || null;
+    if (appRow && legacyRow) {
+      emitIfValid(pickNewerUpdatedAt(appRow.updatedAt, legacyRow.updatedAt) === 'b' ? legacyRow : appRow);
+    } else {
+      emitIfValid(appRow || legacyRow);
+    }
+  })();
+
+  return subscribeAppRecords<{ id: string; items?: TaxonomyColorSetting[]; updatedAt?: string }>('settings', (rows) => {
     const found = rows.find((r) => r.id === 'taxonomies_config');
     if (found && Array.isArray(found.items) && found.items.length > 0) {
-      cb(found.items);
+      emitIfValid(found);
     }
   });
-export const saveTaxonomiesSettingsRemote = (items: TaxonomyColorSetting[]) =>
-  upsertAppRecord('settings', { id: 'taxonomies_config', items });
+};
+
+export const saveTaxonomiesSettingsRemote = async (
+  items: TaxonomyColorSetting[],
+  updatedAt: string = new Date().toISOString()
+): Promise<void> => {
+  const payload = { id: 'taxonomies_config', items, updatedAt };
+  let appRecordsOk = false;
+  let appRecordsErr: unknown = null;
+  try {
+    await upsertAppRecord('settings', payload);
+    appRecordsOk = true;
+  } catch (err) {
+    appRecordsErr = err;
+  }
+  const legacyOk = await writeLegacySettingsRow('taxonomies_config', payload, updatedAt);
+  if (!appRecordsOk && !legacyOk) {
+    throw (appRecordsErr instanceof Error ? appRecordsErr : new Error('No se pudieron guardar las taxonomías en Supabase.'));
+  }
+};
 
 export const fetchGoogleFormSyncLogs = (limit = 150) => fetchGoogleFormSyncLogsFromSupabase(limit);
 export const upsertGoogleFormSyncLogs = (logs: GoogleFormSyncLog[]) => upsertGoogleFormSyncLogsToSupabase(logs);

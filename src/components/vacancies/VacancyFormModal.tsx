@@ -46,7 +46,15 @@ import {
   PRIORIDADES_CONFIG
 } from '../../data/vacanciesMock';
 import { SchoolRecord } from '../../data/settingsMock';
-import { getSchoolsSettings, resolveSchoolRecord, getActiveDropdownOptions } from '../../utils/fundacionStorage';
+import {
+  getSchoolsSettings,
+  resolveSchoolRecord,
+  getActiveDropdownOptions,
+  registerCustomAsignaturaIfMissing,
+  markDropdownsSynced,
+} from '../../utils/fundacionStorage';
+import { saveDropdownsSettingsRemote } from '../../services/supabaseData';
+import { isSupabaseConfigured } from '../../services/supabase';
 import {
   buildVacancyRegistrationNumber,
   formatVacancyCourseCode,
@@ -156,6 +164,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   const [colegioSearch, setColegioSearch] = useState('');
   const [isCustomAsignatura, setIsCustomAsignatura] = useState(false);
   const [customAsignaturaText, setCustomAsignaturaText] = useState('');
+  const [saveCustomAsignaturaToCatalog, setSaveCustomAsignaturaToCatalog] = useState(true);
   const [isCustomResponsable, setIsCustomResponsable] = useState(false);
   const [customResponsableText, setCustomResponsableText] = useState('');
   const [isFichaPrintOpen, setIsFichaPrintOpen] = useState(false);
@@ -254,9 +263,11 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
       if (!isKnownAsig && vacancyToEdit.nombreAsignatura && vacancyToEdit.etapa !== 'PAS') {
         setIsCustomAsignatura(true);
         setCustomAsignaturaText(vacancyToEdit.nombreAsignatura);
+        setSaveCustomAsignaturaToCatalog(true);
       } else {
         setIsCustomAsignatura(false);
         setCustomAsignaturaText('');
+        setSaveCustomAsignaturaToCatalog(true);
       }
 
       const knownResps = buildKnownResponsables(currentSchools, effectiveCode);
@@ -581,6 +592,17 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     }
 
     setValidationError(null);
+    if (formData.etapa !== 'PAS' && isCustomAsignatura && saveCustomAsignaturaToCatalog && effectiveSubject) {
+      const supabaseActive = isSupabaseConfigured();
+      const { added, bundle } = registerCustomAsignaturaIfMissing(effectiveSubject, {
+        pendingSync: supabaseActive,
+      });
+      if (added && supabaseActive) {
+        void saveDropdownsSettingsRemote(bundle)
+          .then(() => markDropdownsSynced(bundle.updatedAt))
+          .catch(() => {});
+      }
+    }
     const finalItem: VacancyItem = {
       ...formData,
       etapa: formData.etapa as VacancyEtapa,
@@ -1028,9 +1050,15 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                           Catálogo
                         </button>
                       </div>
-                      <p className="text-[11px] text-neutral-500 font-medium">
-                        Especialidad personalizada agregada a esta convocatoria.
-                      </p>
+                      <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-emerald-900 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={saveCustomAsignaturaToCatalog}
+                          onChange={(e) => setSaveCustomAsignaturaToCatalog(e.target.checked)}
+                          className="w-3.5 h-3.5 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500"
+                        />
+                        <span>Guardar también en el catálogo de Asignaturas (Tablas Maestras)</span>
+                      </label>
                     </div>
                   )}
                 </div>

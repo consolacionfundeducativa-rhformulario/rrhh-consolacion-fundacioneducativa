@@ -63,9 +63,12 @@ import {
   saveSchoolsSettings,
   getDropdownsSettings,
   getDropdownCategoryLabels,
+  getDropdownsSyncMeta,
   saveDropdownsSettings,
+  markDropdownsSynced,
   getTaxonomiesSettings,
   saveTaxonomiesSettings,
+  markTaxonomiesSynced,
 } from '../../utils/fundacionStorage';
 import {
   saveSchool,
@@ -231,10 +234,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const syncDropdowns = () => {
       setDropdownsData(getDropdownsSettings());
       setDropdownCategoryLabels(getDropdownCategoryLabels());
+      setDropdownPendingSync(getDropdownsSyncMeta().pendingSync);
     };
     const syncTaxonomies = () => {
       setTaxonomyColors(getTaxonomiesSettings());
     };
+    syncDropdowns();
+    syncTaxonomies();
     window.addEventListener('dropdowns_settings_changed', syncDropdowns);
     window.addEventListener('taxonomies_settings_changed', syncTaxonomies);
     return () => {
@@ -442,44 +448,66 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [dropdownCategoryLabels, setDropdownCategoryLabels] = useState<Record<string, string>>(() =>
     getDropdownCategoryLabels()
   );
+  const [dropdownPendingSync, setDropdownPendingSync] = useState<boolean>(() =>
+    getDropdownsSyncMeta().pendingSync
+  );
   const [editingCategoryKey, setEditingCategoryKey] = useState<string | null>(null);
   const [editingCategoryLabel, setEditingCategoryLabel] = useState<string>('');
 
   const persistDropdowns = async (
     nextData: Record<string, DropdownItem[]>,
-    nextLabels: Record<string, string> = dropdownCategoryLabels,
+    nextLabels: Record<string, string> = getDropdownCategoryLabels(),
     successToast?: string
   ) => {
-    setDropdownsData(nextData);
-    setDropdownCategoryLabels(nextLabels);
-    saveDropdownsSettings(nextData, nextLabels);
-    if (isSupabaseConfigured()) {
+    const supabaseActive = isSupabaseConfigured();
+    const savedBundle = saveDropdownsSettings(nextData, nextLabels, {
+      pendingSync: supabaseActive,
+      hasLocalEdits: true,
+    });
+    setDropdownsData(savedBundle.data);
+    setDropdownCategoryLabels(savedBundle.labels);
+    setDropdownPendingSync(supabaseActive);
+
+    if (supabaseActive) {
       try {
-        await saveDropdownsSettingsRemote({ data: nextData, labels: nextLabels });
+        await saveDropdownsSettingsRemote(savedBundle);
+        markDropdownsSynced(savedBundle.updatedAt);
+        setDropdownPendingSync(false);
       } catch (err) {
         console.error('[Supabase] Error guardando Tablas Maestras:', err);
-        showToast('Guardado en caché local, pero no se pudo sincronizar con Supabase.');
+        showToast('Guardado en este dispositivo, pero falló la sincronización con Supabase. Puedes reintentar.');
         return;
       }
     }
     if (successToast) showToast(successToast);
   };
 
+  const handleRetrySyncDropdowns = async () => {
+    const currentData = getDropdownsSettings();
+    const currentLabels = getDropdownCategoryLabels();
+    await persistDropdowns(
+      currentData,
+      currentLabels,
+      'Tablas Maestras sincronizadas con Supabase correctamente.'
+    );
+  };
+
   const handleStartEditCategoryLabel = (key: string) => {
     setEditingCategoryKey(key);
-    setEditingCategoryLabel(dropdownCategoryLabels[key] || '');
+    setEditingCategoryLabel(getDropdownCategoryLabels()[key] || '');
   };
 
   const handleSaveCategoryLabel = async (key: string) => {
     if (!editingCategoryLabel.trim()) return;
     const trimmed = editingCategoryLabel.trim();
+    const currentData = getDropdownsSettings();
     const nextLabels = {
-      ...dropdownCategoryLabels,
+      ...getDropdownCategoryLabels(),
       [key]: trimmed,
     };
     setEditingCategoryKey(null);
     await persistDropdowns(
-      dropdownsData,
+      currentData,
       nextLabels,
       `Nombre de la lista actualizado y guardado: "${trimmed}"`
     );
@@ -505,19 +533,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   });
 
   const handleToggleItemActive = async (itemId: string) => {
-    const updated = (dropdownsData[selectedDropdownCategory] || []).map((it) =>
+    const currentData = getDropdownsSettings();
+    const currentLabels = getDropdownCategoryLabels();
+    const updated = (currentData[selectedDropdownCategory] || []).map((it) =>
       it.id === itemId ? { ...it, active: !it.active } : it
     );
     const nextData = {
-      ...dropdownsData,
+      ...currentData,
       [selectedDropdownCategory]: updated,
     };
-    await persistDropdowns(nextData, dropdownCategoryLabels, 'Estado de la opción guardado.');
+    await persistDropdowns(nextData, currentLabels, 'Estado de la opción guardado.');
   };
 
   const handleSaveDropdownItem = async (item: DropdownItem) => {
     const categoryKey = item.category || selectedDropdownCategory;
-    const rawList = dropdownsData[categoryKey] || [];
+    const currentData = getDropdownsSettings();
+    const currentLabels = getDropdownCategoryLabels();
+    const rawList = currentData[categoryKey] || [];
     const exists = rawList.some((it) => it.id === item.id);
     const updated = exists
       ? rawList.map((it) => (it.id === item.id ? item : it))
@@ -528,13 +560,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
 
     const nextData = {
-      ...dropdownsData,
+      ...currentData,
       [categoryKey]: updated,
     };
 
     await persistDropdowns(
       nextData,
-      dropdownCategoryLabels,
+      currentLabels,
       exists
         ? `Opción "${item.name}" actualizada y guardada.`
         : `Nuevo valor "${item.name}" guardado en la lista.`
@@ -542,13 +574,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handleDeleteDropdownItem = async (itemId: string) => {
-    const rawList = dropdownsData[selectedDropdownCategory] || [];
+    const currentData = getDropdownsSettings();
+    const currentLabels = getDropdownCategoryLabels();
+    const rawList = currentData[selectedDropdownCategory] || [];
     const updated = rawList.filter((it) => it.id !== itemId);
     const nextData = {
-      ...dropdownsData,
+      ...currentData,
       [selectedDropdownCategory]: updated,
     };
-    await persistDropdowns(nextData, dropdownCategoryLabels, 'Opción eliminada y lista guardada.');
+    await persistDropdowns(nextData, currentLabels, 'Opción eliminada y lista guardada.');
   };
 
   // =========================================================================
@@ -576,14 +610,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isAddTaxModalOpen, setIsAddTaxModalOpen] = useState(false);
 
   const persistTaxonomies = async (nextTaxonomies: TaxonomyColorSetting[], successToast?: string) => {
-    setTaxonomyColors(nextTaxonomies);
-    saveTaxonomiesSettings(nextTaxonomies);
-    if (isSupabaseConfigured()) {
+    const supabaseActive = isSupabaseConfigured();
+    const saved = saveTaxonomiesSettings(nextTaxonomies, {
+      pendingSync: supabaseActive,
+      hasLocalEdits: true,
+    });
+    setTaxonomyColors(saved.items);
+    if (supabaseActive) {
       try {
-        await saveTaxonomiesSettingsRemote(nextTaxonomies);
+        await saveTaxonomiesSettingsRemote(saved.items, saved.updatedAt);
+        markTaxonomiesSynced(saved.updatedAt);
       } catch (err) {
         console.error('[Supabase] Error guardando taxonomías:', err);
-        showToast('Taxonomía guardada en caché local, pero falló la sincronización con Supabase.');
+        showToast('Taxonomía guardada en este dispositivo, pero falló la sincronización con Supabase.');
         return;
       }
     }
@@ -598,7 +637,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleSaveTaxonomyName = async (taxId: string) => {
     if (!editingTaxName.trim()) return;
     const trimmed = editingTaxName.trim();
-    const next = taxonomyColors.map((t) => (t.id === taxId ? { ...t, name: trimmed } : t));
+    const next = getTaxonomiesSettings().map((t) => (t.id === taxId ? { ...t, name: trimmed } : t));
     setEditingTaxId(null);
     setEditingTaxName('');
     await persistTaxonomies(next, `Nombre de la taxonomía guardado: "${trimmed}"`);
@@ -622,19 +661,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       textClass: selectedPalette.text,
       borderClass: selectedPalette.border
     };
-    const next = [...taxonomyColors, newTax];
+    const next = [...getTaxonomiesSettings(), newTax];
     setNewTaxName('');
     setIsAddTaxModalOpen(false);
     await persistTaxonomies(next, `Nueva taxonomía "${newTax.name}" guardada con éxito.`);
   };
 
   const handleDeleteTaxonomy = async (taxId: string) => {
-    const next = taxonomyColors.filter((t) => t.id !== taxId);
+    const next = getTaxonomiesSettings().filter((t) => t.id !== taxId);
     await persistTaxonomies(next, 'Taxonomía eliminada y guardada.');
   };
 
   const handleUpdateTaxonomyColor = async (taxId: string, palette: typeof availableColorPalettes[0]) => {
-    const next = taxonomyColors.map((t) =>
+    const next = getTaxonomiesSettings().map((t) =>
       t.id === taxId
         ? {
             ...t,
@@ -1315,18 +1354,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {activeTab === 'desplegables' && (
         <div className="space-y-4">
           <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs space-y-4">
-            <div className="flex items-center gap-3 pb-3.5 border-b border-neutral-100">
-              <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
-                <ListFilter className="w-5 h-5" />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-neutral-100">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
+                  <ListFilter className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base sm:text-lg font-bold text-neutral-950">
+                    Tablas Maestras del Sistema ({Object.keys(dropdownCategoryLabels).length} listas)
+                  </h3>
+                  <p className="text-xs sm:text-sm text-neutral-500">
+                    Elige una lista para añadir valores, cambiar nombres o activar y ocultar opciones en los formularios.
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-base sm:text-lg font-bold text-neutral-950">
-                  Tablas Maestras del Sistema ({Object.keys(dropdownCategoryLabels).length} listas)
-                </h3>
-                <p className="text-xs sm:text-sm text-neutral-500">
-                  Elige una lista para añadir valores, cambiar nombres o activar y ocultar opciones en los formularios.
-                </p>
-              </div>
+              {dropdownPendingSync && isSupabaseConfigured() && (
+                <button
+                  type="button"
+                  onClick={handleRetrySyncDropdowns}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-semibold cursor-pointer shrink-0"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Pendiente sincronizar · Reintentar</span>
+                </button>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">

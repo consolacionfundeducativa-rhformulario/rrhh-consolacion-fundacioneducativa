@@ -491,6 +491,7 @@ export const INITIAL_DROPDOWN_CATEGORY_LABELS: Record<string, string> = {
 export interface DropdownSettingsBundle {
   data: Record<string, DropdownItem[]>;
   labels: Record<string, string>;
+  updatedAt?: string;
 }
 
 export interface TaxonomyColorSetting {

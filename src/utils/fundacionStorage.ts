@@ -4,6 +4,7 @@ import {
   SchoolRecord,
   INITIAL_SCHOOLS,
   DropdownItem,
+  DropdownSettingsBundle,
   INITIAL_DROPDOWNS_DATA,
   INITIAL_DROPDOWN_CATEGORY_LABELS,
   TaxonomyColorSetting,
@@ -13,9 +14,65 @@ import {
 const DROPDOWNS_STORAGE_KEY = 'consolacion_dropdowns_settings_v1';
 const TAXONOMIES_STORAGE_KEY = 'consolacion_taxonomies_settings_v1';
 
-// In-memory view caches synced with Supabase and backed by localStorage cache for reload resilience.
+interface DropdownsCacheRecord {
+  data: Record<string, DropdownItem[]>;
+  labels: Record<string, string>;
+  updatedAt: string;
+  pendingSync: boolean;
+  hasLocalEdits: boolean;
+}
+
+interface TaxonomiesCacheRecord {
+  items: TaxonomyColorSetting[];
+  updatedAt: string;
+  pendingSync: boolean;
+  hasLocalEdits: boolean;
+}
+
+// In-memory view caches synced with Supabase and backed by localStorage/sessionStorage cache for reload resilience.
 let fundacionSettingsCache: FundacionSettings = INITIAL_FUNDACION_SETTINGS;
 let schoolsCache: SchoolRecord[] = INITIAL_SCHOOLS;
+
+function readBrowserStorage<T>(key: string): T | null {
+  if (typeof window === 'undefined') return null;
+  const storages: Storage[] = [];
+  try {
+    if (window.localStorage) storages.push(window.localStorage);
+  } catch {
+    // localStorage disabled
+  }
+  try {
+    if (window.sessionStorage) storages.push(window.sessionStorage);
+  } catch {
+    // sessionStorage disabled
+  }
+  for (const storage of storages) {
+    try {
+      const saved = storage.getItem(key);
+      if (saved) {
+        return JSON.parse(saved) as T;
+      }
+    } catch {
+      // ignore corrupted or restricted storage
+    }
+  }
+  return null;
+}
+
+function writeBrowserStorage(key: string, payload: unknown): void {
+  if (typeof window === 'undefined') return;
+  const json = JSON.stringify(payload);
+  try {
+    window.localStorage?.setItem(key, json);
+  } catch {
+    // localStorage quota exceeded or unavailable in restricted iframe
+  }
+  try {
+    window.sessionStorage?.setItem(key, json);
+  } catch {
+    // sessionStorage unavailable
+  }
+}
 
 function normalizeDropdownData(raw?: Record<string, DropdownItem[]> | null): Record<string, DropdownItem[]> {
   const result: Record<string, DropdownItem[]> = {};
@@ -33,49 +90,54 @@ function normalizeDropdownData(raw?: Record<string, DropdownItem[]> | null): Rec
   return result;
 }
 
-function loadInitialDropdownsCache(): {
-  data: Record<string, DropdownItem[]>;
-  labels: Record<string, string>;
-} {
-  if (typeof window !== 'undefined') {
-    try {
-      const saved = window.localStorage.getItem(DROPDOWNS_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        return {
-          data: normalizeDropdownData(parsed?.data),
-          labels: { ...INITIAL_DROPDOWN_CATEGORY_LABELS, ...(parsed?.labels || {}) },
-        };
-      }
-    } catch {
-      // ignore corrupted local cache
-    }
+function loadInitialDropdownsCache(): DropdownsCacheRecord {
+  const parsed = readBrowserStorage<Partial<DropdownsCacheRecord>>(DROPDOWNS_STORAGE_KEY);
+  if (parsed && parsed.data) {
+    return {
+      data: normalizeDropdownData(parsed.data),
+      labels: { ...INITIAL_DROPDOWN_CATEGORY_LABELS, ...(parsed.labels || {}) },
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+      pendingSync: Boolean(parsed.pendingSync),
+      hasLocalEdits: Boolean(parsed.hasLocalEdits ?? true),
+    };
   }
   return {
     data: normalizeDropdownData(INITIAL_DROPDOWNS_DATA),
     labels: { ...INITIAL_DROPDOWN_CATEGORY_LABELS },
+    updatedAt: '',
+    pendingSync: false,
+    hasLocalEdits: false,
   };
 }
 
-function loadInitialTaxonomiesCache(): TaxonomyColorSetting[] {
-  if (typeof window !== 'undefined') {
-    try {
-      const saved = window.localStorage.getItem(TAXONOMIES_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-    } catch {
-      // ignore corrupted local cache
-    }
+function loadInitialTaxonomiesCache(): TaxonomiesCacheRecord {
+  const parsed = readBrowserStorage<TaxonomiesCacheRecord | TaxonomyColorSetting[]>(TAXONOMIES_STORAGE_KEY);
+  if (Array.isArray(parsed) && parsed.length > 0) {
+    return {
+      items: parsed,
+      updatedAt: '',
+      pendingSync: false,
+      hasLocalEdits: true,
+    };
   }
-  return INITIAL_TAXONOMY_COLORS.map((t) => ({ ...t }));
+  if (parsed && !Array.isArray(parsed) && Array.isArray(parsed.items) && parsed.items.length > 0) {
+    return {
+      items: parsed.items,
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+      pendingSync: Boolean(parsed.pendingSync),
+      hasLocalEdits: Boolean(parsed.hasLocalEdits ?? true),
+    };
+  }
+  return {
+    items: INITIAL_TAXONOMY_COLORS.map((t) => ({ ...t })),
+    updatedAt: '',
+    pendingSync: false,
+    hasLocalEdits: false,
+  };
 }
 
-let dropdownsBundleCache = loadInitialDropdownsCache();
-let taxonomiesCache: TaxonomyColorSetting[] = loadInitialTaxonomiesCache();
+let dropdownsBundleCache: DropdownsCacheRecord = loadInitialDropdownsCache();
+let taxonomiesCache: TaxonomiesCacheRecord = loadInitialTaxonomiesCache();
 
 export const getDropdownsSettings = (): Record<string, DropdownItem[]> => {
   return dropdownsBundleCache.data;
@@ -85,26 +147,125 @@ export const getDropdownCategoryLabels = (): Record<string, string> => {
   return dropdownsBundleCache.labels;
 };
 
+export const getDropdownsBundle = (): DropdownSettingsBundle => {
+  return {
+    data: dropdownsBundleCache.data,
+    labels: dropdownsBundleCache.labels,
+    updatedAt: dropdownsBundleCache.updatedAt || undefined,
+  };
+};
+
+export const getDropdownsSyncMeta = (): { updatedAt: string; pendingSync: boolean } => ({
+  updatedAt: dropdownsBundleCache.updatedAt,
+  pendingSync: dropdownsBundleCache.pendingSync,
+});
+
 export const saveDropdownsSettings = (
   data: Record<string, DropdownItem[]>,
-  labels?: Record<string, string>
-) => {
-  const nextBundle = {
+  labels?: Record<string, string>,
+  options?: { updatedAt?: string; pendingSync?: boolean; hasLocalEdits?: boolean }
+): DropdownSettingsBundle => {
+  const updatedAt = options?.updatedAt || new Date().toISOString();
+  const nextBundle: DropdownsCacheRecord = {
     data: normalizeDropdownData(data),
     labels: {
       ...INITIAL_DROPDOWN_CATEGORY_LABELS,
       ...(labels || dropdownsBundleCache.labels),
     },
+    updatedAt,
+    pendingSync: options?.pendingSync ?? false,
+    hasLocalEdits: options?.hasLocalEdits ?? true,
   };
   dropdownsBundleCache = nextBundle;
+  writeBrowserStorage(DROPDOWNS_STORAGE_KEY, nextBundle);
   if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(DROPDOWNS_STORAGE_KEY, JSON.stringify(nextBundle));
-    } catch {
-      // localStorage quota exceeded or unavailable
-    }
     window.dispatchEvent(new Event('dropdowns_settings_changed'));
   }
+  return {
+    data: nextBundle.data,
+    labels: nextBundle.labels,
+    updatedAt: nextBundle.updatedAt,
+  };
+};
+
+export const markDropdownsSynced = (expectedUpdatedAt?: string): void => {
+  if (expectedUpdatedAt && dropdownsBundleCache.updatedAt && dropdownsBundleCache.updatedAt !== expectedUpdatedAt) {
+    return;
+  }
+  if (!dropdownsBundleCache.pendingSync) return;
+  dropdownsBundleCache = {
+    ...dropdownsBundleCache,
+    pendingSync: false,
+  };
+  writeBrowserStorage(DROPDOWNS_STORAGE_KEY, dropdownsBundleCache);
+};
+
+export const mergeRemoteDropdownsSettings = (
+  remote: DropdownSettingsBundle
+): 'applied' | 'kept_local' => {
+  const localTime = dropdownsBundleCache.updatedAt ? Date.parse(dropdownsBundleCache.updatedAt) : 0;
+  const remoteTime = remote.updatedAt ? Date.parse(remote.updatedAt) : 0;
+
+  if (dropdownsBundleCache.pendingSync && dropdownsBundleCache.hasLocalEdits) {
+    if (!remoteTime || remoteTime <= localTime) {
+      return 'kept_local';
+    }
+  }
+
+  if (dropdownsBundleCache.hasLocalEdits && localTime > 0 && (!remoteTime || localTime > remoteTime)) {
+    return 'kept_local';
+  }
+
+  saveDropdownsSettings(remote.data, remote.labels, {
+    updatedAt: remote.updatedAt || new Date().toISOString(),
+    pendingSync: false,
+    hasLocalEdits: false,
+  });
+  return 'applied';
+};
+
+export const registerCustomAsignaturaIfMissing = (
+  rawName: string,
+  options?: { pendingSync?: boolean }
+): { added: boolean; bundle: DropdownSettingsBundle } => {
+  const cleanName = (rawName || '').trim();
+  if (!cleanName) {
+    return { added: false, bundle: getDropdownsBundle() };
+  }
+  const normOpt = (s: string) =>
+    (s || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim();
+  const targetKey = normOpt(cleanName);
+  const currentData = getDropdownsSettings();
+  const currentLabels = getDropdownCategoryLabels();
+  const list = [...(currentData.asignaturas || [])];
+  const existingIdx = list.findIndex((it) => normOpt(it.name || '') === targetKey);
+
+  if (existingIdx !== -1) {
+    if (list[existingIdx].active) {
+      return { added: false, bundle: getDropdownsBundle() };
+    }
+    list[existingIdx] = { ...list[existingIdx], active: true };
+  } else {
+    const nextOrder = list.length > 0 ? Math.max(...list.map((i) => Number(i.order) || 0)) + 1 : 1;
+    list.push({
+      id: `opt-asig-${Date.now()}`,
+      name: cleanName,
+      category: 'asignaturas',
+      order: nextOrder,
+      active: true,
+    });
+  }
+
+  const bundle = saveDropdownsSettings(
+    { ...currentData, asignaturas: list },
+    currentLabels,
+    { pendingSync: options?.pendingSync ?? false, hasLocalEdits: true }
+  );
+  return { added: true, bundle };
 };
 
 export const getActiveDropdownOptions = (
@@ -143,19 +304,73 @@ export const getActiveDropdownOptions = (
 };
 
 export const getTaxonomiesSettings = (): TaxonomyColorSetting[] => {
-  return taxonomiesCache;
+  return taxonomiesCache.items;
 };
 
-export const saveTaxonomiesSettings = (items: TaxonomyColorSetting[]) => {
-  taxonomiesCache = Array.isArray(items) && items.length > 0 ? items.map((t) => ({ ...t })) : [];
+export const getTaxonomiesBundle = (): { items: TaxonomyColorSetting[]; updatedAt?: string } => ({
+  items: taxonomiesCache.items,
+  updatedAt: taxonomiesCache.updatedAt || undefined,
+});
+
+export const getTaxonomiesSyncMeta = (): { updatedAt: string; pendingSync: boolean } => ({
+  updatedAt: taxonomiesCache.updatedAt,
+  pendingSync: taxonomiesCache.pendingSync,
+});
+
+export const saveTaxonomiesSettings = (
+  items: TaxonomyColorSetting[],
+  options?: { updatedAt?: string; pendingSync?: boolean; hasLocalEdits?: boolean }
+): { items: TaxonomyColorSetting[]; updatedAt: string } => {
+  const updatedAt = options?.updatedAt || new Date().toISOString();
+  const cleanItems = Array.isArray(items) && items.length > 0 ? items.map((t) => ({ ...t })) : [];
+  taxonomiesCache = {
+    items: cleanItems,
+    updatedAt,
+    pendingSync: options?.pendingSync ?? false,
+    hasLocalEdits: options?.hasLocalEdits ?? true,
+  };
+  writeBrowserStorage(TAXONOMIES_STORAGE_KEY, taxonomiesCache);
   if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.setItem(TAXONOMIES_STORAGE_KEY, JSON.stringify(taxonomiesCache));
-    } catch {
-      // ignore storage failure
-    }
     window.dispatchEvent(new Event('taxonomies_settings_changed'));
   }
+  return { items: cleanItems, updatedAt };
+};
+
+export const markTaxonomiesSynced = (expectedUpdatedAt?: string): void => {
+  if (expectedUpdatedAt && taxonomiesCache.updatedAt && taxonomiesCache.updatedAt !== expectedUpdatedAt) {
+    return;
+  }
+  if (!taxonomiesCache.pendingSync) return;
+  taxonomiesCache = {
+    ...taxonomiesCache,
+    pendingSync: false,
+  };
+  writeBrowserStorage(TAXONOMIES_STORAGE_KEY, taxonomiesCache);
+};
+
+export const mergeRemoteTaxonomiesSettings = (
+  items: TaxonomyColorSetting[],
+  remoteUpdatedAt?: string
+): 'applied' | 'kept_local' => {
+  const localTime = taxonomiesCache.updatedAt ? Date.parse(taxonomiesCache.updatedAt) : 0;
+  const remoteTime = remoteUpdatedAt ? Date.parse(remoteUpdatedAt) : 0;
+
+  if (taxonomiesCache.pendingSync && taxonomiesCache.hasLocalEdits) {
+    if (!remoteTime || remoteTime <= localTime) {
+      return 'kept_local';
+    }
+  }
+
+  if (taxonomiesCache.hasLocalEdits && localTime > 0 && (!remoteTime || localTime > remoteTime)) {
+    return 'kept_local';
+  }
+
+  saveTaxonomiesSettings(items, {
+    updatedAt: remoteUpdatedAt || new Date().toISOString(),
+    pendingSync: false,
+    hasLocalEdits: false,
+  });
+  return 'applied';
 };
 
 export const getFundacionSettings = (): FundacionSettings => {

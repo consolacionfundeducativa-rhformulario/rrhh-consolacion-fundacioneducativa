@@ -26,8 +26,14 @@ import {
   getSchoolsSettings,
   saveSchoolsSettings,
   resolveSchoolRecord,
-  saveDropdownsSettings,
-  saveTaxonomiesSettings,
+  getDropdownsBundle,
+  getDropdownsSyncMeta,
+  markDropdownsSynced,
+  mergeRemoteDropdownsSettings,
+  getTaxonomiesBundle,
+  getTaxonomiesSyncMeta,
+  markTaxonomiesSynced,
+  mergeRemoteTaxonomiesSettings,
 } from './utils/fundacionStorage';
 import { buildVacancyRegistrationNumber } from './utils/vacancyCode';
 import { DEFAULT_SYSTEM_LOGO_URL } from './components/ConsolacionLogo';
@@ -72,12 +78,15 @@ import {
   saveArchivedVacancy,
   deleteArchivedVacancy,
   saveEvent,
+  saveDropdownsSettingsRemote,
+  saveTaxonomiesSettingsRemote,
 } from './services/supabaseData';
 import { setConfiguredDriveRootFolderId } from './services/googleDrive';
 import {
   fetchCandidatesFromSupabase,
   fetchVacanciesFromSupabase,
   fetchAppRecords,
+  isSupabaseConfigured,
 } from './services/supabase';
 
 export default function App() {
@@ -109,13 +118,41 @@ export default function App() {
     setConfiguredDriveRootFolderId(cfg.driveFolderRootId || cfg.driveFolderRootUrl);
   }), []);
 
-  React.useEffect(() => subscribeDropdownsSettings((bundle) => {
-    saveDropdownsSettings(bundle.data, bundle.labels);
-  }), []);
+  React.useEffect(() => {
+    if (isSupabaseConfigured() && getDropdownsSyncMeta().pendingSync) {
+      const localBundle = getDropdownsBundle();
+      void saveDropdownsSettingsRemote(localBundle)
+        .then(() => markDropdownsSynced(localBundle.updatedAt))
+        .catch(() => {});
+    }
+    return subscribeDropdownsSettings((remoteBundle) => {
+      const status = mergeRemoteDropdownsSettings(remoteBundle);
+      if (status === 'kept_local' && isSupabaseConfigured()) {
+        const localBundle = getDropdownsBundle();
+        void saveDropdownsSettingsRemote(localBundle)
+          .then(() => markDropdownsSynced(localBundle.updatedAt))
+          .catch(() => {});
+      }
+    });
+  }, []);
 
-  React.useEffect(() => subscribeTaxonomiesSettings((items) => {
-    saveTaxonomiesSettings(items);
-  }), []);
+  React.useEffect(() => {
+    if (isSupabaseConfigured() && getTaxonomiesSyncMeta().pendingSync) {
+      const localTax = getTaxonomiesBundle();
+      void saveTaxonomiesSettingsRemote(localTax.items, localTax.updatedAt)
+        .then(() => markTaxonomiesSynced(localTax.updatedAt))
+        .catch(() => {});
+    }
+    return subscribeTaxonomiesSettings((items, remoteUpdatedAt) => {
+      const status = mergeRemoteTaxonomiesSettings(items, remoteUpdatedAt);
+      if (status === 'kept_local' && isSupabaseConfigured()) {
+        const localTax = getTaxonomiesBundle();
+        void saveTaxonomiesSettingsRemote(localTax.items, localTax.updatedAt)
+          .then(() => markTaxonomiesSynced(localTax.updatedAt))
+          .catch(() => {});
+      }
+    });
+  }, []);
 
   // Candidates, Vacancies & Archive global state synced with Supabase
   const [candidates, setCandidates] = useState<Candidate[]>([]);
