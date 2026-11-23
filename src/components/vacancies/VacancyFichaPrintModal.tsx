@@ -80,23 +80,62 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[60] bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="bg-white rounded-3xl max-w-4xl w-full my-4 shadow-2xl border border-neutral-300 max-h-[94vh] flex flex-col overflow-hidden">
-        {/* Top toolbar */}
-        <div className="px-5 py-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div>
-            <p className="text-xs font-mono text-amber-300 font-bold">
-              {vacancy.numRegistro || 'Sin código'}
-            </p>
-            <h3 className="text-sm sm:text-base font-bold text-white">
-              Ficha Técnica de Vacante — {vacancy.puestoVacante || 'Sin denominación'}
-            </h3>
-          </div>
+    <>
+      <style>{`
+        @media print {
+          @page {
+            size: A4 portrait !important;
+            margin: 10mm !important;
+          }
+          body * {
+            visibility: hidden !important;
+          }
+          .vacancy-ficha-print-sheet, .vacancy-ficha-print-sheet * {
+            visibility: visible !important;
+          }
+          .vacancy-ficha-print-sheet {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            max-width: none !important;
+            min-height: auto !important;
+            height: auto !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: none !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            background: white !important;
+          }
+          .no-print {
+            display: none !important;
+          }
+        }
+      `}</style>
+
+      <div
+        className="fixed inset-0 z-[60] bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+      >
+        <div className="bg-white rounded-3xl max-w-4xl w-full my-4 shadow-2xl border border-neutral-300 max-h-[94vh] flex flex-col overflow-hidden">
+          {/* Top toolbar */}
+          <div className="px-5 py-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 shrink-0 no-print">
+            <div>
+              <div className="flex items-center gap-2">
+                <p className="text-xs font-mono text-amber-300 font-bold">
+                  {vacancy.numRegistro || 'Sin código'}
+                </p>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300 bg-white/10 px-2 py-0.5 rounded">
+                  DIN A4 Vertical
+                </span>
+              </div>
+              <h3 className="text-sm sm:text-base font-bold text-white mt-0.5">
+                Ficha Técnica de Vacante — {vacancy.puestoVacante || 'Sin denominación'}
+              </h3>
+            </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -134,11 +173,12 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
         )}
 
         {/* A4 Sheet */}
-        <div className="p-4 sm:p-8 overflow-y-auto flex-1 bg-slate-200/70 flex justify-center">
+        <div className="p-4 sm:p-8 overflow-y-auto flex-1 bg-slate-200/70 flex items-start justify-center">
           <div
             ref={sheetRef}
-            className="bg-white w-full max-w-[780px] p-8 sm:p-10 shadow-lg border border-slate-300 text-slate-900 rounded-lg space-y-6"
+            className="vacancy-ficha-print-sheet bg-white w-full max-w-[210mm] min-h-[297mm] h-auto shrink-0 p-8 sm:p-[14mm] shadow-lg border border-slate-300 text-slate-900 rounded-lg flex flex-col justify-between gap-6 print:min-h-0 print:shadow-none print:border-none print:rounded-none print:p-0"
           >
+            <div className="space-y-6">
             {/* Header */}
             <div className="flex items-start justify-between border-b-2 border-blue-900 pb-4 gap-4">
               <div className="flex items-center gap-3">
@@ -321,13 +361,16 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
               )}
             </section>
 
+            </div>
+
             <div className="pt-4 border-t border-slate-200 text-[11px] text-slate-500 flex items-center justify-between">
-              <span>{fundacion.nombreFundacion} · Gestión de Vacantes</span>
+              <span>{fundacion.nombreFundacion} · Gestión de Vacantes · Formato DIN A4</span>
               <span>Emitido el {new Date().toLocaleDateString('es-ES')}</span>
             </div>
           </div>
         </div>
       </div>
     </div>
+    </>
   );
 };

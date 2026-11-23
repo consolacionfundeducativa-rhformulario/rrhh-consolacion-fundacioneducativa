@@ -338,7 +338,7 @@ export const CustomHorizontalPrintModal: React.FC<CustomHorizontalPrintModalProp
         @media print {
           @page {
             size: A4 landscape !important;
-            margin: 8mm 10mm 10mm 10mm !important;
+            margin: 8mm 10mm !important;
           }
           body * {
             visibility: hidden !important;
@@ -353,9 +353,11 @@ export const CustomHorizontalPrintModal: React.FC<CustomHorizontalPrintModalProp
             width: 100% !important;
             max-width: none !important;
             min-height: auto !important;
+            height: auto !important;
             margin: 0 !important;
             padding: 0 !important;
             border: none !important;
+            border-radius: 0 !important;
             box-shadow: none !important;
             background: white !important;
           }
@@ -516,11 +518,11 @@ export const CustomHorizontalPrintModal: React.FC<CustomHorizontalPrintModalProp
           )}
 
           {/* Printable Landscape Preview Area */}
-          <div className="p-4 sm:p-8 overflow-y-auto flex-1 bg-neutral-200/80 flex justify-center">
-            {/* Landscape Paper Canvas */}
+          <div className="p-4 sm:p-8 overflow-y-auto flex-1 bg-neutral-200/80 flex items-start justify-center">
+            {/* DIN A4 Landscape Paper Canvas (297mm x 210mm) */}
             <div
               ref={sheetRef}
-              className="horizontal-print-sheet bg-white w-full max-w-[1020px] min-h-[640px] p-6 sm:p-10 shadow-2xl border border-neutral-300 rounded-2xl flex flex-col justify-between text-neutral-900"
+              className="horizontal-print-sheet bg-white w-full max-w-[297mm] min-h-[210mm] h-auto shrink-0 p-6 sm:p-[12mm] shadow-2xl border border-neutral-300 rounded-2xl flex flex-col justify-between text-neutral-900 print:min-h-0 print:rounded-none print:shadow-none print:border-none print:p-0"
             >
               
               <div>

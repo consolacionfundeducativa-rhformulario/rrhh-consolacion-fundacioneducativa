@@ -511,7 +511,9 @@ export function buildCandidateReportHtml(
   <meta charset="utf-8" />
   <title>Informe Candidato · ${escapeHtml(fullName)}</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 32px; line-height: 1.5; background: #fff; }
+    @page { size: A4 portrait; margin: 14mm; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 0 auto; padding: 14mm; max-width: 210mm; box-sizing: border-box; line-height: 1.5; background: #fff; }
+    @media print { body { padding: 0; max-width: none; } .card { break-inside: avoid; page-break-inside: avoid; } }
     .header { border-bottom: 3px solid #0284c7; padding-bottom: 14px; margin-bottom: 22px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
     .brand { font-size: 12px; color: #0369a1; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
     h1 { font-size: 22px; margin: 4px 0 0; }
@@ -718,6 +720,14 @@ export function buildCandidateReportDocHtml(
   <title>Informe Candidato - ${escapeHtml(fullName)}</title>
   <!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->
   <style>
+    @page Section1 {
+      size: 210mm 297mm;
+      margin: 15mm 15mm 15mm 15mm;
+      mso-header-margin: 10mm;
+      mso-footer-margin: 10mm;
+      mso-paper-source: 0;
+    }
+    div.Section1 { page: Section1; width: 100%; max-width: 180mm; margin: 0 auto; }
     body { font-family: Calibri, Arial, sans-serif; color: #0f172a; font-size: 10.5pt; line-height: 1.4; }
     h1 { font-size: 18pt; color: #0f172a; margin: 4px 0; }
     h2 { font-size: 11.5pt; color: #0369a1; text-transform: uppercase; border-bottom: 1.5pt solid #0284c7; padding-bottom: 3px; margin: 16px 0 8px; }
@@ -727,6 +737,7 @@ export function buildCandidateReportDocHtml(
   </style>
 </head>
 <body>
+<div class="Section1">
   <table style="border-bottom:2pt solid #0284c7;margin-bottom:14px;">
     <tr>
       <td style="padding:6px 0;">
@@ -820,6 +831,7 @@ export function buildCandidateReportDocHtml(
          </table>`
       : ''
   }
+</div>
 </body>
 </html>`;
 }

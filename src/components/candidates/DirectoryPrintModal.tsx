@@ -121,7 +121,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
         @media print {
           @page {
             size: ${orientation === 'landscape' ? 'A4 landscape' : 'A4 portrait'} !important;
-            margin: 8mm !important;
+            margin: 10mm !important;
           }
           body * {
             visibility: hidden !important;
@@ -136,9 +136,11 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
             width: 100% !important;
             max-width: none !important;
             min-height: auto !important;
+            height: auto !important;
             margin: 0 !important;
             padding: 0 !important;
             border: none !important;
+            border-radius: 0 !important;
             box-shadow: none !important;
             background: white !important;
           }
@@ -316,13 +318,15 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
         )}
 
         {/* Scrollable Printable A4 Area */}
-        <div className="p-4 sm:p-8 overflow-y-auto flex-1 bg-neutral-200/60 flex justify-center">
-          {/* Printable White Sheet Container */}
+        <div className="p-4 sm:p-8 overflow-y-auto flex-1 bg-neutral-200/60 flex items-start justify-center">
+          {/* Printable DIN A4 Sheet Container */}
           <div
             ref={sheetRef}
             className={`bg-white w-full ${
-              orientation === 'landscape' ? 'max-w-[1080px]' : 'max-w-[820px]'
-            } p-8 sm:p-12 shadow-xl border border-neutral-300 text-neutral-900 rounded-lg flex flex-col justify-between printable-sheet`}
+              orientation === 'landscape'
+                ? 'max-w-[297mm] min-h-[210mm]'
+                : 'max-w-[210mm] min-h-[297mm]'
+            } h-auto shrink-0 p-8 sm:p-[13mm] shadow-xl border border-neutral-300 text-neutral-900 rounded-lg flex flex-col justify-between printable-sheet print:min-h-0 print:rounded-none`}
           >
             <div>
               {/* 1. Official Header & Letterhead */}

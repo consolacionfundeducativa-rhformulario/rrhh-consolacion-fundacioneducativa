@@ -121,15 +121,48 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
     (topCandidate ? `${topCandidate.name} (Mayor encaje: ${matchScores[topCandidate.id] || Math.round(topCandidate.score * 20)}%)` : '');
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div className="bg-white rounded-3xl max-w-6xl w-full my-4 shadow-2xl border-2 border-neutral-300 animate-in fade-in zoom-in-95 duration-150 max-h-[95vh] flex flex-col overflow-hidden">
-        {/* Top bar */}
-        <div className="px-5 sm:px-6 py-4 bg-neutral-950 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 border-b border-neutral-800">
+    <>
+      <style>{`
+        @media print {
+          @page {
+            size: A4 landscape !important;
+            margin: 8mm 10mm !important;
+          }
+          body * {
+            visibility: hidden !important;
+          }
+          .compare-print-sheet, .compare-print-sheet * {
+            visibility: visible !important;
+          }
+          .compare-print-sheet {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            max-width: none !important;
+            min-height: auto !important;
+            height: auto !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            border: none !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            background: white !important;
+          }
+          .no-print {
+            display: none !important;
+          }
+        }
+      `}</style>
+      <div
+        className="fixed inset-0 z-50 bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+      >
+        <div className="bg-white rounded-3xl max-w-6xl w-full my-4 shadow-2xl border-2 border-neutral-300 animate-in fade-in zoom-in-95 duration-150 max-h-[95vh] flex flex-col overflow-hidden">
+          {/* Top bar */}
+          <div className="px-5 sm:px-6 py-4 bg-neutral-950 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 border-b border-neutral-800 no-print">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shrink-0">
               <Printer className="w-5 h-5" />
@@ -181,11 +214,11 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
           </div>
         </div>
 
-        {/* Scrollable Printable A4 Landscape Container */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-neutral-200/70 flex justify-center">
+        {/* Scrollable Printable DIN A4 Landscape Container */}
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-neutral-200/70 flex items-start justify-center">
           <div
             ref={sheetRef}
-            className="bg-white w-full max-w-[1060px] p-8 sm:p-10 shadow-2xl border border-neutral-300 text-neutral-900 rounded-lg space-y-6 print:shadow-none print:border-none print:p-0"
+            className="compare-print-sheet bg-white w-full max-w-[297mm] min-h-[210mm] h-auto shrink-0 p-6 sm:p-[12mm] shadow-2xl border border-neutral-300 text-neutral-900 rounded-lg space-y-6 flex flex-col justify-between print:min-h-0 print:rounded-none print:shadow-none print:border-none print:p-0"
           >
             {/* 1. Formal Institutional Header */}
             <div className="flex items-start justify-between border-b-2 border-blue-900 pb-4 gap-4">
@@ -649,14 +682,14 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
 
             {/* Print Footer note */}
             <div className="pt-2 border-t border-neutral-200 flex items-center justify-between text-[10px] text-neutral-400">
-              <span>Claustro · Informe Comparativo Completo · Formato A4 Landscape</span>
+              <span>Claustro · Informe Comparativo Completo · Formato DIN A4 Apaisado</span>
               <span>Documento confidencial amparado por la normativa de protección de datos (RGPD).</span>
             </div>
           </div>
         </div>
 
         {/* Bottom Control Bar */}
-        <div className="px-6 py-3.5 bg-neutral-900 border-t border-neutral-800 text-white flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="px-6 py-3.5 bg-neutral-900 border-t border-neutral-800 text-white flex flex-wrap items-center justify-between gap-3 shrink-0 no-print">
           <div className="flex items-center gap-2 text-xs text-neutral-300">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>Informe completo de {candidates.length} candidatos (matriz, competencias, radar, sedes, notas y dictamen)</span>
@@ -695,11 +728,12 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
       </div>
 
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-neutral-950 text-white text-xs sm:text-sm font-bold px-5 py-3.5 rounded-2xl shadow-2xl border border-neutral-700 flex items-center gap-3 animate-in fade-in slide-in-from-bottom-2">
+        <div className="fixed bottom-6 right-6 z-50 bg-neutral-950 text-white text-xs sm:text-sm font-bold px-5 py-3.5 rounded-2xl shadow-2xl border border-neutral-700 flex items-center gap-3 animate-in fade-in slide-in-from-bottom-2 no-print">
           <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}
     </div>
+    </>
   );
 };

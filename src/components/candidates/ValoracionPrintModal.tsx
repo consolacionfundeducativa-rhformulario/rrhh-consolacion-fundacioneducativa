@@ -113,7 +113,7 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
         @media print {
           @page {
             size: A4 portrait !important;
-            margin: 8mm 8mm 8mm 8mm !important;
+            margin: 10mm !important;
           }
           body * {
             visibility: hidden !important;
@@ -128,9 +128,11 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
             width: 100% !important;
             max-width: none !important;
             min-height: auto !important;
+            height: auto !important;
             margin: 0 !important;
             padding: 0 !important;
             border: none !important;
+            border-radius: 0 !important;
             box-shadow: none !important;
             background: white !important;
           }
@@ -242,11 +244,11 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
           )}
 
           {/* PRINTABLE SHEET CONTAINER */}
-          <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-neutral-200/70 flex justify-center">
+          <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-neutral-200/70 flex items-start justify-center">
             <div
               ref={sheetRef}
               id="valoracion-official-sheet"
-              className="valoracion-print-sheet bg-white w-full max-w-[850px] min-h-[1050px] p-8 sm:p-12 shadow-2xl border border-neutral-300 text-neutral-900 rounded-lg flex flex-col justify-between print:shadow-none print:border-none print:p-0"
+              className="valoracion-print-sheet bg-white w-full max-w-[210mm] min-h-[297mm] h-auto shrink-0 p-8 sm:p-[14mm] shadow-2xl border border-neutral-300 text-neutral-900 rounded-lg flex flex-col justify-between print:min-h-0 print:rounded-none print:shadow-none print:border-none print:p-0"
             >
               <div>
                 {/* 1. INSTITUTIONAL HEADER */}
@@ -611,7 +613,7 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
                 </div>
 
                 <div className="flex items-center justify-between text-[10px] text-neutral-400 pt-2 border-t border-neutral-200">
-                  <span>Documento Oficial Baremado · Sistema Integral Claustro</span>
+                  <span>Documento Oficial Baremado · Formato DIN A4 · Claustro</span>
                   <span>Custodia y protección conforme a la Ley Orgánica 3/2018 (LOPDGDD) y RGPD.</span>
                 </div>
               </div>

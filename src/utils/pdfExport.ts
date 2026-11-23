@@ -206,8 +206,18 @@ export async function exportElementToPdf(
       logging: false,
       scrollY: 0,
       backgroundColor: '#ffffff',
-      windowWidth: orientation === 'landscape' ? 1200 : 900,
+      windowWidth: orientation === 'landscape' ? 1123 : 794,
       onclone: (clonedDoc: Document, clonedEl: HTMLElement) => {
+        // Ensure the cloned root matches printable DIN A4 without fixed min-height causing blank trailing pages
+        clonedEl.style.minHeight = 'auto';
+        clonedEl.style.height = 'auto';
+        clonedEl.style.maxWidth = 'none';
+        clonedEl.style.width = orientation === 'landscape' ? '281mm' : '194mm';
+        clonedEl.style.margin = '0';
+        clonedEl.style.border = 'none';
+        clonedEl.style.borderRadius = '0';
+        clonedEl.style.boxShadow = 'none';
+
         // 1. Strip/normalize modern color functions from all <style> elements in clonedDoc
         const styleTags = Array.from(clonedDoc.querySelectorAll('style'));
         for (const st of styleTags) {
@@ -370,9 +380,12 @@ export function printElementCleanly(
   <title>Impresión Oficial · Colegios Consolación</title>
   <style>${inlineCss}</style>
   <style>
-    @page { size: A4 ${orientation}; margin: 8mm; }
+    @page { size: A4 ${orientation}; margin: 10mm; }
     html, body { background: #ffffff !important; margin: 0 !important; padding: 0 !important; height: auto !important; overflow: visible !important; }
     .print-container { width: 100% !important; max-width: none !important; box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 !important; }
+    .print-container > * { width: 100% !important; max-width: none !important; min-height: auto !important; height: auto !important; box-shadow: none !important; border: none !important; border-radius: 0 !important; margin: 0 !important; padding: 0 !important; }
+    thead { display: table-header-group; }
+    tr, .break-inside-avoid, .print-break-inside-avoid { break-inside: avoid; page-break-inside: avoid; }
     .no-print { display: none !important; }
   </style>
 </head>

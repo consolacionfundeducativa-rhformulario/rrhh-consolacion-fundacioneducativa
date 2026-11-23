@@ -116,7 +116,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
         @media print {
           @page {
             size: A4 portrait !important;
-            margin: 8mm 8mm 8mm 8mm !important;
+            margin: 10mm !important;
           }
           body * {
             visibility: hidden !important;
@@ -131,9 +131,11 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             width: 100% !important;
             max-width: none !important;
             min-height: auto !important;
+            height: auto !important;
             margin: 0 !important;
             padding: 0 !important;
             border: none !important;
+            border-radius: 0 !important;
             box-shadow: none !important;
             background: white !important;
           }
@@ -285,11 +287,11 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
         )}
 
         {/* Scrollable Printable A4 Sheet Container */}
-        <div className="p-4 sm:p-8 overflow-y-auto flex-1 bg-neutral-200/70 flex justify-center">
-          {/* Simulated A4 White Paper Sheet */}
+        <div className="p-4 sm:p-8 overflow-y-auto flex-1 bg-neutral-200/70 flex items-start justify-center">
+          {/* DIN A4 White Paper Sheet (210mm x 297mm) */}
           <div
             ref={sheetRef}
-            className="preview-print-sheet bg-white w-full max-w-[800px] min-h-[1050px] p-8 sm:p-12 shadow-xl border border-neutral-300 text-neutral-900 rounded-lg flex flex-col justify-between print:shadow-none print:border-none print:p-0"
+            className="preview-print-sheet bg-white w-full max-w-[210mm] min-h-[297mm] h-auto shrink-0 p-8 sm:p-[14mm] shadow-xl border border-neutral-300 text-neutral-900 rounded-lg flex flex-col justify-between print:min-h-0 print:rounded-none print:shadow-none print:border-none print:p-0"
           >
             {/* 1. Institutional Letterhead Header */}
             <div>
