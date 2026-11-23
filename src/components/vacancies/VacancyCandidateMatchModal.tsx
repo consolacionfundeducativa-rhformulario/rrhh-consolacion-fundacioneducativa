@@ -431,13 +431,18 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                   <button
                     type="button"
                     onClick={() => toggleStep('enforceExperiencia')}
-                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border font-semibold cursor-pointer transition-colors ${
+                    aria-pressed={flags.enforceExperiencia}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-bold cursor-pointer transition-all ${
                       flags.enforceExperiencia
-                        ? 'bg-amber-50 text-amber-900 border-amber-300'
-                        : 'bg-white text-neutral-500 border-neutral-300'
+                        ? 'bg-amber-500 text-white border-amber-600 shadow-xs hover:bg-amber-600'
+                        : 'bg-white text-neutral-500 border-dashed border-neutral-300 hover:border-neutral-400 hover:text-neutral-700'
                     }`}
                   >
-                    <Briefcase className="w-3 h-3" />
+                    {flags.enforceExperiencia ? (
+                      <Check className="w-3 h-3 stroke-[3]" />
+                    ) : (
+                      <Briefcase className="w-3 h-3" />
+                    )}
                     <span>+ Exp. {vacancy.experienciaMinima}+ a.</span>
                   </button>
                 )}
@@ -454,42 +459,67 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
               {cribaSteps.map((step) => (
                 <button
                   key={step.key}
                   type="button"
                   onClick={() => toggleStep(step.key)}
-                  title={`${step.num}. ${step.label}: ${step.detail} (${step.count} candidatos superan hasta este paso)`}
-                  className={`text-left px-3 py-2 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-1 ${
+                  aria-pressed={step.active}
+                  title={`${step.num}. ${step.label}: ${step.detail} (${step.count} candidatos superan hasta este paso). Estado: ${step.active ? 'Activo (clic para omitir)' : 'Omitido (clic para activar)'}`}
+                  className={`text-left px-3 py-2.5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
                     step.active
-                      ? 'bg-white border-blue-300 shadow-2xs ring-1 ring-blue-500/10'
-                      : 'bg-neutral-100/70 border-neutral-200 text-neutral-500 opacity-75 hover:opacity-100'
+                      ? 'bg-blue-600 text-white border-blue-700 shadow-md ring-2 ring-blue-500/25 hover:bg-blue-700'
+                      : 'bg-neutral-100/80 text-neutral-400 border-dashed border-neutral-300 hover:bg-white hover:border-neutral-400 hover:text-neutral-600'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1 w-full">
+                  <div className="flex items-center justify-between gap-1.5 w-full">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      {step.active ? (
+                        <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-white text-blue-600 shrink-0 shadow-2xs">
+                          <Check className="w-2.5 h-2.5 stroke-[3]" />
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center justify-center w-4 h-4 rounded-full border border-neutral-300 bg-white/80 shrink-0" />
+                      )}
+                      <span
+                        className={`text-[11px] truncate ${
+                          step.active ? 'font-extrabold text-white' : 'font-semibold text-neutral-500'
+                        }`}
+                      >
+                        {step.num}. {step.label}
+                      </span>
+                    </div>
                     <span
-                      className={`text-[11px] font-bold truncate ${
-                        step.active ? 'text-neutral-900' : 'text-neutral-500'
-                      }`}
-                    >
-                      {step.num}. {step.label}
-                    </span>
-                    <span
-                      className={`text-[11px] font-mono font-bold tabular-nums px-1.5 py-0.2 rounded ${
+                      className={`text-[11px] font-mono font-black tabular-nums px-1.5 py-0.5 rounded-md shrink-0 ${
                         step.active
                           ? step.count > 0
-                            ? 'bg-blue-50 text-blue-700'
-                            : 'bg-rose-50 text-rose-700'
-                          : 'bg-neutral-200 text-neutral-600'
+                            ? 'bg-white text-blue-700'
+                            : 'bg-rose-500 text-white'
+                          : 'bg-neutral-200/80 text-neutral-500 font-semibold'
                       }`}
                     >
                       {step.count}
                     </span>
                   </div>
-                  <span className="text-[10px] text-neutral-500 truncate w-full">
-                    {step.active ? step.detail : 'Omitido'}
-                  </span>
+                  <div className="flex items-center justify-between gap-1 w-full">
+                    <span
+                      className={`text-[10px] truncate ${
+                        step.active ? 'text-blue-100 font-medium' : 'text-neutral-400 italic'
+                      }`}
+                    >
+                      {step.active ? step.detail : 'Omitido'}
+                    </span>
+                    <span
+                      className={`text-[9px] font-bold uppercase tracking-wider shrink-0 px-1.5 py-0.5 rounded ${
+                        step.active
+                          ? 'bg-blue-700/80 text-blue-50'
+                          : 'bg-neutral-200/60 text-neutral-400'
+                      }`}
+                    >
+                      {step.active ? 'Activo' : 'Off'}
+                    </span>
+                  </div>
                 </button>
               ))}
             </div>
