@@ -21,8 +21,8 @@ import {
 } from 'lucide-react';
 import { ThemeConfig } from '../../types';
 import { MOCK_CANDIDATES, MOCK_VACANCIES } from '../../data/mockData';
-import { INITIAL_SCHOOLS, INITIAL_DROPDOWNS_DATA } from '../../data/settingsMock';
-import { getFundacionSettings, getSchoolsSettings } from '../../utils/fundacionStorage';
+import { INITIAL_SCHOOLS } from '../../data/settingsMock';
+import { getFundacionSettings, getSchoolsSettings, getDropdownsSettings } from '../../utils/fundacionStorage';
 
 interface BackupSnapshot {
   id: string;
@@ -84,7 +84,7 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
         candidates: MOCK_CANDIDATES,
         vacancies: MOCK_VACANCIES,
         schools: getSchoolsSettings(),
-        dropdowns: INITIAL_DROPDOWNS_DATA
+        dropdowns: getDropdownsSettings()
       }
     };
 

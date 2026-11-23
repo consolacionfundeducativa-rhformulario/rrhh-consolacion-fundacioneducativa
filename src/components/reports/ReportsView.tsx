@@ -48,7 +48,7 @@ import { ThemeConfig, Candidate, VacancyItem, CandidateDetailed } from '../../ty
 import {
   TAXONOMY_ZONAS,
   TAXONOMY_ETAPAS,
-  TAXONOMY_MATERIAS,
+  getAllTaxonomyMaterias,
   TAXONOMY_IDIOMAS,
   TAXONOMY_ESTADOS,
   SAVED_FILTER_TEMPLATES,
@@ -154,6 +154,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true })
     )
   );
+  const [dropdownsVersion, setDropdownsVersion] = useState(0);
 
   useEffect(() => {
     const syncSchools = () => {
@@ -163,9 +164,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         )
       );
     };
+    const syncDropdowns = () => setDropdownsVersion((v) => v + 1);
     window.addEventListener('schools_settings_changed', syncSchools);
-    return () => window.removeEventListener('schools_settings_changed', syncSchools);
+    window.addEventListener('dropdowns_settings_changed', syncDropdowns);
+    return () => {
+      window.removeEventListener('schools_settings_changed', syncSchools);
+      window.removeEventListener('dropdowns_settings_changed', syncDropdowns);
+    };
   }, []);
+
+  const taxonomyMaterias = useMemo(
+    () => getAllTaxonomyMaterias(),
+    [dropdownsVersion]
+  );
 
   const selectedSchool = useMemo(
     () => schools.find((s) => s.id === selectedColegioId) || null,
@@ -209,14 +220,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     return candidates
       .filter((c) => !deletedCandidateIds.has(c.id))
       .map((c) => mapCandidateToReportRow(c, candidateDetailedMap?.[c.id]));
-  }, [candidates, candidateDetailedMap, deletedCandidateIds]);
+  }, [candidates, candidateDetailedMap, deletedCandidateIds, dropdownsVersion]);
 
   const vacanciesData = useMemo<VacancyReportRow[]>(() => {
     if (!vacancies || vacancies.length === 0) return [];
     return vacancies
       .filter((v) => !deletedVacancyIds.has(v.id))
       .map(mapVacancyToReportRow);
-  }, [vacancies, deletedVacancyIds]);
+  }, [vacancies, deletedVacancyIds, dropdownsVersion]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -949,7 +960,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 );
               })}
               {selectedMaterias.map((id) => {
-                const item = TAXONOMY_MATERIAS.find((m) => m.id === id);
+                const item = taxonomyMaterias.find((m) => m.id === id);
                 if (!item) return null;
                 return (
                   <button
@@ -1220,7 +1231,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       )}
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                      {TAXONOMY_MATERIAS.map((tag) => {
+                      {taxonomyMaterias.map((tag) => {
                         const active = selectedMaterias.includes(tag.id);
                         const count = taxonomyCounts.materias[tag.id] || 0;
                         const label = getFilterLabel(tag.id, tag.name);

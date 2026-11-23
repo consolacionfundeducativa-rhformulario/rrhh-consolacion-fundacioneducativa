@@ -46,7 +46,7 @@ import {
   PRIORIDADES_CONFIG
 } from '../../data/vacanciesMock';
 import { SchoolRecord } from '../../data/settingsMock';
-import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
+import { getSchoolsSettings, resolveSchoolRecord, getActiveDropdownOptions } from '../../utils/fundacionStorage';
 import {
   buildVacancyRegistrationNumber,
   formatVacancyCourseCode,
@@ -167,6 +167,34 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   const [candidateTabFilter, setCandidateTabFilter] = useState<'all' | 'assigned' | 'recommended'>('recommended');
   const [cribaOptions, setCribaOptions] = useState<CribaFilterOptions>(DEFAULT_CRIBA_OPTIONS);
   const [isCandidateCatalogExpanded, setIsCandidateCatalogExpanded] = useState(true);
+  const [dropdownsVersion, setDropdownsVersion] = useState(0);
+
+  useEffect(() => {
+    const syncDropdowns = () => setDropdownsVersion((v) => v + 1);
+    window.addEventListener('dropdowns_settings_changed', syncDropdowns);
+    return () => window.removeEventListener('dropdowns_settings_changed', syncDropdowns);
+  }, []);
+
+  const asignaturasOptions = useMemo(
+    () => getActiveDropdownOptions('asignaturas', ASIGNATURAS_CATALOGO),
+    [dropdownsVersion]
+  );
+  const pasSubcategoriasOptions = useMemo(
+    () => getActiveDropdownOptions('pasSubcategorias', SUBCATEGORIAS_PAS),
+    [dropdownsVersion]
+  );
+  const motivosVacanteOptions = useMemo(
+    () => getActiveDropdownOptions('motivosVacante', MOTIVOS_VACANTE),
+    [dropdownsVersion]
+  );
+  const motivosCoberturaOptions = useMemo(
+    () => getActiveDropdownOptions('motivosCobertura', MOTIVOS_COBERTURA),
+    [dropdownsVersion]
+  );
+  const canalesReclutamientoOptions = useMemo(
+    () => getActiveDropdownOptions('canalesReclutamiento', CANALES_RECLUTAMIENTO),
+    [dropdownsVersion]
+  );
 
   const buildKnownResponsables = (schoolList: SchoolRecord[], selectedCode: string) => {
     const seen = new Set<string>();
@@ -221,7 +249,8 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         totalCandidatos: vacancyToEdit.candidateIds ? vacancyToEdit.candidateIds.length : (vacancyToEdit.totalCandidatos || 0),
       });
 
-      const isKnownAsig = ASIGNATURAS_CATALOGO.includes(vacancyToEdit.nombreAsignatura);
+      const latestAsignaturas = getActiveDropdownOptions('asignaturas', ASIGNATURAS_CATALOGO);
+      const isKnownAsig = latestAsignaturas.includes(vacancyToEdit.nombreAsignatura);
       if (!isKnownAsig && vacancyToEdit.nombreAsignatura && vacancyToEdit.etapa !== 'PAS') {
         setIsCustomAsignatura(true);
         setCustomAsignaturaText(vacancyToEdit.nombreAsignatura);
@@ -938,7 +967,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     className="w-full px-4 py-3 text-base font-bold rounded-2xl border-2 border-teal-300 focus:outline-none focus:border-teal-600 bg-white text-teal-950 shadow-2xs"
                   >
                     <option value="">— Selecciona subcategoría PAS —</option>
-                    {SUBCATEGORIAS_PAS.map((pas) => (
+                    {pasSubcategoriasOptions.map((pas) => (
                       <option key={pas} value={pas}>
                         {pas}
                       </option>
@@ -962,7 +991,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                         className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-emerald-600 bg-white text-neutral-950 shadow-2xs"
                       >
                         <option value="">— Selecciona especialidad / asignatura —</option>
-                        {ASIGNATURAS_CATALOGO.map((asig) => (
+                        {asignaturasOptions.map((asig) => (
                           <option key={asig} value={asig}>
                             {asig}
                           </option>
@@ -1272,7 +1301,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                   className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-amber-500 bg-white text-neutral-950 shadow-2xs"
                 >
                   <option value="">— Sin especificar —</option>
-                  {MOTIVOS_VACANTE.map((m) => (
+                  {motivosVacanteOptions.map((m) => (
                     <option key={m} value={m}>
                       {m}
                     </option>
@@ -1294,7 +1323,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                   className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-amber-500 bg-white text-neutral-950 shadow-2xs"
                 >
                   <option value="">— Sin especificar —</option>
-                  {MOTIVOS_COBERTURA.map((c) => (
+                  {motivosCoberturaOptions.map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>
@@ -1316,7 +1345,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                   className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-amber-500 bg-white text-neutral-950 shadow-2xs"
                 >
                   <option value="">— Sin especificar —</option>
-                  {CANALES_RECLUTAMIENTO.map((canal) => (
+                  {canalesReclutamientoOptions.map((canal) => (
                     <option key={canal} value={canal}>
                       {canal}
                     </option>

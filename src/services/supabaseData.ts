@@ -5,6 +5,9 @@ import {
   INITIAL_FUNDACION_SETTINGS,
   GoogleIntegrationSettings,
   INITIAL_GOOGLE_SETTINGS,
+  INITIAL_DROPDOWN_CATEGORY_LABELS,
+  DropdownSettingsBundle,
+  TaxonomyColorSetting,
 } from '../data/settingsMock';
 import { Candidate, CandidateDetailed, VacancyItem, CalendarEvent, ArchiveRecordCandidate, ArchiveRecordVacancy, ComparativeReport, GoogleFormSyncLog } from '../types';
 import {
@@ -96,6 +99,29 @@ export const subscribeGoogleFormsSettings = (cb: (value: GoogleIntegrationSettin
   });
 export const saveGoogleFormsSettingsRemote = (value: GoogleIntegrationSettings) =>
   upsertAppRecord('settings', { ...value, id: 'google_forms_config' });
+
+export const subscribeDropdownsSettings = (cb: (value: DropdownSettingsBundle) => void) =>
+  subscribeAppRecords<DropdownSettingsBundle & { id: string }>('settings', (rows) => {
+    const found = rows.find((r) => r.id === 'dropdowns_config');
+    if (found && found.data) {
+      cb({
+        data: found.data,
+        labels: found.labels || INITIAL_DROPDOWN_CATEGORY_LABELS,
+      });
+    }
+  });
+export const saveDropdownsSettingsRemote = (value: DropdownSettingsBundle) =>
+  upsertAppRecord('settings', { ...value, id: 'dropdowns_config' });
+
+export const subscribeTaxonomiesSettings = (cb: (items: TaxonomyColorSetting[]) => void) =>
+  subscribeAppRecords<{ id: string; items?: TaxonomyColorSetting[] }>('settings', (rows) => {
+    const found = rows.find((r) => r.id === 'taxonomies_config');
+    if (found && Array.isArray(found.items) && found.items.length > 0) {
+      cb(found.items);
+    }
+  });
+export const saveTaxonomiesSettingsRemote = (items: TaxonomyColorSetting[]) =>
+  upsertAppRecord('settings', { id: 'taxonomies_config', items });
 
 export const fetchGoogleFormSyncLogs = (limit = 150) => fetchGoogleFormSyncLogsFromSupabase(limit);
 export const upsertGoogleFormSyncLogs = (logs: GoogleFormSyncLog[]) => upsertGoogleFormSyncLogsToSupabase(logs);

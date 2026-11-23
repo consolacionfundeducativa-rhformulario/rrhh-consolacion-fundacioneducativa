@@ -6,12 +6,13 @@ import { ThemeConfig } from '../../types';
 interface AddDropdownItemModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (item: DropdownItem) => void;
+  onSave: (item: DropdownItem) => Promise<void> | void;
   itemToEdit: DropdownItem | null;
   activeCategoryKey: string;
   categoryLabel: string;
   theme: ThemeConfig;
   availableStages: { id: string; name: string }[];
+  defaultOrder?: number;
 }
 
 export const AddDropdownItemModal: React.FC<AddDropdownItemModalProps> = ({
@@ -23,45 +24,54 @@ export const AddDropdownItemModal: React.FC<AddDropdownItemModalProps> = ({
   categoryLabel,
   theme,
   availableStages,
+  defaultOrder = 10,
 }) => {
   const [name, setName] = useState('');
-  const [order, setOrder] = useState<number>(1);
+  const [orderInput, setOrderInput] = useState<string>('1');
   const [active, setActive] = useState<boolean>(true);
   const [notes, setNotes] = useState('');
   const [etapasIds, setEtapasIds] = useState<string[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (itemToEdit) {
       setName(itemToEdit.name);
-      setOrder(itemToEdit.order);
+      setOrderInput(String(itemToEdit.order || 1));
       setActive(itemToEdit.active);
       setNotes(itemToEdit.notes || '');
       setEtapasIds(itemToEdit.etapasIds || []);
     } else {
       setName('');
-      setOrder(10);
+      setOrderInput(String(defaultOrder || 1));
       setActive(true);
       setNotes('');
       setEtapasIds([]);
     }
-  }, [itemToEdit, isOpen]);
+    setIsSaving(false);
+  }, [itemToEdit, isOpen, defaultOrder]);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || isSaving) return;
 
-    onSave({
-      id: itemToEdit ? itemToEdit.id : `opt-${Date.now()}`,
-      name: name.trim(),
-      category: activeCategoryKey,
-      order: Number(order) || 1,
-      active,
-      notes: notes.trim(),
-      etapasIds: activeCategoryKey === 'asignaturas' ? etapasIds : undefined
-    });
-    onClose();
+    const parsedOrder = parseInt(orderInput, 10);
+    setIsSaving(true);
+    try {
+      await onSave({
+        id: itemToEdit ? itemToEdit.id : `opt-${Date.now()}`,
+        name: name.trim(),
+        category: activeCategoryKey,
+        order: !Number.isNaN(parsedOrder) && parsedOrder > 0 ? parsedOrder : defaultOrder || 1,
+        active,
+        notes: notes.trim(),
+        etapasIds: activeCategoryKey === 'asignaturas' ? etapasIds : undefined
+      });
+      onClose();
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -113,9 +123,9 @@ export const AddDropdownItemModal: React.FC<AddDropdownItemModalProps> = ({
               <input
                 type="number"
                 min={1}
-                max={99}
-                value={order}
-                onChange={(e) => setOrder(parseInt(e.target.value, 10))}
+                max={999}
+                value={orderInput}
+                onChange={(e) => setOrderInput(e.target.value)}
                 className="w-full px-3 py-2 text-xs font-mono font-bold rounded-xl border-2 border-neutral-200 bg-white text-neutral-900 text-center"
               />
             </div>
@@ -192,10 +202,11 @@ export const AddDropdownItemModal: React.FC<AddDropdownItemModalProps> = ({
             </button>
             <button
               type="submit"
-              className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black shadow-xs cursor-pointer active:scale-98"
+              disabled={isSaving || !name.trim()}
+              className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-black shadow-xs cursor-pointer active:scale-98"
             >
               <Save className="w-3.5 h-3.5" />
-              <span>Guardar Opción</span>
+              <span>{isSaving ? 'Guardando...' : 'Guardar Opción'}</span>
             </button>
           </div>
         </form>

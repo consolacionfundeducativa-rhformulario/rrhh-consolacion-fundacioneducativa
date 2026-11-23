@@ -1,7 +1,7 @@
 import { CandidateStatus, VacancyEtapa, Candidate, VacancyItem, CandidateDetailed } from '../types';
 import { getCandidateDetails } from './candidateDetailsMock';
 import { autoHealCandidate } from '../services/canonicalCandidates';
-import { resolveSchoolRecord } from '../utils/fundacionStorage';
+import { resolveSchoolRecord, getDropdownsSettings } from '../utils/fundacionStorage';
 
 export interface TaxonomyTag {
   id: string;
@@ -336,8 +336,7 @@ export function resolveEtapasForCandidate(
   return Array.from(etapas);
 }
 
-export function resolveMateriaKeysFromTexts(texts: string[], etapas: VacancyEtapa[]): string[] {
-  const combined = normText(texts.join(' | '));
+function matchBuiltInMateriaKeys(combined: string): Set<string> {
   const keys = new Set<string>();
 
   if (/maestro|magisterio|educacion infantil|educacion primaria|\binfantil\b|\bprimaria\b|aula 0-3|tutoria/.test(combined)) {
@@ -428,6 +427,48 @@ export function resolveMateriaKeysFromTexts(texts: string[], etapas: VacancyEtap
     )
   ) {
     keys.add('asig-pas');
+  }
+
+  return keys;
+}
+
+export function getCustomAsignaturaTags(): TaxonomyTag[] {
+  const items = (getDropdownsSettings().asignaturas || []).filter((a) => a.active);
+  const customTags: TaxonomyTag[] = [];
+  const seenNorms = new Set<string>();
+
+  for (const item of items) {
+    const normalized = normText(item.name);
+    if (!normalized || seenNorms.has(normalized)) continue;
+    const builtIn = matchBuiltInMateriaKeys(normalized);
+    if (builtIn.size === 0) {
+      seenNorms.add(normalized);
+      customTags.push({
+        id: `custom-asig-${item.id}`,
+        name: item.name.trim(),
+        category: 'materia',
+        colorBg: 'bg-amber-100',
+        colorText: 'text-amber-900',
+        colorBorder: 'border-amber-300',
+      });
+    }
+  }
+  return customTags;
+}
+
+export function getAllTaxonomyMaterias(): TaxonomyTag[] {
+  return [...TAXONOMY_MATERIAS, ...getCustomAsignaturaTags()];
+}
+
+export function resolveMateriaKeysFromTexts(texts: string[], etapas: VacancyEtapa[]): string[] {
+  const combined = normText(texts.join(' | '));
+  const keys = matchBuiltInMateriaKeys(combined);
+
+  for (const customTag of getCustomAsignaturaTags()) {
+    const customNorm = normText(customTag.name);
+    if (customNorm && combined.includes(customNorm)) {
+      keys.add(customTag.id);
+    }
   }
 
   if (keys.size === 0) {

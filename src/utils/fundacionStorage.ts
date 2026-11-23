@@ -1,8 +1,162 @@
-import { FundacionSettings, INITIAL_FUNDACION_SETTINGS, SchoolRecord, INITIAL_SCHOOLS } from '../data/settingsMock';
+import {
+  FundacionSettings,
+  INITIAL_FUNDACION_SETTINGS,
+  SchoolRecord,
+  INITIAL_SCHOOLS,
+  DropdownItem,
+  INITIAL_DROPDOWNS_DATA,
+  INITIAL_DROPDOWN_CATEGORY_LABELS,
+  TaxonomyColorSetting,
+  INITIAL_TAXONOMY_COLORS,
+} from '../data/settingsMock';
 
-// In-memory view caches only. Supabase is the persistent source of truth.
+const DROPDOWNS_STORAGE_KEY = 'consolacion_dropdowns_settings_v1';
+const TAXONOMIES_STORAGE_KEY = 'consolacion_taxonomies_settings_v1';
+
+// In-memory view caches synced with Supabase and backed by localStorage cache for reload resilience.
 let fundacionSettingsCache: FundacionSettings = INITIAL_FUNDACION_SETTINGS;
 let schoolsCache: SchoolRecord[] = INITIAL_SCHOOLS;
+
+function normalizeDropdownData(raw?: Record<string, DropdownItem[]> | null): Record<string, DropdownItem[]> {
+  const result: Record<string, DropdownItem[]> = {};
+  for (const key of Object.keys(INITIAL_DROPDOWNS_DATA)) {
+    const arr = raw && Array.isArray(raw[key]) ? raw[key] : INITIAL_DROPDOWNS_DATA[key];
+    result[key] = arr.map((it) => ({ ...it, category: it.category || key }));
+  }
+  if (raw && typeof raw === 'object') {
+    for (const key of Object.keys(raw)) {
+      if (!result[key] && Array.isArray(raw[key])) {
+        result[key] = raw[key].map((it) => ({ ...it, category: it.category || key }));
+      }
+    }
+  }
+  return result;
+}
+
+function loadInitialDropdownsCache(): {
+  data: Record<string, DropdownItem[]>;
+  labels: Record<string, string>;
+} {
+  if (typeof window !== 'undefined') {
+    try {
+      const saved = window.localStorage.getItem(DROPDOWNS_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          data: normalizeDropdownData(parsed?.data),
+          labels: { ...INITIAL_DROPDOWN_CATEGORY_LABELS, ...(parsed?.labels || {}) },
+        };
+      }
+    } catch {
+      // ignore corrupted local cache
+    }
+  }
+  return {
+    data: normalizeDropdownData(INITIAL_DROPDOWNS_DATA),
+    labels: { ...INITIAL_DROPDOWN_CATEGORY_LABELS },
+  };
+}
+
+function loadInitialTaxonomiesCache(): TaxonomyColorSetting[] {
+  if (typeof window !== 'undefined') {
+    try {
+      const saved = window.localStorage.getItem(TAXONOMIES_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore corrupted local cache
+    }
+  }
+  return INITIAL_TAXONOMY_COLORS.map((t) => ({ ...t }));
+}
+
+let dropdownsBundleCache = loadInitialDropdownsCache();
+let taxonomiesCache: TaxonomyColorSetting[] = loadInitialTaxonomiesCache();
+
+export const getDropdownsSettings = (): Record<string, DropdownItem[]> => {
+  return dropdownsBundleCache.data;
+};
+
+export const getDropdownCategoryLabels = (): Record<string, string> => {
+  return dropdownsBundleCache.labels;
+};
+
+export const saveDropdownsSettings = (
+  data: Record<string, DropdownItem[]>,
+  labels?: Record<string, string>
+) => {
+  const nextBundle = {
+    data: normalizeDropdownData(data),
+    labels: {
+      ...INITIAL_DROPDOWN_CATEGORY_LABELS,
+      ...(labels || dropdownsBundleCache.labels),
+    },
+  };
+  dropdownsBundleCache = nextBundle;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(DROPDOWNS_STORAGE_KEY, JSON.stringify(nextBundle));
+    } catch {
+      // localStorage quota exceeded or unavailable
+    }
+    window.dispatchEvent(new Event('dropdowns_settings_changed'));
+  }
+};
+
+export const getActiveDropdownOptions = (
+  categoryKey: string,
+  legacyFallback: string[] = []
+): string[] => {
+  const items = dropdownsBundleCache.data[categoryKey] || [];
+  const normOpt = (s: string) =>
+    (s || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim();
+
+  const sortedActive = items
+    .filter((it) => it && it.active)
+    .slice()
+    .sort((a, b) => (a.order || 0) - (b.order || 0))
+    .map((it) => (it.name || '').trim())
+    .filter(Boolean);
+
+  const activeSet = new Set(sortedActive.map(normOpt));
+  const inactiveSet = new Set(
+    items.filter((it) => it && !it.active).map((it) => normOpt(it.name || ''))
+  );
+
+  const combined = [...sortedActive];
+  for (const fallback of legacyFallback) {
+    const key = normOpt(fallback);
+    if (key && !activeSet.has(key) && !inactiveSet.has(key)) {
+      combined.push(fallback);
+      activeSet.add(key);
+    }
+  }
+  return combined;
+};
+
+export const getTaxonomiesSettings = (): TaxonomyColorSetting[] => {
+  return taxonomiesCache;
+};
+
+export const saveTaxonomiesSettings = (items: TaxonomyColorSetting[]) => {
+  taxonomiesCache = Array.isArray(items) && items.length > 0 ? items.map((t) => ({ ...t })) : [];
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.setItem(TAXONOMIES_STORAGE_KEY, JSON.stringify(taxonomiesCache));
+    } catch {
+      // ignore storage failure
+    }
+    window.dispatchEvent(new Event('taxonomies_settings_changed'));
+  }
+};
 
 export const getFundacionSettings = (): FundacionSettings => {
   return fundacionSettingsCache;

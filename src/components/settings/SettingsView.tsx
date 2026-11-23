@@ -61,12 +61,19 @@ import {
   saveFundacionSettings,
   getSchoolsSettings,
   saveSchoolsSettings,
+  getDropdownsSettings,
+  getDropdownCategoryLabels,
+  saveDropdownsSettings,
+  getTaxonomiesSettings,
+  saveTaxonomiesSettings,
 } from '../../utils/fundacionStorage';
 import {
   saveSchool,
   deleteSchool,
   saveFundacionSettingsRemote,
   subscribeGoogleFormsSettings,
+  saveDropdownsSettingsRemote,
+  saveTaxonomiesSettingsRemote,
 } from '../../services/supabaseData';
 import { SchoolDetailModal } from './SchoolDetailModal';
 import { ExcelImportSchoolsModal } from './ExcelImportSchoolsModal';
@@ -198,15 +205,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isSchoolModalOpen, setIsSchoolModalOpen] = useState(false);
   const [isExcelModalOpen, setIsExcelModalOpen] = useState(false);
 
-  // Tab 2: Tablas y Desplegables State
-  const [dropdownsData, setDropdownsData] = useState<Record<string, DropdownItem[]>>(INITIAL_DROPDOWNS_DATA);
+  // Tab 2: Tablas y Desplegables State (Persisted in Supabase + cache)
+  const [dropdownsData, setDropdownsData] = useState<Record<string, DropdownItem[]>>(() =>
+    getDropdownsSettings()
+  );
   const [selectedDropdownCategory, setSelectedDropdownCategory] = useState<string>('asignaturas');
   const [dropdownSearch, setDropdownSearch] = useState('');
   const [selectedDropdownItemForEdit, setSelectedDropdownItemForEdit] = useState<DropdownItem | null>(null);
   const [isDropdownItemModalOpen, setIsDropdownItemModalOpen] = useState(false);
 
-  // Tab 3: Taxonomías y Colores State
-  const [taxonomyColors, setTaxonomyColors] = useState<TaxonomyColorSetting[]>(INITIAL_TAXONOMY_COLORS);
+  // Tab 3: Taxonomías y Colores State (Persisted in Supabase + cache)
+  const [taxonomyColors, setTaxonomyColors] = useState<TaxonomyColorSetting[]>(() =>
+    getTaxonomiesSettings()
+  );
 
   // Tab 4: Integración Google State (Synced with Supabase)
   const [googleSettings, setGoogleSettings] = useState<GoogleIntegrationSettings>(INITIAL_GOOGLE_SETTINGS);
@@ -217,7 +228,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setGoogleSettings(remoteCfg);
       setConfiguredDriveRootFolderId(remoteCfg.driveFolderRootId || remoteCfg.driveFolderRootUrl);
     });
-    return () => unsubGoogle();
+    const syncDropdowns = () => {
+      setDropdownsData(getDropdownsSettings());
+      setDropdownCategoryLabels(getDropdownCategoryLabels());
+    };
+    const syncTaxonomies = () => {
+      setTaxonomyColors(getTaxonomiesSettings());
+    };
+    window.addEventListener('dropdowns_settings_changed', syncDropdowns);
+    window.addEventListener('taxonomies_settings_changed', syncTaxonomies);
+    return () => {
+      unsubGoogle();
+      window.removeEventListener('dropdowns_settings_changed', syncDropdowns);
+      window.removeEventListener('taxonomies_settings_changed', syncTaxonomies);
+    };
   }, []);
 
   // Tab 5: Usuarios State
@@ -415,32 +439,50 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // =========================================================================
   // Handlers for Tab 2: Tablas y Desplegables
   // =========================================================================
-  const [dropdownCategoryLabels, setDropdownCategoryLabels] = useState<Record<string, string>>({
-    asignaturas: '1. Asignaturas y Materias',
-    etapas: '2. Etapas Educativas',
-    examinadores: '3. Examinadores / Tribunal',
-    pasSubcategorias: '4. Subcategorías Personal PAS',
-    motivosVacante: '5. Motivos de Vacante',
-    motivosCobertura: '6. Motivos de Cobertura',
-    canalesReclutamiento: '7. Canales de Captación',
-    titulacionesIdiomas: '8. Niveles de Idiomas'
-  });
+  const [dropdownCategoryLabels, setDropdownCategoryLabels] = useState<Record<string, string>>(() =>
+    getDropdownCategoryLabels()
+  );
   const [editingCategoryKey, setEditingCategoryKey] = useState<string | null>(null);
   const [editingCategoryLabel, setEditingCategoryLabel] = useState<string>('');
+
+  const persistDropdowns = async (
+    nextData: Record<string, DropdownItem[]>,
+    nextLabels: Record<string, string> = dropdownCategoryLabels,
+    successToast?: string
+  ) => {
+    setDropdownsData(nextData);
+    setDropdownCategoryLabels(nextLabels);
+    saveDropdownsSettings(nextData, nextLabels);
+    if (isSupabaseConfigured()) {
+      try {
+        await saveDropdownsSettingsRemote({ data: nextData, labels: nextLabels });
+      } catch (err) {
+        console.error('[Supabase] Error guardando Tablas Maestras:', err);
+        showToast('Guardado en caché local, pero no se pudo sincronizar con Supabase.');
+        return;
+      }
+    }
+    if (successToast) showToast(successToast);
+  };
 
   const handleStartEditCategoryLabel = (key: string) => {
     setEditingCategoryKey(key);
     setEditingCategoryLabel(dropdownCategoryLabels[key] || '');
   };
 
-  const handleSaveCategoryLabel = (key: string) => {
+  const handleSaveCategoryLabel = async (key: string) => {
     if (!editingCategoryLabel.trim()) return;
-    setDropdownCategoryLabels((prev) => ({
-      ...prev,
-      [key]: editingCategoryLabel.trim()
-    }));
+    const trimmed = editingCategoryLabel.trim();
+    const nextLabels = {
+      ...dropdownCategoryLabels,
+      [key]: trimmed,
+    };
     setEditingCategoryKey(null);
-    showToast(`Nombre de la lista actualizado a: "${editingCategoryLabel.trim()}"`);
+    await persistDropdowns(
+      dropdownsData,
+      nextLabels,
+      `Nombre de la lista actualizado y guardado: "${trimmed}"`
+    );
   };
 
   const handleCancelEditCategoryLabel = () => {
@@ -462,42 +504,51 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     return dropdownSearch === '' || item.name.toLowerCase().includes(dropdownSearch.toLowerCase());
   });
 
-  const handleToggleItemActive = (itemId: string) => {
+  const handleToggleItemActive = async (itemId: string) => {
     const updated = (dropdownsData[selectedDropdownCategory] || []).map((it) =>
       it.id === itemId ? { ...it, active: !it.active } : it
     );
-    setDropdownsData({
+    const nextData = {
       ...dropdownsData,
-      [selectedDropdownCategory]: updated
-    });
-    showToast('Estado de la opción modificado.');
+      [selectedDropdownCategory]: updated,
+    };
+    await persistDropdowns(nextData, dropdownCategoryLabels, 'Estado de la opción guardado.');
   };
 
-  const handleSaveDropdownItem = (item: DropdownItem) => {
-    const rawList = dropdownsData[selectedDropdownCategory] || [];
+  const handleSaveDropdownItem = async (item: DropdownItem) => {
+    const categoryKey = item.category || selectedDropdownCategory;
+    const rawList = dropdownsData[categoryKey] || [];
     const exists = rawList.some((it) => it.id === item.id);
-    let updated: DropdownItem[];
-    if (exists) {
-      updated = rawList.map((it) => (it.id === item.id ? item : it));
-      showToast(`Opción "${item.name}" actualizada.`);
-    } else {
-      updated = [...rawList, item];
-      showToast(`Nuevo valor "${item.name}" añadido a la lista.`);
+    const updated = exists
+      ? rawList.map((it) => (it.id === item.id ? item : it))
+      : [...rawList, item];
+
+    if (!exists && dropdownSearch.trim() !== '' && !item.name.toLowerCase().includes(dropdownSearch.toLowerCase())) {
+      setDropdownSearch('');
     }
-    setDropdownsData({
+
+    const nextData = {
       ...dropdownsData,
-      [selectedDropdownCategory]: updated
-    });
+      [categoryKey]: updated,
+    };
+
+    await persistDropdowns(
+      nextData,
+      dropdownCategoryLabels,
+      exists
+        ? `Opción "${item.name}" actualizada y guardada.`
+        : `Nuevo valor "${item.name}" guardado en la lista.`
+    );
   };
 
-  const handleDeleteDropdownItem = (itemId: string) => {
+  const handleDeleteDropdownItem = async (itemId: string) => {
     const rawList = dropdownsData[selectedDropdownCategory] || [];
     const updated = rawList.filter((it) => it.id !== itemId);
-    setDropdownsData({
+    const nextData = {
       ...dropdownsData,
-      [selectedDropdownCategory]: updated
-    });
-    showToast('Opción eliminada del desplegable.');
+      [selectedDropdownCategory]: updated,
+    };
+    await persistDropdowns(nextData, dropdownCategoryLabels, 'Opción eliminada y lista guardada.');
   };
 
   // =========================================================================
@@ -524,19 +575,33 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [newTaxColor, setNewTaxColor] = useState<string>('#0284c7');
   const [isAddTaxModalOpen, setIsAddTaxModalOpen] = useState(false);
 
+  const persistTaxonomies = async (nextTaxonomies: TaxonomyColorSetting[], successToast?: string) => {
+    setTaxonomyColors(nextTaxonomies);
+    saveTaxonomiesSettings(nextTaxonomies);
+    if (isSupabaseConfigured()) {
+      try {
+        await saveTaxonomiesSettingsRemote(nextTaxonomies);
+      } catch (err) {
+        console.error('[Supabase] Error guardando taxonomías:', err);
+        showToast('Taxonomía guardada en caché local, pero falló la sincronización con Supabase.');
+        return;
+      }
+    }
+    if (successToast) showToast(successToast);
+  };
+
   const handleStartEditTaxonomyName = (tax: TaxonomyColorSetting) => {
     setEditingTaxId(tax.id);
     setEditingTaxName(tax.name);
   };
 
-  const handleSaveTaxonomyName = (taxId: string) => {
+  const handleSaveTaxonomyName = async (taxId: string) => {
     if (!editingTaxName.trim()) return;
-    setTaxonomyColors((prev) =>
-      prev.map((t) => (t.id === taxId ? { ...t, name: editingTaxName.trim() } : t))
-    );
-    showToast(`Nombre de la taxonomía actualizado a: "${editingTaxName.trim()}"`);
+    const trimmed = editingTaxName.trim();
+    const next = taxonomyColors.map((t) => (t.id === taxId ? { ...t, name: trimmed } : t));
     setEditingTaxId(null);
     setEditingTaxName('');
+    await persistTaxonomies(next, `Nombre de la taxonomía guardado: "${trimmed}"`);
   };
 
   const handleCancelEditTaxonomyName = () => {
@@ -544,7 +609,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setEditingTaxName('');
   };
 
-  const handleAddCustomTaxonomy = (e: React.FormEvent) => {
+  const handleAddCustomTaxonomy = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTaxName.trim()) return;
     const selectedPalette = availableColorPalettes.find((p) => p.hex === newTaxColor) || availableColorPalettes[3];
@@ -557,32 +622,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       textClass: selectedPalette.text,
       borderClass: selectedPalette.border
     };
-    setTaxonomyColors((prev) => [...prev, newTax]);
+    const next = [...taxonomyColors, newTax];
     setNewTaxName('');
     setIsAddTaxModalOpen(false);
-    showToast(`Nueva taxonomía "${newTax.name}" guardada con éxito.`);
+    await persistTaxonomies(next, `Nueva taxonomía "${newTax.name}" guardada con éxito.`);
   };
 
-  const handleDeleteTaxonomy = (taxId: string) => {
-    setTaxonomyColors((prev) => prev.filter((t) => t.id !== taxId));
-    showToast('Taxonomía eliminada.');
+  const handleDeleteTaxonomy = async (taxId: string) => {
+    const next = taxonomyColors.filter((t) => t.id !== taxId);
+    await persistTaxonomies(next, 'Taxonomía eliminada y guardada.');
   };
 
-  const handleUpdateTaxonomyColor = (taxId: string, palette: typeof availableColorPalettes[0]) => {
-    setTaxonomyColors(
-      taxonomyColors.map((t) =>
-        t.id === taxId
-          ? {
-              ...t,
-              hex: palette.hex,
-              bgClass: palette.bg,
-              textClass: palette.text,
-              borderClass: palette.border
-            }
-          : t
-      )
+  const handleUpdateTaxonomyColor = async (taxId: string, palette: typeof availableColorPalettes[0]) => {
+    const next = taxonomyColors.map((t) =>
+      t.id === taxId
+        ? {
+            ...t,
+            hex: palette.hex,
+            bgClass: palette.bg,
+            textClass: palette.text,
+            borderClass: palette.border
+          }
+        : t
     );
-    showToast('Color actualizado para la taxonomía.');
+    await persistTaxonomies(next, 'Color guardado para la taxonomía.');
   };
 
   // Sync state badge helper for Integración Google tab
@@ -2148,6 +2211,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         categoryLabel={dropdownCategoryLabels[selectedDropdownCategory] || 'Desplegable'}
         theme={theme}
         availableStages={(dropdownsData['etapas'] || []).map((item) => ({ id: item.id, name: item.name }))}
+        defaultOrder={
+          currentDropdownItems.length > 0
+            ? Math.max(...currentDropdownItems.map((i) => Number(i.order) || 0)) + 1
+            : 1
+        }
       />
 
       <GoogleFormPreviewModal

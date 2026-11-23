@@ -26,6 +26,8 @@ import {
   getSchoolsSettings,
   saveSchoolsSettings,
   resolveSchoolRecord,
+  saveDropdownsSettings,
+  saveTaxonomiesSettings,
 } from './utils/fundacionStorage';
 import { buildVacancyRegistrationNumber } from './utils/vacancyCode';
 import { DEFAULT_SYSTEM_LOGO_URL } from './components/ConsolacionLogo';
@@ -55,6 +57,8 @@ import {
   subscribeSchools,
   subscribeFundacionSettings,
   subscribeGoogleFormsSettings,
+  subscribeDropdownsSettings,
+  subscribeTaxonomiesSettings,
   subscribeEvents,
   ensureSchoolsInitialized,
   saveCandidate,
@@ -103,6 +107,14 @@ export default function App() {
 
   React.useEffect(() => subscribeGoogleFormsSettings((cfg) => {
     setConfiguredDriveRootFolderId(cfg.driveFolderRootId || cfg.driveFolderRootUrl);
+  }), []);
+
+  React.useEffect(() => subscribeDropdownsSettings((bundle) => {
+    saveDropdownsSettings(bundle.data, bundle.labels);
+  }), []);
+
+  React.useEffect(() => subscribeTaxonomiesSettings((items) => {
+    saveTaxonomiesSettings(items);
   }), []);
 
   // Candidates, Vacancies & Archive global state synced with Supabase
