@@ -631,12 +631,17 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                               )}
                               {vac.requiereCatalan && (
                                 <span className="text-[10px] font-bold text-sky-900 bg-sky-100 px-2 py-0.5 rounded-md border border-sky-200">
-                                  Catalán Req.
+                                  Cat./Val. Req.
                                 </span>
                               )}
                               {vac.requiereIngles && (
                                 <span className="text-[10px] font-bold text-indigo-900 bg-indigo-100 px-2 py-0.5 rounded-md border border-indigo-200">
                                   Inglés Req.
+                                </span>
+                              )}
+                              {vac.requiereFrances && (
+                                <span className="text-[10px] font-bold text-violet-900 bg-violet-100 px-2 py-0.5 rounded-md border border-violet-200">
+                                  Francés Req.
                                 </span>
                               )}
                             </div>
@@ -730,7 +735,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                             <button
                               onClick={() => setSelectedVacancyForMatching(vac)}
                               className="p-2 text-amber-700 hover:text-amber-900 rounded-xl hover:bg-amber-50 transition-colors cursor-pointer"
-                              title="Buscar candidatos afines (Ranking por competencias y baremo)"
+                              title="Buscar candidatos afines (Criba: 1. Colegio/Zona · 2. Etapa · 3. Especialidad · 4. Máster · 5. DECA · 6. Idiomas)"
                             >
                               <Sparkles className="w-4 h-4" />
                             </button>
@@ -867,12 +872,17 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                     )}
                     {vac.requiereCatalan && (
                       <span className="text-[10px] font-bold text-sky-900 bg-sky-100 px-2 py-0.5 rounded-md border border-sky-200">
-                        Catalán Req.
+                        Cat./Val. Req.
                       </span>
                     )}
                     {vac.requiereIngles && (
                       <span className="text-[10px] font-bold text-indigo-900 bg-indigo-100 px-2 py-0.5 rounded-md border border-indigo-200">
                         Inglés Req.
+                      </span>
+                    )}
+                    {vac.requiereFrances && (
+                      <span className="text-[10px] font-bold text-violet-900 bg-violet-100 px-2 py-0.5 rounded-md border border-violet-200">
+                        Francés Req.
                       </span>
                     )}
                   </div>

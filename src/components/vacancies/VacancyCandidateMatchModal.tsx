@@ -9,9 +9,7 @@ import {
   Plus,
   Check,
   MapPin,
-  GraduationCap,
   Briefcase,
-  ShieldCheck,
   RotateCcw,
 } from 'lucide-react';
 import { VacancyItem, Candidate, CandidateDetailed } from '../../types';
@@ -21,8 +19,10 @@ import {
   CribaFilterOptions,
   DEFAULT_CRIBA_OPTIONS,
   compareCandidateEvaluations,
+  computeCribaFunnelStats,
   evaluateCandidateForVacancy,
   matchesCribaOptions,
+  resolveEffectiveCribaFlags,
 } from '../../utils/vacancyMatching';
 import { CandidateColegiosInteresBadge } from './CandidateColegiosInteresBadge';
 
@@ -76,12 +76,19 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     return list;
   }, [allCandidates, candidateDetailedMap, vacancy, schools]);
 
+  const funnelStats = useMemo(
+    () => computeCribaFunnelStats(evaluations, cribaOptions, schools),
+    [evaluations, cribaOptions, schools]
+  );
+
   if (!isOpen) return null;
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3200);
   };
+
+  const flags = resolveEffectiveCribaFlags(cribaOptions);
 
   const filteredEvaluations = evaluations.filter((ev) => {
     if (!matchesCribaOptions(ev, cribaOptions, schools)) return false;
@@ -104,7 +111,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     .filter((ev) => !assignedCandidateIds.includes(ev.candidate.id))
     .map((ev) => ev.candidate.id);
 
-  const strictEligibleCount = evaluations.filter((ev) => ev.passesAllCriba).length;
+  const strictEligibleCount = evaluations.filter((ev) => ev.passesCore6Criba && ev.passesExperiencia).length;
 
   const locationDropdownValue = cribaOptions.filterSchoolId
     ? `school:${cribaOptions.filterSchoolId}`
@@ -160,6 +167,26 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     }
   };
 
+  const toggleStep = (
+    key: 'enforceZona' | 'enforceEtapa' | 'enforceEspecialidad' | 'enforceMaster' | 'enforceDeca' | 'enforceIdiomas' | 'enforceExperiencia'
+  ) => {
+    setCribaOptions((prev) => {
+      const resolved = resolveEffectiveCribaFlags(prev);
+      const next = {
+        ...prev,
+        enforceEtapa: resolved.enforceEtapa,
+        enforceEspecialidad: resolved.enforceEspecialidad,
+        enforceMaster: resolved.enforceMaster,
+        enforceDeca: resolved.enforceDeca,
+        enforceIdiomas: resolved.enforceIdiomas,
+        [key]: !resolved[key],
+      };
+      next.enforceTitulacion = Boolean(next.enforceEtapa && next.enforceEspecialidad);
+      next.enforceRequisitos = Boolean(next.enforceMaster && next.enforceDeca && next.enforceIdiomas);
+      return next;
+    });
+  };
+
   const handleAssignFiltered = () => {
     if (unassignedFilteredIds.length === 0) return;
     if (onAssignMultipleCandidates) {
@@ -170,32 +197,85 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     showToast(`${unassignedFilteredIds.length} candidatos asignados a ${vacancy.numRegistro}`);
   };
 
-  const toggleCriba = (
-    key: 'enforceTitulacion' | 'enforceExperiencia' | 'enforceRequisitos'
-  ) => {
-    setCribaOptions((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-
   const handleResetFilters = () => {
     setCribaOptions(DEFAULT_CRIBA_OPTIONS);
     setSearchQuery('');
     setMinAfinidad(0);
   };
 
-  const activeRequirementsSummary = [
-    vacancy.requiereMasterHabilitacion ? 'Máster' : null,
-    vacancy.requiereDeca ? 'DECA' : null,
-    vacancy.requiereCatalan ? 'Catalán' : null,
+  const activeIdiomasReq = [
+    vacancy.requiereCatalan ? 'Cat./Val.' : null,
     vacancy.requiereIngles ? 'Inglés' : null,
+    vacancy.requiereFrances ? 'Francés' : null,
   ].filter(Boolean) as string[];
 
   const hasCustomFilters =
     locationDropdownValue !== 'zona_or_school' ||
-    !cribaOptions.enforceTitulacion ||
-    !cribaOptions.enforceExperiencia ||
-    !cribaOptions.enforceRequisitos ||
+    !flags.enforceZona ||
+    !flags.enforceEtapa ||
+    !flags.enforceEspecialidad ||
+    !flags.enforceMaster ||
+    !flags.enforceDeca ||
+    !flags.enforceIdiomas ||
+    !flags.enforceExperiencia ||
     searchQuery.trim() !== '' ||
     minAfinidad > 0;
+
+  const subjectDisplay =
+    vacancy.etapa === 'PAS'
+      ? vacancy.subcategoriaPas || vacancy.nombreAsignatura || 'Sin especificar'
+      : vacancy.nombreAsignatura || 'Sin especificar';
+
+  const cribaSteps = [
+    {
+      num: 1,
+      key: 'enforceZona' as const,
+      label: 'Colegio (zona)',
+      detail: targetSchool?.zona || 'Zona vacante',
+      active: flags.enforceZona,
+      count: funnelStats.step1Zona,
+    },
+    {
+      num: 2,
+      key: 'enforceEtapa' as const,
+      label: 'Etapa',
+      detail: vacancy.etapa || 'Todas',
+      active: flags.enforceEtapa,
+      count: funnelStats.step2Etapa,
+    },
+    {
+      num: 3,
+      key: 'enforceEspecialidad' as const,
+      label: 'Especialidad',
+      detail: subjectDisplay,
+      active: flags.enforceEspecialidad,
+      count: funnelStats.step3Especialidad,
+    },
+    {
+      num: 4,
+      key: 'enforceMaster' as const,
+      label: 'Máster',
+      detail: vacancy.requiereMasterHabilitacion ? 'Requerido' : 'No req.',
+      active: flags.enforceMaster,
+      count: funnelStats.step4Master,
+    },
+    {
+      num: 5,
+      key: 'enforceDeca' as const,
+      label: 'DECA',
+      detail: vacancy.requiereDeca ? 'Requerida' : 'No req.',
+      active: flags.enforceDeca,
+      count: funnelStats.step5Deca,
+    },
+    {
+      num: 6,
+      key: 'enforceIdiomas' as const,
+      label: 'Idiomas',
+      detail: activeIdiomasReq.length > 0 ? activeIdiomasReq.join(', ') : 'No req.',
+      active: flags.enforceIdiomas,
+      count: funnelStats.step6Idiomas,
+    },
+  ];
 
   return (
     <div className="fixed inset-0 z-50 bg-neutral-950/65 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5 overflow-y-auto">
@@ -224,14 +304,12 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
               )}
             </div>
             <h3 className="text-xl font-black text-neutral-950">
-              Selección de candidatos
+              Buscar candidatos afines · Criba ordenada (1 → 6)
             </h3>
             <p className="text-xs sm:text-sm text-neutral-600 truncate">
               {vacancy.puestoVacante || 'Sin denominación'}
               {vacancy.etapa ? ` · ${vacancy.etapa}` : ''}
-              {(vacancy.etapa === 'PAS' ? vacancy.subcategoriaPas : vacancy.nombreAsignatura)
-                ? ` · ${vacancy.etapa === 'PAS' ? vacancy.subcategoriaPas : vacancy.nombreAsignatura}`
-                : ''}
+              {subjectDisplay !== 'Sin especificar' ? ` · ${subjectDisplay}` : ''}
             </p>
           </div>
 
@@ -269,11 +347,11 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
           </div>
         )}
 
-        {/* BARRA DE FILTROS AMIGABLE Y COMPACTA */}
+        {/* BARRA DE FILTROS Y EMBUDO SECUENCIAL 1 -> 6 */}
         <div className="px-6 py-4 bg-neutral-50 border-b border-neutral-200 space-y-3 shrink-0">
-          {/* Fila 1: Buscador + Desplegable único de Zona / Colegio de interés + Contador */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
-            <div className="md:col-span-5 relative">
+          {/* Fila 1: Buscador + Zona/Colegio + Afinidad + Reset */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+            <div className="md:col-span-4 relative">
               <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -301,9 +379,9 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                 onChange={(e) => handleLocationDropdownChange(e.target.value)}
                 className="w-full h-10 pl-10 pr-3 rounded-xl border border-neutral-300 bg-white text-sm font-semibold text-neutral-800 focus:outline-none focus:border-blue-600 cursor-pointer truncate"
               >
-                <option value="zona_or_school">Colegio de la vacante o su zona</option>
-                <option value="exact_school_only">Solo este colegio exacto</option>
-                <option value="any_location">Cualquier zona (sin filtro)</option>
+                <option value="zona_or_school">1. Colegio elegido o su zona</option>
+                <option value="exact_school_only">1. Solo este colegio exacto</option>
+                <option value="any_location">1. Cualquier zona (sin filtro)</option>
                 <optgroup label="Por zona de interés">
                   {TAXONOMY_ZONAS.filter((z) => z.id !== 'zona-sin-sede').map((z) => (
                     <option key={z.id} value={`zona:${z.id}`}>
@@ -321,65 +399,8 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
               </select>
             </div>
 
-            <div className="md:col-span-2 text-right">
-              <span className="inline-flex items-center px-3 py-1.5 rounded-xl bg-white border border-neutral-200 text-xs font-bold text-neutral-700">
-                {filteredEvaluations.length} de {allCandidates.length}
-              </span>
-            </div>
-          </div>
-
-          {/* Fila 2: Criterios sencillos + Afinidad + Reset */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-neutral-500 font-semibold mr-1">Criterios:</span>
-
-              <button
-                type="button"
-                onClick={() => toggleCriba('enforceTitulacion')}
-                className={`px-3 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                  cribaOptions.enforceTitulacion
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                    : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
-                }`}
-              >
-                <GraduationCap className="w-3.5 h-3.5" />
-                <span>Titulación y etapa</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleCriba('enforceExperiencia')}
-                className={`px-3 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                  cribaOptions.enforceExperiencia
-                    ? 'bg-amber-50 text-amber-800 border-amber-300'
-                    : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
-                }`}
-              >
-                <Briefcase className="w-3.5 h-3.5" />
-                <span>Experiencia ({vacancy.experienciaMinima || 0}+ años)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => toggleCriba('enforceRequisitos')}
-                className={`px-3 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
-                  cribaOptions.enforceRequisitos
-                    ? 'bg-purple-50 text-purple-800 border-purple-300'
-                    : 'bg-white text-neutral-600 border-neutral-300 hover:bg-neutral-100'
-                }`}
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>
-                  Requisitos
-                  {activeRequirementsSummary.length > 0
-                    ? ` (${activeRequirementsSummary.join(', ')})`
-                    : ''}
-                </span>
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <div className="flex items-center gap-1.5 bg-white px-2.5 py-1 rounded-lg border border-neutral-300">
+            <div className="md:col-span-3 flex items-center justify-end gap-2">
+              <div className="flex items-center gap-1.5 h-10 bg-white px-2.5 rounded-xl border border-neutral-300 text-xs">
                 <span className="text-neutral-500">Afinidad:</span>
                 <select
                   value={minAfinidad}
@@ -393,16 +414,84 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                 </select>
               </div>
 
-              {hasCustomFilters && (
+              <span className="inline-flex items-center h-10 px-3 rounded-xl bg-white border border-neutral-200 text-xs font-bold text-neutral-800 tabular-nums shrink-0">
+                {filteredEvaluations.length} / {allCandidates.length}
+              </span>
+            </div>
+          </div>
+
+          {/* Fila 2: Embudo secuencial estricto 1 -> 2 -> 3 -> 4 -> 5 -> 6 */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-600">
+              <span className="font-semibold">
+                Orden estricto de criba (haz clic para activar o relajar cada paso):
+              </span>
+              <div className="flex items-center gap-3">
+                {(vacancy.experienciaMinima || 0) > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => toggleStep('enforceExperiencia')}
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border font-semibold cursor-pointer transition-colors ${
+                      flags.enforceExperiencia
+                        ? 'bg-amber-50 text-amber-900 border-amber-300'
+                        : 'bg-white text-neutral-500 border-neutral-300'
+                    }`}
+                  >
+                    <Briefcase className="w-3 h-3" />
+                    <span>+ Exp. {vacancy.experienciaMinima}+ a.</span>
+                  </button>
+                )}
+                {hasCustomFilters && (
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="inline-flex items-center gap-1 text-blue-700 hover:underline font-semibold cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Restablecer</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+              {cribaSteps.map((step) => (
                 <button
+                  key={step.key}
                   type="button"
-                  onClick={handleResetFilters}
-                  className="inline-flex items-center gap-1 text-blue-700 hover:underline font-semibold cursor-pointer"
+                  onClick={() => toggleStep(step.key)}
+                  title={`${step.num}. ${step.label}: ${step.detail} (${step.count} candidatos superan hasta este paso)`}
+                  className={`text-left px-3 py-2 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-1 ${
+                    step.active
+                      ? 'bg-white border-blue-300 shadow-2xs ring-1 ring-blue-500/10'
+                      : 'bg-neutral-100/70 border-neutral-200 text-neutral-500 opacity-75 hover:opacity-100'
+                  }`}
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Restablecer</span>
+                  <div className="flex items-center justify-between gap-1 w-full">
+                    <span
+                      className={`text-[11px] font-bold truncate ${
+                        step.active ? 'text-neutral-900' : 'text-neutral-500'
+                      }`}
+                    >
+                      {step.num}. {step.label}
+                    </span>
+                    <span
+                      className={`text-[11px] font-mono font-bold tabular-nums px-1.5 py-0.2 rounded ${
+                        step.active
+                          ? step.count > 0
+                            ? 'bg-blue-50 text-blue-700'
+                            : 'bg-rose-50 text-rose-700'
+                          : 'bg-neutral-200 text-neutral-600'
+                      }`}
+                    >
+                      {step.count}
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-neutral-500 truncate w-full">
+                    {step.active ? step.detail : 'Omitido'}
+                  </span>
                 </button>
-              )}
+              ))}
             </div>
           </div>
         </div>
@@ -414,10 +503,10 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
               <Users className="w-10 h-10 text-neutral-300 mx-auto" />
               <div>
                 <p className="font-bold text-base text-neutral-900">
-                  No hay candidatos que coincidan con estos filtros
+                  No hay candidatos que superen todos los filtros activos
                 </p>
                 <p className="text-xs sm:text-sm text-neutral-500 mt-1 max-w-md mx-auto">
-                  Prueba ampliando el filtro de ubicación o desactivando algún criterio para ver más perfiles disponibles.
+                  Revisa los contadores del embudo (1 → 6) para ver en qué criterio se reduce la bolsa, o pulsa abajo para ver el ranking completo ordenado.
                 </p>
               </div>
               <div className="flex items-center justify-center gap-2 flex-wrap pt-1">
@@ -426,6 +515,11 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                   onClick={() =>
                     setCribaOptions({
                       enforceZona: false,
+                      enforceEtapa: false,
+                      enforceEspecialidad: false,
+                      enforceMaster: false,
+                      enforceDeca: false,
+                      enforceIdiomas: false,
                       enforceTitulacion: false,
                       enforceExperiencia: false,
                       enforceRequisitos: false,
@@ -436,13 +530,14 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                   }
                   className="px-4 py-2 rounded-xl bg-white border border-neutral-300 hover:bg-neutral-100 text-neutral-800 text-xs font-bold cursor-pointer"
                 >
-                  Ver todos los candidatos ({allCandidates.length})
+                  Ver ranking completo ({allCandidates.length})
                 </button>
               </div>
             </div>
           ) : (
-            filteredEvaluations.map((ev) => {
+            filteredEvaluations.map((ev, index) => {
               const isAssigned = assignedCandidateIds.includes(ev.candidate.id);
+              const passesFull6 = ev.passesCore6Criba;
 
               return (
                 <div
@@ -450,37 +545,42 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                   className={`p-4 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                     isAssigned
                       ? 'border-purple-200 bg-purple-50/35'
-                      : ev.passesAllCriba
+                      : passesFull6
                       ? 'border-neutral-200 hover:border-blue-300 bg-white'
                       : 'border-neutral-200/80 bg-neutral-50/50'
                   }`}
                 >
                   <div className="flex items-start gap-3.5 min-w-0 flex-1">
-                    {/* Avatar sencillo */}
-                    <div
-                      className={`w-10 h-10 rounded-full font-bold text-xs flex items-center justify-center shrink-0 ${
-                        ev.passesAllCriba
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-neutral-200 text-neutral-700'
-                      }`}
-                    >
-                      {ev.candidate.name
-                        .split(' ')
-                        .map((n) => n[0])
-                        .slice(0, 2)
-                        .join('')}
+                    {/* Posición ranking + Iniciales */}
+                    <div className="flex flex-col items-center gap-1 shrink-0">
+                      <div
+                        className={`w-10 h-10 rounded-full font-bold text-xs flex items-center justify-center ${
+                          passesFull6
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-neutral-200 text-neutral-700'
+                        }`}
+                      >
+                        {ev.candidate.name
+                          .split(' ')
+                          .map((n) => n[0])
+                          .slice(0, 2)
+                          .join('')}
+                      </div>
+                      <span className="text-[10px] font-mono font-bold text-neutral-400">
+                        #{index + 1}
+                      </span>
                     </div>
 
-                    <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="min-w-0 flex-1 space-y-2">
                       {/* Nombre + Estado claro */}
                       <div className="flex items-center gap-2 flex-wrap">
                         <h4 className="font-bold text-sm sm:text-base text-neutral-950">
                           {ev.candidate.name}
                         </h4>
 
-                        {ev.passesAllCriba ? (
+                        {passesFull6 && ev.passesExperiencia ? (
                           <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                            Apto · {ev.afinidad}%
+                            Apto 6/6 · {ev.afinidad}%
                           </span>
                         ) : (
                           <span
@@ -514,43 +614,109 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                         )}
                       </div>
 
-                      {/* Titulación, experiencia y requisitos relevantes en una línea limpia */}
+                      {/* Barra compacta con el desglose exacto 1 -> 2 -> 3 -> 4 -> 5 -> 6 */}
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[11px]">
+                        <div
+                          className={`px-2 py-1 rounded-lg border truncate ${
+                            ev.passesZona
+                              ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                              : 'bg-rose-50/70 border-rose-200 text-rose-800'
+                          }`}
+                          title={ev.zoneLabel}
+                        >
+                          {ev.passesZona ? '✓' : '✕'} 1. Zona
+                        </div>
+                        <div
+                          className={`px-2 py-1 rounded-lg border truncate ${
+                            ev.etapaMatch
+                              ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                              : 'bg-rose-50/70 border-rose-200 text-rose-800'
+                          }`}
+                          title={`Etapas CV: ${ev.candidateEtapas.join(', ')}`}
+                        >
+                          {ev.etapaMatch ? '✓' : '✕'} 2. Etapa
+                        </div>
+                        <div
+                          className={`px-2 py-1 rounded-lg border truncate ${
+                            ev.specialtyMatch
+                              ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                              : 'bg-rose-50/70 border-rose-200 text-rose-800'
+                          }`}
+                          title={ev.candidateTitulacion}
+                        >
+                          {ev.specialtyMatch ? '✓' : '✕'} 3. Esp.
+                        </div>
+                        <div
+                          className={`px-2 py-1 rounded-lg border truncate ${
+                            ev.passesMaster
+                              ? ev.hasMaster
+                                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                                : 'bg-neutral-100 border-neutral-200 text-neutral-700'
+                              : 'bg-rose-50/70 border-rose-200 text-rose-800'
+                          }`}
+                          title={ev.masterLabel}
+                        >
+                          {ev.passesMaster ? (ev.hasMaster ? '✓' : '–') : '✕'} 4. Máster
+                        </div>
+                        <div
+                          className={`px-2 py-1 rounded-lg border truncate ${
+                            ev.passesDeca
+                              ? ev.hasDeca
+                                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                                : 'bg-neutral-100 border-neutral-200 text-neutral-700'
+                              : 'bg-rose-50/70 border-rose-200 text-rose-800'
+                          }`}
+                        >
+                          {ev.passesDeca ? (ev.hasDeca ? '✓' : '–') : '✕'} 5. DECA
+                        </div>
+                        <div
+                          className={`px-2 py-1 rounded-lg border truncate ${
+                            ev.passesIdiomas
+                              ? ev.languagesCount > 0
+                                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                                : 'bg-neutral-100 border-neutral-200 text-neutral-700'
+                              : 'bg-rose-50/70 border-rose-200 text-rose-800'
+                          }`}
+                          title={[
+                            ev.hasCatalan ? `Cat./Val.: ${ev.catalanLevel}` : null,
+                            ev.hasIngles ? `Inglés: ${ev.inglesLevel}` : null,
+                            ev.hasFrances ? `Francés: ${ev.francesLevel}` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ') || 'Sin idiomas acreditados'}
+                        >
+                          {ev.passesIdiomas ? (ev.languagesCount > 0 ? '✓' : '–') : '✕'} 6. Idiomas
+                        </div>
+                      </div>
+
+                      {/* Titulación, experiencia e idiomas acreditados */}
                       <div className="flex items-center gap-2 flex-wrap text-xs text-neutral-600">
                         <span className="font-medium text-neutral-800">
                           {ev.candidateTitulacion}
                         </span>
                         <span className="text-neutral-300">·</span>
                         <span>{ev.candidateExperienceYears} años exp.</span>
-
-                        {(vacancy.requiereMasterHabilitacion || ev.hasMaster) && (
+                        {ev.hasCatalan && (
                           <>
                             <span className="text-neutral-300">·</span>
-                            <span className={ev.passesMaster ? 'text-emerald-700 font-medium' : 'text-rose-700 font-medium'}>
-                              Máster: {ev.hasMaster ? 'Sí' : 'No'}
+                            <span className="text-emerald-700 font-medium">
+                              Cat./Val.: {ev.catalanLevel}
                             </span>
                           </>
                         )}
-                        {(vacancy.requiereDeca || ev.hasDeca) && (
+                        {ev.hasIngles && (
                           <>
                             <span className="text-neutral-300">·</span>
-                            <span className={ev.passesDeca ? 'text-emerald-700 font-medium' : 'text-rose-700 font-medium'}>
-                              DECA: {ev.hasDeca ? 'Sí' : 'No'}
+                            <span className="text-emerald-700 font-medium">
+                              Inglés: {ev.inglesLevel}
                             </span>
                           </>
                         )}
-                        {(vacancy.requiereCatalan || ev.hasCatalan) && (
+                        {ev.hasFrances && (
                           <>
                             <span className="text-neutral-300">·</span>
-                            <span className={ev.passesCatalan ? 'text-emerald-700 font-medium' : 'text-rose-700 font-medium'}>
-                              Catalán: {ev.hasCatalan ? ev.catalanLevel : 'No'}
-                            </span>
-                          </>
-                        )}
-                        {(vacancy.requiereIngles || ev.hasIngles) && (
-                          <>
-                            <span className="text-neutral-300">·</span>
-                            <span className={ev.passesIngles ? 'text-emerald-700 font-medium' : 'text-rose-700 font-medium'}>
-                              Inglés: {ev.hasIngles ? ev.inglesLevel : 'No'}
+                            <span className="text-emerald-700 font-medium">
+                              Francés: {ev.francesLevel}
                             </span>
                           </>
                         )}
@@ -608,7 +774,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
         {/* PIE SENCILLO */}
         <div className="px-6 py-3.5 bg-neutral-50 border-t border-neutral-200 flex items-center justify-between gap-3 text-xs text-neutral-500 shrink-0">
           <span>
-            {strictEligibleCount} candidatos cumplen todos los requisitos de la vacante.
+            {strictEligibleCount} candidatos superan los 6 criterios de la criba en el orden establecido.
           </span>
           <button
             type="button"

@@ -472,6 +472,7 @@ type VacancyReqMeta = {
   requiereDeca?: boolean;
   requiereCatalan?: boolean;
   requiereIngles?: boolean;
+  requiereFrances?: boolean;
 };
 
 async function fetchVacancyReqMetaMap(client: ReturnType<typeof getSupabaseClient>): Promise<Record<string, VacancyReqMeta>> {
@@ -523,9 +524,10 @@ export async function fetchVacanciesFromSupabase(): Promise<VacancyItem[]> {
 
   const needsMetaFallback = data.some(
     (r: any) =>
-      r.requiere_deca === undefined &&
-      r.requiere_catalan === undefined &&
-      r.requiere_ingles === undefined
+      r.requiere_deca === undefined ||
+      r.requiere_catalan === undefined ||
+      r.requiere_ingles === undefined ||
+      r.requiere_frances === undefined
   );
   const metaMap = needsMetaFallback ? await fetchVacancyReqMetaMap(client) : {};
 
@@ -544,6 +546,7 @@ export async function fetchVacanciesFromSupabase(): Promise<VacancyItem[]> {
       requiereDeca: r.requiere_deca ?? fallbackMeta.requiereDeca ?? false,
       requiereCatalan: r.requiere_catalan ?? fallbackMeta.requiereCatalan ?? false,
       requiereIngles: r.requiere_ingles ?? fallbackMeta.requiereIngles ?? false,
+      requiereFrances: r.requiere_frances ?? fallbackMeta.requiereFrances ?? false,
       experienciaMinima: Number(r.experiencia_minima) || 0,
       motivoVacante: r.motivo_vacante,
       motivoCobertura: r.motivo_cobertura,
@@ -596,6 +599,7 @@ export async function saveVacancyToSupabase(vac: VacancyItem): Promise<void> {
     requiere_deca: Boolean(vac.requiereDeca),
     requiere_catalan: Boolean(vac.requiereCatalan),
     requiere_ingles: Boolean(vac.requiereIngles),
+    requiere_frances: Boolean(vac.requiereFrances),
   };
 
   const { error } = await client.from('vacancies').upsert(extendedPayload, { onConflict: 'id' });
@@ -606,16 +610,27 @@ export async function saveVacancyToSupabase(vac: VacancyItem): Promise<void> {
       error.code === '42703' ||
       msg.includes('requiere_deca') ||
       msg.includes('requiere_catalan') ||
-      msg.includes('requiere_ingles');
+      msg.includes('requiere_ingles') ||
+      msg.includes('requiere_frances');
     if (isMissingColumn) {
-      const { error: baseError } = await client.from('vacancies').upsert(basePayload, { onConflict: 'id' });
-      if (baseError) {
-        throw new Error(`Error en Supabase: ${baseError.message}`);
+      // Retry with whichever columns exist (strip only missing optional columns)
+      const safeExtended: Record<string, any> = { ...basePayload };
+      if (!msg.includes('requiere_deca')) safeExtended.requiere_deca = Boolean(vac.requiereDeca);
+      if (!msg.includes('requiere_catalan')) safeExtended.requiere_catalan = Boolean(vac.requiereCatalan);
+      if (!msg.includes('requiere_ingles')) safeExtended.requiere_ingles = Boolean(vac.requiereIngles);
+
+      const { error: safeError } = await client.from('vacancies').upsert(safeExtended, { onConflict: 'id' });
+      if (safeError) {
+        const { error: baseError } = await client.from('vacancies').upsert(basePayload, { onConflict: 'id' });
+        if (baseError) {
+          throw new Error(`Error en Supabase: ${baseError.message}`);
+        }
       }
       await saveVacancyReqMetaEntry(client, vac.id, {
         requiereDeca: Boolean(vac.requiereDeca),
         requiereCatalan: Boolean(vac.requiereCatalan),
         requiereIngles: Boolean(vac.requiereIngles),
+        requiereFrances: Boolean(vac.requiereFrances),
       });
       return;
     }

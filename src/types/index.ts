@@ -268,6 +268,7 @@ export interface VacancyItem {
   requiereDeca?: boolean;
   requiereCatalan?: boolean;
   requiereIngles?: boolean;
+  requiereFrances?: boolean;
   experienciaMinima: number; // en años
   motivoVacante: string;
   motivoCobertura: string;

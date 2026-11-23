@@ -64,8 +64,10 @@ import {
   CribaFilterOptions,
   DEFAULT_CRIBA_OPTIONS,
   compareCandidateEvaluations,
+  computeCribaFunnelStats,
   evaluateCandidateForVacancy,
   matchesCribaOptions,
+  resolveEffectiveCribaFlags,
 } from '../../utils/vacancyMatching';
 import { TAXONOMY_ZONAS } from '../../data/reportsMock';
 import { VacancyFichaPrintModal } from './VacancyFichaPrintModal';
@@ -146,6 +148,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     requiereDeca: false,
     requiereCatalan: false,
     requiereIngles: false,
+    requiereFrances: false,
     experienciaMinima: 0,
     motivoVacante: '',
     motivoCobertura: '',
@@ -254,6 +257,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         requiereDeca: Boolean(vacancyToEdit.requiereDeca),
         requiereCatalan: Boolean(vacancyToEdit.requiereCatalan),
         requiereIngles: Boolean(vacancyToEdit.requiereIngles),
+        requiereFrances: Boolean(vacancyToEdit.requiereFrances),
         candidateIds: vacancyToEdit.candidateIds || [],
         totalCandidatos: vacancyToEdit.candidateIds ? vacancyToEdit.candidateIds.length : (vacancyToEdit.totalCandidatos || 0),
       });
@@ -303,6 +307,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         requiereDeca: false,
         requiereCatalan: false,
         requiereIngles: false,
+        requiereFrances: false,
         experienciaMinima: 0,
         motivoVacante: '',
         motivoCobertura: '',
@@ -341,6 +346,11 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     candidateEvaluations.forEach((ev) => map.set(ev.candidate.id, ev));
     return map;
   }, [candidateEvaluations]);
+
+  const funnelStats = useMemo(
+    () => computeCribaFunnelStats(candidateEvaluations, cribaOptions, schools),
+    [candidateEvaluations, cribaOptions, schools]
+  );
 
   const targetVacancySchool = useMemo(
     () => resolveSchoolRecord(formData.codigoColegio, formData.nombreColegio, schools),
@@ -413,13 +423,46 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
       setFormData({ ...formData, nombreAsignatura: customAsignaturaText });
     } else {
       setIsCustomAsignatura(false);
-      setFormData({ ...formData, nombreAsignatura: asig });
+      const isRel = /religi[oó]n/i.test(asig);
+      const isCatVal = /valenciano|catal[aá]n/i.test(asig);
+      const isIng = /ingl[eé]s/i.test(asig);
+      const isFra = /franc[eé]s/i.test(asig);
+      setFormData((prev) => ({
+        ...prev,
+        nombreAsignatura: asig,
+        requiereDeca: isRel ? true : prev.requiereDeca,
+        requiereCatalan: isCatVal ? true : prev.requiereCatalan,
+        requiereIngles: isIng ? true : prev.requiereIngles,
+        requiereFrances: isFra ? true : prev.requiereFrances,
+      }));
     }
   };
 
   const handleCustomAsignaturaInput = (val: string) => {
     setCustomAsignaturaText(val);
     setFormData({ ...formData, nombreAsignatura: val });
+  };
+
+  const effectiveCribaFlags = resolveEffectiveCribaFlags(cribaOptions);
+
+  const toggleCribaStep = (
+    key: 'enforceZona' | 'enforceEtapa' | 'enforceEspecialidad' | 'enforceMaster' | 'enforceDeca' | 'enforceIdiomas' | 'enforceExperiencia'
+  ) => {
+    setCribaOptions((prev) => {
+      const resolved = resolveEffectiveCribaFlags(prev);
+      const next: CribaFilterOptions = {
+        ...prev,
+        enforceEtapa: resolved.enforceEtapa,
+        enforceEspecialidad: resolved.enforceEspecialidad,
+        enforceMaster: resolved.enforceMaster,
+        enforceDeca: resolved.enforceDeca,
+        enforceIdiomas: resolved.enforceIdiomas,
+        [key]: !resolved[key],
+      };
+      next.enforceTitulacion = Boolean(next.enforceEtapa && next.enforceEspecialidad);
+      next.enforceRequisitos = Boolean(next.enforceMaster && next.enforceDeca && next.enforceIdiomas);
+      return next;
+    });
   };
 
   const assignedCandidateIds = formData.candidateIds || [];
@@ -1151,17 +1194,17 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                 </p>
               </div>
 
-              {/* Requisitos de Titulación e Idiomas: DECA / Catalán / Inglés */}
+              {/* Requisitos de Titulación e Idiomas: DECA / Catalán-Valenciano / Inglés / Francés */}
               <div className="md:col-span-12 pt-3 border-t border-emerald-200/80">
                 <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-3">
                   Requisitos Adicionales de Habilitación e Idiomas (¿Son requeridos?)
                 </label>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   {/* DECA */}
                   <div className="p-3.5 rounded-2xl border-2 border-emerald-200/70 bg-white space-y-2.5">
                     <div>
                       <span className="text-xs font-black text-neutral-900 uppercase tracking-wide block">
-                        DECA
+                        5. DECA
                       </span>
                       <span className="text-[11px] text-neutral-500">
                         Declaración Eclesiástica de Competencia Académica
@@ -1203,14 +1246,14 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     </div>
                   </div>
 
-                  {/* CATALÁN */}
+                  {/* CATALÁN / VALENCIANO */}
                   <div className="p-3.5 rounded-2xl border-2 border-emerald-200/70 bg-white space-y-2.5">
                     <div>
                       <span className="text-xs font-black text-neutral-900 uppercase tracking-wide block">
-                        Catalán
+                        6a. Catalán / Valenciano
                       </span>
                       <span className="text-[11px] text-neutral-500">
-                        Acreditación / Capacitación lingüística
+                        Acreditación oficial o Capacitació
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -1253,7 +1296,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                   <div className="p-3.5 rounded-2xl border-2 border-emerald-200/70 bg-white space-y-2.5">
                     <div>
                       <span className="text-xs font-black text-neutral-900 uppercase tracking-wide block">
-                        Inglés
+                        6b. Inglés
                       </span>
                       <span className="text-[11px] text-neutral-500">
                         Titulación o nivel acreditado B2 / C1 / C2
@@ -1288,6 +1331,52 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                           name="ingles_req"
                           checked={Boolean(formData.requiereIngles) === false}
                           onChange={() => setFormData({ ...formData, requiereIngles: false })}
+                          className="w-3.5 h-3.5 text-emerald-600"
+                        />
+                        <span>No requerido</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* FRANCÉS */}
+                  <div className="p-3.5 rounded-2xl border-2 border-emerald-200/70 bg-white space-y-2.5">
+                    <div>
+                      <span className="text-xs font-black text-neutral-900 uppercase tracking-wide block">
+                        6c. Francés
+                      </span>
+                      <span className="text-[11px] text-neutral-500">
+                        Segunda lengua extranjera acreditada
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
+                          formData.requiereFrances
+                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
+                            : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="frances_req"
+                          checked={Boolean(formData.requiereFrances) === true}
+                          onChange={() => setFormData({ ...formData, requiereFrances: true })}
+                          className="w-3.5 h-3.5 text-emerald-600"
+                        />
+                        <span>Sí requerido</span>
+                      </label>
+                      <label
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
+                          !formData.requiereFrances
+                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
+                            : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="frances_req"
+                          checked={Boolean(formData.requiereFrances) === false}
+                          onChange={() => setFormData({ ...formData, requiereFrances: false })}
                           className="w-3.5 h-3.5 text-emerald-600"
                         />
                         <span>No requerido</span>
@@ -1772,72 +1861,99 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                       </div>
                     </div>
 
-                    {/* Criterios suaves en una fila */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1 border-t border-neutral-100">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-neutral-500 font-medium">Criterios:</span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCribaOptions((prev) => ({
-                              ...prev,
-                              enforceTitulacion: !prev.enforceTitulacion,
-                            }))
-                          }
-                          className={`px-2.5 py-1 rounded-lg border font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
-                            cribaOptions.enforceTitulacion
-                              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                              : 'bg-white text-neutral-500 border-neutral-200 hover:bg-neutral-50'
-                          }`}
-                        >
-                          <GraduationCap className="w-3.5 h-3.5" />
-                          <span>Titulación</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCribaOptions((prev) => ({
-                              ...prev,
-                              enforceExperiencia: !prev.enforceExperiencia,
-                            }))
-                          }
-                          className={`px-2.5 py-1 rounded-lg border font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
-                            cribaOptions.enforceExperiencia
-                              ? 'bg-amber-50 text-amber-800 border-amber-200'
-                              : 'bg-white text-neutral-500 border-neutral-200 hover:bg-neutral-50'
-                          }`}
-                        >
-                          <Briefcase className="w-3.5 h-3.5" />
-                          <span>Experiencia ({formData.experienciaMinima || 0}+ a.)</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCribaOptions((prev) => ({
-                              ...prev,
-                              enforceRequisitos: !prev.enforceRequisitos,
-                            }))
-                          }
-                          className={`px-2.5 py-1 rounded-lg border font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
-                            cribaOptions.enforceRequisitos
-                              ? 'bg-purple-50 text-purple-800 border-purple-200'
-                              : 'bg-white text-neutral-500 border-neutral-200 hover:bg-neutral-50'
-                          }`}
-                        >
-                          <ShieldCheck className="w-3.5 h-3.5" />
-                          <span>Requisitos</span>
-                        </button>
+                    {/* Criba ordenada 1 -> 2 -> 3 -> 4 -> 5 -> 6 */}
+                    <div className="space-y-2 pt-2 border-t border-neutral-100">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="text-[11px] font-semibold text-neutral-600">
+                          Criba ordenada (1. Colegio/Zona → 2. Etapa → 3. Especialidad → 4. Máster → 5. DECA → 6. Idiomas):
+                        </span>
+                        <div className="flex items-center gap-2.5">
+                          {(formData.experienciaMinima || 0) > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => toggleCribaStep('enforceExperiencia')}
+                              className={`px-2 py-0.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                                effectiveCribaFlags.enforceExperiencia
+                                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                  : 'bg-white text-neutral-500 border-neutral-200 hover:bg-neutral-50'
+                              }`}
+                            >
+                              <Briefcase className="w-3 h-3" />
+                              <span>+ Exp. {formData.experienciaMinima}+ a.</span>
+                            </button>
+                          )}
+                          {filteredEvaluations.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={handleAssignAllFiltered}
+                              className="text-xs font-bold text-blue-700 hover:underline cursor-pointer"
+                            >
+                              Asignar mostrados ({filteredEvaluations.length})
+                            </button>
+                          )}
+                        </div>
                       </div>
 
-                      {filteredEvaluations.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={handleAssignAllFiltered}
-                          className="text-xs font-bold text-blue-700 hover:underline cursor-pointer"
-                        >
-                          Asignar mostrados ({filteredEvaluations.length})
-                        </button>
-                      )}
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 text-[11px]">
+                        {[
+                          {
+                            num: 1,
+                            key: 'enforceZona' as const,
+                            label: 'Colegio (zona)',
+                            active: effectiveCribaFlags.enforceZona,
+                            count: funnelStats.step1Zona,
+                          },
+                          {
+                            num: 2,
+                            key: 'enforceEtapa' as const,
+                            label: 'Etapa',
+                            active: effectiveCribaFlags.enforceEtapa,
+                            count: funnelStats.step2Etapa,
+                          },
+                          {
+                            num: 3,
+                            key: 'enforceEspecialidad' as const,
+                            label: 'Especialidad',
+                            active: effectiveCribaFlags.enforceEspecialidad,
+                            count: funnelStats.step3Especialidad,
+                          },
+                          {
+                            num: 4,
+                            key: 'enforceMaster' as const,
+                            label: 'Máster',
+                            active: effectiveCribaFlags.enforceMaster,
+                            count: funnelStats.step4Master,
+                          },
+                          {
+                            num: 5,
+                            key: 'enforceDeca' as const,
+                            label: 'DECA',
+                            active: effectiveCribaFlags.enforceDeca,
+                            count: funnelStats.step5Deca,
+                          },
+                          {
+                            num: 6,
+                            key: 'enforceIdiomas' as const,
+                            label: 'Idiomas',
+                            active: effectiveCribaFlags.enforceIdiomas,
+                            count: funnelStats.step6Idiomas,
+                          },
+                        ].map((step) => (
+                          <button
+                            key={step.key}
+                            type="button"
+                            onClick={() => toggleCribaStep(step.key)}
+                            className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center justify-between gap-1 cursor-pointer transition-colors ${
+                              step.active
+                                ? 'bg-blue-50/70 text-blue-950 border-blue-200'
+                                : 'bg-white text-neutral-400 border-neutral-200 hover:bg-neutral-50'
+                            }`}
+                          >
+                            <span className="truncate">{step.num}. {step.label}</span>
+                            <span className="font-mono font-bold tabular-nums">{step.count}</span>
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
                     {/* Lista limpia de candidatos */}
@@ -1853,7 +1969,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                           </p>
                         </div>
                       ) : (
-                        filteredEvaluations.map((ev) => {
+                        filteredEvaluations.map((ev, idx) => {
                           const cand = ev.candidate;
                           const isAssigned = assignedCandidateIds.includes(cand.id);
 
@@ -1876,12 +1992,15 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                   {isAssigned && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                                 </div>
 
-                                <div className="min-w-0 flex-1 space-y-1">
+                                <div className="min-w-0 flex-1 space-y-1.5">
                                   <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-[11px] font-mono font-bold text-neutral-400">
+                                      #{idx + 1}
+                                    </span>
                                     <span className="font-bold text-sm text-neutral-950">{cand.name}</span>
-                                    {ev.passesAllCriba ? (
+                                    {ev.passesCore6Criba && ev.passesExperiencia ? (
                                       <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                                        Apto · {ev.afinidad}%
+                                        Apto 6/6 · {ev.afinidad}%
                                       </span>
                                     ) : (
                                       <span
@@ -1891,6 +2010,32 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                         {ev.failedReasons[0] || `Afinidad ${ev.afinidad}%`}
                                       </span>
                                     )}
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
+                                    <span className={ev.passesZona ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
+                                      {ev.passesZona ? '✓' : '✕'} 1.Zona
+                                    </span>
+                                    <span className="text-neutral-300">·</span>
+                                    <span className={ev.etapaMatch ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
+                                      {ev.etapaMatch ? '✓' : '✕'} 2.Etapa
+                                    </span>
+                                    <span className="text-neutral-300">·</span>
+                                    <span className={ev.specialtyMatch ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
+                                      {ev.specialtyMatch ? '✓' : '✕'} 3.Esp.
+                                    </span>
+                                    <span className="text-neutral-300">·</span>
+                                    <span className={ev.passesMaster ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
+                                      {ev.passesMaster ? (ev.hasMaster ? '✓' : '–') : '✕'} 4.Máster
+                                    </span>
+                                    <span className="text-neutral-300">·</span>
+                                    <span className={ev.passesDeca ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
+                                      {ev.passesDeca ? (ev.hasDeca ? '✓' : '–') : '✕'} 5.DECA
+                                    </span>
+                                    <span className="text-neutral-300">·</span>
+                                    <span className={ev.passesIdiomas ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
+                                      {ev.passesIdiomas ? (ev.languagesCount > 0 ? '✓' : '–') : '✕'} 6.Idiomas
+                                    </span>
                                   </div>
 
                                   <p className="text-xs text-neutral-600 truncate">
