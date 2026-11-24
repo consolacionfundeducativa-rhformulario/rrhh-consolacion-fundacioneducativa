@@ -90,7 +90,7 @@ import { useAuth } from '../../context/AuthContext';
 import { SchoolDetailModal } from './SchoolDetailModal';
 import { ExcelImportSchoolsModal } from './ExcelImportSchoolsModal';
 import { AddDropdownItemModal } from './AddDropdownItemModal';
-import { UserInviteModal } from './UserInviteModal';
+import { UserInviteModal, UserModalMode } from './UserInviteModal';
 import { ThemeSettingsTab } from './ThemeSettingsTab';
 import { BackupRestoreTab } from './BackupRestoreTab';
 import { CsvImporterTab } from './CsvImporterTab';
@@ -270,6 +270,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   // Tab 5: Usuarios y Permisos State (Persisted in Supabase + local cache)
   const [users, setUsers] = useState<UserPermissionItem[]>(() => getUsersAccessSettings());
   const [isUserInviteModalOpen, setIsUserInviteModalOpen] = useState(false);
+  const [userModalMode, setUserModalMode] = useState<UserModalMode>('invite');
   const [selectedUserForEdit, setSelectedUserForEdit] = useState<UserPermissionItem | null>(null);
   const [lastCreatedInvite, setLastCreatedInvite] = useState<UserPermissionItem | null>(null);
   const [confirmDeleteUserId, setConfirmDeleteUserId] = useState<string | null>(null);
@@ -317,16 +318,48 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     if (successToast) showToast(successToast);
   };
 
+  const copyTextSafely = async (text: string, successToast: string): Promise<boolean> => {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        showToast(successToast);
+        return true;
+      }
+    } catch {
+      // Fallback below for sandboxed iframes
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.top = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      if (ok) {
+        showToast(successToast);
+        return true;
+      }
+    } catch {
+      // ignore fallback errors
+    }
+    showToast('Selecciona y copia el enlace desde la ficha del usuario.');
+    return false;
+  };
+
   const buildInviteUrl = (usr: UserPermissionItem): string => {
     const token = usr.inviteToken || generateSecureInviteToken();
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     return `${origin}/?invite=${encodeURIComponent(token)}&email=${encodeURIComponent(usr.email)}`;
   };
 
-  const buildInviteMailtoHref = (usr: UserPermissionItem): string => {
+  const buildInviteMessageText = (usr: UserPermissionItem): string => {
     const inviteUrl = buildInviteUrl(usr);
-    const subject = `Invitación al Portal de Selección · Colegios Consolación (${usr.rol})`;
-    const bodyLines = [
+    return [
       `Hola ${usr.nombre},`,
       '',
       `Has sido invitado/a al Sistema de Selección Docente de la Fundación Educativa Colegios Consolación.`,
@@ -336,9 +369,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       `Accede con tu enlace personal de activación:`,
       inviteUrl,
       '',
-      `También puedes iniciar sesión directamente con tu cuenta de Google asociada a ${usr.email}.`,
-    ];
-    return `mailto:${encodeURIComponent(usr.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines.join('\n'))}`;
+      `También puedes iniciar sesión directamente con tu cuenta de Google (${usr.email}).`,
+    ].join('\n');
+  };
+
+  const buildInviteMailtoHref = (usr: UserPermissionItem): string => {
+    const subject = `Invitación al Portal de Selección · Colegios Consolación (${usr.rol})`;
+    const body = buildInviteMessageText(usr);
+    return `mailto:${encodeURIComponent(usr.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  };
+
+  const buildGmailComposeHref = (usr: UserPermissionItem): string => {
+    const subject = `Invitación al Portal de Selección · Colegios Consolación (${usr.rol})`;
+    const body = buildInviteMessageText(usr);
+    return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(usr.email)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   };
 
   const handleCopyInviteLink = async (usr: UserPermissionItem) => {
@@ -349,31 +393,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       await persistUsers(updated);
     }
     const inviteUrl = buildInviteUrl(targetUser);
-    try {
-      await navigator.clipboard.writeText(inviteUrl);
-      showToast(`Enlace personal de invitación copiado para ${targetUser.email}`);
-    } catch {
-      showToast('No se pudo copiar automáticamente; utiliza el botón de enviar por correo.');
-    }
+    await copyTextSafely(inviteUrl, `Enlace personal copiado para ${targetUser.email}`);
   };
 
-  const handleSaveUser = async (userItem: UserPermissionItem, isNew: boolean) => {
+  const handleSaveUser = async (userItem: UserPermissionItem, isNew: boolean, mode: UserModalMode) => {
     const current = getUsersAccessSettings();
     const next = isNew
       ? [userItem, ...current]
       : current.map((u) => (u.id === userItem.id ? userItem : u));
-    setIsUserInviteModalOpen(false);
-    setSelectedUserForEdit(null);
-    if (isNew) {
+
+    if (!isNew || mode === 'add') {
+      setIsUserInviteModalOpen(false);
+      setSelectedUserForEdit(null);
+    }
+    if (isNew && mode === 'invite') {
       setLastCreatedInvite(userItem);
     } else if (lastCreatedInvite?.id === userItem.id) {
       setLastCreatedInvite(userItem);
     }
+
     await persistUsers(
       next,
-      isNew
-        ? `Invitación creada para ${userItem.nombre} (${userItem.rol}).`
-        : `Permisos actualizados para ${userItem.nombre}.`
+      !isNew
+        ? `Permisos actualizados para ${userItem.nombre}.`
+        : mode === 'add'
+        ? `Usuario ${userItem.nombre} añadido y activado (${userItem.rol}).`
+        : `Invitación creada para ${userItem.nombre} (${userItem.rol}).`
     );
   };
 
@@ -2273,17 +2318,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedUserForEdit(null);
-                  setIsUserInviteModalOpen(true);
-                }}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
-              >
-                <UserPlus className="w-4 h-4" />
-                <span>Invitar Usuario</span>
-              </button>
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedUserForEdit(null);
+                    setUserModalMode('add');
+                    setIsUserInviteModalOpen(true);
+                  }}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Añadir Usuario</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedUserForEdit(null);
+                    setUserModalMode('invite');
+                    setIsUserInviteModalOpen(true);
+                  }}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>Invitar Usuario</span>
+                </button>
+              </div>
             </div>
 
             {/* Banner de última invitación creada */}
@@ -2297,7 +2357,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </p>
                     <p className="text-xs text-teal-800 mt-0.5">
                       Rol: <strong>{lastCreatedInvite.rol}</strong> · Centros: <strong>{lastCreatedInvite.centrosAsignados}</strong>.
-                      Comparte su enlace personal o envíalo directamente por correo.
+                      Copia el enlace o abre Gmail Web para enviárselo.
                     </p>
                   </div>
                 </div>
@@ -2311,11 +2371,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <span>Copiar enlace</span>
                   </button>
                   <a
+                    href={buildGmailComposeHref(lastCreatedInvite)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Gmail Web</span>
+                  </a>
+                  <a
                     href={buildInviteMailtoHref(lastCreatedInvite)}
                     className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
                   >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>Enviar por correo</span>
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>Correo</span>
                   </a>
                   <button
                     type="button"
@@ -2344,7 +2413,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 ))}
               </div>
               <span className="text-[11px] text-neutral-500 whitespace-nowrap">
-                {users.length} {users.length === 1 ? 'usuario invitado' : 'usuarios invitados'}
+                {users.length} {users.length === 1 ? 'usuario registrado' : 'usuarios registrados'}
               </span>
             </div>
 
@@ -2367,7 +2436,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         <Users className="w-10 h-10 text-neutral-300 mx-auto mb-2.5" />
                         <p className="font-semibold text-sm text-neutral-900">Sin usuarios adicionales dados de alta</p>
                         <p className="text-xs text-neutral-500 mt-1 max-w-md mx-auto">
-                          Pulsa <strong className="text-neutral-800">Invitar Usuario</strong> para dar acceso a directores pedagógicos, evaluadores de tribunal o gestores de selección.
+                          Pulsa <strong className="text-neutral-800">Añadir Usuario</strong> para dar acceso directo o <strong className="text-neutral-800">Invitar Usuario</strong> para generar un enlace personal.
                         </p>
                       </td>
                     </tr>
@@ -2457,9 +2526,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                   <Copy className="w-4 h-4" />
                                 </button>
                                 <a
-                                  href={buildInviteMailtoHref(usr)}
-                                  title="Enviar invitación por correo"
+                                  href={buildGmailComposeHref(usr)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Enviar invitación por Gmail Web"
                                   className="p-1.5 text-neutral-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
+                                >
+                                  <Send className="w-4 h-4" />
+                                </a>
+                                <a
+                                  href={buildInviteMailtoHref(usr)}
+                                  title="Abrir en aplicación de correo"
+                                  className="p-1.5 text-neutral-500 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg"
                                 >
                                   <Mail className="w-4 h-4" />
                                 </a>
@@ -2467,6 +2545,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                   type="button"
                                   onClick={() => {
                                     setSelectedUserForEdit(usr);
+                                    setUserModalMode('invite');
                                     setIsUserInviteModalOpen(true);
                                   }}
                                   title="Editar rol y permisos"
@@ -2560,6 +2639,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       <UserInviteModal
         isOpen={isUserInviteModalOpen}
+        mode={userModalMode}
         onClose={() => {
           setIsUserInviteModalOpen(false);
           setSelectedUserForEdit(null);
@@ -2570,7 +2650,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         schools={schools}
         existingUsers={users}
         currentAdminEmail={currentAuthUser?.email}
-        onCopyLink={(usr) => void handleCopyInviteLink(usr)}
+        onCopyText={copyTextSafely}
+        buildInviteUrl={buildInviteUrl}
+        buildInviteMessageText={buildInviteMessageText}
+        buildGmailComposeHref={buildGmailComposeHref}
         buildMailtoHref={buildInviteMailtoHref}
       />
 
@@ -2709,7 +2792,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Toast Feedback */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-neutral-900 text-white text-xs sm:text-sm font-semibold px-5 py-3.5 rounded-2xl shadow-xl border border-neutral-700 animate-in fade-in slide-in-from-bottom-2 duration-200 flex items-center gap-3">
+        <div className="fixed bottom-6 right-6 z-[90] bg-neutral-900 text-white text-xs sm:text-sm font-semibold px-5 py-3.5 rounded-2xl shadow-xl border border-neutral-700 animate-in fade-in slide-in-from-bottom-2 duration-200 flex items-center gap-3">
           <Sparkles className="w-5 h-5 text-amber-400" />
           <span>{toastMessage}</span>
         </div>

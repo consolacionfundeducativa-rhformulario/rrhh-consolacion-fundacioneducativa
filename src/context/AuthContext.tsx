@@ -15,6 +15,7 @@ import {
   getUsersAccessSyncMeta,
   markUsersAccessSynced,
   getUsersAccessBundle,
+  getUsersAccessSettings,
 } from '../utils/fundacionStorage';
 import { UserPermissionItem } from '../data/settingsMock';
 import { isSupabaseConfigured } from '../services/supabase';
@@ -236,7 +237,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setAuthError(null);
     setLoading(true);
     try {
-      const shouldAllowExternal = allowAnyDomain || Boolean(pendingInvite && pendingInvite.status === 'valid');
+      const hasExternalUsers = getUsersAccessSettings().some(
+        (u) => u.activo !== false && !u.email.toLowerCase().endsWith('@colegiosconsolacion.com')
+      );
+      const shouldAllowExternal =
+        allowAnyDomain || hasExternalUsers || Boolean(pendingInvite && pendingInvite.status === 'valid');
       const fbUser = await loginWithGoogle(shouldAllowExternal);
       if (!fbUser.email) {
         throw new Error('La cuenta de Google no contiene un correo electrónico válido.');
