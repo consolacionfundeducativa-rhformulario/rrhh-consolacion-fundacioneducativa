@@ -49,6 +49,7 @@ import {
   TAXONOMY_ZONAS,
   TAXONOMY_ETAPAS,
   getAllTaxonomyMaterias,
+  getPerfilTaxonomyTags,
   TAXONOMY_IDIOMAS,
   TAXONOMY_ESTADOS,
   SAVED_FILTER_TEMPLATES,
@@ -82,7 +83,7 @@ interface ReportsViewProps {
 }
 
 type MainMode = 'candidatos' | 'vacantes' | 'analitica';
-type FilterCategoryTab = 'all' | 'zona' | 'etapa' | 'materia' | 'idioma' | 'estado';
+type FilterCategoryTab = 'all' | 'zona' | 'etapa' | 'materia' | 'perfil' | 'idioma' | 'estado';
 
 const FILTER_DISPLAY_LABELS: Record<string, string> = {
   'zona-levante': 'Levante · Castellón',
@@ -145,6 +146,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [selectedColegioId, setSelectedColegioId] = useState<string>('');
   const [selectedEtapas, setSelectedEtapas] = useState<string[]>([]);
   const [selectedMaterias, setSelectedMaterias] = useState<string[]>([]);
+  const [selectedPerfiles, setSelectedPerfiles] = useState<string[]>([]);
   const [selectedEstados, setSelectedEstados] = useState<string[]>([]);
   const [selectedIdiomas, setSelectedIdiomas] = useState<string[]>([]);
   const [onlyDeca, setOnlyDeca] = useState<boolean>(false);
@@ -175,6 +177,11 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const taxonomyMaterias = useMemo(
     () => getAllTaxonomyMaterias(),
+    [dropdownsVersion]
+  );
+
+  const taxonomyPerfiles = useMemo(
+    () => getPerfilTaxonomyTags(),
     [dropdownsVersion]
   );
 
@@ -231,7 +238,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedZonas, selectedColegioId, selectedEtapas, selectedMaterias, selectedEstados, selectedIdiomas, onlyDeca, activeMode]);
+  }, [searchQuery, selectedZonas, selectedColegioId, selectedEtapas, selectedMaterias, selectedPerfiles, selectedEstados, selectedIdiomas, onlyDeca, activeMode]);
 
   const handleDeleteCandidate = (id: string) => {
     setDeletedCandidateIds((prev) => new Set(prev).add(id));
@@ -262,7 +269,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   // Toggle taxonomy tag
   const toggleTaxonomy = (
-    type: 'zona' | 'etapa' | 'materia' | 'estado' | 'idioma',
+    type: 'zona' | 'etapa' | 'materia' | 'perfil' | 'estado' | 'idioma',
     id: string
   ) => {
     setActiveTemplateId(null);
@@ -272,6 +279,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       setSelectedEtapas((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
     } else if (type === 'materia') {
       setSelectedMaterias((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    } else if (type === 'perfil') {
+      setSelectedPerfiles((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
     } else if (type === 'estado') {
       setSelectedEstados((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
     } else if (type === 'idioma') {
@@ -285,6 +294,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     setSelectedZonas(tmpl.filters.zonas);
     setSelectedColegioId(tmpl.filters.colegioId || '');
     setSelectedMaterias(tmpl.filters.materias);
+    setSelectedPerfiles(tmpl.filters.perfiles || []);
     setSelectedEstados(tmpl.filters.estados);
     setSelectedIdiomas(tmpl.filters.idiomas);
     setOnlyDeca(Boolean(tmpl.filters.onlyDeca));
@@ -304,6 +314,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         zonas: selectedZonas,
         colegioId: selectedColegioId || undefined,
         materias: selectedMaterias,
+        perfiles: selectedPerfiles,
         estados: selectedEstados,
         idiomas: selectedIdiomas,
         onlyDeca,
@@ -322,6 +333,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     setSelectedColegioId('');
     setSelectedEtapas([]);
     setSelectedMaterias([]);
+    setSelectedPerfiles([]);
     setSelectedEstados([]);
     setSelectedIdiomas([]);
     setOnlyDeca(false);
@@ -344,6 +356,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           normSearch(cand.refId).includes(q) ||
           normSearch(cand.asignatura).includes(q) ||
           normSearch(cand.titulacionPrincipal).includes(q) ||
+          normSearch(cand.perfilesDisplay.join(' ')).includes(q) ||
           normSearch(cand.colegioPreferente).includes(q) ||
           normSearch(cand.colegiosTodos.join(' ')).includes(q) ||
           normSearch(cand.etapaLabel).includes(q) ||
@@ -358,6 +371,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           selectedEtapas.length === 0 || cand.etapas.some((e) => selectedEtapas.includes(e));
         const matchesMateria =
           selectedMaterias.length === 0 || cand.materiaKeys.some((m) => selectedMaterias.includes(m));
+        const matchesPerfil =
+          selectedPerfiles.length === 0 || cand.perfilKeys.some((p) => selectedPerfiles.includes(p));
         const matchesEstado =
           selectedEstados.length === 0 || selectedEstados.includes(cand.estado);
         const matchesIdioma =
@@ -370,6 +385,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           matchesColegio &&
           matchesEtapa &&
           matchesMateria &&
+          matchesPerfil &&
           matchesEstado &&
           matchesIdioma &&
           matchesDeca
@@ -418,7 +434,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         }
         return cand;
       });
-  }, [candidatesData, searchQuery, selectedZonas, selectedSchool, selectedEtapas, selectedMaterias, selectedEstados, selectedIdiomas, onlyDeca]);
+  }, [candidatesData, searchQuery, selectedZonas, selectedSchool, selectedEtapas, selectedMaterias, selectedPerfiles, selectedEstados, selectedIdiomas, onlyDeca]);
 
   // Pagination for candidates list
   const totalPages = Math.max(1, Math.ceil(filteredCandidates.length / pageSize));
@@ -439,6 +455,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         normSearch(vac.puesto).includes(q) ||
         normSearch(vac.codigo).includes(q) ||
         normSearch(vac.colegio).includes(q) ||
+        normSearch(vac.asignatura).includes(q) ||
+        normSearch(vac.subcategoriaPas || '').includes(q) ||
+        normSearch(vac.perfilesDisplay.join(' ')).includes(q) ||
+        normSearch(vac.etapa).includes(q) ||
         normSearch(vac.motivoCobertura).includes(q) ||
         (vac.candidatoFinalista ? normSearch(vac.candidatoFinalista).includes(q) : false);
 
@@ -452,12 +472,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         selectedEtapas.length === 0 || selectedEtapas.includes(vac.etapa);
       const matchesMateria =
         selectedMaterias.length === 0 || vac.materiaKeys.some((m) => selectedMaterias.includes(m));
+      const matchesPerfil =
+        selectedPerfiles.length === 0 || vac.perfilKeys.some((p) => selectedPerfiles.includes(p));
       const matchesEstado =
         selectedEstados.length === 0 || selectedEstados.includes(vac.estadoCategoria);
 
-      return matchesSearch && matchesZona && matchesColegio && matchesEtapa && matchesMateria && matchesEstado;
+      return matchesSearch && matchesZona && matchesColegio && matchesEtapa && matchesMateria && matchesPerfil && matchesEstado;
     });
-  }, [vacanciesData, searchQuery, selectedZonas, selectedSchool, selectedEtapas, selectedMaterias, selectedEstados]);
+  }, [vacanciesData, searchQuery, selectedZonas, selectedSchool, selectedEtapas, selectedMaterias, selectedPerfiles, selectedEstados]);
 
   // Batch Selection Handlers
   const handleToggleSelectAllCandidates = () => {
@@ -593,6 +615,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     (selectedColegioId ? 1 : 0) +
     selectedEtapas.length +
     selectedMaterias.length +
+    selectedPerfiles.length +
     selectedEstados.length +
     (activeMode !== 'vacantes' ? selectedIdiomas.length + (onlyDeca ? 1 : 0) : 0);
 
@@ -601,6 +624,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     const zonas: Record<string, number> = {};
     const etapas: Record<string, number> = {};
     const materias: Record<string, number> = {};
+    const perfiles: Record<string, number> = {};
     const idiomas: Record<string, number> = {};
     const estados: Record<string, number> = {};
     const schoolCounts: Record<string, number> = {};
@@ -611,6 +635,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         for (const z of v.zonaIds) zonas[z] = (zonas[z] || 0) + 1;
         etapas[v.etapa] = (etapas[v.etapa] || 0) + 1;
         for (const m of v.materiaKeys) materias[m] = (materias[m] || 0) + 1;
+        for (const p of v.perfilKeys) perfiles[p] = (perfiles[p] || 0) + 1;
         estados[v.estadoCategoria] = (estados[v.estadoCategoria] || 0) + 1;
         for (const s of schools) {
           if (
@@ -626,6 +651,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         for (const z of c.zonaIds) zonas[z] = (zonas[z] || 0) + 1;
         for (const e of c.etapas) etapas[e] = (etapas[e] || 0) + 1;
         for (const m of c.materiaKeys) materias[m] = (materias[m] || 0) + 1;
+        for (const p of c.perfilKeys) perfiles[p] = (perfiles[p] || 0) + 1;
         for (const i of c.idiomaKeys) idiomas[i] = (idiomas[i] || 0) + 1;
         estados[c.estado] = (estados[c.estado] || 0) + 1;
         if (c.deca) decaCount += 1;
@@ -639,7 +665,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       }
     }
 
-    return { zonas, etapas, materias, idiomas, estados, schoolCounts, decaCount };
+    return { zonas, etapas, materias, perfiles, idiomas, estados, schoolCounts, decaCount };
   }, [activeMode, candidatesData, vacanciesData, schools]);
 
   useEffect(() => {
@@ -774,8 +800,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
               <p className="text-xs sm:text-[13px] text-slate-600 mt-0.5">
                 {activeMode === 'vacantes'
-                  ? 'Localiza vacantes por texto, colegio, zona colegial, etapa educativa, asignatura, materia o estado.'
-                  : 'Filtra aspirantes por colegio, zona, etapa educativa, asignatura o materia, idiomas acreditados, DECA o estado.'}
+                  ? 'Localiza vacantes por texto, colegio, zona colegial, etapa educativa, asignatura, perfil y PAS o estado.'
+                  : 'Filtra aspirantes por colegio, zona, etapa educativa, asignatura, perfil y PAS, idiomas acreditados, DECA o estado.'}
               </p>
             </div>
           </div>
@@ -814,8 +840,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 aria-label="Buscar aspirantes o vacantes"
                 placeholder={
                   activeMode === 'vacantes'
-                    ? 'Buscar por código, puesto, colegio, motivo...'
-                    : 'Buscar por nombre, DNI, ref (#01/2026), etapa...'
+                    ? 'Buscar por código, puesto, perfil, colegio, motivo...'
+                    : 'Buscar por nombre, perfil, DNI, ref (#01/2026), etapa...'
                 }
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -974,6 +1000,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   </button>
                 );
               })}
+              {selectedPerfiles.map((id) => {
+                const item = taxonomyPerfiles.find((p) => p.id === id);
+                if (!item) return null;
+                return (
+                  <button
+                    type="button"
+                    key={`chip-p-${id}`}
+                    onClick={() => toggleTaxonomy('perfil', id)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-50 hover:bg-cyan-100 text-cyan-950 border border-cyan-300 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                  >
+                    <span>Perfil: {item.name}</span>
+                    <X className="w-3.5 h-3.5 text-cyan-800" />
+                  </button>
+                );
+              })}
               {activeMode !== 'vacantes' &&
                 selectedIdiomas.map((id) => {
                   const item = TAXONOMY_IDIOMAS.find((i) => i.id === id);
@@ -1033,6 +1074,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       { id: 'zona', label: 'Zonas y sedes', count: selectedZonas.length },
                       { id: 'etapa', label: 'Etapas', count: selectedEtapas.length },
                       { id: 'materia', label: 'Asignaturas y materias', count: selectedMaterias.length },
+                      { id: 'perfil', label: 'Perfiles y PAS', count: selectedPerfiles.length },
                       ...(activeMode !== 'vacantes'
                         ? [{ id: 'idioma' as const, label: 'Idiomas y DECA', count: selectedIdiomas.length + (onlyDeca ? 1 : 0) }]
                         : []),
@@ -1267,7 +1309,71 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   </div>
                 )}
 
-                {/* 4. Idiomas acreditados y DECA (solo aspirantes / analítica) */}
+                {/* 4. Perfiles y PAS */}
+                {(activeFilterTab === 'all' || activeFilterTab === 'perfil') && (
+                  <div className="py-4 first:pt-1 last:pb-1 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Layers className="w-4 h-4 text-cyan-600 shrink-0" />
+                        <span className="text-[13px] font-bold text-slate-900">
+                          Perfiles y PAS
+                        </span>
+                        {selectedPerfiles.length > 0 && (
+                          <span className="text-xs font-semibold text-cyan-800 tabular-nums">
+                            · {selectedPerfiles.length} {selectedPerfiles.length === 1 ? 'seleccionado' : 'seleccionados'}
+                          </span>
+                        )}
+                      </div>
+                      {selectedPerfiles.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveTemplateId(null);
+                            setSelectedPerfiles([]);
+                          }}
+                          className="text-xs text-cyan-800 hover:text-cyan-950 hover:underline font-semibold cursor-pointer whitespace-nowrap"
+                        >
+                          Limpiar perfiles
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                      {taxonomyPerfiles.map((tag) => {
+                        const active = selectedPerfiles.includes(tag.id);
+                        const count = taxonomyCounts.perfiles[tag.id] || 0;
+                        return (
+                          <button
+                            type="button"
+                            key={tag.id}
+                            title={tag.name}
+                            onClick={() => toggleTaxonomy('perfil', tag.id)}
+                            className={`min-h-[40px] px-3 py-2 rounded-xl border text-[13px] transition-all cursor-pointer flex items-center justify-between gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 ${
+                              active
+                                ? 'bg-cyan-700 border-cyan-800 text-white font-semibold shadow-xs'
+                                : `bg-white border-slate-300 text-slate-800 hover:border-cyan-500 hover:bg-cyan-50/40 font-medium ${
+                                    count === 0 ? 'opacity-60' : ''
+                                  }`
+                            }`}
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              {active && <Check className="w-4 h-4 shrink-0 text-white" />}
+                              <span className="truncate">{tag.name}</span>
+                            </span>
+                            <span
+                              className={`text-xs font-semibold tabular-nums shrink-0 ${
+                                active ? 'text-cyan-100' : 'text-slate-500'
+                              }`}
+                            >
+                              {count.toLocaleString('es-ES')}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* 5. Idiomas acreditados y DECA (solo aspirantes / analítica) */}
                 {activeMode !== 'vacantes' && (activeFilterTab === 'all' || activeFilterTab === 'idioma') && (
                   <div className="py-4 first:pt-1 last:pb-1 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">

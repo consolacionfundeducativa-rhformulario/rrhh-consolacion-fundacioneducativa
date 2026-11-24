@@ -481,7 +481,7 @@ export const INITIAL_DROPDOWN_CATEGORY_LABELS: Record<string, string> = {
   asignaturas: '1. Asignaturas y Materias',
   etapas: '2. Etapas Educativas',
   examinadores: '3. Examinadores / Tribunal',
-  pasSubcategorias: '4. Subcategorías Personal PAS',
+  pasSubcategorias: '4. Perfiles y PAS',
   motivosVacante: '5. Motivos de Vacante',
   motivosCobertura: '6. Motivos de Cobertura',
   canalesReclutamiento: '7. Canales de Captación',

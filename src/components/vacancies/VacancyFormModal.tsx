@@ -263,7 +263,10 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
       });
 
       const latestAsignaturas = getActiveDropdownOptions('asignaturas', ASIGNATURAS_CATALOGO);
-      const isKnownAsig = latestAsignaturas.includes(vacancyToEdit.nombreAsignatura);
+      const latestPerfilesPas = getActiveDropdownOptions('pasSubcategorias', SUBCATEGORIAS_PAS);
+      const isKnownAsig =
+        latestAsignaturas.includes(vacancyToEdit.nombreAsignatura) ||
+        latestPerfilesPas.includes(vacancyToEdit.nombreAsignatura);
       if (!isKnownAsig && vacancyToEdit.nombreAsignatura && vacancyToEdit.etapa !== 'PAS') {
         setIsCustomAsignatura(true);
         setCustomAsignaturaText(vacancyToEdit.nombreAsignatura);
@@ -624,7 +627,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     if (!effectiveSubject) {
       setValidationError(
         formData.etapa === 'PAS'
-          ? 'Por favor, seleccione la Subcategoría PAS de la vacante.'
+          ? 'Por favor, seleccione el Perfil / Subcategoría PAS de la vacante.'
           : 'Por favor, indique la Asignatura o Especialidad requerida.'
       );
       return;
@@ -1011,13 +1014,13 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                 </p>
               </div>
 
-              {/* Subcategoría PAS: ÚNICAMENTE visible y habilitada si etapa === 'PAS' */}
+              {/* Perfil y PAS: ÚNICAMENTE visible y habilitada si etapa === 'PAS' */}
               {formData.etapa === 'PAS' ? (
                 <div className="md:col-span-6 animate-in fade-in slide-in-from-top-1">
                   <label className="block text-xs font-black text-teal-950 uppercase tracking-wider mb-2 flex items-center justify-between">
-                    <span>Subcategoría PAS * (Condicional)</span>
+                    <span>Perfil / Subcategoría PAS * (Condicional)</span>
                     <span className="text-[10px] text-teal-800 font-bold bg-teal-100 px-2 py-0.5 rounded-full border border-teal-200">
-                      Habilitado por etapa PAS
+                      Perfiles y PAS
                     </span>
                   </label>
                   <select
@@ -1031,7 +1034,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     }
                     className="w-full px-4 py-3 text-base font-bold rounded-2xl border-2 border-teal-300 focus:outline-none focus:border-teal-600 bg-white text-teal-950 shadow-2xs"
                   >
-                    <option value="">— Selecciona subcategoría PAS —</option>
+                    <option value="">— Selecciona perfil o subcategoría PAS —</option>
                     {pasSubcategoriasOptions.map((pas) => (
                       <option key={pas} value={pas}>
                         {pas}
@@ -1040,10 +1043,10 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                   </select>
                 </div>
               ) : (
-                /* Nombre de Asignatura / Especialidad */
+                /* Nombre de Asignatura / Especialidad / Perfil */
                 <div className="md:col-span-6">
                   <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center justify-between">
-                    <span>Especialidad / Asignatura *</span>
+                    <span>Especialidad / Asignatura / Perfil *</span>
                     <span className="text-[10px] text-neutral-500 font-medium">
                       Catálogo o texto libre
                     </span>
@@ -1055,12 +1058,25 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                         onChange={(e) => handleAsignaturaChange(e.target.value)}
                         className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-emerald-600 bg-white text-neutral-950 shadow-2xs"
                       >
-                        <option value="">— Selecciona especialidad / asignatura —</option>
-                        {asignaturasOptions.map((asig) => (
-                          <option key={asig} value={asig}>
-                            {asig}
-                          </option>
-                        ))}
+                        <option value="">— Selecciona especialidad, asignatura o perfil —</option>
+                        <optgroup label="Asignaturas y Materias">
+                          {asignaturasOptions.map((asig) => (
+                            <option key={asig} value={asig}>
+                              {asig}
+                            </option>
+                          ))}
+                        </optgroup>
+                        {pasSubcategoriasOptions.some((p) => !asignaturasOptions.includes(p)) && (
+                          <optgroup label="Perfiles y PAS">
+                            {pasSubcategoriasOptions
+                              .filter((p) => !asignaturasOptions.includes(p))
+                              .map((perfil) => (
+                                <option key={`perfil-${perfil}`} value={perfil}>
+                                  {perfil}
+                                </option>
+                              ))}
+                          </optgroup>
+                        )}
                         <option value="__custom__">+ Añadir texto / Especialidad personalizada...</option>
                       </select>
                       <button

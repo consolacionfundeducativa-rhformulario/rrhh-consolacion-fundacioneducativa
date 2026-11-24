@@ -38,6 +38,8 @@ import {
 } from '../../data/archiveMock';
 import { SchoolRecord } from '../../data/settingsMock';
 import { getSchoolsSettings } from '../../utils/fundacionStorage';
+import { resolvePerfilMatchesFromTexts } from '../../data/reportsMock';
+import { normalizeSearchText } from '../../utils/candidateKeywordSearch';
 
 interface ArchiveViewProps {
   theme: ThemeConfig;
@@ -147,14 +149,44 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
       if (selectedColegio !== 'all' && !item.colegio.includes(selectedColegio)) return false;
 
       if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const matchesTitle = item.title.toLowerCase().includes(query);
-        const matchesRef = item.refCode.toLowerCase().includes(query);
-        const matchesSub = item.subTitle.toLowerCase().includes(query);
-        const matchesColegio = item.colegio.toLowerCase().includes(query);
-        const matchesMotivo = item.motivoLabel.toLowerCase().includes(query);
-        const matchesObs = item.observaciones?.toLowerCase().includes(query) || false;
-        if (!matchesTitle && !matchesRef && !matchesSub && !matchesColegio && !matchesMotivo && !matchesObs) {
+        const query = normalizeSearchText(searchQuery);
+        const candRecord = item.type === 'candidato' ? (item.rawRecord as ArchiveRecordCandidate) : undefined;
+        const vacRecord = item.type === 'vacante' ? (item.rawRecord as ArchiveRecordVacancy) : undefined;
+        const origCand = candRecord?.originalCandidate;
+        const origVac = vacRecord?.originalVacancy;
+        const matchedPerfiles = resolvePerfilMatchesFromTexts(
+          [
+            item.title,
+            item.subTitle,
+            item.observaciones || '',
+            candRecord?.specialty || '',
+            candRecord?.department || '',
+            origCand?.education || '',
+            ...(origCand?.tags || []),
+            vacRecord?.puestoVacante || '',
+            vacRecord?.asignatura || '',
+            origVac?.subcategoriaPas || '',
+          ],
+          item.etapa ? [item.etapa] : []
+        );
+        const searchable = normalizeSearchText(
+          [
+            item.title,
+            item.refCode,
+            item.subTitle,
+            item.colegio,
+            item.motivoLabel,
+            item.observaciones || '',
+            candRecord?.specialty || '',
+            candRecord?.department || '',
+            origCand?.education || '',
+            vacRecord?.asignatura || '',
+            origVac?.subcategoriaPas || '',
+            item.etapa || '',
+            ...matchedPerfiles.labels,
+          ].join(' ')
+        );
+        if (!searchable.includes(query)) {
           return false;
         }
       }
@@ -564,7 +596,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
               <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-2.5" />
               <input
                 type="text"
-                placeholder="Puesto, candidato, código o motivo..."
+                placeholder="Puesto, perfil, candidato, código o motivo..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-blue-600 text-neutral-900 bg-neutral-50/70"

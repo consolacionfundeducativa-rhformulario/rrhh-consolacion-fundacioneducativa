@@ -54,6 +54,7 @@ import { PlaceholderView } from './components/PlaceholderView';
 import { CandidateModal } from './components/CandidateModal';
 import { NewVacancyModal } from './components/NewVacancyModal';
 import { SearchModal } from './components/SearchModal';
+import { KeywordSearchView } from './components/search/KeywordSearchView';
 import { LogoutModal } from './components/LogoutModal';
 import { useAuth } from './context/AuthContext';
 import { LoginView } from './components/auth/LoginView';
@@ -239,6 +240,8 @@ export default function App() {
   // Modals and selection state
   const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
   const [selectedCandidateIdForProfile, setSelectedCandidateIdForProfile] = useState<string>('');
+  const [selectedCandidateTabForProfile, setSelectedCandidateTabForProfile] = useState<1 | 2 | 3 | 4 | 5 | undefined>(undefined);
+  const [keywordSearchQuery, setKeywordSearchQuery] = useState<string>('');
   const [isNewVacancyOpen, setIsNewVacancyOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isLogoutOpen, setIsLogoutOpen] = useState(false);
@@ -251,8 +254,9 @@ export default function App() {
     setTimeout(() => setToastMessage(null), 4000);
   };
 
-  const handleOpenCandidateFullProfile = (cand: Candidate) => {
+  const handleOpenCandidateFullProfile = (cand: Candidate, tabId?: 1 | 2 | 3 | 4 | 5) => {
     setSelectedCandidateIdForProfile(cand.id);
+    setSelectedCandidateTabForProfile(tabId);
     setCurrentNav('candidatos');
   };
 
@@ -495,6 +499,17 @@ export default function App() {
         candidatesCount={candidates.length}
         vacanciesCount={vacancies.length}
         calendarEventsCount={0}
+        keywordSearchQuery={keywordSearchQuery}
+        onKeywordSearchChange={(nextQuery) => {
+          setKeywordSearchQuery(nextQuery);
+          if (nextQuery.trim().length >= 2 && currentNav !== 'busqueda') {
+            setCurrentNav('busqueda');
+          }
+        }}
+        onKeywordSearchSubmit={(submittedQuery) => {
+          setKeywordSearchQuery(submittedQuery);
+          setCurrentNav('busqueda');
+        }}
       />
 
       {/* Main Content Area */}
@@ -604,6 +619,20 @@ export default function App() {
                 }))}
               />
             </div>
+          ) : currentNav === 'busqueda' ? (
+            <KeywordSearchView
+              query={keywordSearchQuery}
+              onQueryChange={setKeywordSearchQuery}
+              candidates={candidates}
+              detailedMap={candidateDetailedMap}
+              theme={currentTheme}
+              onBackToPanel={() => setCurrentNav('panel')}
+              onOpenCandidateProfile={(candidateId, tabId) => {
+                setSelectedCandidateIdForProfile(candidateId);
+                setSelectedCandidateTabForProfile(tabId);
+                setCurrentNav('candidatos');
+              }}
+            />
           ) : currentNav === 'candidatos' ? (
             /* Componente Completo para el Menú CANDIDATOS con 5 Pestañas */
             <CandidatesView
@@ -612,6 +641,7 @@ export default function App() {
               theme={currentTheme}
               onBackToPanel={() => setCurrentNav('panel')}
               selectedCandidateId={selectedCandidateIdForProfile}
+              selectedTab={selectedCandidateTabForProfile}
               onDeleteCandidates={async (idsToRemove) => {
                 setCandidates((prev) => prev.filter((c) => !idsToRemove.includes(c.id)));
                 try {
@@ -818,8 +848,13 @@ export default function App() {
       <SearchModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}
-        onSelectCandidate={(cand) => handleOpenCandidateFullProfile(cand)}
+        onSelectCandidate={(cand, tabId) => handleOpenCandidateFullProfile(cand, tabId)}
+        onOpenFullSearch={(q) => {
+          setKeywordSearchQuery(q);
+          setCurrentNav('busqueda');
+        }}
         candidates={candidates}
+        detailedMap={candidateDetailedMap}
         vacancies={vacancies}
       />
 

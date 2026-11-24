@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { PersonalInfo } from '../../types';
 import { PROVINCIAS_ESPANA } from '../../data/candidateDetailsMock';
+import { extractTextFromFile } from '../../utils/documentTextExtractor';
 
 interface TabPersonalProps {
   personal: PersonalInfo;
@@ -56,13 +57,22 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
     }
   };
 
-  const handleCvUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleCvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      onChange('cvArchivo', file.name);
-      onChange('cvTamano', `${(file.size / 1024 / 1024).toFixed(1)} MB`);
-      onChange('cvFechaSubida', new Date().toLocaleDateString('es-ES'));
-    }
+    if (!file) return;
+
+    onChange('cvArchivo', file.name);
+    onChange('cvTamano', `${(file.size / 1024 / 1024).toFixed(1)} MB`);
+    onChange('cvFechaSubida', new Date().toLocaleDateString('es-ES'));
+
+    const extracted = await extractTextFromFile(file);
+    onChange('cvTextoExtraido', extracted);
+    setCvNotice(
+      extracted
+        ? `CV "${file.name}" indexado (${extracted.length.toLocaleString('es-ES')} caracteres listos para búsqueda por palabras). Recuerda guardar cambios.`
+        : `CV "${file.name}" adjuntado en el expediente.`
+    );
+    setTimeout(() => setCvNotice(null), 5000);
   };
 
   const handleRemovePhoto = () => {
@@ -235,7 +245,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
               type="file"
               ref={cvInputRef}
               onChange={handleCvUpload}
-              accept=".pdf,.doc,.docx"
+              accept=".pdf,.doc,.docx,.odt,.txt,.rtf"
               className="hidden"
             />
             <p className="text-xs text-neutral-500 font-medium">

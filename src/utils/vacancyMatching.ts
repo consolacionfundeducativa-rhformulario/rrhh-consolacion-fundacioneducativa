@@ -616,7 +616,7 @@ function evaluateSpecialtyMatch(
     return /econom|\bade\b|administrac|finanz|contab|gestion|derecho|empresarial/.test(allEduTextNorm);
   }
 
-  // PAS subcategories
+  // PAS subcategories y Perfiles y PAS
   if (/secretaria|administracion/.test(subjNorm)) {
     return /pas|administrac|secretar|finanz|contab|\bade\b|gestion|oficina|auxiliar/.test(
       allEduTextNorm
@@ -637,6 +637,11 @@ function evaluateSpecialtyMatch(
   }
   if (/tecnico it|sistemas/.test(subjNorm)) {
     return /informatic|sistemas|tecnic|redes|soporte|teleco/.test(allEduTextNorm);
+  }
+  if (/educador social|integrador social|trabajo social/.test(subjNorm)) {
+    return /educacion social|educador social|trabajo social|integracion social|servicios a la comunidad/.test(
+      allEduTextNorm
+    );
   }
 
   // 2. Fallback: direct text / keyword or canonical materia cluster overlap (including custom asignaturas)
@@ -949,6 +954,20 @@ export function evaluateCandidateForVacancy(
       );
   }
 
+  const pasAndProfileTextNorm = norm(
+    [
+      tit1,
+      tit2,
+      masterStr,
+      vacanteEsp,
+      healedDetailed.postulaA?.comentarios || '',
+      healedSummary.education,
+      healedSummary.specialty,
+      healedSummary.department,
+      ...(healedSummary.tags || []),
+    ].join(' | ')
+  );
+
   // --------------------------------------------------------------------------
   // CRITERIO 3: ESPECIALIDAD - ASIGNATURA
   // --------------------------------------------------------------------------
@@ -967,8 +986,8 @@ export function evaluateCandidateForVacancy(
 
   const specialtyMatch = evaluateSpecialtyMatch(
     vacancy,
-    academicCredentialsNorm,
-    degreeTextNorm,
+    vacEtapa === 'PAS' ? pasAndProfileTextNorm : academicCredentialsNorm,
+    norm([degreeTextNorm, vacanteEsp].join(' | ')),
     candMateriaKeys,
     candEtapas,
     {

@@ -14,6 +14,7 @@ import {
 import { PostulaAInfo } from '../../types';
 import { COLEGIOS_CONSOLACION } from '../../data/candidateDetailsMock';
 import { MOCK_VACANCIES } from '../../data/mockData';
+import { extractTextFromFile } from '../../utils/documentTextExtractor';
 
 interface TabPostulaAProps {
   postulaA: PostulaAInfo;
@@ -25,6 +26,8 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
   const [isDragging, setIsDragging] = useState(false);
   const [schoolSearch, setSchoolSearch] = useState('');
   const cvFileRef = useRef<HTMLInputElement>(null);
+  const latestPostulaRef = useRef(postulaA);
+  latestPostulaRef.current = postulaA;
 
   const nivelesOptions = [
     { id: 'Infantil', label: 'Educación Infantil (0-6 años)' },
@@ -116,27 +119,37 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
     onChange({ ...postulaA, colegiosInteres: updated });
   };
 
+  const processCvFile = async (file: File) => {
+    const baseUpdated: PostulaAInfo = {
+      ...latestPostulaRef.current,
+      cvNombreArchivo: file.name,
+      cvTamano: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
+    };
+    onChange(baseUpdated);
+
+    const extracted = await extractTextFromFile(file);
+    if (extracted) {
+      onChange({
+        ...latestPostulaRef.current,
+        cvNombreArchivo: file.name,
+        cvTamano: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
+        cvTextoExtraido: extracted,
+      });
+    }
+  };
+
   const handleDropFile = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      const file = e.dataTransfer.files[0];
-      onChange({
-        ...postulaA,
-        cvNombreArchivo: file.name,
-        cvTamano: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
-      });
+      void processCvFile(e.dataTransfer.files[0]);
     }
   };
 
   const handleSelectCvFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    onChange({
-      ...postulaA,
-      cvNombreArchivo: file.name,
-      cvTamano: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
-    });
+    void processCvFile(file);
   };
 
   const filteredSchools = COLEGIOS_CONSOLACION.filter((col) => {
@@ -448,7 +461,7 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
             type="file"
             ref={cvFileRef}
             onChange={handleSelectCvFile}
-            accept=".pdf,.doc,.docx"
+            accept=".pdf,.doc,.docx,.odt,.txt,.rtf"
             className="hidden"
           />
 

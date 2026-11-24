@@ -1,5 +1,6 @@
 export type NavItemId =
   | 'panel'
+  | 'busqueda'
   | 'candidatos'
   | 'vacantes'
   | 'calendario'
@@ -45,6 +46,7 @@ export interface PersonalInfo {
   cvArchivo?: string;
   cvTamano?: string;
   cvFechaSubida?: string;
+  cvTextoExtraido?: string;
 }
 
 export interface DegreeInfo {
@@ -94,6 +96,7 @@ export interface PostulaAInfo {
   comoConocioOferta: string;
   cvNombreArchivo?: string;
   cvTamano?: string;
+  cvTextoExtraido?: string;
   comentarios?: string;
 }
 
@@ -102,6 +105,7 @@ export interface DocumentUpload {
   archivo?: string;
   fechaEmision?: string;
   tamano?: string;
+  textoExtraido?: string;
 }
 
 export interface AdministracionInfo {
@@ -214,6 +218,14 @@ export interface CandidateDetailed {
   postulaA: PostulaAInfo;
   administracion: AdministracionInfo;
   valoracion: ValoracionInfo;
+  driveIndexedDocs?: Array<{
+    fileId: string;
+    name: string;
+    mimeType?: string;
+    webViewLink?: string;
+    textoExtraido?: string;
+    indexedAt: string;
+  }>;
 }
 
 export interface Candidate {

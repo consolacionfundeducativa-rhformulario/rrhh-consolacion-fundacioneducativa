@@ -50,6 +50,8 @@ import {
 } from '../../services/supabaseData';
 import { ComparePrintModal } from './ComparePrintModal';
 import { ShareCommitteeModal } from './ShareCommitteeModal';
+import { resolvePerfilMatchesFromTexts } from '../../data/reportsMock';
+import { normalizeSearchText } from '../../utils/candidateKeywordSearch';
 
 interface CompareViewProps {
   theme: ThemeConfig;
@@ -412,20 +414,30 @@ export const CompareView: React.FC<CompareViewProps> = ({
   }, [selectedCandidates, matchScores]);
 
   const filteredPoolToAdd = useMemo(() => {
-    const q = pickerSearch
-      .trim()
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
+    const q = normalizeSearchText(pickerSearch);
 
     return candidatesPool
       .filter((c) => !selectedCandidateIds.includes(c.id))
       .filter((c) => {
         if (!q) return true;
-        const text = `${c.name} ${c.specialty} ${c.colegioPreferente} ${c.refId}`
-          .toLowerCase()
-          .normalize('NFD')
-          .replace(/[\u0300-\u036f]/g, '');
+        const matchedPerfiles = resolvePerfilMatchesFromTexts(
+          [c.specialty, c.titulacionPrincipal, c.segundaTitulacion || '', c.masterDocente],
+          c.etapasOpta
+        );
+        const text = normalizeSearchText(
+          [
+            c.name,
+            c.specialty,
+            c.titulacionPrincipal,
+            c.segundaTitulacion,
+            c.masterDocente,
+            c.etapasOpta.join(' '),
+            c.zonasInteres.join(' '),
+            c.colegioPreferente,
+            c.refId,
+            ...matchedPerfiles.labels,
+          ].join(' ')
+        );
         return text.includes(q);
       })
       .slice(0, 30);
@@ -2323,7 +2335,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                 autoFocus
                 value={pickerSearch}
                 onChange={(e) => setPickerSearch(e.target.value)}
-                placeholder="Buscar por nombre, especialidad o colegio..."
+                placeholder="Buscar por nombre, perfil, especialidad o colegio..."
                 className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white text-sm text-neutral-900 focus:outline-none focus:border-blue-600"
               />
             </div>

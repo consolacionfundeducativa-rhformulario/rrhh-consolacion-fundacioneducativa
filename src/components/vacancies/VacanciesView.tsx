@@ -32,10 +32,11 @@ import {
 import { VacancyItem, VacancyStatus, VacancyEtapa, VacancyPriority, ThemeConfig, Candidate, CandidateDetailed } from '../../types';
 import {
   VACANCY_STATUS_CONFIG,
-  PRIORIDADES_CONFIG
+  PRIORIDADES_CONFIG,
+  SUBCATEGORIAS_PAS,
 } from '../../data/vacanciesMock';
 import { SchoolRecord } from '../../data/settingsMock';
-import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
+import { getActiveDropdownOptions, getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
 import { VacancyFormModal } from './VacancyFormModal';
 import { VacancyCandidateMatchModal } from './VacancyCandidateMatchModal';
 import { VacancyFichaPrintModal } from './VacancyFichaPrintModal';
@@ -45,6 +46,8 @@ import {
   formatVacancyCourseCode,
   getAcademicCourseLabelFromCode,
 } from '../../utils/vacancyCode';
+import { resolvePerfilMatchesFromTexts } from '../../data/reportsMock';
+import { normalizeSearchText } from '../../utils/candidateKeywordSearch';
 
 interface VacanciesViewProps {
   theme: ThemeConfig;
@@ -109,7 +112,18 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [colegioFilter, setColegioFilter] = useState<string>('all');
   const [etapaFilter, setEtapaFilter] = useState<string>('all');
+  const [perfilFilter, setPerfilFilter] = useState<string>('all');
   const [priorityFilter, setPriorityFilter] = useState<string>('all');
+  const [perfilesPasOptions, setPerfilesPasOptions] = useState<string[]>(() =>
+    getActiveDropdownOptions('pasSubcategorias', SUBCATEGORIAS_PAS)
+  );
+
+  React.useEffect(() => {
+    const syncDropdowns = () =>
+      setPerfilesPasOptions(getActiveDropdownOptions('pasSubcategorias', SUBCATEGORIAS_PAS));
+    window.addEventListener('dropdowns_settings_changed', syncDropdowns);
+    return () => window.removeEventListener('dropdowns_settings_changed', syncDropdowns);
+  }, []);
 
   // Display Mode: Table vs Grid Cards
   const [displayMode, setDisplayMode] = useState<'table' | 'cards'>('table');
@@ -245,20 +259,50 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
     const effectiveCode = resolvedSchool?.codigo || v.codigoColegio;
     const effectiveName = resolvedSchool ? `${resolvedSchool.nombre} (${resolvedSchool.ciudad})` : v.nombreColegio;
 
-    const matchesSearch =
-      v.puestoVacante.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      v.numRegistro.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      v.nombreAsignatura.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      effectiveName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      effectiveCode.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      v.responsableSeleccion.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchedPerfiles = resolvePerfilMatchesFromTexts(
+      [v.puestoVacante, v.nombreAsignatura, v.subcategoriaPas || '', v.observaciones || ''],
+      v.etapa ? [v.etapa] : []
+    );
+
+    const qNorm = normalizeSearchText(searchQuery);
+    const searchable = normalizeSearchText(
+      [
+        v.puestoVacante,
+        v.numRegistro,
+        v.nombreAsignatura,
+        v.subcategoriaPas || '',
+        v.etapa,
+        v.observaciones || '',
+        effectiveName,
+        effectiveCode,
+        v.responsableSeleccion,
+        ...matchedPerfiles.labels,
+      ].join(' ')
+    );
+
+    const matchesSearch = !qNorm || searchable.includes(qNorm);
 
     const matchesStatus = statusFilter === 'all' || v.estadoProceso === statusFilter;
     const matchesColegio = colegioFilter === 'all' || effectiveCode === colegioFilter;
     const matchesEtapa = etapaFilter === 'all' || v.etapa === etapaFilter;
+    const matchesPerfil = (() => {
+      if (perfilFilter === 'all') return true;
+      const targetNorm = normalizeSearchText(perfilFilter);
+      if (matchedPerfiles.labels.some((p) => normalizeSearchText(p) === targetNorm)) return true;
+      return normalizeSearchText(
+        `${v.subcategoriaPas || ''} ${v.nombreAsignatura} ${v.puestoVacante}`
+      ).includes(targetNorm);
+    })();
     const matchesPriority = priorityFilter === 'all' || v.prioridad === priorityFilter;
 
-    return matchesSearch && matchesStatus && matchesColegio && matchesEtapa && matchesPriority;
+    return (
+      matchesSearch &&
+      matchesStatus &&
+      matchesColegio &&
+      matchesEtapa &&
+      matchesPerfil &&
+      matchesPriority
+    );
   });
 
   // Fast KPI Counts
@@ -389,7 +433,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
             <Search className="w-5 h-5 text-neutral-400 absolute left-4 top-3.5" />
             <input
               type="text"
-              placeholder="Buscar por puesto, código, asignatura, colegio o reclutador..."
+              placeholder="Buscar por puesto, perfil, código, asignatura, colegio o reclutador..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-12 pr-4 py-3.5 text-sm sm:text-base font-semibold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 text-neutral-900 bg-neutral-50/60 shadow-2xs placeholder:text-neutral-400"
@@ -487,18 +531,37 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                 {p === 'all' ? 'Todas' : p}
               </button>
             ))}
+
+            <select
+              aria-label="Filtrar por Perfil o PAS"
+              value={perfilFilter}
+              onChange={(e) => setPerfilFilter(e.target.value)}
+              className={`ml-2 px-3 py-1.5 rounded-xl border text-xs font-bold focus:outline-none focus:border-teal-600 cursor-pointer max-w-[240px] ${
+                perfilFilter !== 'all'
+                  ? 'border-teal-400 bg-teal-50 text-teal-950'
+                  : 'border-neutral-200 bg-white text-neutral-800'
+              }`}
+            >
+              <option value="all">Todos los Perfiles y PAS</option>
+              {perfilesPasOptions.map((perfil) => (
+                <option key={perfil} value={perfil}>
+                  {perfil}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="flex items-center gap-3">
             <span className="text-neutral-500 font-medium">
               Mostrando <strong className="text-neutral-900 font-bold">{filteredVacancies.length}</strong> de {vacancies.length} vacantes
             </span>
-            {(statusFilter !== 'all' || colegioFilter !== 'all' || etapaFilter !== 'all' || priorityFilter !== 'all' || searchQuery) && (
+            {(statusFilter !== 'all' || colegioFilter !== 'all' || etapaFilter !== 'all' || perfilFilter !== 'all' || priorityFilter !== 'all' || searchQuery) && (
               <button
                 onClick={() => {
                   setStatusFilter('all');
                   setColegioFilter('all');
                   setEtapaFilter('all');
+                  setPerfilFilter('all');
                   setPriorityFilter('all');
                   setSearchQuery('');
                 }}

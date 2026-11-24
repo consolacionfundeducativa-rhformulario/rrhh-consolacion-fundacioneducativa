@@ -66,7 +66,10 @@ export const AddDropdownItemModal: React.FC<AddDropdownItemModalProps> = ({
         order: !Number.isNaN(parsedOrder) && parsedOrder > 0 ? parsedOrder : defaultOrder || 1,
         active,
         notes: notes.trim(),
-        etapasIds: activeCategoryKey === 'asignaturas' ? etapasIds : undefined
+        etapasIds:
+          activeCategoryKey === 'asignaturas' || activeCategoryKey === 'pasSubcategorias'
+            ? etapasIds
+            : undefined
       });
       onClose();
     } finally {
@@ -108,7 +111,11 @@ export const AddDropdownItemModal: React.FC<AddDropdownItemModalProps> = ({
             <input
               type="text"
               required
-              placeholder="Ej. Robótica e Inteligencia Artificial"
+              placeholder={
+                activeCategoryKey === 'pasSubcategorias'
+                  ? 'Ej. Educador Social, Secretaría Académica, Monitor...'
+                  : 'Ej. Robótica e Inteligencia Artificial'
+              }
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="w-full px-3.5 py-2.5 text-xs font-bold rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950"
@@ -149,7 +156,7 @@ export const AddDropdownItemModal: React.FC<AddDropdownItemModalProps> = ({
             </div>
           </div>
 
-          {activeCategoryKey === 'asignaturas' && (
+          {(activeCategoryKey === 'asignaturas' || activeCategoryKey === 'pasSubcategorias') && (
             <div>
               <label className="block font-black text-neutral-800 uppercase tracking-wider mb-1">
                 Etapas Educativas Aplicables

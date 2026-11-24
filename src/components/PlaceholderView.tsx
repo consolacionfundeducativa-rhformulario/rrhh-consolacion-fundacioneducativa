@@ -34,6 +34,12 @@ export const PlaceholderView: React.FC<PlaceholderViewProps> = ({
       icon: null,
       specs: [],
     },
+    busqueda: {
+      title: 'Búsqueda por palabras',
+      subtitle: 'Localización integral en expedientes, PDFs y documentos adjuntos',
+      icon: null,
+      specs: [],
+    },
     candidatos: {
       title: 'Candidatos',
       subtitle: 'Base de datos curricular y baremación de aspirantes docentes',

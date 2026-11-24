@@ -20,6 +20,7 @@ import {
   resolveCandidateSurnameFolderName,
   syncCandidateFolderAndFilesToDrive
 } from '../../services/googleDrive';
+import { extractTextFromFile } from '../../utils/documentTextExtractor';
 
 interface TabAdministracionProps {
   administracion: AdministracionInfo;
@@ -50,7 +51,10 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
   const fileRefSs = useRef<HTMLInputElement>(null);
   const fileRefNif = useRef<HTMLInputElement>(null);
 
-  const handleRealUpload = (
+  const latestAdminRef = useRef(administracion);
+  latestAdminRef.current = administracion;
+
+  const handleRealUpload = async (
     field:
       | 'formRetencionesIrpf'
       | 'dniEscaneado'
@@ -63,17 +67,32 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const current = (administracion[field] || {}) as DocumentUpload;
+    const current = (latestAdminRef.current[field] || {}) as DocumentUpload;
+    const baseDoc: DocumentUpload = {
+      ...current,
+      estado: 'Subido',
+      archivo: file.name,
+      tamano: `${(file.size / 1024 / 1024).toFixed(1)} MB`,
+      fechaEmision: new Date().toISOString().split('T')[0],
+    };
+
     onChange({
-      ...administracion,
-      [field]: {
-        ...current,
-        estado: 'Subido',
-        archivo: file.name,
-        tamano: `${(file.size / 1024 / 1024).toFixed(1)} MB`,
-        fechaEmision: new Date().toISOString().split('T')[0],
-      },
+      ...latestAdminRef.current,
+      [field]: baseDoc,
     });
+
+    const extracted = await extractTextFromFile(file);
+    if (extracted) {
+      const freshCurrent = (latestAdminRef.current[field] || baseDoc) as DocumentUpload;
+      onChange({
+        ...latestAdminRef.current,
+        [field]: {
+          ...freshCurrent,
+          ...baseDoc,
+          textoExtraido: extracted,
+        },
+      });
+    }
   };
 
   const surnameFolderName = resolveCandidateSurnameFolderName(
@@ -257,42 +276,42 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
         type="file"
         ref={fileRefDelitos}
         onChange={(e) => handleRealUpload('certificadoDelitosSexuales', e)}
-        accept=".pdf,image/*"
+        accept=".pdf,.doc,.docx,.txt,image/*"
         className="hidden"
       />
       <input
         type="file"
         ref={fileRefDni}
         onChange={(e) => handleRealUpload('dniEscaneado', e)}
-        accept=".pdf,image/*"
+        accept=".pdf,.doc,.docx,.txt,image/*"
         className="hidden"
       />
       <input
         type="file"
         ref={fileRefIrpf}
         onChange={(e) => handleRealUpload('formRetencionesIrpf', e)}
-        accept=".pdf,image/*"
+        accept=".pdf,.doc,.docx,.txt,image/*"
         className="hidden"
       />
       <input
         type="file"
         ref={fileRefIban}
         onChange={(e) => handleRealUpload('certificadoBancario', e)}
-        accept=".pdf,image/*"
+        accept=".pdf,.doc,.docx,.txt,image/*"
         className="hidden"
       />
       <input
         type="file"
         ref={fileRefSs}
         onChange={(e) => handleRealUpload('seguridadSocialAdjunto', e)}
-        accept=".pdf,image/*"
+        accept=".pdf,.doc,.docx,.txt,image/*"
         className="hidden"
       />
       <input
         type="file"
         ref={fileRefNif}
         onChange={(e) => handleRealUpload('nifAdjunto', e)}
-        accept=".pdf,image/*"
+        accept=".pdf,.doc,.docx,.txt,image/*"
         className="hidden"
       />
 

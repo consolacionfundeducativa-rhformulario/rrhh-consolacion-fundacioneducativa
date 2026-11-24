@@ -24,6 +24,7 @@ import {
   matchesCribaOptions,
   resolveEffectiveCribaFlags,
 } from '../../utils/vacancyMatching';
+import { getCandidateMatchedPerfiles, normalizeSearchText } from '../../utils/candidateKeywordSearch';
 import { CandidateColegiosInteresBadge } from './CandidateColegiosInteresBadge';
 
 interface VacancyCandidateMatchModalProps {
@@ -94,13 +95,25 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     if (!matchesCribaOptions(ev, cribaOptions, schools)) return false;
 
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const matchName = ev.candidate.name.toLowerCase().includes(q);
-      const matchSpec = ev.candidate.specialty.toLowerCase().includes(q);
-      const matchTit = ev.candidateTitulacion.toLowerCase().includes(q);
-      const matchCity = ev.candidateResidence.toLowerCase().includes(q);
-      const matchInterests = ev.candidateInterestSchools.some((s) => s.toLowerCase().includes(q));
-      if (!matchName && !matchSpec && !matchTit && !matchCity && !matchInterests) return false;
+      const q = normalizeSearchText(searchQuery);
+      const matchedPerfiles = getCandidateMatchedPerfiles(
+        ev.candidate,
+        candidateDetailedMap?.[ev.candidate.id] || ev.detailed
+      );
+      const searchable = normalizeSearchText(
+        [
+          ev.candidate.name,
+          ev.candidate.specialty,
+          ev.candidate.department,
+          ev.candidateTitulacion,
+          ev.masterLabel,
+          ev.candidateResidence,
+          ev.candidateEtapas.join(' '),
+          ev.candidateInterestSchools.join(' '),
+          ...matchedPerfiles,
+        ].join(' ')
+      );
+      if (!searchable.includes(q)) return false;
     }
 
     if (ev.afinidad < minAfinidad) return false;
@@ -357,7 +370,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar por nombre, titulación o colegio..."
+                placeholder="Buscar por nombre, perfil, titulación o colegio..."
                 className="w-full h-10 pl-10 pr-8 text-sm rounded-xl border border-neutral-300 focus:outline-none focus:border-blue-600 bg-white text-neutral-900"
               />
               {searchQuery && (

@@ -1516,7 +1516,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         {item.category}
                       </td>
                       <td className="py-3 text-xs text-neutral-600 max-w-[220px]">
-                        {item.category === 'asignaturas' && item.etapasIds && item.etapasIds.length > 0 ? (
+                        {(item.category === 'asignaturas' || item.category === 'pasSubcategorias') &&
+                        item.etapasIds &&
+                        item.etapasIds.length > 0 ? (
                           <div className="flex flex-wrap gap-1">
                             {item.etapasIds.map((stageId) => {
                               const stage = (dropdownsData['etapas'] || []).find((it) => it.id === stageId);
@@ -1527,7 +1529,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               ) : null;
                             })}
                           </div>
-                        ) : item.category === 'asignaturas' ? (
+                        ) : item.category === 'asignaturas' || item.category === 'pasSubcategorias' ? (
                           <span className="text-neutral-400 italic">Sin etapa</span>
                         ) : (
                           '—'

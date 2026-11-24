@@ -58,6 +58,9 @@ import { Printer, FileSpreadsheet, Trash2, ChevronLeft, ChevronsLeft, ChevronsRi
 import { saveCandidate, deleteCandidates } from '../../services/supabaseData';
 import { createCandidateDriveFolder } from '../../services/googleDrive';
 import { resolveZonaIdsFromStrings } from '../../data/reportsMock';
+import { SUBCATEGORIAS_PAS } from '../../data/vacanciesMock';
+import { getActiveDropdownOptions } from '../../utils/fundacionStorage';
+import { getCandidateMatchedPerfiles } from '../../utils/candidateKeywordSearch';
 
 interface CandidatesViewProps {
   candidates: Candidate[];
@@ -65,6 +68,7 @@ interface CandidatesViewProps {
   theme: ThemeConfig;
   onBackToPanel: () => void;
   selectedCandidateId?: string;
+  selectedTab?: 1 | 2 | 3 | 4 | 5;
   onDeleteCandidates?: (candidateIds: string[]) => void;
   onArchiveCandidates?: (
     items: Array<{ candidate: Candidate; detailed?: CandidateDetailed }>,
@@ -81,6 +85,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   theme,
   onBackToPanel,
   selectedCandidateId,
+  selectedTab,
   onDeleteCandidates,
   onArchiveCandidates,
 }) => {
@@ -116,6 +121,16 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const [dateSortOrder, setDateSortOrder] = useState<'default' | 'desc' | 'asc'>('default');
   const [isNewCandidateModalOpen, setIsNewCandidateModalOpen] = useState(false);
   const [isMassiveImportModalOpen, setIsMassiveImportModalOpen] = useState(false);
+  const [perfilesPasOptions, setPerfilesPasOptions] = useState<string[]>(() =>
+    getActiveDropdownOptions('pasSubcategorias', SUBCATEGORIAS_PAS)
+  );
+
+  useEffect(() => {
+    const syncDropdowns = () =>
+      setPerfilesPasOptions(getActiveDropdownOptions('pasSubcategorias', SUBCATEGORIAS_PAS));
+    window.addEventListener('dropdowns_settings_changed', syncDropdowns);
+    return () => window.removeEventListener('dropdowns_settings_changed', syncDropdowns);
+  }, []);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isDirectoryPrintModalOpen, setIsDirectoryPrintModalOpen] = useState(false);
@@ -155,6 +170,9 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     if (selectedCandidateId) {
       setCurrentCandidateId(selectedCandidateId);
       setViewMode('profile');
+      if (selectedTab) {
+        setActiveTab(selectedTab);
+      }
     } else {
       if (!currentCandidateId || !candidates.some((c) => c.id === currentCandidateId)) {
         if (candidates.length > 0) {
@@ -162,7 +180,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
         }
       }
     }
-  }, [candidates, selectedCandidateId]);
+  }, [candidates, selectedCandidateId, selectedTab]);
 
   useEffect(() => {
     setDetailedStore((prev) => {
@@ -267,56 +285,71 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   };
 
   const handleUpdatePersonal = (field: keyof PersonalInfo, value: string) => {
-    setDetailedStore((prev) => ({
-      ...prev,
-      [currentCandidateId]: {
-        ...currentDetailed,
-        personal: {
-          ...currentDetailed.personal,
-          [field]: value,
+    setDetailedStore((prev) => {
+      const base = prev[currentCandidateId] || currentDetailed;
+      return {
+        ...prev,
+        [currentCandidateId]: {
+          ...base,
+          personal: {
+            ...base.personal,
+            [field]: value,
+          },
         },
-      },
-    }));
+      };
+    });
   };
 
   const handleUpdateTitulacion = (updated: TitulacionInfo) => {
-    setDetailedStore((prev) => ({
-      ...prev,
-      [currentCandidateId]: {
-        ...currentDetailed,
-        titulacion: updated,
-      },
-    }));
+    setDetailedStore((prev) => {
+      const base = prev[currentCandidateId] || currentDetailed;
+      return {
+        ...prev,
+        [currentCandidateId]: {
+          ...base,
+          titulacion: updated,
+        },
+      };
+    });
   };
 
   const handleUpdatePostulaA = (updated: PostulaAInfo) => {
-    setDetailedStore((prev) => ({
-      ...prev,
-      [currentCandidateId]: {
-        ...currentDetailed,
-        postulaA: updated,
-      },
-    }));
+    setDetailedStore((prev) => {
+      const base = prev[currentCandidateId] || currentDetailed;
+      return {
+        ...prev,
+        [currentCandidateId]: {
+          ...base,
+          postulaA: updated,
+        },
+      };
+    });
   };
 
   const handleUpdateAdministracion = (updated: AdministracionInfo) => {
-    setDetailedStore((prev) => ({
-      ...prev,
-      [currentCandidateId]: {
-        ...currentDetailed,
-        administracion: updated,
-      },
-    }));
+    setDetailedStore((prev) => {
+      const base = prev[currentCandidateId] || currentDetailed;
+      return {
+        ...prev,
+        [currentCandidateId]: {
+          ...base,
+          administracion: updated,
+        },
+      };
+    });
   };
 
   const handleUpdateValoracion = (updated: ValoracionInfo) => {
-    setDetailedStore((prev) => ({
-      ...prev,
-      [currentCandidateId]: {
-        ...currentDetailed,
-        valoracion: updated,
-      },
-    }));
+    setDetailedStore((prev) => {
+      const base = prev[currentCandidateId] || currentDetailed;
+      return {
+        ...prev,
+        [currentCandidateId]: {
+          ...base,
+          valoracion: updated,
+        },
+      };
+    });
   };
 
   const handleUpdateGeneralStatus = async (newStatus: CandidateStatus) => {
@@ -332,6 +365,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     if (cand) {
       try {
         await saveCandidate(cand, updated);
+        window.dispatchEvent(new CustomEvent('supabase_candidates_updated'));
       } catch (e) {
         console.error(e);
       }
@@ -361,6 +395,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
     try {
       await saveCandidate(summaryCand, currentDetailed);
+      window.dispatchEvent(new CustomEvent('supabase_candidates_updated'));
       showFeedback('Ficha del docente guardada correctamente en Supabase.');
     } catch (e) {
       console.error(e);
@@ -503,25 +538,37 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   };
 
   const filteredCandidates = candidatesList.filter((c) => {
-    const queryNorm = searchQuery.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const normStr = (s?: string) =>
+      (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const queryNorm = normStr(searchQuery.trim());
     const candDetailed = detailedStore[c.id] || getCandidateDetails(c);
     const cleanSchools = getCleanSchools(candDetailed?.postulaA?.colegiosInteres);
-    const schoolsText = cleanSchools
-      .join(' ')
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '');
+    const schoolsText = normStr(cleanSchools.join(' '));
     const dniText = (candDetailed?.personal?.dni || '').toLowerCase();
+    const matchedPerfiles = getCandidateMatchedPerfiles(c, candDetailed);
+    const extraProfileText = normStr(
+      [
+        c.education,
+        ...(c.tags || []),
+        candDetailed?.titulacion?.primeraTitulacion?.estudios,
+        candDetailed?.titulacion?.segundaTitulacion?.estudios,
+        candDetailed?.titulacion?.master?.estudios,
+        candDetailed?.postulaA?.vacanteEspecifica,
+        candDetailed?.postulaA?.comentarios,
+        ...matchedPerfiles,
+      ].join(' ')
+    );
 
     const matchesSearch =
       !queryNorm ||
-      c.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(queryNorm) ||
-      c.specialty.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(queryNorm) ||
-      c.department.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(queryNorm) ||
+      normStr(c.name).includes(queryNorm) ||
+      normStr(c.specialty).includes(queryNorm) ||
+      normStr(c.department).includes(queryNorm) ||
       c.email.toLowerCase().includes(queryNorm) ||
       dniText.includes(queryNorm) ||
       schoolsText.includes(queryNorm) ||
-      (c.city || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(queryNorm);
+      normStr(c.city).includes(queryNorm) ||
+      extraProfileText.includes(queryNorm);
 
     const matchesZone = (() => {
       if (selectedZone === 'todas') return true;
@@ -534,8 +581,17 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
     const matchesDept = (() => {
       if (selectedDepartment === 'todos') return true;
-      const selNorm = selectedDepartment.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      const candDeptNorm = (c.department || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      if (selectedDepartment.startsWith('perfil:')) {
+        const targetPerfilNorm = normStr(selectedDepartment.slice(7));
+        if (matchedPerfiles.some((p) => normStr(p) === targetPerfilNorm)) return true;
+        return (
+          normStr(c.specialty).includes(targetPerfilNorm) ||
+          normStr(c.department).includes(targetPerfilNorm) ||
+          extraProfileText.includes(targetPerfilNorm)
+        );
+      }
+      const selNorm = normStr(selectedDepartment);
+      const candDeptNorm = normStr(c.department);
       if (candDeptNorm === selNorm) return true;
       if (selNorm.includes('infantil') && candDeptNorm.includes('infantil')) return true;
       if (selNorm.includes('primaria') && candDeptNorm.includes('primaria')) return true;
@@ -977,7 +1033,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Buscar por nombre, colegio o DNI..."
+                  placeholder="Buscar por nombre, perfil, especialidad, colegio o DNI..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full pl-10 pr-3.5 py-2 text-sm rounded-xl border border-neutral-200 bg-neutral-50/50 focus:bg-white focus:outline-none focus:border-blue-600 text-neutral-900"
@@ -1002,20 +1058,35 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               </select>
 
               <select
-                aria-label="Filtrar por departamento"
+                aria-label="Filtrar por departamento o perfil"
                 value={selectedDepartment}
                 onChange={(e) => setSelectedDepartment(e.target.value)}
-                className="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white text-neutral-800 border border-neutral-200 focus:outline-none focus:border-blue-600 cursor-pointer"
+                className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border focus:outline-none focus:border-blue-600 cursor-pointer ${
+                  selectedDepartment !== 'todos'
+                    ? 'bg-cyan-50 text-cyan-950 border-cyan-300'
+                    : 'bg-white text-neutral-800 border-neutral-200'
+                }`}
               >
-                <option value="todos">Todos los departamentos</option>
-                <option value="Educación Infantil/Primaria">Educación Infantil y Primaria</option>
-                <option value="Educación Infantil">Educación Infantil</option>
-                <option value="Educación Primaria">Educación Primaria</option>
-                <option value="Secundaria y Bachillerato">Secundaria y Bachillerato</option>
-                <option value="Departamento de Orientación">Departamento de Orientación</option>
-                <option value="PAS">PAS (Administración y Servicios)</option>
-                <option value="Área STEM & Nuevas Tecnologías">Área STEM & Nuevas Tecnologías</option>
-                <option value="Idiomas">Idiomas</option>
+                <option value="todos">Todos los departamentos y perfiles</option>
+                <optgroup label="Departamentos docentes">
+                  <option value="Educación Infantil/Primaria">Educación Infantil y Primaria</option>
+                  <option value="Educación Infantil">Educación Infantil</option>
+                  <option value="Educación Primaria">Educación Primaria</option>
+                  <option value="Secundaria y Bachillerato">Secundaria y Bachillerato</option>
+                  <option value="Departamento de Orientación">Departamento de Orientación</option>
+                  <option value="PAS">PAS (Administración y Servicios)</option>
+                  <option value="Área STEM & Nuevas Tecnologías">Área STEM & Nuevas Tecnologías</option>
+                  <option value="Idiomas">Idiomas</option>
+                </optgroup>
+                {perfilesPasOptions.length > 0 && (
+                  <optgroup label="4. Perfiles y PAS">
+                    {perfilesPasOptions.map((perfil) => (
+                      <option key={perfil} value={`perfil:${perfil}`}>
+                        {perfil}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
               </select>
 
               <select

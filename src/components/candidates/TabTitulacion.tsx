@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { TitulacionInfo, CandidateDetailed, Candidate, DocumentUpload } from '../../types';
 import { healBrokenSpanishText } from '../../services/canonicalCandidates';
+import { extractTextFromFile } from '../../utils/documentTextExtractor';
 
 interface TabTitulacionProps {
   titulacion: TitulacionInfo;
@@ -56,68 +57,81 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
   const languageLevels = ['Sin acreditar', 'A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
   const regionalLevels = ['Sin acreditar', 'B1', 'B2', 'C1', 'C2'];
 
-  const handleFileUpload = (
+  const latestTitulacionRef = useRef(titulacion);
+  latestTitulacionRef.current = titulacion;
+
+  const applyDocToTitulacion = (
+    base: TitulacionInfo,
+    field: 'primera' | 'segunda' | 'master' | 'deca' | 'ingles' | 'capacitacion',
+    docObj: DocumentUpload
+  ): TitulacionInfo => {
+    if (field === 'primera') {
+      return {
+        ...base,
+        primeraTitulacion: { ...base.primeraTitulacion, documentoAdjunto: docObj },
+      };
+    }
+    if (field === 'segunda' && base.segundaTitulacion) {
+      return {
+        ...base,
+        segundaTitulacion: { ...base.segundaTitulacion, documentoAdjunto: docObj },
+      };
+    }
+    if (field === 'master') {
+      return {
+        ...base,
+        master: { ...base.master, documentoAdjunto: docObj },
+      };
+    }
+    if (field === 'deca') {
+      return {
+        ...base,
+        master: { ...base.master, decaDocumentoAdjunto: docObj },
+      };
+    }
+    if (field === 'ingles') {
+      return {
+        ...base,
+        idiomas: { ...base.idiomas, certificacionInglesDoc: docObj },
+      };
+    }
+    if (field === 'capacitacion') {
+      return {
+        ...base,
+        idiomas: { ...base.idiomas, capacitacionDoc: docObj },
+      };
+    }
+    return base;
+  };
+
+  const handleFileUpload = async (
     field: 'primera' | 'segunda' | 'master' | 'deca' | 'ingles' | 'capacitacion',
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const docObj: DocumentUpload = {
+    const baseDoc: DocumentUpload = {
       estado: 'Subido',
       archivo: file.name,
       tamano: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
       fechaEmision: new Date().toLocaleDateString('es-ES'),
     };
 
-    if (field === 'primera') {
-      onChange({
-        ...titulacion,
-        primeraTitulacion: {
-          ...titulacion.primeraTitulacion,
-          documentoAdjunto: docObj,
-        },
-      });
-    } else if (field === 'segunda' && titulacion.segundaTitulacion) {
-      onChange({
-        ...titulacion,
-        segundaTitulacion: {
-          ...titulacion.segundaTitulacion,
-          documentoAdjunto: docObj,
-        },
-      });
-    } else if (field === 'master') {
-      onChange({
-        ...titulacion,
-        master: {
-          ...titulacion.master,
-          documentoAdjunto: docObj,
-        },
-      });
-    } else if (field === 'deca') {
-      onChange({
-        ...titulacion,
-        master: {
-          ...titulacion.master,
-          decaDocumentoAdjunto: docObj,
-        },
-      });
-    } else if (field === 'ingles') {
-      onChange({
-        ...titulacion,
-        idiomas: {
-          ...titulacion.idiomas,
-          certificacionInglesDoc: docObj,
-        },
-      });
-    } else if (field === 'capacitacion') {
-      onChange({
-        ...titulacion,
-        idiomas: {
-          ...titulacion.idiomas,
-          capacitacionDoc: docObj,
-        },
-      });
+    onChange(applyDocToTitulacion(latestTitulacionRef.current, field, baseDoc));
+
+    const extracted = await extractTextFromFile(file);
+    if (extracted) {
+      onChange(
+        applyDocToTitulacion(latestTitulacionRef.current, field, {
+          ...baseDoc,
+          textoExtraido: extracted,
+        })
+      );
+      setConfirmedNotice(
+        `Documento "${file.name}" indexado para búsqueda por palabras (${extracted.length.toLocaleString('es-ES')} caracteres).`
+      );
+      setTimeout(() => setConfirmedNotice(null), 4500);
     }
   };
 

@@ -1,5 +1,7 @@
 import { Candidate, CandidateDetailed } from '../types';
 import { buildValoracionAutomatica } from '../utils/candidateScoring';
+import { DriveKeywordCandidateHit, tokenizeSearchQuery } from '../utils/candidateKeywordSearch';
+import { extractTextFromBuffer, normalizeExtractedText } from '../utils/documentTextExtractor';
 import {
   connectGoogleWorkspace,
   getWorkspaceAccessToken,
@@ -1230,3 +1232,157 @@ export async function syncCandidateFolderAndFilesToDrive(
     uploadedFiles,
   };
 }
+
+/**
+ * Downloads or exports a Google Drive file and extracts readable text for full-text search & snippets.
+ */
+export async function readDriveFileText(
+  fileId: string,
+  mimeType: string,
+  fileName: string,
+  explicitToken?: string | null
+): Promise<string> {
+  const token = explicitToken || getWorkspaceAccessToken();
+  if (!token || !fileId) return '';
+
+  try {
+    const isGoogleDoc = mimeType === 'application/vnd.google-apps.document';
+    const isGoogleSheet = mimeType === 'application/vnd.google-apps.spreadsheet';
+    const isGoogleSlides = mimeType === 'application/vnd.google-apps.presentation';
+
+    if (isGoogleDoc || isGoogleSheet || isGoogleSlides) {
+      const exportMime = isGoogleSheet ? 'text/csv' : 'text/plain';
+      const res = await fetch(
+        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/export?mimeType=${encodeURIComponent(exportMime)}&supportsAllDrives=true`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!res.ok) return '';
+      return normalizeExtractedText(await res.text());
+    }
+
+    if (mimeType?.startsWith('image/') || mimeType === 'application/vnd.google-apps.folder') {
+      return '';
+    }
+
+    const res = await fetch(
+      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    if (!res.ok) return '';
+    const buf = await res.arrayBuffer();
+    if (buf.byteLength > 15 * 1024 * 1024) return '';
+    return await extractTextFromBuffer(buf, fileName, mimeType);
+  } catch (err) {
+    console.warn('[Google Drive] No se pudo leer texto de archivo Drive:', err);
+    return '';
+  }
+}
+
+/**
+ * Searches Google Drive files (including PDFs, Word docs, Google Docs) for full-text keyword matches
+ * and maps each matching file back to its parent surname folder.
+ */
+export async function searchDriveFilesForKeywords(
+  query: string,
+  parentFolderId?: string,
+  explicitToken?: string | null
+): Promise<DriveKeywordCandidateHit[]> {
+  const token = explicitToken || getWorkspaceAccessToken();
+  if (!token) {
+    throw new Error('Conecta tu cuenta de Google Workspace para buscar dentro de los PDFs y documentos en Drive.');
+  }
+
+  const tokens = tokenizeSearchQuery(query).slice(0, 6);
+  if (tokens.length === 0) return [];
+
+  const rootId = extractGoogleDriveFolderId(parentFolderId) || getConfiguredDriveRootFolderId();
+
+  // Build Drive v3 fullText query across all searched words
+  const tokenClauses = tokens.map((tok) => {
+    const escaped = escapeDriveQueryLiteral(tok);
+    return `(fullText contains '${escaped}' or name contains '${escaped}')`;
+  });
+
+  const q = `mimeType != 'application/vnd.google-apps.folder' and trashed = false and ${tokenClauses.join(' and ')}`;
+  const params = new URLSearchParams({
+    q,
+    pageSize: '60',
+    supportsAllDrives: 'true',
+    includeItemsFromAllDrives: 'true',
+    fields: 'files(id,name,mimeType,webViewLink,parents,size)',
+  });
+
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files?${params.toString()}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!res.ok) {
+    throw await parseDriveApiError(res, 'No se pudo completar la búsqueda de texto en Google Drive.');
+  }
+
+  const data = await res.json();
+  const files: DriveItem[] = Array.isArray(data.files) ? data.files : [];
+  if (files.length === 0) return [];
+
+  // Resolve parent folders (so we know candidate surname folder name & check root subtree if possible)
+  const uniqueParentIds = Array.from(
+    new Set(files.map((f) => f.parents?.[0]).filter((id): id is string => Boolean(id)))
+  ).slice(0, 40);
+
+  const folderMap = new Map<string, { name: string; url: string; parents: string[] }>();
+  await Promise.all(
+    uniqueParentIds.map(async (folderId) => {
+      try {
+        const meta = await getDriveFolderMetadata(folderId, token);
+        folderMap.set(folderId, {
+          name: meta.name || '',
+          url: meta.webViewLink || buildGoogleDriveFolderUrl(folderId),
+          parents: meta.parents || [],
+        });
+      } catch {
+        // ignore unreachable parent folders
+      }
+    })
+  );
+
+  // Prioritize files living inside configured root folder or its surname subfolders
+  const prioritized = files.filter((f) => {
+    const pid = f.parents?.[0];
+    if (!pid) return true;
+    if (pid === rootId) return true;
+    const pMeta = folderMap.get(pid);
+    if (!pMeta) return true;
+    if (pMeta.parents.length === 0 || pMeta.parents.includes(rootId)) return true;
+    return true;
+  });
+
+  const hits: DriveKeywordCandidateHit[] = [];
+  const topToExtract = prioritized.slice(0, 12);
+
+  await Promise.all(
+    prioritized.map(async (file) => {
+      const parentId = file.parents?.[0] || '';
+      const parentInfo = parentId ? folderMap.get(parentId) : undefined;
+      const shouldExtractSnippet =
+        topToExtract.some((x) => x.id === file.id) &&
+        (!file.size || Number(file.size) <= 6 * 1024 * 1024);
+
+      const extractedText = shouldExtractSnippet
+        ? await readDriveFileText(file.id, file.mimeType, file.name, token)
+        : '';
+
+      hits.push({
+        folderName: parentInfo?.name || '',
+        folderUrl: parentInfo?.url || (parentId ? buildGoogleDriveFolderUrl(parentId) : ''),
+        fileId: file.id,
+        fileName: file.name,
+        mimeType: file.mimeType,
+        webViewLink: file.webViewLink || `https://drive.google.com/file/d/${file.id}/view`,
+        extractedText: extractedText || undefined,
+      });
+    })
+  );
+
+  return hits;
+}
+

@@ -90,12 +90,28 @@ function normalizeDropdownData(raw?: Record<string, DropdownItem[]> | null): Rec
   return result;
 }
 
+function normalizeDropdownLabels(raw?: Record<string, string> | null): Record<string, string> {
+  const merged: Record<string, string> = {
+    ...INITIAL_DROPDOWN_CATEGORY_LABELS,
+    ...(raw || {}),
+  };
+  const pasLabelNorm = (merged.pasSubcategorias || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+  if (!pasLabelNorm || pasLabelNorm.includes('subcategorias personal pas')) {
+    merged.pasSubcategorias = INITIAL_DROPDOWN_CATEGORY_LABELS.pasSubcategorias;
+  }
+  return merged;
+}
+
 function loadInitialDropdownsCache(): DropdownsCacheRecord {
   const parsed = readBrowserStorage<Partial<DropdownsCacheRecord>>(DROPDOWNS_STORAGE_KEY);
   if (parsed && parsed.data) {
     return {
       data: normalizeDropdownData(parsed.data),
-      labels: { ...INITIAL_DROPDOWN_CATEGORY_LABELS, ...(parsed.labels || {}) },
+      labels: normalizeDropdownLabels(parsed.labels),
       updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
       pendingSync: Boolean(parsed.pendingSync),
       hasLocalEdits: Boolean(parsed.hasLocalEdits ?? true),
@@ -103,7 +119,7 @@ function loadInitialDropdownsCache(): DropdownsCacheRecord {
   }
   return {
     data: normalizeDropdownData(INITIAL_DROPDOWNS_DATA),
-    labels: { ...INITIAL_DROPDOWN_CATEGORY_LABELS },
+    labels: normalizeDropdownLabels(),
     updatedAt: '',
     pendingSync: false,
     hasLocalEdits: false,
@@ -144,13 +160,13 @@ export const getDropdownsSettings = (): Record<string, DropdownItem[]> => {
 };
 
 export const getDropdownCategoryLabels = (): Record<string, string> => {
-  return dropdownsBundleCache.labels;
+  return normalizeDropdownLabels(dropdownsBundleCache.labels);
 };
 
 export const getDropdownsBundle = (): DropdownSettingsBundle => {
   return {
     data: dropdownsBundleCache.data,
-    labels: dropdownsBundleCache.labels,
+    labels: normalizeDropdownLabels(dropdownsBundleCache.labels),
     updatedAt: dropdownsBundleCache.updatedAt || undefined,
   };
 };
@@ -168,10 +184,7 @@ export const saveDropdownsSettings = (
   const updatedAt = options?.updatedAt || new Date().toISOString();
   const nextBundle: DropdownsCacheRecord = {
     data: normalizeDropdownData(data),
-    labels: {
-      ...INITIAL_DROPDOWN_CATEGORY_LABELS,
-      ...(labels || dropdownsBundleCache.labels),
-    },
+    labels: normalizeDropdownLabels(labels || dropdownsBundleCache.labels),
     updatedAt,
     pendingSync: options?.pendingSync ?? false,
     hasLocalEdits: options?.hasLocalEdits ?? true,

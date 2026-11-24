@@ -82,6 +82,7 @@ export interface FilterTemplate {
     zonas: string[];
     colegioId?: string;
     materias: string[];
+    perfiles?: string[];
     estados: string[];
     idiomas: string[];
     onlyDeca?: boolean;
@@ -153,6 +154,8 @@ export interface CandidateReportRow {
   asignatura: string;
   materiaKey: string;
   materiaKeys: string[];
+  perfilKeys: string[];
+  perfilesDisplay: string[];
   zonaId: string;
   zonaIds: string[];
   colegioPreferente: string;
@@ -180,6 +183,10 @@ export interface VacancyReportRow {
   zonaIds: string[];
   etapa: VacancyEtapa;
   materiaKeys: string[];
+  perfilKeys: string[];
+  perfilesDisplay: string[];
+  asignatura: string;
+  subcategoriaPas?: string;
   puesto: string;
   motivoCobertura: string;
   diasAbierta: number;
@@ -460,6 +467,123 @@ export function getAllTaxonomyMaterias(): TaxonomyTag[] {
   return [...TAXONOMY_MATERIAS, ...getCustomAsignaturaTags()];
 }
 
+const PERFIL_STOP_WORDS = new Set([
+  'para',
+  'otra',
+  'otro',
+  'aplica',
+  'general',
+  'personal',
+  'servicios',
+  'perfil',
+  'perfiles',
+  'area',
+  'obras',
+  'apoyo',
+]);
+
+export function getPerfilTaxonomyTags(): TaxonomyTag[] {
+  const items = (getDropdownsSettings().pasSubcategorias || [])
+    .filter((p) => p && p.active)
+    .slice()
+    .sort((a, b) => (a.order || 0) - (b.order || 0));
+
+  const seenNorms = new Set<string>();
+  const tags: TaxonomyTag[] = [];
+
+  for (const item of items) {
+    const normalized = normText(item.name);
+    if (!normalized || seenNorms.has(normalized)) continue;
+    seenNorms.add(normalized);
+    tags.push({
+      id: `perfil-${item.id}`,
+      name: item.name.trim(),
+      category: 'materia',
+      colorBg: 'bg-teal-100',
+      colorText: 'text-teal-900',
+      colorBorder: 'border-teal-300',
+    });
+  }
+  return tags;
+}
+
+function textMatchesPerfilName(combinedNorm: string, perfilNameNorm: string): boolean {
+  if (!combinedNorm || !perfilNameNorm) return false;
+  if (combinedNorm.includes(perfilNameNorm)) return true;
+
+  // Domain rules for built-in Perfiles y PAS items
+  if (/administrac|contabilidad/.test(perfilNameNorm)) {
+    if (/\b(administrativ[oa]|administracion|contabilidad|contable|finanzas|\bade\b|gestion escolar|auxiliar administrativo)\b/.test(combinedNorm)) {
+      return true;
+    }
+  }
+  if (/secretaria/.test(perfilNameNorm)) {
+    if (/\b(secretari[ao]|secretaria academica|gestion documental|administracion escolar)\b/.test(combinedNorm)) {
+      return true;
+    }
+  }
+  if (/recepcion|porteria|informacion/.test(perfilNameNorm)) {
+    if (/\b(recepcion|porteria|conserje|conserjeria|atencion al publico|telefonista)\b/.test(combinedNorm)) {
+      return true;
+    }
+  }
+  if (/mantenimiento|instalaciones/.test(perfilNameNorm)) {
+    if (/\b(mantenimiento|oficial de mantenimiento|electricista|fontaner|instalaciones|climatizacion|obras)\b/.test(combinedNorm)) {
+      return true;
+    }
+  }
+  if (/limpieza|desinfeccion/.test(perfilNameNorm)) {
+    if (/\b(limpieza|limpiador|limpiadora|desinfeccion|servicios generales)\b/.test(combinedNorm)) {
+      return true;
+    }
+  }
+  if (/cocina|comedor|hosteleria/.test(perfilNameNorm)) {
+    if (/\b(cocina|cociner[oa]|comedor|hosteleria|pinche|restauracion)\b/.test(combinedNorm)) {
+      return true;
+    }
+  }
+  if (/monitor|guarderia|matinal/.test(perfilNameNorm)) {
+    if (/\b(monitor|monitores|guarderia|matinal|patio|ludoteca|tiempo libre|comedor escolar)\b/.test(combinedNorm)) {
+      return true;
+    }
+  }
+
+  // Generic token overlap for any custom Perfil added in Table 4 (e.g. "Educador Social", "Integrador Social")
+  const tokens = perfilNameNorm
+    .split(/[\s,()/-]+/)
+    .filter((w) => w.length > 3 && !PERFIL_STOP_WORDS.has(w));
+
+  if (tokens.length === 1) {
+    return combinedNorm.includes(tokens[0]);
+  }
+  if (tokens.length >= 2) {
+    return tokens.every((w) => combinedNorm.includes(w));
+  }
+  return false;
+}
+
+export function resolvePerfilMatchesFromTexts(
+  texts: string[],
+  _etapas: VacancyEtapa[] = []
+): { keys: string[]; labels: string[] } {
+  const combined = normText(texts.filter(Boolean).join(' | '));
+  if (!combined) return { keys: [], labels: [] };
+
+  const perfilTags = getPerfilTaxonomyTags();
+  const keys: string[] = [];
+  const labels: string[] = [];
+
+  for (const tag of perfilTags) {
+    const perfilNorm = normText(tag.name);
+    if (textMatchesPerfilName(combined, perfilNorm)) {
+      keys.push(tag.id);
+      labels.push(tag.name);
+    }
+  }
+
+  return { keys, labels };
+}
+
 export function resolveMateriaKeysFromTexts(texts: string[], etapas: VacancyEtapa[]): string[] {
   const combined = normText(texts.join(' | '));
   const keys = matchBuiltInMateriaKeys(combined);
@@ -505,19 +629,28 @@ export const mapCandidateToReportRow = (
   const valNivel = (healedDetailed.titulacion?.idiomas?.valenciano || '').trim().toUpperCase();
   const catNivel = (healedDetailed.titulacion?.idiomas?.catalan || '').trim().toUpperCase();
 
-  const materiaKeys = resolveMateriaKeysFromTexts(
+  const specialtySourceTexts = [
+    healedSummary.specialty,
+    healedSummary.education,
+    healedDetailed.titulacion?.primeraTitulacion?.estudios || '',
+    healedDetailed.titulacion?.segundaTitulacion?.estudios || '',
+    healedDetailed.titulacion?.master?.estudios || '',
+    healedDetailed.postulaA?.vacanteEspecifica || '',
+    healedSummary.department,
+    ...(healedSummary.tags || []),
+    healedDetailed.postulaA?.comentarios || '',
+    healedDetailed.titulacion?.especialidades?.infantil ? 'Educación Infantil' : '',
+    healedDetailed.titulacion?.especialidades?.primaria ? 'Educación Primaria' : '',
+    /^(B2|C1|C2)$/.test(valNivel) ? 'Valenciano' : '',
+    /^(B2|C1|C2)$/.test(catNivel) ? 'Catalán' : '',
+  ];
+
+  const materiaKeys = resolveMateriaKeysFromTexts(specialtySourceTexts, etapas);
+  const perfilMatches = resolvePerfilMatchesFromTexts(
     [
-      healedSummary.specialty,
-      healedSummary.education,
-      healedDetailed.titulacion?.primeraTitulacion?.estudios || '',
-      healedDetailed.titulacion?.segundaTitulacion?.estudios || '',
-      healedDetailed.titulacion?.master?.estudios || '',
-      healedDetailed.postulaA?.vacanteEspecifica || '',
-      healedSummary.department,
-      healedDetailed.titulacion?.especialidades?.infantil ? 'Educación Infantil' : '',
-      healedDetailed.titulacion?.especialidades?.primaria ? 'Educación Primaria' : '',
-      /^(B2|C1|C2)$/.test(valNivel) ? 'Valenciano' : '',
-      /^(B2|C1|C2)$/.test(catNivel) ? 'Catalán' : '',
+      ...specialtySourceTexts,
+      healedDetailed.personal?.cvTextoExtraido || '',
+      healedDetailed.postulaA?.cvTextoExtraido || '',
     ],
     etapas
   );
@@ -607,6 +740,8 @@ export const mapCandidateToReportRow = (
     asignatura: healedSummary.specialty || 'General',
     materiaKey: materiaKeys[0] || '',
     materiaKeys,
+    perfilKeys: perfilMatches.keys,
+    perfilesDisplay: perfilMatches.labels,
     zonaId: zonaIdPrincipal,
     zonaIds,
     colegioPreferente,
@@ -655,10 +790,14 @@ export const mapVacancyToReportRow = (vac: VacancyItem): VacancyReportRow => {
   const zonaIds = resolvedZonas.length > 0 ? resolvedZonas : ['zona-sin-sede'];
   const zonaIdPrincipal = zonaIds[0];
 
-  const materiaKeys = resolveMateriaKeysFromTexts(
-    [vac.puestoVacante, vac.nombreAsignatura, vac.subcategoriaPas || '', vac.observaciones || ''],
-    [vac.etapa]
-  );
+  const vacTexts = [
+    vac.puestoVacante,
+    vac.nombreAsignatura,
+    vac.subcategoriaPas || '',
+    vac.observaciones || '',
+  ];
+  const materiaKeys = resolveMateriaKeysFromTexts(vacTexts, [vac.etapa]);
+  const perfilMatches = resolvePerfilMatchesFromTexts(vacTexts, [vac.etapa]);
 
   const stNorm = normText(vac.estadoProceso);
   const estadoCategoria: CandidateStatus = stNorm.includes('descart')
@@ -683,6 +822,10 @@ export const mapVacancyToReportRow = (vac: VacancyItem): VacancyReportRow => {
     zonaIds,
     etapa: vac.etapa,
     materiaKeys,
+    perfilKeys: perfilMatches.keys,
+    perfilesDisplay: perfilMatches.labels,
+    asignatura: vac.nombreAsignatura || vac.subcategoriaPas || '',
+    subcategoriaPas: vac.subcategoriaPas,
     puesto: vac.puestoVacante,
     motivoCobertura: vac.motivoCobertura || '—',
     diasAbierta,
