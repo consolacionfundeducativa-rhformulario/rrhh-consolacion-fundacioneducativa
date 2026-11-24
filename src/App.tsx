@@ -34,6 +34,10 @@ import {
   getTaxonomiesSyncMeta,
   markTaxonomiesSynced,
   mergeRemoteTaxonomiesSettings,
+  getUsersAccessBundle,
+  getUsersAccessSyncMeta,
+  markUsersAccessSynced,
+  mergeRemoteUsersAccessSettings,
 } from './utils/fundacionStorage';
 import { buildVacancyRegistrationNumber } from './utils/vacancyCode';
 import { DEFAULT_SYSTEM_LOGO_URL } from './components/ConsolacionLogo';
@@ -81,6 +85,8 @@ import {
   saveEvent,
   saveDropdownsSettingsRemote,
   saveTaxonomiesSettingsRemote,
+  subscribeUsersAccessSettings,
+  saveUsersAccessSettingsRemote,
 } from './services/supabaseData';
 import { setConfiguredDriveRootFolderId } from './services/googleDrive';
 import {
@@ -153,6 +159,34 @@ export default function App() {
           .catch(() => {});
       }
     });
+  }, []);
+
+  React.useEffect(() => {
+    const pushPendingUsersIfAny = () => {
+      if (!isSupabaseConfigured() || !getUsersAccessSyncMeta().pendingSync) return;
+      const localUsers = getUsersAccessBundle();
+      void saveUsersAccessSettingsRemote(localUsers.items, localUsers.updatedAt)
+        .then(() => markUsersAccessSynced(localUsers.updatedAt))
+        .catch(() => {});
+    };
+
+    pushPendingUsersIfAny();
+    window.addEventListener('users_access_changed', pushPendingUsersIfAny);
+
+    const unsubRemote = subscribeUsersAccessSettings((items, remoteUpdatedAt) => {
+      const status = mergeRemoteUsersAccessSettings(items, remoteUpdatedAt);
+      if (status === 'kept_local' && isSupabaseConfigured()) {
+        const localUsers = getUsersAccessBundle();
+        void saveUsersAccessSettingsRemote(localUsers.items, localUsers.updatedAt)
+          .then(() => markUsersAccessSynced(localUsers.updatedAt))
+          .catch(() => {});
+      }
+    });
+
+    return () => {
+      window.removeEventListener('users_access_changed', pushPendingUsersIfAny);
+      unsubRemote();
+    };
   }, []);
 
   // Candidates, Vacancies & Archive global state synced with Supabase

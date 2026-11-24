@@ -1,0 +1,580 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  X,
+  UserPlus,
+  ShieldCheck,
+  Mail,
+  User,
+  Building,
+  Check,
+  Copy,
+  Trash2,
+  Save,
+  Send,
+  AlertCircle,
+  Search,
+  CheckCircle2,
+  Lock,
+} from 'lucide-react';
+import {
+  SchoolRecord,
+  USER_ROLE_DEFINITIONS,
+  UserPermissionItem,
+  UserRoleType,
+} from '../../data/settingsMock';
+import { ADMIN_EMAILS } from '../../services/firebaseAuth';
+import { generateSecureInviteToken } from '../../utils/fundacionStorage';
+
+interface UserInviteModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSave: (user: UserPermissionItem, isNew: boolean) => Promise<void> | void;
+  onDelete?: (userId: string) => Promise<void> | void;
+  userToEdit: UserPermissionItem | null;
+  schools: SchoolRecord[];
+  existingUsers: UserPermissionItem[];
+  currentAdminEmail?: string | null;
+  onCopyLink?: (user: UserPermissionItem) => void;
+  buildMailtoHref?: (user: UserPermissionItem) => string;
+}
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export const UserInviteModal: React.FC<UserInviteModalProps> = ({
+  isOpen,
+  onClose,
+  onSave,
+  onDelete,
+  userToEdit,
+  schools,
+  existingUsers,
+  currentAdminEmail,
+  onCopyLink,
+  buildMailtoHref,
+}) => {
+  const [nombre, setNombre] = useState('');
+  const [email, setEmail] = useState('');
+  const [rol, setRol] = useState<UserRoleType>('Gestor Selección');
+  const [allSchools, setAllSchools] = useState(true);
+  const [selectedCodes, setSelectedCodes] = useState<string[]>([]);
+  const [schoolQuery, setSchoolQuery] = useState('');
+  const [activo, setActivo] = useState(true);
+  const [notas, setNotas] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const sortedSchools = useMemo(
+    () =>
+      [...schools]
+        .filter((s) => s.activo !== false)
+        .sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true })),
+    [schools]
+  );
+
+  const filteredSchools = useMemo(() => {
+    const q = schoolQuery.toLowerCase().trim();
+    if (!q) return sortedSchools;
+    return sortedSchools.filter(
+      (s) =>
+        s.nombre.toLowerCase().includes(q) ||
+        s.ciudad.toLowerCase().includes(q) ||
+        (s.codigo || '').toLowerCase().includes(q) ||
+        (s.zona || '').toLowerCase().includes(q)
+    );
+  }, [sortedSchools, schoolQuery]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setFormError(null);
+    setConfirmDelete(false);
+    setSchoolQuery('');
+    setIsSaving(false);
+
+    if (userToEdit) {
+      setNombre(userToEdit.nombre);
+      setEmail(userToEdit.email);
+      setRol(userToEdit.rol);
+      const hasAll =
+        !userToEdit.schoolCodes ||
+        userToEdit.schoolCodes.length === 0 ||
+        userToEdit.schoolCodes.includes('ALL') ||
+        userToEdit.centrosAsignados === 'Todos los centros';
+      setAllSchools(hasAll);
+      setSelectedCodes(hasAll ? [] : userToEdit.schoolCodes || []);
+      setActivo(userToEdit.activo !== false);
+      setNotas(userToEdit.notas || '');
+    } else {
+      setNombre('');
+      setEmail('');
+      setRol('Gestor Selección');
+      setAllSchools(true);
+      setSelectedCodes([]);
+      setActivo(true);
+      setNotas('');
+    }
+  }, [isOpen, userToEdit]);
+
+  if (!isOpen) return null;
+
+  const isEditing = Boolean(userToEdit);
+  const normalizedTargetEmail = email.toLowerCase().trim();
+  const isProtectedSelfOrRoot = Boolean(
+    userToEdit &&
+      (ADMIN_EMAILS.includes(userToEdit.email.toLowerCase().trim()) ||
+        (currentAdminEmail && userToEdit.email.toLowerCase().trim() === currentAdminEmail.toLowerCase().trim()))
+  );
+
+  const toggleSchoolCode = (code: string) => {
+    setSelectedCodes((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
+    );
+  };
+
+  const buildCentrosResumen = (): { summary: string; codes: string[] } => {
+    if (allSchools) {
+      return { summary: 'Todos los centros', codes: ['ALL'] };
+    }
+    const chosen = sortedSchools.filter((s) => selectedCodes.includes(s.codigo || s.id));
+    if (chosen.length === 0) {
+      return { summary: '', codes: [] };
+    }
+    if (chosen.length === 1) {
+      const s = chosen[0];
+      return {
+        summary: `${s.codigo ? `[${s.codigo}] ` : ''}${s.nombre}`,
+        codes: [s.codigo || s.id],
+      };
+    }
+    const codes = chosen.map((s) => s.codigo || s.id);
+    const preview = chosen
+      .slice(0, 3)
+      .map((s) => s.codigo || s.ciudad)
+      .join(', ');
+    const extra = chosen.length > 3 ? ` +${chosen.length - 3}` : '';
+    return {
+      summary: `${chosen.length} centros (${preview}${extra})`,
+      codes,
+    };
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+
+    const cleanName = nombre.trim();
+    const cleanEmail = normalizedTargetEmail;
+
+    if (!cleanName || cleanName.length < 2) {
+      setFormError('Introduce el nombre completo del usuario.');
+      return;
+    }
+    if (!EMAIL_REGEX.test(cleanEmail)) {
+      setFormError('Introduce una dirección de correo electrónico válida.');
+      return;
+    }
+
+    if (ADMIN_EMAILS.includes(cleanEmail) && (!userToEdit || userToEdit.email.toLowerCase() !== cleanEmail)) {
+      setFormError('Este correo ya dispone de acceso maestro permanente como administrador raíz.');
+      return;
+    }
+
+    const duplicate = existingUsers.find(
+      (u) => u.email.toLowerCase().trim() === cleanEmail && u.id !== userToEdit?.id
+    );
+    if (duplicate) {
+      setFormError(`El correo ${cleanEmail} ya está registrado en la lista de usuarios.`);
+      return;
+    }
+
+    const centros = buildCentrosResumen();
+    if (!allSchools && centros.codes.length === 0) {
+      setFormError('Selecciona al menos un centro educativo o marca "Todos los centros".');
+      return;
+    }
+
+    const payload: UserPermissionItem = {
+      id: userToEdit?.id || `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      nombre: cleanName,
+      email: cleanEmail,
+      rol,
+      centrosAsignados: centros.summary,
+      schoolCodes: centros.codes,
+      ultimoAcceso: userToEdit?.ultimoAcceso || 'Pendiente de primer acceso',
+      activo: isProtectedSelfOrRoot ? true : activo,
+      invitationStatus: userToEdit?.invitationStatus || 'pendiente',
+      invitedAt: userToEdit?.invitedAt || new Date().toISOString(),
+      invitedBy: userToEdit?.invitedBy || currentAdminEmail || 'rhformulario@colegiosconsolacion.com',
+      inviteToken: userToEdit?.inviteToken || generateSecureInviteToken(),
+      notas: notas.trim() || undefined,
+    };
+
+    setIsSaving(true);
+    try {
+      await onSave(payload, !isEditing);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!userToEdit || !onDelete || isProtectedSelfOrRoot) return;
+    setIsSaving(true);
+    try {
+      await onDelete(userToEdit.id);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/60 backdrop-blur-xs animate-in fade-in duration-200">
+      <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-neutral-200 overflow-hidden">
+        {/* Header */}
+        <div className="px-6 py-4 border-b border-neutral-100 flex items-center justify-between bg-neutral-50/70">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <UserPlus className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base sm:text-lg font-bold text-neutral-950">
+                {isEditing ? 'Editar Usuario y Permisos' : 'Invitar Nuevo Usuario'}
+              </h3>
+              <p className="text-xs text-neutral-500">
+                {isEditing
+                  ? 'Actualiza el rol, los centros autorizados o el estado de acceso.'
+                  : 'Asigna rol y centros para generar su enlace personal de acceso.'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 rounded-xl transition-colors cursor-pointer"
+            aria-label="Cerrar"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Form Body */}
+        <form onSubmit={handleSubmit} className="overflow-y-auto p-6 space-y-5 flex-1">
+          {formError && (
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          {/* Nombre y Correo */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                Nombre completo *
+              </label>
+              <div className="relative">
+                <User className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  required
+                  placeholder="Ej. Ana María Torres"
+                  value={nombre}
+                  onChange={(e) => setNombre(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-teal-600 bg-neutral-50 text-neutral-900"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                Correo electrónico *
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="email"
+                  required
+                  placeholder="nombre@colegiosconsolacion.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-teal-600 bg-neutral-50 text-neutral-900 font-mono"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Rol selector */}
+          <div>
+            <label className="block text-xs font-semibold text-neutral-700 mb-2">
+              Rol y Nivel de Permisos *
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {USER_ROLE_DEFINITIONS.map((def) => {
+                const selected = rol === def.rol;
+                return (
+                  <button
+                    key={def.rol}
+                    type="button"
+                    onClick={() => setRol(def.rol)}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
+                      selected
+                        ? 'bg-teal-50/90 border-teal-500 ring-1 ring-teal-500/25'
+                        : 'bg-white border-neutral-200 hover:border-neutral-300'
+                    }`}
+                  >
+                    <div
+                      className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center shrink-0 ${
+                        selected ? 'bg-teal-600 border-teal-600 text-white' : 'border-neutral-300 bg-white'
+                      }`}
+                    >
+                      {selected && <Check className="w-3 h-3" />}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-neutral-900">{def.rol}</p>
+                      <p className="text-[11px] text-neutral-500 leading-snug mt-0.5">{def.shortDesc}</p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Centros asignados */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <label className="block text-xs font-semibold text-neutral-700">
+                Centros Educativos Autorizados
+              </label>
+              <div className="inline-flex rounded-xl border border-neutral-200 bg-neutral-100 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setAllSchools(true)}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    allSchools ? 'bg-white text-teal-800 shadow-2xs' : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Todos los centros
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAllSchools(false)}
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    !allSchools ? 'bg-white text-teal-800 shadow-2xs' : 'text-neutral-600 hover:text-neutral-900'
+                  }`}
+                >
+                  Seleccionar centros ({selectedCodes.length})
+                </button>
+              </div>
+            </div>
+
+            {allSchools ? (
+              <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200 text-xs text-teal-900 flex items-center gap-2">
+                <Building className="w-4 h-4 text-teal-700 shrink-0" />
+                <span>
+                  El usuario tendrá visibilidad sobre los <strong>{sortedSchools.length}</strong> centros y la Sede de la Fundación.
+                </span>
+              </div>
+            ) : (
+              <div className="border border-neutral-200 rounded-xl overflow-hidden bg-neutral-50/50">
+                <div className="p-2.5 bg-white border-b border-neutral-200 flex items-center gap-2">
+                  <Search className="w-4 h-4 text-neutral-400 shrink-0" />
+                  <input
+                    type="text"
+                    placeholder="Filtrar colegio por nombre, ciudad, código o zona..."
+                    value={schoolQuery}
+                    onChange={(e) => setSchoolQuery(e.target.value)}
+                    className="w-full text-xs bg-transparent focus:outline-none text-neutral-800"
+                  />
+                  {selectedCodes.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCodes([])}
+                      className="text-[11px] font-semibold text-neutral-500 hover:text-neutral-800 whitespace-nowrap cursor-pointer"
+                    >
+                      Limpiar
+                    </button>
+                  )}
+                </div>
+                <div className="max-h-44 overflow-y-auto p-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {filteredSchools.map((s) => {
+                    const codeKey = s.codigo || s.id;
+                    const checked = selectedCodes.includes(codeKey);
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => toggleSchoolCode(codeKey)}
+                        className={`px-2.5 py-2 rounded-lg border text-left text-xs flex items-center gap-2 transition-colors cursor-pointer ${
+                          checked
+                            ? 'bg-teal-50 border-teal-400 text-teal-950 font-semibold'
+                            : 'bg-white border-neutral-200 text-neutral-700 hover:border-neutral-300'
+                        }`}
+                      >
+                        <div
+                          className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                            checked ? 'bg-teal-600 border-teal-600 text-white' : 'border-neutral-300'
+                          }`}
+                        >
+                          {checked && <Check className="w-3 h-3" />}
+                        </div>
+                        <span className="truncate">
+                          {s.codigo ? `[${s.codigo}] ` : ''}
+                          {s.nombre}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Estado & Notas */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+            <div className="p-3.5 rounded-xl border border-neutral-200 bg-neutral-50 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-neutral-900 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-teal-600" />
+                  <span>Estado de acceso</span>
+                </p>
+                <p className="text-[11px] text-neutral-500 mt-0.5">
+                  {isProtectedSelfOrRoot
+                    ? 'Protegido (cuenta actual o maestra)'
+                    : activo
+                    ? 'Autorizado para entrar al portal'
+                    : 'Acceso bloqueado temporalmente'}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isProtectedSelfOrRoot}
+                onClick={() => setActivo((prev) => !prev)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                  activo
+                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                    : 'bg-rose-100 text-rose-800 border border-rose-300'
+                }`}
+              >
+                {activo ? 'Activo' : 'Desactivado'}
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                Notas internas (opcional)
+              </label>
+              <input
+                type="text"
+                placeholder="Ej. Dirección Pedagógica Primaria · Reus"
+                value={notas}
+                onChange={(e) => setNotas(e.target.value)}
+                className="w-full px-3 py-2.5 text-xs rounded-xl border border-neutral-200 focus:outline-none focus:border-teal-600 bg-neutral-50 text-neutral-900"
+              />
+            </div>
+          </div>
+
+          {/* Invite Link Preview & Actions when editing */}
+          {isEditing && userToEdit && (
+            <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  {userToEdit.invitationStatus === 'aceptada' ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  ) : (
+                    <Mail className="w-4 h-4 text-amber-600" />
+                  )}
+                  <span className="text-xs font-bold text-neutral-900">
+                    {userToEdit.invitationStatus === 'aceptada'
+                      ? `Invitación aceptada · Último acceso: ${userToEdit.ultimoAcceso}`
+                      : 'Invitación pendiente de primer acceso'}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                {onCopyLink && (
+                  <button
+                    type="button"
+                    onClick={() => onCopyLink(userToEdit)}
+                    className="px-3 py-1.5 rounded-lg bg-white border border-neutral-200 hover:bg-neutral-100 text-neutral-800 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5 text-teal-600" />
+                    <span>Copiar enlace personal</span>
+                  </button>
+                )}
+                {buildMailtoHref && (
+                  <a
+                    href={buildMailtoHref(userToEdit)}
+                    className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Reenviar por correo</span>
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Footer Buttons */}
+          <div className="pt-4 border-t border-neutral-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              {isEditing && onDelete && userToEdit && !isProtectedSelfOrRoot ? (
+                confirmDelete ? (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-rose-700">¿Eliminar usuario?</span>
+                    <button
+                      type="button"
+                      onClick={() => void handleConfirmDelete()}
+                      disabled={isSaving}
+                      className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+                    >
+                      Sí, eliminar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(false)}
+                      className="px-2.5 py-1.5 rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-100 text-xs font-medium cursor-pointer"
+                    >
+                      No
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(true)}
+                    className="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>Eliminar acceso</span>
+                  </button>
+                )
+              ) : isProtectedSelfOrRoot ? (
+                <span className="text-[11px] text-neutral-500 inline-flex items-center gap-1">
+                  <Lock className="w-3.5 h-3.5" />
+                  Cuenta protegida contra eliminación
+                </span>
+              ) : null}
+            </div>
+
+            <div className="flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-xl border border-neutral-200 text-neutral-700 hover:bg-neutral-100 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={isSaving}
+                className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:bg-neutral-300 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+              >
+                {isEditing ? <Save className="w-4 h-4" /> : <UserPlus className="w-4 h-4" />}
+                <span>{isEditing ? 'Guardar Permisos' : 'Crear Invitación'}</span>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

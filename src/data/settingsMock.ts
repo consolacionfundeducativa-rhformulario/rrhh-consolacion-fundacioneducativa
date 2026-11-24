@@ -570,14 +570,65 @@ export const INITIAL_GOOGLE_SETTINGS: GoogleIntegrationSettings = {
   ultimaSincronizacion: 'Pendiente de conexión Workspace'
 };
 
+export type UserRoleType =
+  | 'Superadministrador'
+  | 'Gestor Selección'
+  | 'Director Pedagógico'
+  | 'Evaluador Tribunal';
+
+export interface UserRoleDefinition {
+  rol: UserRoleType;
+  shortDesc: string;
+  scopeSummary: string;
+  badgeClass: string;
+}
+
+export const USER_ROLE_DEFINITIONS: UserRoleDefinition[] = [
+  {
+    rol: 'Superadministrador',
+    shortDesc: 'Control total del sistema, ajustes, usuarios y todos los centros.',
+    scopeSummary: 'Acceso completo a Fundación, Ajustes y Selección',
+    badgeClass: 'bg-teal-50 text-teal-900 border-teal-200',
+  },
+  {
+    rol: 'Gestor Selección',
+    shortDesc: 'Gestión integral de candidatos, vacantes, cribas e informes.',
+    scopeSummary: 'Candidatos, Vacantes, Informes y Búsqueda avanzada',
+    badgeClass: 'bg-blue-50 text-blue-900 border-blue-200',
+  },
+  {
+    rol: 'Director Pedagógico',
+    shortDesc: 'Seguimiento de vacantes, entrevistas y candidatos de sus centros.',
+    scopeSummary: 'Gestión y evaluación en centros asignados',
+    badgeClass: 'bg-indigo-50 text-indigo-900 border-indigo-200',
+  },
+  {
+    rol: 'Evaluador Tribunal',
+    shortDesc: 'Valoración de expedientes, entrevistas y notas de tribunal.',
+    scopeSummary: 'Consulta y evaluación de candidatos asignados',
+    badgeClass: 'bg-amber-50 text-amber-900 border-amber-200',
+  },
+];
+
 export interface UserPermissionItem {
   id: string;
   nombre: string;
   email: string;
-  rol: 'Superadministrador' | 'Gestor Selección' | 'Director Pedagógico' | 'Evaluador Tribunal';
-  centrosAsignados: string; // 'Todos los centros' or specific code
+  rol: UserRoleType;
+  centrosAsignados: string; // 'Todos los centros' or readable summary
+  schoolCodes?: string[];   // ['ALL'] or selected school codes/ids
   ultimoAcceso: string;
   activo: boolean;
+  invitationStatus?: 'pendiente' | 'aceptada';
+  invitedAt?: string;
+  invitedBy?: string;
+  inviteToken?: string;
+  notas?: string;
+}
+
+export interface UsersAccessSettingsBundle {
+  items: UserPermissionItem[];
+  updatedAt?: string;
 }
 
 export const INITIAL_USERS: UserPermissionItem[] = [];

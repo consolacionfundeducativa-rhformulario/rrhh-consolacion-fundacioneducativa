@@ -9,10 +9,14 @@ import {
   INITIAL_DROPDOWN_CATEGORY_LABELS,
   TaxonomyColorSetting,
   INITIAL_TAXONOMY_COLORS,
+  UserPermissionItem,
+  UsersAccessSettingsBundle,
+  INITIAL_USERS,
 } from '../data/settingsMock';
 
 const DROPDOWNS_STORAGE_KEY = 'consolacion_dropdowns_settings_v1';
 const TAXONOMIES_STORAGE_KEY = 'consolacion_taxonomies_settings_v1';
+const USERS_ACCESS_STORAGE_KEY = 'consolacion_users_access_v1';
 
 interface DropdownsCacheRecord {
   data: Record<string, DropdownItem[]>;
@@ -24,6 +28,13 @@ interface DropdownsCacheRecord {
 
 interface TaxonomiesCacheRecord {
   items: TaxonomyColorSetting[];
+  updatedAt: string;
+  pendingSync: boolean;
+  hasLocalEdits: boolean;
+}
+
+interface UsersAccessCacheRecord {
+  items: UserPermissionItem[];
   updatedAt: string;
   pendingSync: boolean;
   hasLocalEdits: boolean;
@@ -152,8 +163,64 @@ function loadInitialTaxonomiesCache(): TaxonomiesCacheRecord {
   };
 }
 
+function normalizeUserPermissionItem(raw: Partial<UserPermissionItem>): UserPermissionItem {
+  const validRoles: UserPermissionItem['rol'][] = [
+    'Superadministrador',
+    'Gestor Selección',
+    'Director Pedagógico',
+    'Evaluador Tribunal',
+  ];
+  const rol = raw.rol && validRoles.includes(raw.rol) ? raw.rol : 'Evaluador Tribunal';
+  const email = (raw.email || '').toLowerCase().trim();
+  const schoolCodes = Array.isArray(raw.schoolCodes)
+    ? raw.schoolCodes.map((c) => String(c).trim()).filter(Boolean)
+    : undefined;
+  return {
+    id: raw.id || `usr-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    nombre: (raw.nombre || email.split('@')[0] || 'Usuario').trim(),
+    email,
+    rol,
+    centrosAsignados: (raw.centrosAsignados || 'Todos los centros').trim(),
+    schoolCodes,
+    ultimoAcceso: (raw.ultimoAcceso || 'Pendiente de primer acceso').trim(),
+    activo: raw.activo !== false,
+    invitationStatus: raw.invitationStatus === 'aceptada' ? 'aceptada' : 'pendiente',
+    invitedAt: raw.invitedAt,
+    invitedBy: raw.invitedBy,
+    inviteToken: raw.inviteToken,
+    notas: raw.notas,
+  };
+}
+
+function loadInitialUsersAccessCache(): UsersAccessCacheRecord {
+  const parsed = readBrowserStorage<UsersAccessCacheRecord | UserPermissionItem[]>(USERS_ACCESS_STORAGE_KEY);
+  if (Array.isArray(parsed)) {
+    return {
+      items: parsed.filter((u) => Boolean(u?.email)).map(normalizeUserPermissionItem),
+      updatedAt: '',
+      pendingSync: false,
+      hasLocalEdits: parsed.length > 0,
+    };
+  }
+  if (parsed && !Array.isArray(parsed) && Array.isArray(parsed.items)) {
+    return {
+      items: parsed.items.filter((u) => Boolean(u?.email)).map(normalizeUserPermissionItem),
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+      pendingSync: Boolean(parsed.pendingSync),
+      hasLocalEdits: Boolean(parsed.hasLocalEdits ?? parsed.items.length > 0),
+    };
+  }
+  return {
+    items: INITIAL_USERS.map(normalizeUserPermissionItem),
+    updatedAt: '',
+    pendingSync: false,
+    hasLocalEdits: false,
+  };
+}
+
 let dropdownsBundleCache: DropdownsCacheRecord = loadInitialDropdownsCache();
 let taxonomiesCache: TaxonomiesCacheRecord = loadInitialTaxonomiesCache();
+let usersAccessCache: UsersAccessCacheRecord = loadInitialUsersAccessCache();
 
 export const getDropdownsSettings = (): Record<string, DropdownItem[]> => {
   return dropdownsBundleCache.data;
@@ -384,6 +451,142 @@ export const mergeRemoteTaxonomiesSettings = (
     hasLocalEdits: false,
   });
   return 'applied';
+};
+
+export const generateSecureInviteToken = (): string => {
+  if (typeof crypto !== 'undefined') {
+    if (typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    if (typeof crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+};
+
+function formatDateTimeEs(date: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export const getUsersAccessSettings = (): UserPermissionItem[] => {
+  return usersAccessCache.items;
+};
+
+export const getUsersAccessBundle = (): UsersAccessSettingsBundle => ({
+  items: usersAccessCache.items,
+  updatedAt: usersAccessCache.updatedAt || undefined,
+});
+
+export const getUsersAccessSyncMeta = (): { updatedAt: string; pendingSync: boolean } => ({
+  updatedAt: usersAccessCache.updatedAt,
+  pendingSync: usersAccessCache.pendingSync,
+});
+
+export const saveUsersAccessSettings = (
+  items: UserPermissionItem[],
+  options?: { updatedAt?: string; pendingSync?: boolean; hasLocalEdits?: boolean }
+): UsersAccessSettingsBundle & { updatedAt: string } => {
+  const updatedAt = options?.updatedAt || new Date().toISOString();
+  const cleanItems = Array.isArray(items)
+    ? items.filter((u) => Boolean(u?.email)).map(normalizeUserPermissionItem)
+    : [];
+  usersAccessCache = {
+    items: cleanItems,
+    updatedAt,
+    pendingSync: options?.pendingSync ?? false,
+    hasLocalEdits: options?.hasLocalEdits ?? true,
+  };
+  writeBrowserStorage(USERS_ACCESS_STORAGE_KEY, usersAccessCache);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('users_access_changed'));
+  }
+  return { items: cleanItems, updatedAt };
+};
+
+export const markUsersAccessSynced = (expectedUpdatedAt?: string): void => {
+  if (expectedUpdatedAt && usersAccessCache.updatedAt && usersAccessCache.updatedAt !== expectedUpdatedAt) {
+    return;
+  }
+  if (!usersAccessCache.pendingSync) return;
+  usersAccessCache = {
+    ...usersAccessCache,
+    pendingSync: false,
+  };
+  writeBrowserStorage(USERS_ACCESS_STORAGE_KEY, usersAccessCache);
+};
+
+export const mergeRemoteUsersAccessSettings = (
+  items: UserPermissionItem[],
+  remoteUpdatedAt?: string
+): 'applied' | 'kept_local' => {
+  const localTime = usersAccessCache.updatedAt ? Date.parse(usersAccessCache.updatedAt) : 0;
+  const remoteTime = remoteUpdatedAt ? Date.parse(remoteUpdatedAt) : 0;
+
+  if (usersAccessCache.pendingSync && usersAccessCache.hasLocalEdits) {
+    if (!remoteTime || remoteTime <= localTime) {
+      return 'kept_local';
+    }
+  }
+
+  if (usersAccessCache.hasLocalEdits && localTime > 0 && (!remoteTime || localTime > remoteTime)) {
+    return 'kept_local';
+  }
+
+  saveUsersAccessSettings(items, {
+    updatedAt: remoteUpdatedAt || new Date().toISOString(),
+    pendingSync: false,
+    hasLocalEdits: false,
+  });
+  return 'applied';
+};
+
+export const findUserAccessByEmail = (email?: string | null): UserPermissionItem | undefined => {
+  const normalized = (email || '').toLowerCase().trim();
+  if (!normalized) return undefined;
+  return usersAccessCache.items.find((u) => u.email.toLowerCase().trim() === normalized);
+};
+
+export const acceptUserInvitation = (
+  email: string,
+  inviteToken?: string
+): { matched: boolean; user?: UserPermissionItem; bundle: UsersAccessSettingsBundle } => {
+  const normalizedEmail = (email || '').toLowerCase().trim();
+  if (!normalizedEmail) {
+    return { matched: false, bundle: getUsersAccessBundle() };
+  }
+  const idx = usersAccessCache.items.findIndex(
+    (u) => u.email.toLowerCase().trim() === normalizedEmail
+  );
+  if (idx === -1) {
+    return { matched: false, bundle: getUsersAccessBundle() };
+  }
+  const target = usersAccessCache.items[idx];
+  if (target.activo === false) {
+    return { matched: false, bundle: getUsersAccessBundle() };
+  }
+  if (inviteToken !== undefined) {
+    const cleanToken = inviteToken.trim();
+    if (!cleanToken || !target.inviteToken || target.inviteToken !== cleanToken) {
+      return { matched: false, bundle: getUsersAccessBundle() };
+    }
+  }
+
+  const nowFormatted = formatDateTimeEs();
+  const updatedUser: UserPermissionItem = {
+    ...target,
+    invitationStatus: 'aceptada',
+    ultimoAcceso: nowFormatted,
+  };
+  const nextItems = usersAccessCache.items.map((item, i) => (i === idx ? updatedUser : item));
+  const saved = saveUsersAccessSettings(nextItems, {
+    pendingSync: true,
+    hasLocalEdits: true,
+  });
+  return { matched: true, user: updatedUser, bundle: saved };
 };
 
 export const getFundacionSettings = (): FundacionSettings => {

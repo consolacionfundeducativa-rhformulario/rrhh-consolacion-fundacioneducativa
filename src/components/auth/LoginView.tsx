@@ -25,7 +25,9 @@ export const LoginView: React.FC = () => {
     logout,
     authError,
     clearAuthError,
-    authorizedAdmins
+    pendingInvite,
+    acceptPendingInvite,
+    dismissPendingInvite,
   } = useAuth();
 
   const fundacion = getFundacionSettings();
@@ -101,6 +103,57 @@ export const LoginView: React.FC = () => {
             </div>
           )}
 
+          {/* Verified Invitation Banner */}
+          {pendingInvite && pendingInvite.status === 'valid' && pendingInvite.user && !user && (
+            <div className="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-100 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold text-xs text-white">
+                      Invitación verificada para {pendingInvite.user.nombre}
+                    </p>
+                    <p className="text-[11px] text-emerald-200/90 mt-0.5">
+                      Rol: <strong>{pendingInvite.user.rol}</strong> · {pendingInvite.user.centrosAsignados}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={dismissPendingInvite}
+                  className="text-emerald-300 hover:text-white text-xs font-bold cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => void acceptPendingInvite()}
+                className="w-full py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <KeyRound className="w-4 h-4" />
+                <span>Activar acceso ({pendingInvite.email})</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {pendingInvite && pendingInvite.status === 'invalid' && !user && (
+            <div className="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <span>El enlace de invitación ha caducado o el usuario está desactivado.</span>
+              </div>
+              <button
+                type="button"
+                onClick={dismissPendingInvite}
+                className="text-amber-300 hover:text-white text-xs font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
           {/* Conditional view: Unauthorized Account vs Sign-In Options */}
           {user && !isAdmin ? (
             /* User signed in with Google but not in the approved admin list */
@@ -128,7 +181,7 @@ export const LoginView: React.FC = () => {
               {/* Primary Google Login Button */}
               <button
                 type="button"
-                onClick={loginGoogle}
+                onClick={() => void loginGoogle()}
                 disabled={loading}
                 className="w-full py-3.5 px-4 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 font-black text-sm flex items-center justify-center gap-3 transition-all shadow-xl hover:shadow-2xl cursor-pointer active:scale-98 disabled:opacity-50"
               >

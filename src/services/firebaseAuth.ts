@@ -1,6 +1,7 @@
 import { initializeApp } from '@firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, User } from '@firebase/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { findUserAccessByEmail } from '../utils/fundacionStorage';
 
 // Firebase is used exclusively for Google Auth & Google Workspace OAuth access tokens (NO Firestore).
 export const app = initializeApp(firebaseConfig);
@@ -66,11 +67,20 @@ export const INSTITUTIONAL_DOMAIN = 'colegiosconsolacion.com';
 
 export function isUserAdmin(email?: string | null): boolean {
   const normalized = email?.toLowerCase().trim();
-  return Boolean(normalized && (ADMIN_EMAILS.includes(normalized) || normalized.endsWith(`@${INSTITUTIONAL_DOMAIN}`)));
+  if (!normalized) return false;
+  if (ADMIN_EMAILS.includes(normalized)) return true;
+
+  const invitedRecord = findUserAccessByEmail(normalized);
+  if (invitedRecord) {
+    return invitedRecord.activo !== false;
+  }
+
+  return normalized.endsWith(`@${INSTITUTIONAL_DOMAIN}`);
 }
 
-export async function loginWithGoogle(): Promise<User> {
-  const result = await signInWithPopup(auth, googleProvider);
+export async function loginWithGoogle(allowAnyDomain = false): Promise<User> {
+  const provider = allowAnyDomain ? workspaceProvider : googleProvider;
+  const result = await signInWithPopup(auth, provider);
   const credential = GoogleAuthProvider.credentialFromResult(result);
   if (credential?.accessToken) {
     setWorkspaceAccessToken(credential.accessToken);

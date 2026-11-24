@@ -8,6 +8,7 @@ import {
   INITIAL_DROPDOWN_CATEGORY_LABELS,
   DropdownSettingsBundle,
   TaxonomyColorSetting,
+  UserPermissionItem,
 } from '../data/settingsMock';
 import { Candidate, CandidateDetailed, VacancyItem, CalendarEvent, ArchiveRecordCandidate, ArchiveRecordVacancy, ComparativeReport, GoogleFormSyncLog } from '../types';
 import {
@@ -246,6 +247,57 @@ export const saveTaxonomiesSettingsRemote = async (
   const legacyOk = await writeLegacySettingsRow('taxonomies_config', payload, updatedAt);
   if (!appRecordsOk && !legacyOk) {
     throw (appRecordsErr instanceof Error ? appRecordsErr : new Error('No se pudieron guardar las taxonomías en Supabase.'));
+  }
+};
+
+export const subscribeUsersAccessSettings = (cb: (items: UserPermissionItem[], updatedAt?: string) => void) => {
+  let active = true;
+  let lastEmittedKey = '';
+  const emitIfValid = (candidate?: { items?: UserPermissionItem[]; updatedAt?: string } | null) => {
+    if (!active || !candidate || !Array.isArray(candidate.items)) return;
+    const key = `${candidate.updatedAt || ''}:${candidate.items.length}:${candidate.items.map((u) => `${u.id}:${u.activo}:${u.invitationStatus || ''}`).join(',')}`;
+    if (key && key === lastEmittedKey) return;
+    lastEmittedKey = key;
+    cb(candidate.items, candidate.updatedAt);
+  };
+
+  void (async () => {
+    const [legacyRow, appRows] = await Promise.all([
+      readLegacySettingsRow<{ items?: UserPermissionItem[]; updatedAt?: string }>('users_access_config'),
+      fetchAppRecords<{ id: string; items?: UserPermissionItem[]; updatedAt?: string }>('settings').catch(() => []),
+    ]);
+    const appRow = appRows.find((r) => r.id === 'users_access_config') || null;
+    if (appRow && legacyRow) {
+      emitIfValid(pickNewerUpdatedAt(appRow.updatedAt, legacyRow.updatedAt) === 'b' ? legacyRow : appRow);
+    } else {
+      emitIfValid(appRow || legacyRow);
+    }
+  })();
+
+  return subscribeAppRecords<{ id: string; items?: UserPermissionItem[]; updatedAt?: string }>('settings', (rows) => {
+    const found = rows.find((r) => r.id === 'users_access_config');
+    if (found && Array.isArray(found.items)) {
+      emitIfValid(found);
+    }
+  });
+};
+
+export const saveUsersAccessSettingsRemote = async (
+  items: UserPermissionItem[],
+  updatedAt: string = new Date().toISOString()
+): Promise<void> => {
+  const payload = { id: 'users_access_config', items, updatedAt };
+  let appRecordsOk = false;
+  let appRecordsErr: unknown = null;
+  try {
+    await upsertAppRecord('settings', payload);
+    appRecordsOk = true;
+  } catch (err) {
+    appRecordsErr = err;
+  }
+  const legacyOk = await writeLegacySettingsRow('users_access_config', payload, updatedAt);
+  if (!appRecordsOk && !legacyOk) {
+    throw (appRecordsErr instanceof Error ? appRecordsErr : new Error('No se pudieron guardar los usuarios y permisos en Supabase.'));
   }
 };
 

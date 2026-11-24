@@ -35,7 +35,9 @@ import {
   UserCheck,
   RotateCcw,
   FileSpreadsheet,
-  Download
+  Download,
+  UserPlus,
+  Send
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { Candidate, CandidateDetailed, ThemeConfig, ThemeId } from '../../types';
@@ -46,9 +48,9 @@ import {
   INITIAL_DROPDOWNS_DATA,
   INITIAL_TAXONOMY_COLORS,
   INITIAL_GOOGLE_SETTINGS,
-  INITIAL_USERS,
   INITIAL_SCHOOLS,
   COLEGIOS_ZONAS,
+  USER_ROLE_DEFINITIONS,
   FundacionSettings,
   SchoolRecord,
   DropdownItem,
@@ -69,6 +71,10 @@ import {
   getTaxonomiesSettings,
   saveTaxonomiesSettings,
   markTaxonomiesSynced,
+  getUsersAccessSettings,
+  saveUsersAccessSettings,
+  markUsersAccessSynced,
+  generateSecureInviteToken,
 } from '../../utils/fundacionStorage';
 import {
   saveSchool,
@@ -77,10 +83,14 @@ import {
   subscribeGoogleFormsSettings,
   saveDropdownsSettingsRemote,
   saveTaxonomiesSettingsRemote,
+  saveUsersAccessSettingsRemote,
 } from '../../services/supabaseData';
+import { ADMIN_EMAILS } from '../../services/firebaseAuth';
+import { useAuth } from '../../context/AuthContext';
 import { SchoolDetailModal } from './SchoolDetailModal';
 import { ExcelImportSchoolsModal } from './ExcelImportSchoolsModal';
 import { AddDropdownItemModal } from './AddDropdownItemModal';
+import { UserInviteModal } from './UserInviteModal';
 import { ThemeSettingsTab } from './ThemeSettingsTab';
 import { BackupRestoreTab } from './BackupRestoreTab';
 import { CsvImporterTab } from './CsvImporterTab';
@@ -192,6 +202,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onCandidateUpdated,
   onSelectTheme
 }) => {
+  const { user: currentAuthUser } = useAuth();
   const [activeTab, setActiveTab] = useState<SettingsTab>('colegios');
 
   // Tab 1: Colegios State (Synced with Supabase)
@@ -239,19 +250,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     const syncTaxonomies = () => {
       setTaxonomyColors(getTaxonomiesSettings());
     };
+    const syncUsers = () => {
+      setUsers(getUsersAccessSettings());
+    };
     syncDropdowns();
     syncTaxonomies();
+    syncUsers();
     window.addEventListener('dropdowns_settings_changed', syncDropdowns);
     window.addEventListener('taxonomies_settings_changed', syncTaxonomies);
+    window.addEventListener('users_access_changed', syncUsers);
     return () => {
       unsubGoogle();
       window.removeEventListener('dropdowns_settings_changed', syncDropdowns);
       window.removeEventListener('taxonomies_settings_changed', syncTaxonomies);
+      window.removeEventListener('users_access_changed', syncUsers);
     };
   }, []);
 
-  // Tab 5: Usuarios State
-  const [users] = useState<UserPermissionItem[]>(INITIAL_USERS);
+  // Tab 5: Usuarios y Permisos State (Persisted in Supabase + local cache)
+  const [users, setUsers] = useState<UserPermissionItem[]>(() => getUsersAccessSettings());
+  const [isUserInviteModalOpen, setIsUserInviteModalOpen] = useState(false);
+  const [selectedUserForEdit, setSelectedUserForEdit] = useState<UserPermissionItem | null>(null);
+  const [lastCreatedInvite, setLastCreatedInvite] = useState<UserPermissionItem | null>(null);
+  const [confirmDeleteUserId, setConfirmDeleteUserId] = useState<string | null>(null);
 
   // Fundacion Settings state
   const [fundacionSettings, setFundacionSettings] = useState<FundacionSettings>(getFundacionSettings());
@@ -274,6 +295,121 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       showToast('No se pudieron guardar los ajustes en Supabase.');
       return false;
     }
+  };
+
+  const persistUsers = async (nextUsers: UserPermissionItem[], successToast?: string) => {
+    const supabaseActive = isSupabaseConfigured();
+    const saved = saveUsersAccessSettings(nextUsers, {
+      pendingSync: supabaseActive,
+      hasLocalEdits: true,
+    });
+    setUsers(saved.items);
+    if (supabaseActive) {
+      try {
+        await saveUsersAccessSettingsRemote(saved.items, saved.updatedAt);
+        markUsersAccessSynced(saved.updatedAt);
+      } catch (err) {
+        console.error('[Supabase] Error guardando usuarios y permisos:', err);
+        showToast('Usuario guardado localmente, pero falló la sincronización con Supabase.');
+        return;
+      }
+    }
+    if (successToast) showToast(successToast);
+  };
+
+  const buildInviteUrl = (usr: UserPermissionItem): string => {
+    const token = usr.inviteToken || generateSecureInviteToken();
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    return `${origin}/?invite=${encodeURIComponent(token)}&email=${encodeURIComponent(usr.email)}`;
+  };
+
+  const buildInviteMailtoHref = (usr: UserPermissionItem): string => {
+    const inviteUrl = buildInviteUrl(usr);
+    const subject = `Invitación al Portal de Selección · Colegios Consolación (${usr.rol})`;
+    const bodyLines = [
+      `Hola ${usr.nombre},`,
+      '',
+      `Has sido invitado/a al Sistema de Selección Docente de la Fundación Educativa Colegios Consolación.`,
+      `- Rol asignado: ${usr.rol}`,
+      `- Centros autorizados: ${usr.centrosAsignados}`,
+      '',
+      `Accede con tu enlace personal de activación:`,
+      inviteUrl,
+      '',
+      `También puedes iniciar sesión directamente con tu cuenta de Google asociada a ${usr.email}.`,
+    ];
+    return `mailto:${encodeURIComponent(usr.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines.join('\n'))}`;
+  };
+
+  const handleCopyInviteLink = async (usr: UserPermissionItem) => {
+    let targetUser = usr;
+    if (!targetUser.inviteToken) {
+      targetUser = { ...usr, inviteToken: generateSecureInviteToken() };
+      const updated = getUsersAccessSettings().map((u) => (u.id === usr.id ? targetUser : u));
+      await persistUsers(updated);
+    }
+    const inviteUrl = buildInviteUrl(targetUser);
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      showToast(`Enlace personal de invitación copiado para ${targetUser.email}`);
+    } catch {
+      showToast('No se pudo copiar automáticamente; utiliza el botón de enviar por correo.');
+    }
+  };
+
+  const handleSaveUser = async (userItem: UserPermissionItem, isNew: boolean) => {
+    const current = getUsersAccessSettings();
+    const next = isNew
+      ? [userItem, ...current]
+      : current.map((u) => (u.id === userItem.id ? userItem : u));
+    setIsUserInviteModalOpen(false);
+    setSelectedUserForEdit(null);
+    if (isNew) {
+      setLastCreatedInvite(userItem);
+    } else if (lastCreatedInvite?.id === userItem.id) {
+      setLastCreatedInvite(userItem);
+    }
+    await persistUsers(
+      next,
+      isNew
+        ? `Invitación creada para ${userItem.nombre} (${userItem.rol}).`
+        : `Permisos actualizados para ${userItem.nombre}.`
+    );
+  };
+
+  const handleToggleUserActive = async (usr: UserPermissionItem) => {
+    const normalized = usr.email.toLowerCase().trim();
+    const currentEmail = currentAuthUser?.email?.toLowerCase().trim();
+    if (ADMIN_EMAILS.includes(normalized) || (currentEmail && currentEmail === normalized)) {
+      showToast('No puedes desactivar tu propia cuenta ni una cuenta maestra del sistema.');
+      return;
+    }
+    const next = getUsersAccessSettings().map((u) =>
+      u.id === usr.id ? { ...u, activo: u.activo === false ? true : false } : u
+    );
+    await persistUsers(
+      next,
+      usr.activo === false ? `Acceso reactivado para ${usr.nombre}.` : `Acceso desactivado para ${usr.nombre}.`
+    );
+  };
+
+  const handleDeleteUser = async (userId: string) => {
+    const target = getUsersAccessSettings().find((u) => u.id === userId);
+    if (!target) return;
+    const normalized = target.email.toLowerCase().trim();
+    const currentEmail = currentAuthUser?.email?.toLowerCase().trim();
+    if (ADMIN_EMAILS.includes(normalized) || (currentEmail && currentEmail === normalized)) {
+      showToast('No es posible eliminar una cuenta maestra o la sesión actual.');
+      return;
+    }
+    const next = getUsersAccessSettings().filter((u) => u.id !== userId);
+    setConfirmDeleteUserId(null);
+    setIsUserInviteModalOpen(false);
+    setSelectedUserForEdit(null);
+    if (lastCreatedInvite?.id === userId) {
+      setLastCreatedInvite(null);
+    }
+    await persistUsers(next, `Usuario ${target.nombre} eliminado de la lista de accesos.`);
   };
 
   const handleSaveFundacion = async (e: React.FormEvent) => {
@@ -763,7 +899,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           label: 'Fundación y Roles',
           desc: 'Membrete, logo y acceso',
           icon: Users,
-          badge: `${users.length}`,
+          badge: `${ADMIN_EMAILS.length + users.length}`,
           color: 'teal'
         },
         {
@@ -2133,18 +2269,83 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   Usuarios y Permisos de Acceso
                 </h3>
                 <p className="text-xs sm:text-sm text-neutral-500">
-                  Control de roles (RBAC) y asignación de centros educativos.
+                  Control de roles (RBAC), invitaciones personales y asignación de centros educativos.
                 </p>
               </div>
 
               <button
                 type="button"
-                onClick={() => showToast('Abriendo asistente de invitación de usuario corporativo...')}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                onClick={() => {
+                  setSelectedUserForEdit(null);
+                  setIsUserInviteModalOpen(true);
+                }}
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
               >
-                <Plus className="w-4 h-4" />
+                <UserPlus className="w-4 h-4" />
                 <span>Invitar Usuario</span>
               </button>
+            </div>
+
+            {/* Banner de última invitación creada */}
+            {lastCreatedInvite && (
+              <div className="mx-5 mt-4 p-4 rounded-xl bg-teal-50 border border-teal-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <CheckCircle className="w-5 h-5 text-teal-700 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs sm:text-sm font-bold text-teal-950">
+                      Invitación lista para {lastCreatedInvite.nombre} ({lastCreatedInvite.email})
+                    </p>
+                    <p className="text-xs text-teal-800 mt-0.5">
+                      Rol: <strong>{lastCreatedInvite.rol}</strong> · Centros: <strong>{lastCreatedInvite.centrosAsignados}</strong>.
+                      Comparte su enlace personal o envíalo directamente por correo.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyInviteLink(lastCreatedInvite)}
+                    className="px-3 py-1.5 rounded-lg bg-white border border-teal-300 hover:bg-teal-100/60 text-teal-900 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copiar enlace</span>
+                  </button>
+                  <a
+                    href={buildInviteMailtoHref(lastCreatedInvite)}
+                    className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Enviar por correo</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setLastCreatedInvite(null)}
+                    className="p-1.5 text-teal-700 hover:text-teal-950 hover:bg-teal-100 rounded-lg cursor-pointer"
+                    aria-label="Cerrar aviso"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Administradores raíz permanentes */}
+            <div className="px-5 py-3.5 bg-neutral-50/80 border-b border-neutral-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs text-neutral-700 flex-wrap">
+                <ShieldCheck className="w-4 h-4 text-teal-700 shrink-0" />
+                <span className="font-semibold text-neutral-900">Administradores maestros permanentes:</span>
+                {ADMIN_EMAILS.map((adm) => (
+                  <span
+                    key={adm}
+                    className="px-2 py-0.5 rounded-md bg-white border border-neutral-200 font-mono text-[11px] text-neutral-800"
+                  >
+                    {adm}
+                  </span>
+                ))}
+              </div>
+              <span className="text-[11px] text-neutral-500 whitespace-nowrap">
+                {users.length} {users.length === 1 ? 'usuario invitado' : 'usuarios invitados'}
+              </span>
             </div>
 
             <div className="overflow-x-auto">
@@ -2155,8 +2356,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <th className="py-3.5">Rol</th>
                     <th className="py-3.5">Centros Asignados</th>
                     <th className="py-3.5">Último Acceso</th>
-                    <th className="py-3.5 text-center">Estado</th>
-                    <th className="py-3.5 text-right pr-5">Editar</th>
+                    <th className="py-3.5 text-center">Estado / Invitación</th>
+                    <th className="py-3.5 text-right pr-5">Acciones</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
@@ -2166,49 +2367,127 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         <Users className="w-10 h-10 text-neutral-300 mx-auto mb-2.5" />
                         <p className="font-semibold text-sm text-neutral-900">Sin usuarios adicionales dados de alta</p>
                         <p className="text-xs text-neutral-500 mt-1 max-w-md mx-auto">
-                          Acceso centralizado desde <strong className="text-neutral-800">rhformulario@colegiosconsolacion.com</strong>.
+                          Pulsa <strong className="text-neutral-800">Invitar Usuario</strong> para dar acceso a directores pedagógicos, evaluadores de tribunal o gestores de selección.
                         </p>
                       </td>
                     </tr>
                   ) : (
-                    users.map((usr) => (
-                      <tr key={usr.id} className="hover:bg-neutral-50/80 transition-colors">
-                        <td className="py-3.5 pl-5">
-                          <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-full bg-teal-600 text-white font-semibold text-xs flex items-center justify-center shrink-0">
-                              {usr.nombre.split(' ').map((n) => n[0]).slice(0, 2).join('')}
+                    users.map((usr) => {
+                      const roleDef = USER_ROLE_DEFINITIONS.find((d) => d.rol === usr.rol);
+                      const isAccepted = usr.invitationStatus === 'aceptada';
+                      const isConfirmingDel = confirmDeleteUserId === usr.id;
+                      return (
+                        <tr key={usr.id} className="hover:bg-neutral-50/80 transition-colors">
+                          <td className="py-3.5 pl-5">
+                            <div className="flex items-center gap-3">
+                              <div className={`w-8 h-8 rounded-full font-semibold text-xs flex items-center justify-center shrink-0 ${
+                                usr.activo ? 'bg-teal-600 text-white' : 'bg-neutral-300 text-neutral-700'
+                              }`}>
+                                {usr.nombre.split(' ').map((n) => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase()}
+                              </div>
+                              <div className="min-w-0">
+                                <span className="font-semibold text-sm text-neutral-950 block truncate">{usr.nombre}</span>
+                                <span className="text-xs text-neutral-500 font-mono block truncate">{usr.email}</span>
+                                {usr.notas && (
+                                  <span className="text-[11px] text-neutral-400 block truncate mt-0.5">{usr.notas}</span>
+                                )}
+                              </div>
                             </div>
-                            <div>
-                              <span className="font-semibold text-sm text-neutral-950 block">{usr.nombre}</span>
-                              <span className="text-xs text-neutral-500 font-mono">{usr.email}</span>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="py-3.5">
-                          <span className="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-teal-50 text-teal-900 border border-teal-200">
-                            {usr.rol}
-                          </span>
-                        </td>
-                        <td className="py-3.5 text-xs font-medium text-neutral-800">
-                          {usr.centrosAsignados}
-                        </td>
-                        <td className="py-3.5 font-mono text-xs text-neutral-500 tabular-nums">
-                          {usr.ultimoAcceso}
-                        </td>
-                        <td className="py-3.5 text-center">
-                          <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500" title="Activo" />
-                        </td>
-                        <td className="py-3.5 text-right pr-5">
-                          <button
-                            type="button"
-                            onClick={() => showToast(`Editando permisos de ${usr.nombre}...`)}
-                            className="p-1.5 text-neutral-500 hover:text-teal-700 hover:bg-teal-50 rounded-lg cursor-pointer"
-                          >
-                            <Edit2 className="w-4 h-4" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))
+                          </td>
+                          <td className="py-3.5">
+                            <span className={`px-2.5 py-0.5 rounded-lg text-xs font-semibold border whitespace-nowrap ${
+                              roleDef?.badgeClass || 'bg-teal-50 text-teal-900 border-teal-200'
+                            }`}>
+                              {usr.rol}
+                            </span>
+                          </td>
+                          <td className="py-3.5 text-xs font-medium text-neutral-800 max-w-xs">
+                            {usr.centrosAsignados}
+                          </td>
+                          <td className="py-3.5 font-mono text-xs text-neutral-500 tabular-nums whitespace-nowrap">
+                            {usr.ultimoAcceso}
+                          </td>
+                          <td className="py-3.5 text-center">
+                            <button
+                              type="button"
+                              onClick={() => void handleToggleUserActive(usr)}
+                              title={usr.activo ? 'Pulsa para desactivar acceso' : 'Pulsa para reactivar acceso'}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                                !usr.activo
+                                  ? 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'
+                                  : isAccepted
+                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                              }`}
+                            >
+                              <span className={`w-2 h-2 rounded-full ${
+                                !usr.activo ? 'bg-rose-500' : isAccepted ? 'bg-emerald-500' : 'bg-amber-500'
+                              }`} />
+                              <span>
+                                {!usr.activo ? 'Desactivado' : isAccepted ? 'Activo' : 'Invitación pendiente'}
+                              </span>
+                            </button>
+                          </td>
+                          <td className="py-3.5 text-right pr-5">
+                            {isConfirmingDel ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteUser(usr.id)}
+                                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
+                                >
+                                  Eliminar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteUserId(null)}
+                                  className="px-2 py-1 rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-100 text-[11px] font-medium cursor-pointer"
+                                >
+                                  No
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleCopyInviteLink(usr)}
+                                  title="Copiar enlace de invitación"
+                                  className="p-1.5 text-neutral-500 hover:text-teal-700 hover:bg-teal-50 rounded-lg cursor-pointer"
+                                >
+                                  <Copy className="w-4 h-4" />
+                                </button>
+                                <a
+                                  href={buildInviteMailtoHref(usr)}
+                                  title="Enviar invitación por correo"
+                                  className="p-1.5 text-neutral-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
+                                >
+                                  <Mail className="w-4 h-4" />
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedUserForEdit(usr);
+                                    setIsUserInviteModalOpen(true);
+                                  }}
+                                  title="Editar rol y permisos"
+                                  className="p-1.5 text-neutral-500 hover:text-teal-700 hover:bg-teal-50 rounded-lg cursor-pointer"
+                                >
+                                  <Edit2 className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteUserId(usr.id)}
+                                  title="Eliminar usuario"
+                                  className="p-1.5 text-neutral-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -2277,6 +2556,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         settings={googleSettings}
         theme={theme}
         onSimulateIngestion={handleRunSimulation}
+      />
+
+      <UserInviteModal
+        isOpen={isUserInviteModalOpen}
+        onClose={() => {
+          setIsUserInviteModalOpen(false);
+          setSelectedUserForEdit(null);
+        }}
+        onSave={handleSaveUser}
+        onDelete={handleDeleteUser}
+        userToEdit={selectedUserForEdit}
+        schools={schools}
+        existingUsers={users}
+        currentAdminEmail={currentAuthUser?.email}
+        onCopyLink={(usr) => void handleCopyInviteLink(usr)}
+        buildMailtoHref={buildInviteMailtoHref}
       />
 
       {/* Modal Crear Nueva Taxonomía / Examinador */}
