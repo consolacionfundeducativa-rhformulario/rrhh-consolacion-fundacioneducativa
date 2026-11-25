@@ -19,7 +19,10 @@ import {
   Calendar,
   ArrowUpDown,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  CalendarPlus,
+  CheckCircle2,
+  ShieldCheck
 } from 'lucide-react';
 import { FormImportView } from './FormImportView';
 import { NewCandidateModal } from './NewCandidateModal';
@@ -29,6 +32,7 @@ import {
   autoHealCandidate,
 } from '../../services/canonicalCandidates';
 import {
+  ArchiveRecordCandidate,
   Candidate,
   CandidateDetailed,
   CandidateStatus,
@@ -38,7 +42,8 @@ import {
   PostulaAInfo,
   AdministracionInfo,
   ValoracionInfo,
-  MotivoArchivoCandidato
+  MotivoArchivoCandidato,
+  CribaReturnContext
 } from '../../types';
 import { getCandidateDetails, getEmptyCandidateDetails } from '../../data/candidateDetailsMock';
 import {
@@ -52,6 +57,7 @@ import { TabTitulacion } from './TabTitulacion';
 import { TabPostulaA } from './TabPostulaA';
 import { TabAdministracion } from './TabAdministracion';
 import { TabValoracion } from './TabValoracion';
+import { TabIncluirBolsa, IncludeBolsaPayload } from './TabIncluirBolsa';
 import { CandidatePrintModal } from './CandidatePrintModal';
 import { DirectoryPrintModal } from './DirectoryPrintModal';
 import { Printer, FileSpreadsheet, Trash2, ChevronLeft, ChevronsLeft, ChevronsRight } from 'lucide-react';
@@ -65,10 +71,12 @@ import { getCandidateMatchedPerfiles } from '../../utils/candidateKeywordSearch'
 interface CandidatesViewProps {
   candidates: Candidate[];
   detailedMap?: Record<string, CandidateDetailed>;
+  archivedCandidates?: ArchiveRecordCandidate[];
+  academicYear?: string;
   theme: ThemeConfig;
   onBackToPanel: () => void;
   selectedCandidateId?: string;
-  selectedTab?: 1 | 2 | 3 | 4 | 5;
+  selectedTab?: 1 | 2 | 3 | 4 | 5 | 6;
   onDeleteCandidates?: (candidateIds: string[]) => void;
   onArchiveCandidates?: (
     items: Array<{ candidate: Candidate; detailed?: CandidateDetailed }>,
@@ -77,17 +85,38 @@ interface CandidatesViewProps {
     motivo: MotivoArchivoCandidato,
     observaciones: string
   ) => Promise<void> | void;
+  onIncludeInBolsa?: (
+    items: Array<{ candidate: Candidate; detailed?: CandidateDetailed }>,
+    options: IncludeBolsaPayload
+  ) => Promise<void> | void;
+  cribaReturnContext?: CribaReturnContext | null;
+  onReturnToCriba?: () => void;
 }
+
+const getDefaultNextCourseLabel = (currentCourse?: string): string => {
+  const m = (currentCourse || '').match(/(\d{4})/);
+  if (m) {
+    const nextStart = Number(m[1]) + 1;
+    const nextLabel = `${nextStart}/${String(nextStart + 1).slice(-2)}`;
+    if (CURSOS_ESCOLARES.includes(nextLabel)) return nextLabel;
+  }
+  return CURSOS_ESCOLARES.includes('2027/28') ? '2027/28' : CURSOS_ESCOLARES[0];
+};
 
 export const CandidatesView: React.FC<CandidatesViewProps> = ({
   candidates,
   detailedMap,
+  archivedCandidates,
+  academicYear,
   theme,
   onBackToPanel,
   selectedCandidateId,
   selectedTab,
   onDeleteCandidates,
   onArchiveCandidates,
+  onIncludeInBolsa,
+  cribaReturnContext,
+  onReturnToCriba,
 }) => {
   // Candidate Selection State
   const [candidatesList, setCandidatesList] = useState<Candidate[]>(candidates);
@@ -99,16 +128,32 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   // Archive Modal State
   const [isArchiveModalOpen, setIsArchiveModalOpen] = useState(false);
   const [candidatesToArchive, setCandidatesToArchive] = useState<Candidate[]>([]);
-  const [archiveCurso, setArchiveCurso] = useState<string>('2026/27');
+  const [archiveCurso, setArchiveCurso] = useState<string>(academicYear || '2026/27');
   const [archiveAnio, setArchiveAnio] = useState<number>(2026);
   const [archiveMotivo, setArchiveMotivo] = useState<MotivoArchivoCandidato>('descartado_criba');
   const [archiveObservaciones, setArchiveObservaciones] = useState<string>('');
+  const [archiveKeepActiveIfBolsa, setArchiveKeepActiveIfBolsa] = useState<boolean>(true);
+  const [archiveTargetCourseIfBolsa, setArchiveTargetCourseIfBolsa] = useState<string>(() =>
+    getDefaultNextCourseLabel(academicYear)
+  );
   const [isArchiving, setIsArchiving] = useState<boolean>(false);
+
+  // Bolsa de Reserva / Curso Sucesivo Modal State
+  const [isBolsaModalOpen, setIsBolsaModalOpen] = useState(false);
+  const [candidatesForBolsa, setCandidatesForBolsa] = useState<Candidate[]>([]);
+  const [bolsaSourceCourse, setBolsaSourceCourse] = useState<string>(academicYear || '2026/27');
+  const [bolsaTargetCourse, setBolsaTargetCourse] = useState<string>(() =>
+    getDefaultNextCourseLabel(academicYear)
+  );
+  const [bolsaAnio, setBolsaAnio] = useState<number>(2026);
+  const [bolsaKeepActive, setBolsaKeepActive] = useState<boolean>(true);
+  const [bolsaObservaciones, setBolsaObservaciones] = useState<string>('');
+  const [isSavingBolsa, setIsSavingBolsa] = useState<boolean>(false);
 
   const [currentCandidateId, setCurrentCandidateId] = useState<string>(
     selectedCandidateId || candidates[0]?.id || ''
   );
-  const [activeTab, setActiveTab] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const [activeTab, setActiveTab] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
   const [viewMode, setViewMode] = useState<'profile' | 'directory' | 'forms-inbox'>(
     selectedCandidateId ? 'profile' : 'directory'
   );
@@ -403,7 +448,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     }
   };
 
-  // 5 módulos del expediente
+  // 6 módulos del expediente
   const tabsConfig = [
     {
       id: 1 as const,
@@ -440,10 +485,10 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       label: '4. Administración',
       icon: <FolderLock className="w-4 h-4 shrink-0" />,
       sub: 'Documentación y Google Drive',
-      activeDot: 'bg-teal-600',
-      activeBtn: 'bg-teal-600 text-white border-teal-600 shadow-xs',
-      idleBtn: 'bg-teal-50/50 hover:bg-teal-50 text-teal-900 border-teal-200/80',
-      idleIcon: 'text-teal-600',
+      activeDot: 'bg-cyan-600',
+      activeBtn: 'bg-cyan-600 text-white border-cyan-600 shadow-xs',
+      idleBtn: 'bg-cyan-50/50 hover:bg-cyan-50 text-cyan-900 border-cyan-200/80',
+      idleIcon: 'text-cyan-600',
     },
     {
       id: 5 as const,
@@ -454,6 +499,16 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       activeBtn: 'bg-purple-600 text-white border-purple-600 shadow-xs',
       idleBtn: 'bg-purple-50/50 hover:bg-purple-50 text-purple-900 border-purple-200/80',
       idleIcon: 'text-purple-600',
+    },
+    {
+      id: 6 as const,
+      label: '6. Incluir en Bolsa',
+      icon: <CalendarPlus className="w-4 h-4 shrink-0" />,
+      sub: 'Curso sucesivo y Bolsa de reserva en Archivo e Histórico',
+      activeDot: 'bg-teal-600',
+      activeBtn: 'bg-teal-600 text-white border-teal-600 shadow-xs',
+      idleBtn: 'bg-teal-50/70 hover:bg-teal-50 text-teal-900 border-teal-200/90',
+      idleIcon: 'text-teal-700',
     },
   ];
 
@@ -697,13 +752,86 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       if (det.estadoGeneral === 'Contratado' || items[0].stage === 'contratado') {
         setArchiveMotivo('contratado_historico');
       } else {
-        setArchiveMotivo('descartado_criba');
+        setArchiveMotivo('bolsa_reserva');
       }
     } else {
-      setArchiveMotivo('descartado_criba');
+      setArchiveMotivo('bolsa_reserva');
     }
+    setArchiveKeepActiveIfBolsa(true);
+    setArchiveTargetCourseIfBolsa(getDefaultNextCourseLabel(academicYear));
     setArchiveObservaciones('');
     setIsArchiveModalOpen(true);
+  };
+
+  const openBolsaModal = (items: Candidate[]) => {
+    if (items.length === 0) return;
+    const src = academicYear || '2026/27';
+    setCandidatesForBolsa(items);
+    setBolsaSourceCourse(src);
+    setBolsaTargetCourse(getDefaultNextCourseLabel(src));
+    setBolsaKeepActive(true);
+    setBolsaObservaciones('');
+    setIsBolsaModalOpen(true);
+  };
+
+  const executeIncludeBolsaForItems = async (
+    targetItems: Candidate[],
+    payload: IncludeBolsaPayload
+  ) => {
+    const prepared = targetItems.map((cand) => {
+      const rawDet = detailedStore[cand.id] || getCandidateDetails(cand);
+      const { healedSummary, healedDetailed } = autoHealCandidate(cand, rawDet);
+      return { candidate: healedSummary, detailed: healedDetailed };
+    });
+
+    if (onIncludeInBolsa) {
+      await onIncludeInBolsa(prepared, payload);
+    } else if (!payload.keepActiveInNextCourse && onArchiveCandidates) {
+      await onArchiveCandidates(
+        prepared,
+        payload.sourceCourse,
+        payload.anioNatural,
+        'bolsa_reserva',
+        `Reservado para curso sucesivo ${payload.targetCourse}. ${payload.observaciones}`.trim()
+      );
+    }
+
+    if (payload.keepActiveInNextCourse) {
+      showFeedback(
+        prepared.length === 1
+          ? `${prepared[0].candidate.name} incluido en Curso ${payload.targetCourse} y registrado en Archivo e Histórico → Bolsa de Reserva.`
+          : `${prepared.length} candidatos incluidos en Curso ${payload.targetCourse} y registrados en Archivo e Histórico → Bolsa de Reserva.`
+      );
+    } else {
+      showFeedback(
+        prepared.length === 1
+          ? `${prepared[0].candidate.name} custodiado en Archivo e Histórico → Bolsa de Reserva (${payload.targetCourse}).`
+          : `${prepared.length} candidatos custodiados en Archivo e Histórico → Bolsa de Reserva (${payload.targetCourse}).`
+      );
+    }
+  };
+
+  const handleConfirmBolsaModal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (candidatesForBolsa.length === 0 || isSavingBolsa) return;
+    setIsSavingBolsa(true);
+    try {
+      await executeIncludeBolsaForItems(candidatesForBolsa, {
+        sourceCourse: bolsaSourceCourse,
+        targetCourse: bolsaTargetCourse,
+        anioNatural: bolsaAnio,
+        observaciones: bolsaObservaciones.trim(),
+        keepActiveInNextCourse: bolsaKeepActive,
+      });
+      setIsBolsaModalOpen(false);
+      setCandidatesForBolsa([]);
+      setBolsaObservaciones('');
+    } catch (err) {
+      console.error('Error al incluir en bolsa:', err);
+      showFeedback('Error al registrar la inclusión en Bolsa de Reserva.');
+    } finally {
+      setIsSavingBolsa(false);
+    }
   };
 
   const handleConfirmArchive = async (e: React.FormEvent) => {
@@ -711,6 +839,30 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     if (candidatesToArchive.length === 0 || isArchiving) return;
 
     setIsArchiving(true);
+
+    // Si es Bolsa de Reserva y desea mantener activos en el curso sucesivo (sin perder ningún candidato)
+    if (archiveMotivo === 'bolsa_reserva' && archiveKeepActiveIfBolsa && onIncludeInBolsa) {
+      const targetItems = [...candidatesToArchive];
+      setIsArchiveModalOpen(false);
+      setCandidatesToArchive([]);
+      try {
+        await executeIncludeBolsaForItems(targetItems, {
+          sourceCourse: archiveCurso,
+          targetCourse: archiveTargetCourseIfBolsa,
+          anioNatural: archiveAnio,
+          observaciones: archiveObservaciones.trim(),
+          keepActiveInNextCourse: true,
+        });
+      } catch (err) {
+        console.error('Error al incluir en bolsa:', err);
+        showFeedback('Error al sincronizar Bolsa de Reserva.');
+      } finally {
+        setArchiveObservaciones('');
+        setIsArchiving(false);
+      }
+      return;
+    }
+
     const archivedIds = new Set(candidatesToArchive.map((c) => c.id));
     const itemsToArchive = candidatesToArchive.map((cand) => {
       const rawDet = detailedStore[cand.id] || getCandidateDetails(cand);
@@ -960,11 +1112,11 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               Candidatos
             </h2>
             <span className="text-xs font-medium text-neutral-500 tabular-nums">
-              · Curso 2026/27 · {candidatesList.length.toLocaleString('es-ES')} aspirantes
+              · Curso {academicYear || '2026/27'} · {candidatesList.length.toLocaleString('es-ES')} aspirantes
             </span>
           </div>
           <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
-            Directorio de aspirantes, expediente en 5 pasos e importación desde Google Forms.
+            Directorio de aspirantes, expediente en 6 pasos (incluye Bolsa de Reserva) e importación desde Google Forms.
           </p>
         </div>
 
@@ -1242,6 +1394,14 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                     </button>
                     <button
                       type="button"
+                      onClick={() => openBolsaModal(sortedCandidates)}
+                      className="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
+                    >
+                      <CalendarPlus className="w-3.5 h-3.5" />
+                      <span>Incluir en Bolsa ({sortedCandidates.length.toLocaleString('es-ES')})</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => openArchiveModal(sortedCandidates)}
                       className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
                     >
@@ -1308,6 +1468,19 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               </div>
 
               <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const selectedItems = candidatesList.filter((c) => selectedCandidateIds.includes(c.id));
+                    openBolsaModal(selectedItems);
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  title="Incluir en curso sucesivo y en Archivo e Histórico → Bolsa de Reserva"
+                >
+                  <CalendarPlus className="w-3.5 h-3.5" />
+                  <span>Incluir en Bolsa ({selectedCandidateIds.length})</span>
+                </button>
+
                 <button
                   type="button"
                   onClick={() => {
@@ -1477,16 +1650,61 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                         )}
                       </td>
                       <td className="py-3.5 pr-4 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border whitespace-nowrap ${getStatusBadgeClasses(
-                            healedDetailed.estadoGeneral
-                          )}`}
-                        >
-                          {healedDetailed.estadoGeneral}
-                        </span>
+                        {(() => {
+                          const renewedTag = healedSummary.tags?.find((t) => t.startsWith('Renovado '));
+                          const hasBolsaTag = healedSummary.tags?.includes('Bolsa de Reserva');
+                          const hasArchivedBolsa = Boolean(
+                            archivedCandidates?.some(
+                              (a) => a.candidateId === cand.id && a.motivoArchivo === 'bolsa_reserva'
+                            )
+                          );
+                          const renewedTarget =
+                            cand.cursoEscolar ||
+                            healedDetailed.cursoEscolar ||
+                            (renewedTag ? renewedTag.replace('Renovado ', '') : undefined);
+                          const renewedFrom = cand.renovadoDesdeCurso || healedDetailed.renovadoDesdeCurso;
+                          const isRenewed = Boolean(
+                            renewedFrom || renewedTag || hasBolsaTag || hasArchivedBolsa
+                          );
+
+                          return (
+                            <div className="flex flex-col items-start gap-1">
+                              <span
+                                className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border whitespace-nowrap ${getStatusBadgeClasses(
+                                  healedDetailed.estadoGeneral
+                                )}`}
+                              >
+                                {healedDetailed.estadoGeneral}
+                              </span>
+                              {isRenewed && (
+                                <span
+                                  className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200 whitespace-nowrap"
+                                  title={
+                                    renewedFrom
+                                      ? `Incluido en Bolsa para ${renewedTarget || 'curso sucesivo'} (desde ${renewedFrom}) conservando valoraciones previas`
+                                      : 'Incluido en Bolsa de Reserva'
+                                  }
+                                >
+                                  {hasBolsaTag || hasArchivedBolsa
+                                    ? `Bolsa ${renewedTarget || ''}`
+                                    : `Renovado ${renewedTarget || ''}`}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="py-3.5 text-right pr-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                         <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openBolsaModal([cand])}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                            title="Incluir en curso sucesivo y en Archivo e Histórico (Bolsa de Reserva)"
+                          >
+                            <CalendarPlus className="w-3.5 h-3.5" />
+                            <span>Bolsa</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => openArchiveModal([cand])}
@@ -1672,11 +1890,13 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
             onSaveData={handleSaveData}
             onOpenPrintModal={openPrintForSection}
             onArchiveCandidate={() => activeCand && openArchiveModal([activeCand])}
+            cribaReturnContext={cribaReturnContext}
+            onReturnToCriba={onReturnToCriba}
           />
 
-          {/* 2. BARRA LIMPIA CON COLORES DE LOS 5 MÓDULOS DEL EXPEDIENTE */}
+          {/* 2. BARRA LIMPIA CON COLORES DE LOS 6 MÓDULOS DEL EXPEDIENTE */}
           <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs p-3 sm:p-4 space-y-3">
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
               {tabsConfig.map((tab) => {
                 const isActive = activeTab === tab.id;
                 return (
@@ -1684,7 +1904,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-left transition-all cursor-pointer border ${
+                    className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-left transition-all cursor-pointer border ${
                       isActive ? tab.activeBtn : tab.idleBtn
                     }`}
                   >
@@ -1708,19 +1928,20 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  const sectionMap: Record<number, 'personal' | 'titulacion' | 'postulaA' | 'administracion' | 'valoracion'> = {
+                  const sectionMap: Record<number, 'all' | 'personal' | 'titulacion' | 'postulaA' | 'administracion' | 'valoracion'> = {
                     1: 'personal',
                     2: 'titulacion',
                     3: 'postulaA',
                     4: 'administracion',
-                    5: 'valoracion'
+                    5: 'valoracion',
+                    6: 'all'
                   };
-                  openPrintForSection(sectionMap[activeTab]);
+                  openPrintForSection(sectionMap[activeTab] || 'all');
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-semibold text-amber-900 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
               >
                 <Printer className="w-3.5 h-3.5 text-amber-700" />
-                <span>Imprimir o PDF de esta sección</span>
+                <span>{activeTab === 6 ? 'Imprimir ficha completa' : 'Imprimir o PDF de esta sección'}</span>
               </button>
             </div>
           </div>
@@ -1778,6 +1999,18 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 theme={theme}
                 candidate={currentDetailed}
                 onOpenPrintModal={openPrintForSection}
+              />
+            )}
+
+            {activeTab === 6 && activeCand && (
+              <TabIncluirBolsa
+                candidate={activeCand}
+                detailed={currentDetailed}
+                academicYear={academicYear}
+                archivedBolsaRecord={archivedCandidates?.find(
+                  (r) => r.candidateId === activeCand.id && r.motivoArchivo === 'bolsa_reserva'
+                )}
+                onIncludeInBolsa={(payload) => executeIncludeBolsaForItems([activeCand], payload)}
               />
             )}
           </div>
@@ -2022,6 +2255,43 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 </div>
               </div>
 
+              {/* Opción de no-pérdida cuando se selecciona Bolsa de Reserva */}
+              {archiveMotivo === 'bolsa_reserva' && (
+                <div className="p-4 rounded-2xl bg-teal-50/80 border border-teal-200 space-y-3">
+                  <label className="flex items-start gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={archiveKeepActiveIfBolsa}
+                      onChange={(e) => setArchiveKeepActiveIfBolsa(e.target.checked)}
+                      className="mt-0.5 w-4 h-4 rounded border-teal-300 text-teal-600 focus:ring-teal-500 cursor-pointer"
+                    />
+                    <span className="text-xs text-teal-950 leading-relaxed">
+                      <strong>Incluir también activo en el curso sucesivo (no perder candidato):</strong>{' '}
+                      mantiene la ficha disponible en Candidatos para el curso seleccionado y además la registra en{' '}
+                      <strong>Archivo e Histórico → Bolsa de Reserva</strong>.
+                    </span>
+                  </label>
+                  {archiveKeepActiveIfBolsa && (
+                    <div className="pl-6">
+                      <label className="block text-[11px] font-semibold text-teal-900 mb-1">
+                        Curso sucesivo destino
+                      </label>
+                      <select
+                        value={archiveTargetCourseIfBolsa}
+                        onChange={(e) => setArchiveTargetCourseIfBolsa(e.target.value)}
+                        className="px-3 py-1.5 rounded-lg border border-teal-300 bg-white text-xs font-semibold text-teal-950 focus:outline-none focus:border-teal-600 cursor-pointer"
+                      >
+                        {CURSOS_ESCOLARES.map((curso) => (
+                          <option key={curso} value={curso}>
+                            Curso {curso}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Observaciones */}
               <div>
                 <label className="text-xs font-semibold text-neutral-700 block mb-1.5">
@@ -2050,13 +2320,230 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 <button
                   type="submit"
                   disabled={isArchiving}
-                  className="px-6 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-xs cursor-pointer transition-colors"
+                  className={`px-6 py-2.5 rounded-xl disabled:opacity-60 text-white font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-xs cursor-pointer transition-colors ${
+                    archiveMotivo === 'bolsa_reserva' && archiveKeepActiveIfBolsa
+                      ? 'bg-teal-600 hover:bg-teal-700'
+                      : 'bg-amber-600 hover:bg-amber-700'
+                  }`}
                 >
-                  <Archive className="w-4 h-4" />
+                  {archiveMotivo === 'bolsa_reserva' && archiveKeepActiveIfBolsa ? (
+                    <CalendarPlus className="w-4 h-4" />
+                  ) : (
+                    <Archive className="w-4 h-4" />
+                  )}
                   <span>
                     {isArchiving
-                      ? 'Archivando...'
+                      ? 'Procesando...'
+                      : archiveMotivo === 'bolsa_reserva' && archiveKeepActiveIfBolsa
+                      ? `Incluir en Curso ${archiveTargetCourseIfBolsa} y Bolsa (${candidatesToArchive.length})`
                       : `Confirmar y Archivar (${candidatesToArchive.length})`}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Rápido: 6. Incluir en Bolsa (Curso Sucesivo y Archivo e Histórico) */}
+      {isBolsaModalOpen && (
+        <div className="fixed inset-0 z-50 bg-neutral-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-neutral-200 space-y-5 animate-in fade-in zoom-in-95 duration-200 my-8">
+            <div className="flex items-start justify-between gap-4 border-b border-neutral-100 pb-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-2xl bg-teal-100 border border-teal-200 text-teal-800 flex items-center justify-center shrink-0">
+                  <CalendarPlus className="w-6 h-6 text-teal-700" />
+                </div>
+                <div>
+                  <h3 className="text-lg sm:text-xl font-bold text-neutral-950">
+                    {candidatesForBolsa.length === 1
+                      ? `Incluir a ${candidatesForBolsa[0].name} en Bolsa`
+                      : `Incluir ${candidatesForBolsa.length} candidatos en Bolsa`}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
+                    Incorpora al curso sucesivo y registra en Archivo e Histórico → Bolsa de Reserva sin perder datos
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsBolsaModalOpen(false);
+                  setCandidatesForBolsa([]);
+                }}
+                className="p-2 text-neutral-400 hover:text-neutral-700 rounded-xl hover:bg-neutral-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmBolsaModal} className="space-y-4">
+              <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 max-h-32 overflow-y-auto space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 block">
+                  {candidatesForBolsa.length === 1
+                    ? 'Expediente seleccionado:'
+                    : `${candidatesForBolsa.length.toLocaleString('es-ES')} expedientes seleccionados:`}
+                </span>
+                {candidatesForBolsa.slice(0, 40).map((cand) => (
+                  <div
+                    key={cand.id}
+                    className="flex items-center justify-between gap-2 text-xs py-1 border-b border-neutral-200/60 last:border-none"
+                  >
+                    <span className="font-semibold text-neutral-900 truncate">{cand.name}</span>
+                    <span className="text-neutral-500 truncate">{cand.specialty}</span>
+                  </div>
+                ))}
+                {candidatesForBolsa.length > 40 && (
+                  <p className="text-[11px] font-semibold text-teal-800 pt-1">
+                    ...y {(candidatesForBolsa.length - 40).toLocaleString('es-ES')} candidatos más.
+                  </p>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="text-xs font-semibold text-neutral-700 block mb-1">
+                    Curso actual (origen)
+                  </label>
+                  <select
+                    value={bolsaSourceCourse}
+                    onChange={(e) => {
+                      const nextSrc = e.target.value;
+                      setBolsaSourceCourse(nextSrc);
+                      setBolsaTargetCourse(getDefaultNextCourseLabel(nextSrc));
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white focus:outline-none focus:border-teal-600 text-sm font-medium text-neutral-900 cursor-pointer"
+                  >
+                    {CURSOS_ESCOLARES.map((c) => (
+                      <option key={c} value={c}>
+                        Curso {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-neutral-700 block mb-1">
+                    Curso sucesivo destino
+                  </label>
+                  <select
+                    value={bolsaTargetCourse}
+                    onChange={(e) => setBolsaTargetCourse(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-teal-300 bg-teal-50/50 focus:bg-white focus:outline-none focus:border-teal-600 text-sm font-semibold text-teal-950 cursor-pointer"
+                  >
+                    {CURSOS_ESCOLARES.map((c) => (
+                      <option key={c} value={c}>
+                        Curso {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-semibold text-neutral-700 block mb-1">
+                    Año natural
+                  </label>
+                  <select
+                    value={bolsaAnio}
+                    onChange={(e) => setBolsaAnio(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white focus:outline-none focus:border-teal-600 text-sm font-medium text-neutral-900 cursor-pointer"
+                  >
+                    {ANIOS_NATURALES.map((anio) => (
+                      <option key={anio} value={anio}>
+                        {anio}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setBolsaKeepActive(true)}
+                  className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                    bolsaKeepActive
+                      ? 'bg-teal-50 border-teal-500 ring-2 ring-teal-500/20'
+                      : 'bg-white border-neutral-200 hover:border-teal-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-teal-950">
+                      Activo en Curso {bolsaTargetCourse} + Bolsa de Reserva
+                    </span>
+                    <CheckCircle2
+                      className={`w-4 h-4 shrink-0 ${bolsaKeepActive ? 'text-teal-600' : 'text-neutral-300'}`}
+                    />
+                  </div>
+                  <p className="text-[11px] text-neutral-600 mt-1 leading-snug">
+                    <strong>Recomendado:</strong> permanece visible en Candidatos y se registra copia en Archivo e Histórico → Bolsa de Reserva.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setBolsaKeepActive(false)}
+                  className={`text-left p-3.5 rounded-xl border transition-all cursor-pointer ${
+                    !bolsaKeepActive
+                      ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-500/20'
+                      : 'bg-white border-neutral-200 hover:border-amber-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-neutral-900">
+                      Mover solo a Bolsa de Reserva (Archivo)
+                    </span>
+                    <CheckCircle2
+                      className={`w-4 h-4 shrink-0 ${!bolsaKeepActive ? 'text-amber-600' : 'text-neutral-300'}`}
+                    />
+                  </div>
+                  <p className="text-[11px] text-neutral-600 mt-1 leading-snug">
+                    Retira del listado activo y lo guarda íntegro en Archivo e Histórico → Bolsa de Reserva para renovarlo después.
+                  </p>
+                </button>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-neutral-700 block mb-1">
+                  Observaciones de disponibilidad (opcional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={bolsaObservaciones}
+                  onChange={(e) => setBolsaObservaciones(e.target.value)}
+                  placeholder={`Ej. Confirmado interés para el curso ${bolsaTargetCourse}...`}
+                  className="w-full px-3.5 py-2 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white focus:outline-none focus:border-teal-600 text-sm text-neutral-900 resize-none"
+                />
+              </div>
+
+              <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center gap-2.5 text-xs text-emerald-950">
+                <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
+                <span>
+                  Se mantienen íntegras las valoraciones del tribunal, entrevistas y documentación previa.
+                </span>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsBolsaModalOpen(false);
+                    setCandidatesForBolsa([]);
+                  }}
+                  className="px-5 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 font-semibold text-xs sm:text-sm cursor-pointer transition-colors"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingBolsa}
+                  className="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-xs cursor-pointer transition-colors"
+                >
+                  <CalendarPlus className="w-4 h-4" />
+                  <span>
+                    {isSavingBolsa
+                      ? 'Guardando...'
+                      : `Confirmar Inclusión (${candidatesForBolsa.length})`}
                   </span>
                 </button>
               </div>

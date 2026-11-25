@@ -233,6 +233,9 @@ export async function fetchCandidatesFromSupabase(): Promise<{
         stageLabel: row.stage_label || hydrated.summary.stageLabel,
         appliedDate: row.applied_date || hydrated.summary.appliedDate,
         tags: Array.isArray(row.tags) && row.tags.length > 0 ? row.tags : hydrated.summary.tags,
+        cursoEscolar: row.detailed?.cursoEscolar,
+        renovadoDesdeCurso: row.detailed?.renovadoDesdeCurso,
+        historialCursos: Array.isArray(row.detailed?.historialCursos) ? row.detailed.historialCursos : undefined,
       };
       rawDetailed = {
         ...hydrated.detailed,
@@ -256,6 +259,9 @@ export async function fetchCandidatesFromSupabase(): Promise<{
         rating: Number(row.rating) || 4.5,
         appliedDate: row.applied_date || '',
         tags: Array.isArray(row.tags) ? row.tags : [],
+        cursoEscolar: row.detailed?.cursoEscolar,
+        renovadoDesdeCurso: row.detailed?.renovadoDesdeCurso,
+        historialCursos: Array.isArray(row.detailed?.historialCursos) ? row.detailed.historialCursos : undefined,
       };
 
       rawDetailed =

@@ -29,7 +29,7 @@ import {
   GraduationCap,
   FileText
 } from 'lucide-react';
-import { VacancyItem, VacancyStatus, VacancyEtapa, VacancyPriority, ThemeConfig, Candidate, CandidateDetailed } from '../../types';
+import { VacancyItem, VacancyStatus, VacancyEtapa, VacancyPriority, ThemeConfig, Candidate, CandidateDetailed, CribaReturnContext } from '../../types';
 import {
   VACANCY_STATUS_CONFIG,
   PRIORIDADES_CONFIG,
@@ -53,7 +53,9 @@ interface VacanciesViewProps {
   theme: ThemeConfig;
   onBackToPanel: () => void;
   onNavigateToCandidatesWithFilter?: (vacancyTitle: string) => void;
-  onOpenCandidateProfile?: (candidateId: string) => void;
+  onOpenCandidateProfile?: (candidateId: string, cribaContext?: CribaReturnContext) => void;
+  resumeCribaContext?: CribaReturnContext | null;
+  onConsumeResumeCriba?: () => void;
   candidates?: Candidate[];
   candidateDetailedMap?: Record<string, CandidateDetailed>;
   vacancies?: VacancyItem[];
@@ -66,6 +68,8 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
   onBackToPanel,
   onNavigateToCandidatesWithFilter,
   onOpenCandidateProfile,
+  resumeCribaContext,
+  onConsumeResumeCriba,
   candidates,
   candidateDetailedMap,
   vacancies: propVacancies,
@@ -134,7 +138,24 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
   const [selectedVacancyForLinkedCandidates, setSelectedVacancyForLinkedCandidates] = useState<VacancyItem | null>(null);
   const [selectedVacancyForMatching, setSelectedVacancyForMatching] = useState<VacancyItem | null>(null);
   const [selectedVacancyForFicha, setSelectedVacancyForFicha] = useState<VacancyItem | null>(null);
+  const [restoredMatchCribaState, setRestoredMatchCribaState] = useState<CribaReturnContext | null>(null);
+  const [restoredFormCribaState, setRestoredFormCribaState] = useState<CribaReturnContext | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!resumeCribaContext) return;
+    const targetVac = vacancies.find((v) => v.id === resumeCribaContext.vacancyId);
+    if (!targetVac) return;
+    if (resumeCribaContext.source === 'form-modal') {
+      setRestoredFormCribaState(resumeCribaContext);
+      setEditingVacancy(targetVac);
+      setIsModalOpen(true);
+    } else {
+      setRestoredMatchCribaState(resumeCribaContext);
+      setSelectedVacancyForMatching(targetVac);
+    }
+    onConsumeResumeCriba?.();
+  }, [resumeCribaContext, vacancies, onConsumeResumeCriba]);
 
   const handleAssignCandidateFromMatch = async (vacancyId: string, candidateId: string) => {
     let targetUpdated: VacancyItem | undefined;
@@ -212,11 +233,13 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
   });
 
   const handleOpenCreateModal = () => {
+    setRestoredFormCribaState(null);
     setEditingVacancy(null);
     setIsModalOpen(true);
   };
 
   const handleOpenEditModal = (vac: VacancyItem) => {
+    setRestoredFormCribaState(null);
     setEditingVacancy(vac);
     setIsModalOpen(true);
   };
@@ -796,7 +819,10 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                               <FileText className="w-4 h-4" />
                             </button>
                             <button
-                              onClick={() => setSelectedVacancyForMatching(vac)}
+                              onClick={() => {
+                                setRestoredMatchCribaState(null);
+                                setSelectedVacancyForMatching(vac);
+                              }}
                               className="p-2 text-amber-700 hover:text-amber-900 rounded-xl hover:bg-amber-50 transition-colors cursor-pointer"
                               title="Buscar candidatos afines (Criba: 1. Colegio/Zona · 2. Etapa · 3. Especialidad · 4. Máster · 5. DECA · 6. Idiomas)"
                             >
@@ -1180,7 +1206,10 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
       {/* Formulario / Modal de Creación y Edición de Vacante */}
       <VacancyFormModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => {
+          setIsModalOpen(false);
+          setRestoredFormCribaState(null);
+        }}
         onSave={handleSaveVacancy}
         onViewLinkedCandidates={(vac) => setSelectedVacancyForLinkedCandidates(vac)}
         vacancyToEdit={editingVacancy}
@@ -1191,13 +1220,17 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
         availableCandidates={candidatePool}
         candidateDetailedMap={candidateDetailedMap}
         onOpenCandidateProfile={onOpenCandidateProfile}
+        initialCribaState={restoredFormCribaState}
       />
 
       {/* Modal de Búsqueda y Ranking Automático de Candidatos */}
       {selectedVacancyForMatching && (
         <VacancyCandidateMatchModal
           isOpen={true}
-          onClose={() => setSelectedVacancyForMatching(null)}
+          onClose={() => {
+            setSelectedVacancyForMatching(null);
+            setRestoredMatchCribaState(null);
+          }}
           vacancy={selectedVacancyForMatching}
           allCandidates={candidatePool}
           candidateDetailedMap={candidateDetailedMap}
@@ -1205,6 +1238,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
           onAssignMultipleCandidates={handleAssignMultipleFromMatch}
           onOpenCandidateProfile={onOpenCandidateProfile}
           assignedCandidateIds={selectedVacancyForMatching.candidateIds || []}
+          initialCribaState={restoredMatchCribaState}
         />
       )}
 

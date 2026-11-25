@@ -226,6 +226,18 @@ export interface CandidateDetailed {
     textoExtraido?: string;
     indexedAt: string;
   }>;
+  cursoEscolar?: string;
+  renovadoDesdeCurso?: string;
+  historialCursos?: CandidateCourseHistoryEntry[];
+}
+
+export interface CandidateCourseHistoryEntry {
+  id: string;
+  cursoEscolar: string;
+  fecha: string;
+  accion: 'archivado' | 'renovado' | 'reactivado';
+  motivoLabel: string;
+  observaciones?: string;
 }
 
 export interface Candidate {
@@ -247,6 +259,9 @@ export interface Candidate {
   tags: string[];
   city?: string;
   province?: string;
+  cursoEscolar?: string;
+  renovadoDesdeCurso?: string;
+  historialCursos?: CandidateCourseHistoryEntry[];
   detailedData?: CandidateDetailed;
 }
 
@@ -378,6 +393,7 @@ export type MotivoArchivoVacante =
   | 'cambio_necesidad';
 
 export type MotivoArchivoCandidato =
+  | 'bolsa_reserva'
   | 'descartado_criba'
   | 'no_supero_entrevista'
   | 'baja_voluntaria'
@@ -400,8 +416,10 @@ export interface ArchiveRecordCandidate {
   motivoLabel: string;
   observaciones?: string;
   colegioPreferente?: string;
-  etapa?: VacancyEtapa;
+  etapa?: VacancyEtapa | string;
   puntuacion?: number;
+  deseaContinuarProximoCurso?: boolean;
+  historialCursos?: CandidateCourseHistoryEntry[];
   originalCandidate?: Candidate;
   originalDetailed?: CandidateDetailed;
 }
@@ -435,13 +453,13 @@ export interface GenericArchiveItem {
   title: string;
   subTitle: string;
   colegio: string;
-  etapa?: VacancyEtapa;
+  etapa?: VacancyEtapa | string;
   cursoEscolar: string;
   anioNatural: number;
   fechaArchivo: string;
   motivoKey: string;
   motivoLabel: string;
-  motivoCategoria: 'vencida' | 'anulada' | 'cubierta' | 'descartada' | 'rgpd' | 'otro';
+  motivoCategoria: 'reserva' | 'vencida' | 'anulada' | 'cubierta' | 'descartada' | 'rgpd' | 'otro';
   observaciones?: string;
   metricLabel: string;
   metricValue: string | number;
@@ -494,3 +512,27 @@ export interface GoogleFormSyncLog {
   rawPayload?: Record<string, any>;
 }
 
+export interface CribaReturnContext {
+  vacancyId: string;
+  vacancyCode?: string;
+  vacancyTitle?: string;
+  source: 'match-modal' | 'form-modal';
+  searchQuery: string;
+  minAfinidad: number;
+  cribaOptions: {
+    enforceZona: boolean;
+    zonaMode?: 'zona_or_school' | 'exact_school_only';
+    filterZonaId?: string;
+    filterSchoolId?: string;
+    enforceEtapa?: boolean;
+    enforceEspecialidad?: boolean;
+    enforceMaster?: boolean;
+    enforceDeca?: boolean;
+    enforceIdiomas?: boolean;
+    enforceTitulacion: boolean;
+    enforceExperiencia: boolean;
+    enforceRequisitos: boolean;
+  };
+  candidateTabFilter?: 'all' | 'assigned' | 'recommended';
+  isCatalogExpanded?: boolean;
+}

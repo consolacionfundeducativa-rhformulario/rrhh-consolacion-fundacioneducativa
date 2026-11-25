@@ -33,9 +33,11 @@ import {
   Square,
   MapPin,
   ShieldCheck,
-  AlertTriangle
+  AlertTriangle,
+  Printer,
+  FileSpreadsheet
 } from 'lucide-react';
-import { VacancyItem, VacancyStatus, VacancyEtapa, VacancyPriority, ThemeConfig, Candidate, CandidateDetailed } from '../../types';
+import { VacancyItem, VacancyStatus, VacancyEtapa, VacancyPriority, ThemeConfig, Candidate, CandidateDetailed, CribaReturnContext } from '../../types';
 import {
   ASIGNATURAS_CATALOGO,
   SUBCATEGORIAS_PAS,
@@ -71,6 +73,7 @@ import {
 } from '../../utils/vacancyMatching';
 import { TAXONOMY_ZONAS } from '../../data/reportsMock';
 import { VacancyFichaPrintModal } from './VacancyFichaPrintModal';
+import { VacancyCribaPrintModal, exportCribaToSpreadsheet } from './VacancyCribaPrintModal';
 import { CandidateColegiosInteresBadge } from './CandidateColegiosInteresBadge';
 
 type VacancyFormState = Omit<VacancyItem, 'etapa' | 'prioridad'> & {
@@ -96,7 +99,8 @@ interface VacancyFormModalProps {
   academicYear?: string;
   availableCandidates?: Candidate[];
   candidateDetailedMap?: Record<string, CandidateDetailed>;
-  onOpenCandidateProfile?: (candidateId: string) => void;
+  onOpenCandidateProfile?: (candidateId: string, cribaContext?: CribaReturnContext) => void;
+  initialCribaState?: Partial<CribaReturnContext> | null;
 }
 
 export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
@@ -112,6 +116,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   availableCandidates,
   candidateDetailedMap,
   onOpenCandidateProfile,
+  initialCribaState,
 }) => {
   const [schools, setSchools] = useState<SchoolRecord[]>(() =>
     [...getSchoolsSettings()].sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true }))
@@ -171,15 +176,45 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   const [isCustomResponsable, setIsCustomResponsable] = useState(false);
   const [customResponsableText, setCustomResponsableText] = useState('');
   const [isFichaPrintOpen, setIsFichaPrintOpen] = useState(false);
+  const [isCribaPrintOpen, setIsCribaPrintOpen] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Candidate Assignment State
   const candidatePool: Candidate[] = availableCandidates || [];
-  const [candidateSearchQuery, setCandidateSearchQuery] = useState('');
-  const [candidateTabFilter, setCandidateTabFilter] = useState<'all' | 'assigned' | 'recommended'>('recommended');
-  const [cribaOptions, setCribaOptions] = useState<CribaFilterOptions>(DEFAULT_CRIBA_OPTIONS);
-  const [isCandidateCatalogExpanded, setIsCandidateCatalogExpanded] = useState(true);
+  const [candidateSearchQuery, setCandidateSearchQuery] = useState(initialCribaState?.searchQuery ?? '');
+  const [candidateTabFilter, setCandidateTabFilter] = useState<'all' | 'assigned' | 'recommended'>(
+    initialCribaState?.candidateTabFilter ?? 'recommended'
+  );
+  const [cribaOptions, setCribaOptions] = useState<CribaFilterOptions>(
+    initialCribaState?.cribaOptions || DEFAULT_CRIBA_OPTIONS
+  );
+  const [isCandidateCatalogExpanded, setIsCandidateCatalogExpanded] = useState(
+    initialCribaState?.isCatalogExpanded ?? true
+  );
   const [dropdownsVersion, setDropdownsVersion] = useState(0);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setIsCribaPrintOpen(false);
+      return;
+    }
+    if (
+      initialCribaState &&
+      (!initialCribaState.vacancyId || !vacancyToEdit || initialCribaState.vacancyId === vacancyToEdit.id)
+    ) {
+      setCandidateSearchQuery(initialCribaState.searchQuery ?? '');
+      setCandidateTabFilter(initialCribaState.candidateTabFilter ?? 'recommended');
+      if (initialCribaState.cribaOptions) {
+        setCribaOptions(initialCribaState.cribaOptions);
+      }
+      setIsCandidateCatalogExpanded(initialCribaState.isCatalogExpanded ?? true);
+    } else {
+      setCandidateSearchQuery('');
+      setCandidateTabFilter('recommended');
+      setCribaOptions(DEFAULT_CRIBA_OPTIONS);
+      setIsCandidateCatalogExpanded(true);
+    }
+  }, [isOpen, vacancyToEdit?.id, initialCribaState]);
 
   useEffect(() => {
     const syncDropdowns = () => setDropdownsVersion((v) => v + 1);
@@ -593,6 +628,47 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
       totalCandidatos: 0,
     });
   };
+
+  const buildCurrentCribaContext = (): CribaReturnContext => ({
+    vacancyId: formData.id || vacancyToEdit?.id || '',
+    vacancyCode: formData.numRegistro,
+    vacancyTitle: formData.puestoVacante,
+    source: 'form-modal',
+    searchQuery: candidateSearchQuery,
+    minAfinidad: 0,
+    cribaOptions: {
+      ...cribaOptions,
+      enforceTitulacion: Boolean(effectiveCribaFlags.enforceEtapa && effectiveCribaFlags.enforceEspecialidad),
+      enforceRequisitos: Boolean(effectiveCribaFlags.enforceMaster && effectiveCribaFlags.enforceDeca && effectiveCribaFlags.enforceIdiomas),
+    },
+    candidateTabFilter,
+    isCatalogExpanded: isCandidateCatalogExpanded,
+  });
+
+  const activeStepsSummary = [
+    effectiveCribaFlags.enforceZona
+      ? cribaOptions.filterSchoolId
+        ? '1. Colegio concreto'
+        : cribaOptions.filterZonaId
+        ? `1. Zona (${TAXONOMY_ZONAS.find((z) => z.id === cribaOptions.filterZonaId)?.name || 'Seleccionada'})`
+        : cribaOptions.zonaMode === 'exact_school_only'
+        ? '1. Solo colegio vacante'
+        : '1. Colegio / Zona'
+      : null,
+    effectiveCribaFlags.enforceEtapa ? '2. Etapa' : null,
+    effectiveCribaFlags.enforceEspecialidad ? '3. Especialidad' : null,
+    effectiveCribaFlags.enforceMaster ? '4. Máster' : null,
+    effectiveCribaFlags.enforceDeca ? '5. DECA' : null,
+    effectiveCribaFlags.enforceIdiomas ? '6. Idiomas' : null,
+    effectiveCribaFlags.enforceExperiencia ? `Exp. ${formData.experienciaMinima || 0}+ años` : null,
+    candidateTabFilter === 'assigned'
+      ? 'Vista: Solo asignados'
+      : candidateTabFilter === 'all'
+      ? 'Vista: Todos los candidatos'
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ') || 'Sin filtros restrictivos';
 
   const handleAssignRecommended = () => {
     if (activeCribaEvaluations.length === 0) return;
@@ -1765,7 +1841,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                             {onOpenCandidateProfile && (
                               <button
                                 type="button"
-                                onClick={() => onOpenCandidateProfile(cand.id)}
+                                onClick={() => onOpenCandidateProfile(cand.id, buildCurrentCribaContext())}
                                 className="p-1 text-neutral-400 hover:text-blue-600 rounded-lg hover:bg-neutral-100 cursor-pointer"
                                 title="Ver ficha"
                               >
@@ -1883,7 +1959,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                         <span className="text-[11px] font-semibold text-neutral-600">
                           Criba ordenada (1. Colegio/Zona → 2. Etapa → 3. Especialidad → 4. Máster → 5. DECA → 6. Idiomas):
                         </span>
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex flex-wrap items-center gap-2">
                           {(formData.experienciaMinima || 0) > 0 && (
                             <button
                               type="button"
@@ -1904,13 +1980,41 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                             </button>
                           )}
                           {filteredEvaluations.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={handleAssignAllFiltered}
-                              className="text-xs font-bold text-blue-700 hover:underline cursor-pointer"
-                            >
-                              Asignar mostrados ({filteredEvaluations.length})
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  exportCribaToSpreadsheet({
+                                    vacancy: formData,
+                                    evaluations: filteredEvaluations,
+                                    assignedCandidateIds,
+                                    schoolLabel: targetVacancySchool?.nombre || formData.nombreColegio,
+                                    activeStepsSummary,
+                                  })
+                                }
+                                className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                                title="Exportar esta criba a Excel (.csv) con datos y lugar de residencia"
+                              >
+                                <FileSpreadsheet className="w-3.5 h-3.5" />
+                                <span>Exportar Excel</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setIsCribaPrintOpen(true)}
+                                className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                                title="Imprimir o descargar PDF en formato DIN A4 de la criba realizada"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                <span>Imprimir / PDF</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleAssignAllFiltered}
+                                className="text-xs font-bold text-blue-700 hover:underline cursor-pointer"
+                              >
+                                Asignar mostrados ({filteredEvaluations.length})
+                              </button>
+                            </>
                           )}
                         </div>
                       </div>
@@ -2080,9 +2184,13 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                     </span>
                                   </div>
 
-                                  <p className="text-xs text-neutral-600 truncate">
-                                    {ev.candidateTitulacion} · {ev.candidateExperienceYears} años exp.
-                                  </p>
+                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-600">
+                                    <span className="truncate">{ev.candidateTitulacion} · {ev.candidateExperienceYears} años exp.</span>
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 shrink-0">
+                                      <MapPin className="w-3 h-3 text-slate-500" />
+                                      <span>Residencia: {ev.candidateResidence || 'No especificada'}</span>
+                                    </span>
+                                  </div>
 
                                   <div onClick={(e) => e.stopPropagation()}>
                                     <CandidateColegiosInteresBadge
@@ -2102,7 +2210,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                     type="button"
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      onOpenCandidateProfile(cand.id);
+                                      onOpenCandidateProfile(cand.id, buildCurrentCribaContext());
                                     }}
                                     className="px-2.5 py-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                                   >
@@ -2171,6 +2279,18 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         vacancy={itemForPrint}
         assignedCandidates={assignedCandidates}
         theme={theme}
+      />
+
+      {/* Modal de Impresión y PDF DIN A4 de la Criba Ordenada */}
+      <VacancyCribaPrintModal
+        isOpen={isCribaPrintOpen}
+        onClose={() => setIsCribaPrintOpen(false)}
+        vacancy={formData}
+        evaluations={filteredEvaluations}
+        assignedCandidateIds={assignedCandidateIds}
+        schoolLabel={targetVacancySchool?.nombre || formData.nombreColegio}
+        zoneLabel={targetVacancySchool?.zona}
+        activeStepsSummary={activeStepsSummary}
       />
     </div>
   );

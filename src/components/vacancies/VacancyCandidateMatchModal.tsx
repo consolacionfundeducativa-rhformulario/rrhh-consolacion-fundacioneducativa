@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   X,
   Sparkles,
@@ -11,8 +11,10 @@ import {
   MapPin,
   Briefcase,
   RotateCcw,
+  Printer,
+  FileSpreadsheet,
 } from 'lucide-react';
-import { VacancyItem, Candidate, CandidateDetailed } from '../../types';
+import { VacancyItem, Candidate, CandidateDetailed, CribaReturnContext } from '../../types';
 import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
 import { TAXONOMY_ZONAS } from '../../data/reportsMock';
 import {
@@ -26,6 +28,10 @@ import {
 } from '../../utils/vacancyMatching';
 import { getCandidateMatchedPerfiles, normalizeSearchText } from '../../utils/candidateKeywordSearch';
 import { CandidateColegiosInteresBadge } from './CandidateColegiosInteresBadge';
+import {
+  VacancyCribaPrintModal,
+  exportCribaToSpreadsheet,
+} from './VacancyCribaPrintModal';
 
 interface VacancyCandidateMatchModalProps {
   isOpen: boolean;
@@ -35,8 +41,9 @@ interface VacancyCandidateMatchModalProps {
   candidateDetailedMap?: Record<string, CandidateDetailed>;
   onAssignCandidate: (vacancyId: string, candidateId: string) => void;
   onAssignMultipleCandidates?: (vacancyId: string, candidateIds: string[]) => void;
-  onOpenCandidateProfile?: (candidateId: string) => void;
+  onOpenCandidateProfile?: (candidateId: string, cribaContext?: CribaReturnContext) => void;
   assignedCandidateIds?: string[];
+  initialCribaState?: Partial<CribaReturnContext> | null;
 }
 
 export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProps> = ({
@@ -49,11 +56,26 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
   onAssignMultipleCandidates,
   onOpenCandidateProfile,
   assignedCandidateIds = [],
+  initialCribaState,
 }) => {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [minAfinidad, setMinAfinidad] = useState<number>(0);
-  const [cribaOptions, setCribaOptions] = useState<CribaFilterOptions>(DEFAULT_CRIBA_OPTIONS);
+  const [searchQuery, setSearchQuery] = useState(initialCribaState?.searchQuery ?? '');
+  const [minAfinidad, setMinAfinidad] = useState<number>(initialCribaState?.minAfinidad ?? 0);
+  const [cribaOptions, setCribaOptions] = useState<CribaFilterOptions>(
+    initialCribaState?.cribaOptions || DEFAULT_CRIBA_OPTIONS
+  );
+  const [isCribaPrintOpen, setIsCribaPrintOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (initialCribaState && (!initialCribaState.vacancyId || initialCribaState.vacancyId === vacancy.id)) {
+      setSearchQuery(initialCribaState.searchQuery ?? '');
+      setMinAfinidad(initialCribaState.minAfinidad ?? 0);
+      if (initialCribaState.cribaOptions) {
+        setCribaOptions(initialCribaState.cribaOptions);
+      }
+    }
+  }, [isOpen, vacancy.id, initialCribaState]);
 
   const schools = useMemo(() => getSchoolsSettings(), [isOpen, vacancy.codigoColegio]);
   const targetSchool = useMemo(
@@ -290,6 +312,35 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     },
   ];
 
+  const activeStepsSummary = [
+    ...cribaSteps.map((s) => `${s.num}. ${s.label}: ${s.active ? s.detail : 'Omitido'}`),
+    searchQuery.trim() ? `Búsqueda: "${searchQuery.trim()}"` : null,
+    minAfinidad > 0 ? `Afinidad ≥ ${minAfinidad}%` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const handleExportCribaCsv = () => {
+    exportCribaToSpreadsheet({
+      vacancy,
+      evaluations: filteredEvaluations,
+      assignedCandidateIds,
+      schoolLabel: targetSchool?.nombre || vacancy.nombreColegio,
+      activeStepsSummary,
+    });
+    showToast(`Exportada hoja de cálculo con ${filteredEvaluations.length} candidatos de la criba.`);
+  };
+
+  const buildCurrentCribaContext = (): CribaReturnContext => ({
+    vacancyId: vacancy.id,
+    vacancyCode: vacancy.numRegistro,
+    vacancyTitle: vacancy.puestoVacante,
+    source: 'match-modal',
+    searchQuery,
+    minAfinidad,
+    cribaOptions,
+  });
+
   return (
     <div className="fixed inset-0 z-50 bg-neutral-950/65 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5 overflow-y-auto">
       <div className="bg-white rounded-3xl max-w-5xl w-full my-4 shadow-2xl border border-neutral-200 flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
@@ -326,12 +377,30 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
             </p>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <button
+              type="button"
+              onClick={handleExportCribaCsv}
+              className="px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              title="Exportar candidatos de la criba actual a Excel / CSV"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
+              <span>Exportar Excel</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsCribaPrintOpen(true)}
+              className="px-3 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              title="Imprimir o descargar en PDF (DIN A4) los resultados de esta criba"
+            >
+              <Printer className="w-4 h-4 text-amber-700" />
+              <span>Imprimir / PDF</span>
+            </button>
             {unassignedFilteredIds.length > 0 && (
               <button
                 type="button"
                 onClick={handleAssignFiltered}
-                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
               >
                 <Sparkles className="w-4 h-4 text-amber-200" />
                 <span>Asignar aptos ({unassignedFilteredIds.length})</span>
@@ -732,10 +801,15 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                         </div>
                       </div>
 
-                      {/* Titulación, experiencia e idiomas acreditados */}
+                      {/* Titulación, residencia, experiencia e idiomas acreditados */}
                       <div className="flex items-center gap-2 flex-wrap text-xs text-neutral-600">
                         <span className="font-medium text-neutral-800">
                           {ev.candidateTitulacion}
+                        </span>
+                        <span className="text-neutral-300">·</span>
+                        <span className="inline-flex items-center gap-1 text-neutral-800 font-medium bg-neutral-100 px-2 py-0.5 rounded-md border border-neutral-200">
+                          <MapPin className="w-3 h-3 text-blue-600 shrink-0" />
+                          <span>Residencia: <strong>{ev.candidateResidence || 'No especificada'}</strong></span>
                         </span>
                         <span className="text-neutral-300">·</span>
                         <span>{ev.candidateExperienceYears} años exp.</span>
@@ -781,7 +855,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                     {onOpenCandidateProfile && (
                       <button
                         type="button"
-                        onClick={() => onOpenCandidateProfile(ev.candidate.id)}
+                        onClick={() => onOpenCandidateProfile(ev.candidate.id, buildCurrentCribaContext())}
                         className="px-3 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
@@ -828,6 +902,18 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
           </button>
         </div>
       </div>
+
+      {/* Modal de Impresión y PDF DIN A4 de la Criba Ordenada */}
+      <VacancyCribaPrintModal
+        isOpen={isCribaPrintOpen}
+        onClose={() => setIsCribaPrintOpen(false)}
+        vacancy={vacancy}
+        evaluations={filteredEvaluations}
+        assignedCandidateIds={assignedCandidateIds}
+        schoolLabel={targetSchool?.nombre || vacancy.nombreColegio}
+        zoneLabel={targetSchool?.zona}
+        activeStepsSummary={activeStepsSummary}
+      />
     </div>
   );
 };

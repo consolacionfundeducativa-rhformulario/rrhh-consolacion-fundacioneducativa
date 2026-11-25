@@ -156,6 +156,13 @@ export function autoHealCandidate(
   const canonical = findCanonicalCandidate(cand, detailed);
 
   if (canonical) {
+    const continuityTags = (cand.tags || []).filter(
+      (t) => t === 'Bolsa de Reserva' || t === 'Reactivado' || t.startsWith('Renovado ')
+    );
+    const mergedTags = Array.from(
+      new Set([...continuityTags, ...(canonical.summary.tags || cand.tags || [])])
+    );
+
     const healedSummary: Candidate = {
       ...cand,
       name: canonical.summary.name,
@@ -166,7 +173,10 @@ export function autoHealCandidate(
       education: canonical.summary.education,
       bilingualLevel: canonical.summary.bilingualLevel,
       appliedDate: canonical.summary.appliedDate || cand.appliedDate || '',
-      tags: canonical.summary.tags || cand.tags,
+      tags: mergedTags,
+      cursoEscolar: cand.cursoEscolar || detailed?.cursoEscolar,
+      renovadoDesdeCurso: cand.renovadoDesdeCurso || detailed?.renovadoDesdeCurso,
+      historialCursos: cand.historialCursos || detailed?.historialCursos,
     };
 
     const empty = getEmptyCandidateDetails(healedSummary);
@@ -174,6 +184,9 @@ export function autoHealCandidate(
     const healedDetailed: CandidateDetailed = {
       ...empty,
       ...(detailed || canonical.detailed),
+      cursoEscolar: detailed?.cursoEscolar || cand.cursoEscolar,
+      renovadoDesdeCurso: detailed?.renovadoDesdeCurso || cand.renovadoDesdeCurso,
+      historialCursos: detailed?.historialCursos || cand.historialCursos,
       refId: canonical.detailed.refId || detailed?.refId || '',
       personal: {
         ...(detailed?.personal || canonical.detailed.personal),

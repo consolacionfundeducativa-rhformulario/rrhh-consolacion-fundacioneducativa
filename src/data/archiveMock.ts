@@ -7,13 +7,15 @@ import {
 } from '../types';
 
 export const CURSOS_ESCOLARES = [
+  '2028/29',
+  '2027/28',
   '2026/27',
   '2025/26',
   '2024/25',
   '2023/24'
 ];
 
-export const ANIOS_NATURALES = [2026, 2025, 2024, 2023];
+export const ANIOS_NATURALES = [2028, 2027, 2026, 2025, 2024, 2023];
 
 export const MOTIVOS_VACANTES_CONFIG: Record<
   MotivoArchivoVacante,
@@ -59,8 +61,14 @@ export const MOTIVOS_VACANTES_CONFIG: Record<
 
 export const MOTIVOS_CANDIDATOS_CONFIG: Record<
   MotivoArchivoCandidato,
-  { label: string; categoria: 'descartada' | 'rgpd' | 'cubierta' | 'otro'; badgeClass: string; desc: string }
+  { label: string; categoria: 'reserva' | 'descartada' | 'rgpd' | 'cubierta' | 'otro'; badgeClass: string; desc: string }
 > = {
+  bolsa_reserva: {
+    label: 'Bolsa de Reserva (Próximo Curso)',
+    categoria: 'reserva',
+    badgeClass: 'bg-teal-100 text-teal-900 border-teal-300',
+    desc: 'Candidato/a válido/a que desea continuar disponible en base de datos para cursos sucesivos.'
+  },
   descartado_criba: {
     label: 'Descartado en Criba',
     categoria: 'descartada',

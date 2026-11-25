@@ -14,8 +14,10 @@ import {
   CalendarEvent,
   ArchiveRecordCandidate,
   ArchiveRecordVacancy,
+  CandidateCourseHistoryEntry,
   MotivoArchivoCandidato,
   MotivoArchivoVacante,
+  CribaReturnContext,
 } from './types';
 import { THEME_OPTIONS } from './data/mockData';
 import { MOTIVOS_CANDIDATOS_CONFIG, MOTIVOS_VACANTES_CONFIG } from './data/archiveMock';
@@ -275,6 +277,8 @@ export default function App() {
   const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
   const [selectedCandidateIdForProfile, setSelectedCandidateIdForProfile] = useState<string>('');
   const [selectedCandidateTabForProfile, setSelectedCandidateTabForProfile] = useState<1 | 2 | 3 | 4 | 5 | undefined>(undefined);
+  const [pendingCribaReturn, setPendingCribaReturn] = useState<CribaReturnContext | null>(null);
+  const [resumeCribaContext, setResumeCribaContext] = useState<CribaReturnContext | null>(null);
   const [keywordSearchQuery, setKeywordSearchQuery] = useState<string>('');
   const [isNewVacancyOpen, setIsNewVacancyOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -289,6 +293,7 @@ export default function App() {
   };
 
   const handleOpenCandidateFullProfile = (cand: Candidate, tabId?: 1 | 2 | 3 | 4 | 5) => {
+    setPendingCribaReturn(null);
     setSelectedCandidateIdForProfile(cand.id);
     setSelectedCandidateTabForProfile(tabId);
     setCurrentNav('candidatos');
@@ -317,6 +322,33 @@ export default function App() {
         det.postulaA?.colegiosInteres?.[0] || candidate.city || 'Colegio Consolación';
       const etapaStr =
         det.postulaA?.nivelesEducativos?.join(', ') || candidate.department || '';
+      const cleanObs =
+        observaciones.trim() ||
+        motivoCfg?.desc ||
+        'Archivado desde el directorio de Candidatos.';
+
+      const archiveHistoryEntry: CandidateCourseHistoryEntry = {
+        id: `hist-${stamp}-${idx}`,
+        cursoEscolar,
+        fecha: nowDateStr,
+        accion: 'archivado',
+        motivoLabel: motivoCfg?.label || motivo,
+        observaciones: cleanObs,
+      };
+      const prevHistory =
+        det.historialCursos || candidate.historialCursos || [];
+      const nextHistory = [archiveHistoryEntry, ...prevHistory];
+
+      const updatedCand: Candidate = {
+        ...candidate,
+        cursoEscolar,
+        historialCursos: nextHistory,
+      };
+      const updatedDet: CandidateDetailed = {
+        ...det,
+        cursoEscolar,
+        historialCursos: nextHistory,
+      };
 
       return {
         id: `arch-cand-${candidate.id}-${stamp}-${idx}`,
@@ -334,12 +366,11 @@ export default function App() {
         fechaArchivo: nowDateStr,
         motivoArchivo: motivo,
         motivoLabel: motivoCfg?.label || motivo,
-        observaciones:
-          observaciones.trim() ||
-          motivoCfg?.desc ||
-          'Archivado desde el directorio de Candidatos.',
-        originalCandidate: candidate,
-        originalDetailed: det,
+        observaciones: cleanObs,
+        deseaContinuarProximoCurso: motivo === 'bolsa_reserva',
+        historialCursos: nextHistory,
+        originalCandidate: updatedCand,
+        originalDetailed: updatedDet,
       };
     });
 
@@ -413,8 +444,16 @@ export default function App() {
     }
   };
 
-  const handleReactivateCandidateRecord = async (record: ArchiveRecordCandidate) => {
-    const restoredCand: Candidate = record.originalCandidate || {
+  const buildRestoredCandidatePayload = (
+    record: ArchiveRecordCandidate,
+    options?: { targetCourse?: string; renew?: boolean; note?: string }
+  ): { restoredCand: Candidate; restoredDetailed: CandidateDetailed } => {
+    const nowDateStr = new Date().toLocaleDateString('es-ES', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+    const baseCand: Candidate = record.originalCandidate || {
       id: record.candidateId,
       name: record.candidateName,
       email: record.email || '',
@@ -428,15 +467,80 @@ export default function App() {
       education: record.specialty,
       bilingualLevel: 'B2',
       rating: record.puntuacion || 4.5,
-      appliedDate: new Date().toLocaleDateString('es-ES'),
+      appliedDate: nowDateStr,
       tags: ['Reactivado'],
     };
-    const restoredDetailed =
-      record.originalDetailed || candidateDetailedMap[restoredCand.id] || getCandidateDetails(restoredCand);
+    const baseDetailed: CandidateDetailed =
+      record.originalDetailed || candidateDetailedMap[baseCand.id] || getCandidateDetails(baseCand);
+
+    const isRenew = Boolean(options?.renew);
+    const targetCourse = options?.targetCourse || academicYear || record.cursoEscolar;
+    const prevHistory =
+      record.historialCursos ||
+      baseDetailed.historialCursos ||
+      baseCand.historialCursos ||
+      [];
+
+    const newEntry: CandidateCourseHistoryEntry = {
+      id: `hist-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      cursoEscolar: targetCourse,
+      fecha: nowDateStr,
+      accion: isRenew ? 'renovado' : 'reactivado',
+      motivoLabel: isRenew
+        ? `Renovado desde ${record.cursoEscolar} a ${targetCourse}`
+        : `Reactivado desde archivo (${record.cursoEscolar})`,
+      observaciones: options?.note?.trim() || record.observaciones,
+    };
+    const nextHistory = [newEntry, ...prevHistory];
+
+    const filteredTags = (baseCand.tags || []).filter(
+      (t) => !t.startsWith('Renovado ') && t !== 'Reactivado'
+    );
+    const nextTags = isRenew
+      ? [`Renovado ${targetCourse}`, ...filteredTags]
+      : ['Reactivado', ...filteredTags];
+
+    const nextStage =
+      baseCand.stage === 'descartado' ? 'revision' : baseCand.stage;
+    const nextStageLabel =
+      baseCand.stage === 'descartado'
+        ? isRenew
+          ? `Revisión (${targetCourse})`
+          : 'Revisión Curricular'
+        : baseCand.stageLabel;
+
+    const restoredCand: Candidate = {
+      ...baseCand,
+      stage: nextStage,
+      stageLabel: nextStageLabel,
+      tags: Array.from(new Set(nextTags)),
+      cursoEscolar: targetCourse,
+      renovadoDesdeCurso: isRenew ? record.cursoEscolar : baseCand.renovadoDesdeCurso,
+      historialCursos: nextHistory,
+    };
+
+    const nextEstadoGeneral =
+      baseDetailed.estadoGeneral === 'Descartado' ? 'En Proceso' : baseDetailed.estadoGeneral;
+
+    const restoredDetailed: CandidateDetailed = {
+      ...baseDetailed,
+      estadoGeneral: nextEstadoGeneral,
+      cursoEscolar: targetCourse,
+      renovadoDesdeCurso: isRenew ? record.cursoEscolar : baseDetailed.renovadoDesdeCurso,
+      historialCursos: nextHistory,
+    };
+
+    return { restoredCand, restoredDetailed };
+  };
+
+  const handleReactivateCandidateRecord = async (record: ArchiveRecordCandidate) => {
+    const { restoredCand, restoredDetailed } = buildRestoredCandidatePayload(record, { renew: false });
 
     setArchivedCandidates((prev) => prev.filter((r) => r.id !== record.id));
     setCandidates((prev) =>
-      prev.some((c) => c.id === restoredCand.id) ? prev : [restoredCand, ...prev]
+      prev.some((c) => c.id === restoredCand.id)
+        ? prev.map((c) => (c.id === restoredCand.id ? restoredCand : c))
+        : [restoredCand, ...prev]
     );
     setCandidateDetailedMap((prev) => ({
       ...prev,
@@ -450,6 +554,213 @@ export default function App() {
     } catch (error) {
       console.error('Error al reactivar candidato:', error);
       showToast('Error al reactivar el candidato en Supabase.');
+    }
+  };
+
+  const handleRenewCandidateRecords = async (
+    records: ArchiveRecordCandidate[],
+    targetCourse: string,
+    note?: string
+  ) => {
+    if (!records.length) return;
+    const restoredList = records.map((rec) => ({
+      recordId: rec.id,
+      ...buildRestoredCandidatePayload(rec, { targetCourse, renew: true, note }),
+    }));
+    const recordIds = new Set(records.map((r) => r.id));
+
+    setArchivedCandidates((prev) => prev.filter((r) => !recordIds.has(r.id)));
+    setCandidates((prev) => {
+      const existingIds = new Set(prev.map((c) => c.id));
+      const updatedExisting = prev.map((c) => {
+        const match = restoredList.find((item) => item.restoredCand.id === c.id);
+        return match ? match.restoredCand : c;
+      });
+      const newlyAdded = restoredList
+        .map((item) => item.restoredCand)
+        .filter((c) => !existingIds.has(c.id));
+      return [...newlyAdded, ...updatedExisting];
+    });
+    setCandidateDetailedMap((prev) => {
+      const next = { ...prev };
+      restoredList.forEach(({ restoredCand, restoredDetailed }) => {
+        next[restoredCand.id] = restoredDetailed;
+      });
+      return next;
+    });
+
+    try {
+      await Promise.all(
+        restoredList.map(async ({ recordId, restoredCand, restoredDetailed }) => {
+          await saveCandidate(restoredCand, restoredDetailed);
+          await deleteArchivedCandidate(recordId);
+        })
+      );
+      showToast(
+        records.length === 1
+          ? `${records[0].candidateName} renovado/a para el curso ${targetCourse} conservando todo su historial.`
+          : `${records.length} candidatos renovados para el curso ${targetCourse} conservando sus historiales.`
+      );
+    } catch (error) {
+      console.error('Error al renovar candidatos:', error);
+      showToast('Error al sincronizar la renovación de curso en Supabase.');
+    }
+  };
+
+  const handleIncludeCandidatesInBolsa = async (
+    items: Array<{ candidate: Candidate; detailed?: CandidateDetailed }>,
+    options: {
+      sourceCourse: string;
+      targetCourse: string;
+      anioNatural: number;
+      observaciones: string;
+      keepActiveInNextCourse: boolean;
+    }
+  ) => {
+    if (!items.length) return;
+    const { sourceCourse, targetCourse, anioNatural, observaciones, keepActiveInNextCourse } = options;
+    const obsTrim = observaciones.trim();
+
+    if (!keepActiveInNextCourse) {
+      const combinedObs = obsTrim
+        ? `Reservado para curso sucesivo ${targetCourse}. ${obsTrim}`
+        : `Reservado para curso sucesivo ${targetCourse} (Bolsa de Reserva).`;
+      await handleArchiveCandidatesList(items, sourceCourse, anioNatural, 'bolsa_reserva', combinedObs);
+      showToast(
+        items.length === 1
+          ? `${items[0].candidate.name} guardado en Archivo e Histórico → Bolsa de Reserva (${targetCourse}).`
+          : `${items.length} candidatos guardados en Archivo e Histórico → Bolsa de Reserva (${targetCourse}).`
+      );
+      return;
+    }
+
+    const nowDateStr = new Date().toLocaleDateString('es-ES', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+    const stamp = Date.now();
+    const motivoCfg = MOTIVOS_CANDIDATOS_CONFIG.bolsa_reserva;
+
+    const updatedPairs: Array<{
+      updatedCand: Candidate;
+      updatedDet: CandidateDetailed;
+      bolsaArchiveRecord: ArchiveRecordCandidate;
+    }> = items.map(({ candidate, detailed }, idx) => {
+      const baseDet = detailed || candidateDetailedMap[candidate.id] || getCandidateDetails(candidate);
+      const entryNote = obsTrim || `Incluido para el curso sucesivo ${targetCourse} y custodiado en Bolsa de Reserva.`;
+
+      const newHistoryEntry: CandidateCourseHistoryEntry = {
+        id: `hist-bolsa-${stamp}-${idx}`,
+        cursoEscolar: targetCourse,
+        fecha: nowDateStr,
+        accion: 'renovado',
+        motivoLabel: `Incluido en Bolsa (${targetCourse})`,
+        observaciones: entryNote,
+      };
+      const prevHistory = baseDet.historialCursos || candidate.historialCursos || [];
+      const nextHistory = [newHistoryEntry, ...prevHistory];
+
+      const cleanTags = (candidate.tags || []).filter(
+        (t) => !t.startsWith('Renovado ') && t !== 'Bolsa de Reserva'
+      );
+      const nextTags = Array.from(new Set(['Bolsa de Reserva', `Renovado ${targetCourse}`, ...cleanTags]));
+
+      const nextStage = candidate.stage === 'descartado' ? 'revision' : candidate.stage;
+      const nextStageLabel =
+        candidate.stage === 'descartado' ? `Revisión (${targetCourse})` : candidate.stageLabel;
+      const nextEstadoGeneral =
+        baseDet.estadoGeneral === 'Descartado' ? 'En Proceso' : baseDet.estadoGeneral;
+
+      const updatedCand: Candidate = {
+        ...candidate,
+        stage: nextStage,
+        stageLabel: nextStageLabel,
+        tags: nextTags,
+        cursoEscolar: targetCourse,
+        renovadoDesdeCurso: sourceCourse,
+        historialCursos: nextHistory,
+      };
+
+      const updatedDet: CandidateDetailed = {
+        ...baseDet,
+        estadoGeneral: nextEstadoGeneral,
+        cursoEscolar: targetCourse,
+        renovadoDesdeCurso: sourceCourse,
+        historialCursos: nextHistory,
+      };
+
+      const colegioPreferente =
+        updatedDet.postulaA?.colegiosInteres?.[0] || updatedCand.city || 'Colegio Consolación';
+      const etapaStr =
+        updatedDet.postulaA?.nivelesEducativos?.join(', ') || updatedCand.department || '';
+
+      const existingBolsa = archivedCandidates.find(
+        (r) => r.candidateId === updatedCand.id && r.motivoArchivo === 'bolsa_reserva'
+      );
+      const recordId =
+        existingBolsa?.id ||
+        `bolsa-${updatedCand.id}-${targetCourse.replace(/[^a-zA-Z0-9]/g, '')}`;
+
+      const bolsaArchiveRecord: ArchiveRecordCandidate = {
+        id: recordId,
+        candidateId: updatedCand.id,
+        candidateName: updatedCand.name,
+        email: updatedCand.email || updatedDet.personal?.email || '',
+        phone: updatedCand.phone || updatedDet.personal?.telefono || '',
+        specialty: updatedCand.specialty,
+        department: updatedCand.department,
+        colegioPreferente,
+        etapa: etapaStr,
+        puntuacion: updatedDet.valoracion?.reportes?.baremoCalculado || updatedCand.rating,
+        cursoEscolar: sourceCourse,
+        anioNatural,
+        fechaArchivo: nowDateStr,
+        motivoArchivo: 'bolsa_reserva',
+        motivoLabel: motivoCfg.label,
+        observaciones: `Disponible para curso sucesivo ${targetCourse}. ${entryNote}`,
+        deseaContinuarProximoCurso: true,
+        historialCursos: nextHistory,
+        originalCandidate: updatedCand,
+        originalDetailed: updatedDet,
+      };
+
+      return { updatedCand, updatedDet, bolsaArchiveRecord };
+    });
+
+    // Mantener SIEMPRE activos en Candidatos (nunca eliminar) y actualizar sus campos
+    const updatedCandMap = new Map(updatedPairs.map((p) => [p.updatedCand.id, p.updatedCand]));
+    setCandidates((prev) => prev.map((c) => updatedCandMap.get(c.id) || c));
+    setCandidateDetailedMap((prev) => {
+      const next = { ...prev };
+      updatedPairs.forEach(({ updatedCand, updatedDet }) => {
+        next[updatedCand.id] = updatedDet;
+      });
+      return next;
+    });
+
+    // Upsert en Archivo e Histórico (Bolsa de Reserva) evitando duplicados de registro de bolsa
+    const upsertedIds = new Set(updatedPairs.map((p) => p.bolsaArchiveRecord.id));
+    setArchivedCandidates((prev) => [
+      ...updatedPairs.map((p) => p.bolsaArchiveRecord),
+      ...prev.filter((r) => !upsertedIds.has(r.id)),
+    ]);
+
+    try {
+      await Promise.all(
+        updatedPairs.map(async ({ updatedCand, updatedDet, bolsaArchiveRecord }) => {
+          await saveCandidate(updatedCand, updatedDet);
+          await saveArchivedCandidate(bolsaArchiveRecord);
+        })
+      );
+      showToast(
+        items.length === 1
+          ? `${items[0].candidate.name} incluido en Curso ${targetCourse} y en Bolsa de Reserva (Archivo e Histórico).`
+          : `${items.length} candidatos incluidos en Curso ${targetCourse} y en Bolsa de Reserva (Archivo e Histórico).`
+      );
+    } catch (error) {
+      console.error('Error al incluir en Bolsa de Reserva:', error);
+      showToast('Error al guardar en Bolsa de Reserva en Supabase.');
     }
   };
 
@@ -525,7 +836,12 @@ export default function App() {
       {/* Fixed Left Sidebar */}
       <Sidebar
         currentNav={currentNav}
-        onSelectNav={(id) => setCurrentNav(id)}
+        onSelectNav={(id) => {
+          if (id !== 'candidatos') {
+            setPendingCribaReturn(null);
+          }
+          setCurrentNav(id);
+        }}
         theme={currentTheme}
         isOpenMobile={isMobileMenuOpen}
         onCloseMobile={() => setIsMobileMenuOpen(false)}
@@ -537,11 +853,13 @@ export default function App() {
         onKeywordSearchChange={(nextQuery) => {
           setKeywordSearchQuery(nextQuery);
           if (nextQuery.trim().length >= 2 && currentNav !== 'busqueda') {
+            setPendingCribaReturn(null);
             setCurrentNav('busqueda');
           }
         }}
         onKeywordSearchSubmit={(submittedQuery) => {
           setKeywordSearchQuery(submittedQuery);
+          setPendingCribaReturn(null);
           setCurrentNav('busqueda');
         }}
       />
@@ -662,20 +980,33 @@ export default function App() {
               theme={currentTheme}
               onBackToPanel={() => setCurrentNav('panel')}
               onOpenCandidateProfile={(candidateId, tabId) => {
+                setPendingCribaReturn(null);
                 setSelectedCandidateIdForProfile(candidateId);
                 setSelectedCandidateTabForProfile(tabId);
                 setCurrentNav('candidatos');
               }}
             />
           ) : currentNav === 'candidatos' ? (
-            /* Componente Completo para el Menú CANDIDATOS con 5 Pestañas */
+            /* Componente Completo para el Menú CANDIDATOS con 6 Módulos */
             <CandidatesView
               candidates={candidates}
               detailedMap={candidateDetailedMap}
+              archivedCandidates={archivedCandidates}
+              academicYear={academicYear}
               theme={currentTheme}
-              onBackToPanel={() => setCurrentNav('panel')}
+              onBackToPanel={() => {
+                setPendingCribaReturn(null);
+                setCurrentNav('panel');
+              }}
               selectedCandidateId={selectedCandidateIdForProfile}
               selectedTab={selectedCandidateTabForProfile}
+              cribaReturnContext={pendingCribaReturn}
+              onReturnToCriba={() => {
+                if (!pendingCribaReturn) return;
+                setResumeCribaContext(pendingCribaReturn);
+                setPendingCribaReturn(null);
+                setCurrentNav('vacantes');
+              }}
               onDeleteCandidates={async (idsToRemove) => {
                 setCandidates((prev) => prev.filter((c) => !idsToRemove.includes(c.id)));
                 try {
@@ -687,6 +1018,7 @@ export default function App() {
                 }
               }}
               onArchiveCandidates={handleArchiveCandidatesList}
+              onIncludeInBolsa={handleIncludeCandidatesInBolsa}
             />
           ) : currentNav === 'vacantes' ? (
             /* Componente Completo para el Menú VACANTES (Listado y Formulario) */
@@ -699,14 +1031,17 @@ export default function App() {
               onUpdateVacancies={setVacancies}
               onBackToPanel={() => setCurrentNav('panel')}
               onNavigateToCandidatesWithFilter={(vacancyTitle) => {
+                setPendingCribaReturn(null);
                 setCurrentNav('candidatos');
                 showToast(`Filtrando aspirantes para: ${vacancyTitle}`);
               }}
-              onOpenCandidateProfile={(candidateId) => {
+              onOpenCandidateProfile={(candidateId, cribaContext) => {
+                setPendingCribaReturn(cribaContext || null);
                 setSelectedCandidateIdForProfile(candidateId);
                 setCurrentNav('candidatos');
-                showToast(`Abriendo perfil detallado del aspirante...`);
               }}
+              resumeCribaContext={resumeCribaContext}
+              onConsumeResumeCriba={() => setResumeCribaContext(null)}
             />
           ) : currentNav === 'calendario' ? (
             /* Componente Completo para el Menú CALENDARIO */
@@ -718,6 +1053,7 @@ export default function App() {
               onSaveEvent={async (event) => { await saveEvent(event); }}
               onBackToPanel={() => setCurrentNav('panel')}
               onOpenCandidateProfile={(candidateId) => {
+                setPendingCribaReturn(null);
                 setSelectedCandidateIdForProfile(candidateId);
                 setCurrentNav('candidatos');
                 showToast(`Abriendo perfil del aspirante desde calendario...`);
@@ -732,6 +1068,7 @@ export default function App() {
               vacancies={vacancies}
               onBackToPanel={() => setCurrentNav('panel')}
               onOpenCandidateProfile={(candidateId) => {
+                setPendingCribaReturn(null);
                 setSelectedCandidateIdForProfile(candidateId);
                 setCurrentNav('candidatos');
                 showToast(`Abriendo ficha completa del aspirante...`);
@@ -752,6 +1089,7 @@ export default function App() {
               currentUserEmail={user?.email || ''}
               onBackToPanel={() => setCurrentNav('panel')}
               onOpenCandidateProfile={(candidateId) => {
+                setPendingCribaReturn(null);
                 setSelectedCandidateIdForProfile(candidateId);
                 setCurrentNav('candidatos');
                 showToast(`Abriendo perfil detallado del aspirante...`);
@@ -761,6 +1099,7 @@ export default function App() {
             /* Componente Completo para el Menú ARCHIVO E HISTÓRICO */
             <ArchiveView
               theme={currentTheme}
+              academicYear={academicYear}
               onBackToPanel={() => setCurrentNav('panel')}
               activeCandidates={candidates}
               activeVacancies={vacancies}
@@ -778,6 +1117,7 @@ export default function App() {
               }}
               onArchiveVacancy={handleArchiveVacancyRecord}
               onReactivateCandidate={handleReactivateCandidateRecord}
+              onRenewCandidates={handleRenewCandidateRecords}
               onReactivateVacancy={handleReactivateVacancyRecord}
             />
           ) : currentNav === 'ajustes' ? (

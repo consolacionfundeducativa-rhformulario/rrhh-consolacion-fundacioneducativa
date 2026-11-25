@@ -21,9 +21,11 @@ import {
   MapPin,
   FileText,
   Archive,
-  Calendar
+  Calendar,
+  CalendarPlus,
+  History
 } from 'lucide-react';
-import { CandidateDetailed, CandidateStatus, ThemeConfig, Candidate } from '../../types';
+import { CandidateDetailed, CandidateStatus, ThemeConfig, Candidate, CribaReturnContext } from '../../types';
 import { healBrokenSpanishText } from '../../services/canonicalCandidates';
 
 interface CandidateProfileHeaderProps {
@@ -37,6 +39,8 @@ interface CandidateProfileHeaderProps {
   onOpenPrintModal?: (section?: 'all' | 'personal' | 'titulacion' | 'postulaA' | 'administracion' | 'valoracion') => void;
   onArchiveCandidate?: () => void;
   appliedDate?: string;
+  cribaReturnContext?: CribaReturnContext | null;
+  onReturnToCriba?: () => void;
 }
 
 export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
@@ -50,10 +54,13 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
   onOpenPrintModal,
   onArchiveCandidate,
   appliedDate,
+  cribaReturnContext,
+  onReturnToCriba,
 }) => {
   const [driveNotification, setDriveNotification] = useState(false);
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
   const [printDropdownOpen, setPrintDropdownOpen] = useState(false);
+  const [showCourseHistory, setShowCourseHistory] = useState(false);
   
   // Searchable candidate switcher state
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -140,7 +147,22 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
     <div className="bg-white rounded-2xl border border-neutral-200 p-5 sm:p-6 space-y-5">
       {/* 1. Barra superior de navegación y acciones rápidas */}
       <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-neutral-100">
-        <div className="flex items-center gap-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          {cribaReturnContext && onReturnToCriba && (
+            <button
+              type="button"
+              onClick={onReturnToCriba}
+              className="flex items-center gap-1.5 font-bold text-white bg-teal-600 hover:bg-teal-700 px-3.5 py-2 rounded-xl shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              title={`Cerrar ficha y volver directamente a la criba${cribaReturnContext.vacancyCode ? ` (${cribaReturnContext.vacancyCode})` : ''}`}
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>
+                Cerrar y volver a la criba
+                {cribaReturnContext.vacancyCode ? ` (${cribaReturnContext.vacancyCode})` : ''}
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onBackToList}
@@ -335,6 +357,33 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
                   </span>
                 </>
               )}
+              {(detailedData.cursoEscolar || detailedData.renovadoDesdeCurso) && (
+                <>
+                  <span aria-hidden="true" className="text-neutral-300">·</span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 font-semibold">
+                    <CalendarPlus className="w-3.5 h-3.5 text-teal-700" />
+                    <span>
+                      {detailedData.renovadoDesdeCurso
+                        ? `Curso ${detailedData.cursoEscolar || ''} (Renovado desde ${detailedData.renovadoDesdeCurso})`
+                        : `Curso ${detailedData.cursoEscolar}`}
+                    </span>
+                  </span>
+                </>
+              )}
+              {detailedData.historialCursos && detailedData.historialCursos.length > 0 && (
+                <>
+                  <span aria-hidden="true" className="text-neutral-300">·</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowCourseHistory((prev) => !prev)}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-200 font-semibold transition-colors cursor-pointer"
+                    title="Ver trazabilidad en cursos anteriores"
+                  >
+                    <History className="w-3.5 h-3.5 text-neutral-600" />
+                    <span>Historial cursos ({detailedData.historialCursos.length})</span>
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -429,6 +478,52 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
           </div>
         </div>
       </div>
+
+      {/* 3. Historial por Cursos Escolares (si existe trazabilidad de archivo/renovación) */}
+      {showCourseHistory && detailedData.historialCursos && detailedData.historialCursos.length > 0 && (
+        <div className="pt-4 border-t border-neutral-100">
+          <div className="flex items-center justify-between mb-2.5">
+            <h3 className="text-xs font-bold text-neutral-800 flex items-center gap-1.5">
+              <History className="w-4 h-4 text-teal-600" />
+              <span>Historial por Cursos Escolares (Evaluaciones y documentos previos conservados)</span>
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowCourseHistory(false)}
+              className="text-xs text-neutral-500 hover:text-neutral-800 cursor-pointer"
+            >
+              Ocultar
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {detailedData.historialCursos.map((entry) => (
+              <div
+                key={entry.id}
+                className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 text-xs space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`px-2 py-0.5 rounded-md font-semibold border ${
+                      entry.accion === 'renovado'
+                        ? 'bg-teal-50 text-teal-800 border-teal-200'
+                        : entry.accion === 'reactivado'
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-200'
+                    }`}
+                  >
+                    Curso {entry.cursoEscolar} · {entry.accion === 'renovado' ? 'Renovado' : entry.accion === 'reactivado' ? 'Reactivado' : 'Archivado'}
+                  </span>
+                  <span className="font-mono text-[11px] text-neutral-500 tabular-nums">{entry.fecha}</span>
+                </div>
+                <p className="font-semibold text-neutral-900">{entry.motivoLabel}</p>
+                {entry.observaciones && (
+                  <p className="text-neutral-600 leading-snug">{entry.observaciones}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

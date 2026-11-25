@@ -14,7 +14,9 @@ import {
   X,
   FileText,
   Sparkles,
-  RotateCw
+  RotateCw,
+  CalendarPlus,
+  History
 } from 'lucide-react';
 import {
   ThemeConfig,
@@ -43,6 +45,7 @@ import { normalizeSearchText } from '../../utils/candidateKeywordSearch';
 
 interface ArchiveViewProps {
   theme: ThemeConfig;
+  academicYear?: string;
   onBackToPanel: () => void;
   activeCandidates: Candidate[];
   activeVacancies: VacancyItem[];
@@ -64,9 +67,28 @@ interface ArchiveViewProps {
   ) => Promise<void> | void;
   onReactivateCandidate?: (record: ArchiveRecordCandidate) => Promise<void> | void;
   onReactivateVacancy?: (record: ArchiveRecordVacancy) => Promise<void> | void;
+  onRenewCandidates?: (
+    records: ArchiveRecordCandidate[],
+    targetCourse: string,
+    note?: string
+  ) => Promise<void> | void;
 }
 
+const getDefaultNextCourse = (currentAcademicYear?: string): string => {
+  const match = (currentAcademicYear || '').match(/(\d{4})/);
+  if (match) {
+    const nextStart = Number(match[1]) + 1;
+    const nextShort = String(nextStart + 1).slice(-2);
+    const candidateCourse = `${nextStart}/${nextShort}`;
+    if (CURSOS_ESCOLARES.includes(candidateCourse)) {
+      return candidateCourse;
+    }
+  }
+  return CURSOS_ESCOLARES.includes('2027/28') ? '2027/28' : CURSOS_ESCOLARES[0];
+};
+
 export const ArchiveView: React.FC<ArchiveViewProps> = ({
+  academicYear,
   activeCandidates,
   activeVacancies,
   archivedCandidates: propArchivedCandidates,
@@ -74,7 +96,8 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
   onArchiveCandidate,
   onArchiveVacancy,
   onReactivateCandidate,
-  onReactivateVacancy
+  onReactivateVacancy,
+  onRenewCandidates
 }) => {
   const [schools, setSchools] = useState<SchoolRecord[]>(() =>
     [...getSchoolsSettings()].sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true }))
@@ -112,13 +135,22 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
   const [selectedItemForDetail, setSelectedItemForDetail] = useState<GenericArchiveItem | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  // Multi-select & course renewal state
+  const defaultNextCourse = useMemo(() => getDefaultNextCourse(academicYear), [academicYear]);
+  const [selectedArchiveCandidateIds, setSelectedArchiveCandidateIds] = useState<string[]>([]);
+  const [bulkRenewTargetCourse, setBulkRenewTargetCourse] = useState<string>(defaultNextCourse);
+  const [renewModalRecords, setRenewModalRecords] = useState<ArchiveRecordCandidate[] | null>(null);
+  const [renewTargetCourse, setRenewTargetCourse] = useState<string>(defaultNextCourse);
+  const [renewNote, setRenewNote] = useState<string>('');
+  const [isRenewing, setIsRenewing] = useState<boolean>(false);
+
   // Form state for New Archive Modal
   const [archiveTargetType, setArchiveTargetType] = useState<'vacante' | 'candidato'>('vacante');
   const [selectedTargetId, setSelectedTargetId] = useState<string>('');
   const [targetCurso, setTargetCurso] = useState<string>('2026/27');
   const [targetAnio, setTargetAnio] = useState<number>(2026);
   const [targetMotivoVacante, setTargetMotivoVacante] = useState<MotivoArchivoVacante>('vencida_plazo');
-  const [targetMotivoCandidato, setTargetMotivoCandidato] = useState<MotivoArchivoCandidato>('descartado_criba');
+  const [targetMotivoCandidato, setTargetMotivoCandidato] = useState<MotivoArchivoCandidato>('bolsa_reserva');
   const [targetObservaciones, setTargetObservaciones] = useState<string>('');
 
   const showToast = (msg: string) => {
@@ -139,6 +171,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
       if (selectedAnio !== 'all' && String(item.anioNatural) !== selectedAnio) return false;
 
       if (selectedMotivoCategoria !== 'all') {
+        if (selectedMotivoCategoria === 'reserva' && item.motivoCategoria !== 'reserva') return false;
         if (selectedMotivoCategoria === 'vencida' && item.motivoCategoria !== 'vencida') return false;
         if (selectedMotivoCategoria === 'anulada' && item.motivoCategoria !== 'anulada') return false;
         if (selectedMotivoCategoria === 'cubierta' && item.motivoCategoria !== 'cubierta') return false;
@@ -159,6 +192,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
             item.title,
             item.subTitle,
             item.observaciones || '',
+            item.etapa || '',
             candRecord?.specialty || '',
             candRecord?.department || '',
             origCand?.education || '',
@@ -167,7 +201,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
             vacRecord?.asignatura || '',
             origVac?.subcategoriaPas || '',
           ],
-          item.etapa ? [item.etapa] : []
+          vacRecord?.etapa ? [vacRecord.etapa] : []
         );
         const searchable = normalizeSearchText(
           [
@@ -216,7 +250,78 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
   const totalCount = allGenericItems.length;
   const vacCount = archivedVacancies.length;
   const candCount = archivedCandidates.length;
+  const reservaCount = archivedCandidates.filter(
+    (c) => c.motivoArchivo === 'bolsa_reserva' || c.deseaContinuarProximoCurso
+  ).length;
   const cursosCount = Array.from(new Set(allGenericItems.map((i) => i.cursoEscolar))).length;
+
+  const visibleCandidateIds = useMemo(
+    () => filteredItems.filter((item) => item.type === 'candidato').map((item) => item.id),
+    [filteredItems]
+  );
+
+  const selectedVisibleCandidateCount = useMemo(
+    () => visibleCandidateIds.filter((id) => selectedArchiveCandidateIds.includes(id)).length,
+    [visibleCandidateIds, selectedArchiveCandidateIds]
+  );
+
+  const handleToggleSelectCandidate = (id: string) => {
+    setSelectedArchiveCandidateIds((prev) =>
+      prev.includes(id) ? prev.filter((itemId) => itemId !== id) : [...prev, id]
+    );
+  };
+
+  const handleToggleSelectAllVisibleCandidates = () => {
+    if (visibleCandidateIds.length === 0) return;
+    if (selectedVisibleCandidateCount === visibleCandidateIds.length) {
+      setSelectedArchiveCandidateIds((prev) => prev.filter((id) => !visibleCandidateIds.includes(id)));
+    } else {
+      setSelectedArchiveCandidateIds((prev) => Array.from(new Set([...prev, ...visibleCandidateIds])));
+    }
+  };
+
+  const handleOpenRenewModal = (records: ArchiveRecordCandidate[], preselectedCourse?: string) => {
+    if (records.length === 0) return;
+    setRenewModalRecords(records);
+    setRenewTargetCourse(preselectedCourse || defaultNextCourse);
+    setRenewNote('');
+  };
+
+  const handleExecuteRenew = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!renewModalRecords || renewModalRecords.length === 0) return;
+
+    setIsRenewing(true);
+    try {
+      const targetIds = new Set(renewModalRecords.map((r) => r.id));
+      if (onRenewCandidates) {
+        await onRenewCandidates(renewModalRecords, renewTargetCourse, renewNote.trim() || undefined);
+      } else {
+        if (!propArchivedCandidates) {
+          setLocalArchivedCandidates((prev) => prev.filter((c) => !targetIds.has(c.id)));
+        }
+        if (onReactivateCandidate) {
+          for (const rec of renewModalRecords) {
+            await onReactivateCandidate(rec);
+          }
+        }
+      }
+
+      setSelectedArchiveCandidateIds((prev) => prev.filter((id) => !targetIds.has(id)));
+      if (selectedItemForDetail && targetIds.has(selectedItemForDetail.id)) {
+        setSelectedItemForDetail(null);
+      }
+      showToast(
+        renewModalRecords.length === 1
+          ? `Expediente de ${renewModalRecords[0].candidateName} renovado para el Curso ${renewTargetCourse} manteniendo evaluaciones y documentos previos.`
+          : `${renewModalRecords.length} expedientes renovados para el Curso ${renewTargetCourse} manteniendo evaluaciones y documentos previos.`
+      );
+      setRenewModalRecords(null);
+      setRenewNote('');
+    } finally {
+      setIsRenewing(false);
+    }
+  };
 
   // Reactivate / Restore
   const handleReactivateItem = async (item: GenericArchiveItem) => {
@@ -235,6 +340,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
         if (!propArchivedCandidates) {
           setLocalArchivedCandidates(archivedCandidates.filter((c) => c.id !== item.id));
         }
+        setSelectedArchiveCandidateIds((prev) => prev.filter((id) => id !== item.id));
         if (onReactivateCandidate) await onReactivateCandidate(cand);
         showToast(`Expediente de ${cand.candidateName} reactivado e incorporado a la bolsa activa de Candidatos.`);
       }
@@ -360,6 +466,8 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
 
   const getMotivoBadgeStyle = (categoria: string) => {
     switch (categoria) {
+      case 'reserva':
+        return 'bg-teal-50 text-teal-800 border-teal-200';
       case 'vencida':
         return 'bg-amber-50 text-amber-800 border-amber-200';
       case 'anulada':
@@ -395,7 +503,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                 Archivo e Histórico
               </h2>
               <span className="px-2.5 py-0.5 rounded-lg text-xs font-medium bg-neutral-100 text-neutral-600 border border-neutral-200">
-                RGPD y Cursos 2023–2027
+                RGPD y Cursos 2023–2029
               </span>
             </div>
             <p className="text-sm text-neutral-600 mt-1 max-w-2xl">
@@ -504,7 +612,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
               {candCount}
             </div>
             <span className="text-xs text-blue-700 mt-0.5 block">
-              Criba, bajas y control RGPD
+              {reservaCount > 0 ? `${reservaCount} en Bolsa de Reserva · RGPD` : 'Bolsa de reserva, criba y RGPD'}
             </span>
           </div>
           <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center shrink-0">
@@ -516,10 +624,10 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
           <div>
             <span className="text-xs font-medium text-emerald-800 block">Periodo Custodiado</span>
             <div className="text-2xl font-bold text-neutral-950 mt-1 tabular-nums">
-              2023 – 2027
+              2023 – 2029
             </div>
             <span className="text-xs text-emerald-700 mt-0.5 block">
-              Auditoría y reactivación directa
+              Renovación de curso y reactivación
             </span>
           </div>
           <div className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center shrink-0">
@@ -531,12 +639,12 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
       {/* MÓDULO 3: Segmentación por Tipo y Filtros Organizados */}
       <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-neutral-100">
-          <div className="flex items-center gap-1.5 bg-neutral-100 p-1 rounded-xl">
+          <div className="flex flex-wrap items-center gap-1.5 bg-neutral-100 p-1 rounded-xl">
             <button
               type="button"
               onClick={() => setActiveTabType('all')}
               className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                activeTabType === 'all'
+                activeTabType === 'all' && selectedMotivoCategoria !== 'reserva'
                   ? 'bg-neutral-900 text-white shadow-2xs'
                   : 'text-neutral-600 hover:text-neutral-900'
               }`}
@@ -545,7 +653,10 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setActiveTabType('vacante')}
+              onClick={() => {
+                setActiveTabType('vacante');
+                if (selectedMotivoCategoria === 'reserva') setSelectedMotivoCategoria('all');
+              }}
               className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                 activeTabType === 'vacante'
                   ? 'bg-amber-600 text-white shadow-2xs'
@@ -557,15 +668,38 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setActiveTabType('candidato')}
+              onClick={() => {
+                setActiveTabType('candidato');
+                if (selectedMotivoCategoria === 'reserva') setSelectedMotivoCategoria('all');
+              }}
               className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                activeTabType === 'candidato'
+                activeTabType === 'candidato' && selectedMotivoCategoria !== 'reserva'
                   ? 'bg-blue-600 text-white shadow-2xs'
                   : 'text-neutral-600 hover:text-blue-800'
               }`}
             >
               <Users className="w-3.5 h-3.5" />
               <span>Candidatos ({candCount})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (selectedMotivoCategoria === 'reserva') {
+                  setSelectedMotivoCategoria('all');
+                } else {
+                  setActiveTabType('candidato');
+                  setSelectedMotivoCategoria('reserva');
+                }
+              }}
+              className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                selectedMotivoCategoria === 'reserva'
+                  ? 'bg-teal-600 text-white shadow-2xs'
+                  : 'text-teal-800 hover:bg-teal-50'
+              }`}
+              title="Filtrar candidatos archivados que desean continuar en años sucesivos"
+            >
+              <CalendarPlus className="w-3.5 h-3.5" />
+              <span>Bolsa de Reserva ({reservaCount})</span>
             </button>
           </div>
 
@@ -660,6 +794,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
               className="w-full px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900 cursor-pointer"
             >
               <option value="all">Todos los motivos</option>
+              <option value="reserva">Bolsa de Reserva (Próximo curso)</option>
               <option value="vencida">Vencidas por plazo</option>
               <option value="anulada">Anuladas por dirección</option>
               <option value="cubierta">Cubiertas y cerradas</option>
@@ -688,13 +823,70 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
         </div>
       </div>
 
+      {/* Barra de acción masiva para renovación de curso */}
+      {selectedArchiveCandidateIds.length > 0 && (
+        <div className="bg-teal-50 border border-teal-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+          <div className="flex items-center gap-2.5 text-xs sm:text-sm text-teal-950 font-semibold">
+            <CalendarPlus className="w-4 h-4 text-teal-700 shrink-0" />
+            <span>
+              {selectedArchiveCandidateIds.length} candidato{selectedArchiveCandidateIds.length > 1 ? 's' : ''} seleccionado{selectedArchiveCandidateIds.length > 1 ? 's' : ''} para renovar curso
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={bulkRenewTargetCourse}
+              onChange={(e) => setBulkRenewTargetCourse(e.target.value)}
+              className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-teal-300 bg-white text-teal-950 focus:outline-none focus:border-teal-600 cursor-pointer"
+            >
+              {CURSOS_ESCOLARES.map((c) => (
+                <option key={c} value={c}>
+                  Curso {c}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => {
+                const selectedRecs = archivedCandidates.filter((c) => selectedArchiveCandidateIds.includes(c.id));
+                handleOpenRenewModal(selectedRecs, bulkRenewTargetCourse);
+              }}
+              className="px-3.5 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <CalendarPlus className="w-3.5 h-3.5" />
+              <span>Renovar selección</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedArchiveCandidateIds([])}
+              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-200 text-xs font-medium cursor-pointer"
+            >
+              Quitar selección
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* MÓDULO 4: Listado de Registros Archivados */}
       <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs sm:text-sm min-w-[1040px]">
+          <table className="w-full text-left text-xs sm:text-sm min-w-[1080px]">
             <thead>
               <tr className="text-xs font-semibold text-neutral-600 bg-neutral-50 border-b border-neutral-200 select-none">
-                <th className="py-3.5 pl-5 pr-3 whitespace-nowrap">Tipo</th>
+                <th className="py-3.5 pl-4 pr-2 w-10 text-center">
+                  {visibleCandidateIds.length > 0 && (
+                    <input
+                      type="checkbox"
+                      checked={
+                        visibleCandidateIds.length > 0 &&
+                        selectedVisibleCandidateCount === visibleCandidateIds.length
+                      }
+                      onChange={handleToggleSelectAllVisibleCandidates}
+                      title="Seleccionar todos los candidatos visibles para renovación de curso"
+                      className="w-4 h-4 rounded border-neutral-300 text-teal-600 focus:ring-teal-500 cursor-pointer"
+                    />
+                  )}
+                </th>
+                <th className="py-3.5 px-3 whitespace-nowrap">Tipo</th>
                 <th className="py-3.5 px-3 whitespace-nowrap">Código</th>
                 <th className="py-3.5 px-3 whitespace-nowrap">Puesto o Candidato</th>
                 <th className="py-3.5 px-3 whitespace-nowrap">Sede</th>
@@ -707,7 +899,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
             <tbody className="divide-y divide-neutral-100">
               {filteredItems.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-14 text-center text-neutral-500">
+                  <td colSpan={9} className="py-14 text-center text-neutral-500">
                     <FolderArchive className="w-10 h-10 text-neutral-300 mx-auto mb-2.5" />
                     <p className="font-semibold text-sm text-neutral-900">
                       No hay registros que coincidan con los filtros
@@ -729,13 +921,31 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
               ) : (
                 filteredItems.map((item) => {
                   const isVacante = item.type === 'vacante';
+                  const candRecord = !isVacante ? (item.rawRecord as ArchiveRecordCandidate) : null;
+                  const isSelected = !isVacante && selectedArchiveCandidateIds.includes(item.id);
                   return (
                     <tr
                       key={item.id}
-                      className="hover:bg-neutral-50/90 transition-colors cursor-pointer group"
+                      className={`transition-colors cursor-pointer group ${
+                        isSelected ? 'bg-teal-50/50' : 'hover:bg-neutral-50/90'
+                      }`}
                       onClick={() => setSelectedItemForDetail(item)}
                     >
-                      <td className="py-3.5 pl-5 pr-3 whitespace-nowrap">
+                      <td
+                        className="py-3.5 pl-4 pr-2 text-center"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {!isVacante && (
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => handleToggleSelectCandidate(item.id)}
+                            title="Seleccionar para renovar curso"
+                            className="w-4 h-4 rounded border-neutral-300 text-teal-600 focus:ring-teal-500 cursor-pointer"
+                          />
+                        )}
+                      </td>
+                      <td className="py-3.5 px-3 whitespace-nowrap">
                         <span
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ${
                             isVacante
@@ -814,6 +1024,18 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                             <Eye className="w-3.5 h-3.5" />
                             <span>Ver</span>
                           </button>
+
+                          {!isVacante && candRecord && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenRenewModal([candRecord])}
+                              className="px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                              title="Renovar expediente para un nuevo curso escolar conservando historial"
+                            >
+                              <CalendarPlus className="w-3.5 h-3.5 text-teal-700" />
+                              <span>Renovar curso</span>
+                            </button>
+                          )}
 
                           <button
                             type="button"
@@ -992,6 +1214,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                     onChange={(e) => setTargetMotivoCandidato(e.target.value as MotivoArchivoCandidato)}
                     className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900"
                   >
+                    <option value="bolsa_reserva">Bolsa de Reserva (Continuar próximo curso)</option>
                     <option value="descartado_criba">Descartado en criba curricular</option>
                     <option value="no_supero_entrevista">Proceso finalizado sin oferta</option>
                     <option value="baja_voluntaria">Baja voluntaria del aspirante</option>
@@ -1108,20 +1331,65 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                   </p>
                 </div>
               )}
+
+              {selectedItemForDetail.type === 'candidato' &&
+                ((selectedItemForDetail.rawRecord as ArchiveRecordCandidate).historialCursos?.length ?? 0) > 0 && (
+                  <div>
+                    <span className="text-xs font-semibold text-neutral-700 flex items-center gap-1.5 mb-1.5">
+                      <History className="w-3.5 h-3.5 text-teal-600" />
+                      <span>Trazabilidad por cursos escolares</span>
+                    </span>
+                    <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                      {(selectedItemForDetail.rawRecord as ArchiveRecordCandidate).historialCursos?.map((entry) => (
+                        <div
+                          key={entry.id}
+                          className="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 text-xs flex items-start justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-semibold text-neutral-900">
+                              Curso {entry.cursoEscolar} · {entry.motivoLabel}
+                            </p>
+                            {entry.observaciones && (
+                              <p className="text-neutral-600 mt-0.5 leading-snug">{entry.observaciones}</p>
+                            )}
+                          </div>
+                          <span className="font-mono text-[11px] text-neutral-500 shrink-0 tabular-nums">
+                            {entry.fecha}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
             </div>
 
-            <div className="pt-3 flex items-center justify-between border-t border-neutral-100">
-              <button
-                type="button"
-                onClick={() => {
-                  handleReactivateItem(selectedItemForDetail);
-                  setSelectedItemForDetail(null);
-                }}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
-              >
-                <RotateCcw className="w-4 h-4" />
-                <span>Reactivar Expediente</span>
-              </button>
+            <div className="pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100">
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedItemForDetail.type === 'candidato' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleOpenRenewModal([selectedItemForDetail.rawRecord as ArchiveRecordCandidate])
+                    }
+                    className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+                  >
+                    <CalendarPlus className="w-4 h-4" />
+                    <span>Renovar para próximo curso</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleReactivateItem(selectedItemForDetail);
+                    setSelectedItemForDetail(null);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>Reactivar Expediente</span>
+                </button>
+              </div>
 
               <button
                 type="button"
@@ -1131,6 +1399,112 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                 Cerrar
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Renovar Candidato(s) para Nuevo Curso Escolar */}
+      {renewModalRecords && renewModalRecords.length > 0 && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/55 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-neutral-200 space-y-5 animate-in zoom-in-95">
+            <div className="flex items-center justify-between pb-3.5 border-b border-neutral-100">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 flex items-center justify-center">
+                  <CalendarPlus className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base sm:text-lg text-neutral-950">
+                    Renovar para Nuevo Curso Escolar
+                  </h3>
+                  <p className="text-xs text-neutral-500">
+                    Conserva el expediente íntegro y reactiva al candidato para el curso elegido
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRenewModalRecords(null)}
+                className="p-2 text-neutral-400 hover:text-neutral-700 rounded-xl hover:bg-neutral-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleExecuteRenew} className="space-y-4">
+              <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 max-h-36 overflow-y-auto space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 block">
+                  {renewModalRecords.length === 1
+                    ? 'Candidato a renovar:'
+                    : `${renewModalRecords.length} candidatos seleccionados:`}
+                </span>
+                {renewModalRecords.slice(0, 30).map((rec) => (
+                  <div
+                    key={rec.id}
+                    className="flex items-center justify-between gap-2 text-xs py-1 border-b border-neutral-200/60 last:border-none"
+                  >
+                    <span className="font-semibold text-neutral-900 truncate">{rec.candidateName}</span>
+                    <span className="text-neutral-500 font-mono shrink-0">Curso {rec.cursoEscolar}</span>
+                  </div>
+                ))}
+                {renewModalRecords.length > 30 && (
+                  <p className="text-[11px] font-semibold text-teal-800 pt-1">
+                    ...y {renewModalRecords.length - 30} candidatos más.
+                  </p>
+                )}
+              </div>
+
+              <div className="p-3 rounded-xl bg-teal-50 border border-teal-200 text-xs text-teal-900 leading-relaxed">
+                Se mantendrán intactas todas las evaluaciones del tribunal, entrevistas previas, observaciones, valoraciones y documentos adjuntos.
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-neutral-700 block mb-1">
+                  Curso escolar destino
+                </label>
+                <select
+                  value={renewTargetCourse}
+                  onChange={(e) => setRenewTargetCourse(e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-xs sm:text-sm font-semibold rounded-xl border border-neutral-200 focus:outline-none focus:border-teal-600 bg-white text-neutral-900 cursor-pointer"
+                >
+                  {CURSOS_ESCOLARES.map((c) => (
+                    <option key={c} value={c}>
+                      Curso {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-neutral-700 block mb-1">
+                  Nota de renovación (opcional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={renewNote}
+                  onChange={(e) => setRenewNote(e.target.value)}
+                  placeholder="Ej. El aspirante confirma disponibilidad y desea continuar en bolsa..."
+                  className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-teal-600 text-neutral-900 resize-none"
+                />
+              </div>
+
+              <div className="pt-3 flex items-center justify-end gap-2.5 border-t border-neutral-100">
+                <button
+                  type="button"
+                  onClick={() => setRenewModalRecords(null)}
+                  className="px-4 py-2 rounded-xl border border-neutral-200 text-neutral-700 text-xs sm:text-sm font-medium hover:bg-neutral-100 transition-colors cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isRenewing}
+                  className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+                >
+                  <CalendarPlus className="w-4 h-4" />
+                  <span>{isRenewing ? 'Renovando...' : 'Confirmar Renovación'}</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
