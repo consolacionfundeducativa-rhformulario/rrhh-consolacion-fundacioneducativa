@@ -329,11 +329,16 @@ export async function deleteMultipleCandidatesFromSupabase(ids: string[]): Promi
   if (!client) throw new Error('Supabase no está configurado. Define VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.');
   if (ids.length === 0) return;
 
-  const { error } = await client.from('candidates').delete().in('id', ids);
-  invalidateCandidatesCache();
-  if (error) {
-    throw new Error(`Error eliminando candidatos en Supabase: ${error.message}`);
+  const CHUNK_SIZE = 100;
+  for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
+    const chunk = ids.slice(i, i + CHUNK_SIZE);
+    const { error } = await client.from('candidates').delete().in('id', chunk);
+    if (error) {
+      invalidateCandidatesCache();
+      throw new Error(`Error eliminando candidatos en Supabase: ${error.message}`);
+    }
   }
+  invalidateCandidatesCache();
 }
 
 // ==============================================================================

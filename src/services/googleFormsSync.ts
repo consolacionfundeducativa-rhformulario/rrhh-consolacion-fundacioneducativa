@@ -1,8 +1,16 @@
-import { GoogleFormSyncLog, GoogleFormSyncOrigin } from '../types';
+import { ArchiveRecordCandidate, GoogleFormSyncLog, GoogleFormSyncOrigin } from '../types';
 import { GoogleIntegrationSettings, INITIAL_GOOGLE_SETTINGS } from '../data/settingsMock';
 import { autoHealCandidate } from './canonicalCandidates';
 import { mapFormFieldsToCandidate } from '../utils/csvParser';
 import {
+  buildCandidateLookupIndex,
+  findDuplicateMatch,
+  mergeCandidateRecords,
+  registerCandidateInLookupIndex,
+} from '../utils/candidateDuplicates';
+import {
+  fetchAppRecords,
+  fetchCandidatesFromSupabase,
   fetchGoogleFormSyncLogsFromSupabase,
   invalidateCandidatesCache,
   saveCandidateToSupabase,
@@ -44,6 +52,7 @@ export interface SyncGoogleFormResult {
   metadata: GoogleFormMetadata;
   totalFetched: number;
   newlySyncedCount: number;
+  mergedDuplicatesCount?: number;
   errorCount: number;
   skippedCount: number;
   logsMissingTable: boolean;
@@ -300,8 +309,31 @@ export async function syncGoogleFormToSupabase(params: {
       );
     }
 
+    // 3b. Cargar índice actual de candidatos activos y archivados para control automático de duplicados por DNI / Email
+    invalidateCandidatesCache();
+    let existingActiveCandidates: Awaited<ReturnType<typeof fetchCandidatesFromSupabase>>['candidates'] = [];
+    let existingDetailedMap: Awaited<ReturnType<typeof fetchCandidatesFromSupabase>>['detailedMap'] = {};
+    let archivedCandidates: ArchiveRecordCandidate[] = [];
+    try {
+      const [activeRes, archRes] = await Promise.all([
+        fetchCandidatesFromSupabase().catch(() => ({ candidates: [], detailedMap: {} })),
+        fetchAppRecords<ArchiveRecordCandidate>('archived_candidates').catch(() => []),
+      ]);
+      existingActiveCandidates = activeRes.candidates;
+      existingDetailedMap = activeRes.detailedMap;
+      archivedCandidates = archRes;
+    } catch {
+      // Non-blocking fallback
+    }
+    const lookupIndex = buildCandidateLookupIndex(
+      existingActiveCandidates,
+      existingDetailedMap,
+      archivedCandidates
+    );
+
     const logsWritten: GoogleFormSyncLog[] = [];
     let newlySyncedCount = 0;
+    let mergedDuplicatesCount = 0;
     let errorCount = 0;
     let skippedCount = 0;
 
@@ -342,12 +374,45 @@ export async function syncGoogleFormToSupabase(params: {
 
         const { healedSummary, healedDetailed } = autoHealCandidate(mapped.summary, mapped.detailed);
 
-        await saveCandidateToSupabase(healedSummary, healedDetailed, {
+        // Control automático de duplicados por DNI o Email (incluye candidatos activos y archivo/bolsa)
+        const dupMatch = findDuplicateMatch(healedSummary, healedDetailed, lookupIndex);
+        let finalSummary = healedSummary;
+        let finalDetailed = healedDetailed;
+        let mergeMatchedBy: string | undefined;
+
+        if (dupMatch) {
+          const { mergedCandidate, mergedDetailed } = mergeCandidateRecords(
+            dupMatch.existingCandidate,
+            dupMatch.existingDetailed,
+            healedSummary,
+            healedDetailed,
+            { preferIncomingContact: true }
+          );
+          finalSummary = mergedCandidate;
+          finalDetailed = mergedDetailed;
+          if (dupMatch.source === 'archived' && dupMatch.archiveRecord && !finalSummary.renovadoDesdeCurso) {
+            finalSummary = {
+              ...finalSummary,
+              renovadoDesdeCurso: dupMatch.archiveRecord.cursoEscolar,
+            };
+            finalDetailed = {
+              ...finalDetailed,
+              renovadoDesdeCurso: dupMatch.archiveRecord.cursoEscolar,
+            };
+          }
+          mergedDuplicatesCount += 1;
+          mergeMatchedBy = `${dupMatch.matchType}:${dupMatch.matchedValue}`;
+        }
+
+        registerCandidateInLookupIndex(lookupIndex, finalSummary, finalDetailed, 'active');
+
+        await saveCandidateToSupabase(finalSummary, finalDetailed, {
           ...rawFields,
           googleFormId: metadata.formId,
           googleFormResponseId: resp.responseId,
           submittedAtIso,
           syncedOrigin: origin,
+          ...(mergeMatchedBy ? { dedupeMergedBy: mergeMatchedBy } : {}),
         });
 
         newlySyncedCount += 1;
@@ -355,9 +420,9 @@ export async function syncGoogleFormToSupabase(params: {
           id: logId,
           formId: metadata.formId,
           responseId: resp.responseId,
-          candidateId: healedSummary.id,
-          candidateName: healedSummary.name,
-          candidateEmail: healedSummary.email,
+          candidateId: finalSummary.id,
+          candidateName: finalSummary.name,
+          candidateEmail: finalSummary.email,
           submittedAt: submittedAtIso,
           syncedAt: syncedAtIso,
           origin,
@@ -432,6 +497,7 @@ export async function syncGoogleFormToSupabase(params: {
       metadata,
       totalFetched: responses.length,
       newlySyncedCount,
+      mergedDuplicatesCount,
       errorCount,
       skippedCount,
       logsMissingTable,
@@ -463,7 +529,33 @@ export async function retrySyncLogToSupabase(log: GoogleFormSyncLog): Promise<Go
       respondentEmail: log.candidateEmail,
     });
     const { healedSummary, healedDetailed } = autoHealCandidate(mapped.summary, mapped.detailed);
-    await saveCandidateToSupabase(healedSummary, healedDetailed, {
+
+    let finalSummary = healedSummary;
+    let finalDetailed = healedDetailed;
+    try {
+      invalidateCandidatesCache();
+      const [activeRes, archRes] = await Promise.all([
+        fetchCandidatesFromSupabase().catch(() => ({ candidates: [], detailedMap: {} })),
+        fetchAppRecords<ArchiveRecordCandidate>('archived_candidates').catch(() => []),
+      ]);
+      const index = buildCandidateLookupIndex(activeRes.candidates, activeRes.detailedMap, archRes);
+      const dupMatch = findDuplicateMatch(healedSummary, healedDetailed, index);
+      if (dupMatch) {
+        const merged = mergeCandidateRecords(
+          dupMatch.existingCandidate,
+          dupMatch.existingDetailed,
+          healedSummary,
+          healedDetailed,
+          { preferIncomingContact: true }
+        );
+        finalSummary = merged.mergedCandidate;
+        finalDetailed = merged.mergedDetailed;
+      }
+    } catch {
+      // Non-blocking fallback
+    }
+
+    await saveCandidateToSupabase(finalSummary, finalDetailed, {
       ...rawFields,
       googleFormId: log.formId,
       googleFormResponseId: log.responseId,
@@ -473,9 +565,9 @@ export async function retrySyncLogToSupabase(log: GoogleFormSyncLog): Promise<Go
 
     const updatedLog: GoogleFormSyncLog = {
       ...log,
-      candidateId: healedSummary.id,
-      candidateName: healedSummary.name,
-      candidateEmail: healedSummary.email,
+      candidateId: finalSummary.id,
+      candidateName: finalSummary.name,
+      candidateEmail: finalSummary.email,
       syncedAt: syncedAtIso,
       status: 'success',
       errorMessage: undefined,

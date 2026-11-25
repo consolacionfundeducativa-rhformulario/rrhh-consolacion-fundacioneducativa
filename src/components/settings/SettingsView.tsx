@@ -37,10 +37,11 @@ import {
   FileSpreadsheet,
   Download,
   UserPlus,
-  Send
+  Send,
+  GitMerge
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { Candidate, CandidateDetailed, ThemeConfig, ThemeId } from '../../types';
+import { ArchiveRecordCandidate, Candidate, CandidateDetailed, ThemeConfig, ThemeId, VacancyItem } from '../../types';
 import { setConfiguredDriveRootFolderId } from '../../services/googleDrive';
 import { DEFAULT_SYSTEM_LOGO_URL } from '../ConsolacionLogo';
 import { GoogleFormPreviewModal } from './GoogleFormPreviewModal';
@@ -96,12 +97,20 @@ import { BackupRestoreTab } from './BackupRestoreTab';
 import { CsvImporterTab } from './CsvImporterTab';
 import { GoogleFormsIntegrationTab } from './GoogleFormsIntegrationTab';
 import { isSupabaseConfigured } from '../../services/supabase';
+import { DuplicateCandidatesPanel, MergeClusterPayload } from '../candidates/DuplicateCandidatesPanel';
+import { detectDuplicateClusters } from '../../utils/candidateDuplicates';
 
 interface SettingsViewProps {
   theme: ThemeConfig;
   candidates?: Candidate[];
   candidateDetailedMap?: Record<string, CandidateDetailed>;
+  vacancies?: VacancyItem[];
+  archivedCandidates?: ArchiveRecordCandidate[];
   onCandidateUpdated?: (candidate: Candidate, detailed: CandidateDetailed) => Promise<void>;
+  onMergeDuplicateCluster?: (payload: MergeClusterPayload) => Promise<void>;
+  onMergeDuplicateBatch?: (payloads: MergeClusterPayload[]) => Promise<void>;
+  onRefreshCandidatesScan?: () => Promise<void>;
+  onOpenCandidateProfile?: (candidateId: string) => void;
   onBackToPanel?: () => void;
   onSelectTheme?: (themeId: ThemeId) => void;
 }
@@ -112,6 +121,7 @@ type SettingsTab =
   | 'taxonomias'
   | 'integracion'
   | 'importador'
+  | 'duplicados'
   | 'usuarios'
   | 'temas'
   | 'backup';
@@ -199,7 +209,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   theme,
   candidates = [],
   candidateDetailedMap = {},
+  vacancies = [],
+  archivedCandidates = [],
   onCandidateUpdated,
+  onMergeDuplicateCluster,
+  onMergeDuplicateBatch,
+  onRefreshCandidatesScan,
+  onOpenCandidateProfile,
   onSelectTheme
 }) => {
   const { user: currentAuthUser } = useAuth();
@@ -874,6 +890,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     showToast('Usa "Conectar Google Forms y Drive" o "Sincronizar Todo Ahora" para importar respuestas reales a Supabase.');
   };
 
+  const duplicateGroupsCount = React.useMemo(
+    () =>
+      detectDuplicateClusters(candidates, candidateDetailedMap, vacancies, archivedCandidates).clusters.length,
+    [candidates, candidateDetailedMap, vacancies, archivedCandidates]
+  );
+
   const moduleGroups: { title: string; subtitle: string; items: ModuleDef[] }[] = [
     {
       title: 'Catálogos y Estructura',
@@ -924,6 +946,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           icon: FileSpreadsheet,
           badge: 'Masivo',
           color: 'indigo'
+        },
+        {
+          id: 'duplicados',
+          label: 'Detectar Duplicados',
+          desc: 'Fusionar fichas repetidas',
+          icon: GitMerge,
+          badge: duplicateGroupsCount > 0 ? `${duplicateGroupsCount} grupos` : 'Limpio',
+          color: 'amber'
         },
         {
           id: 'backup',
@@ -2161,7 +2191,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           MÓDULO 5: IMPORTADOR MASIVO CSV
          ========================================================================= */}
       {activeTab === 'importador' && (
-        <CsvImporterTab theme={theme} showToast={showToast} />
+        <CsvImporterTab
+          theme={theme}
+          showToast={showToast}
+          existingCandidates={candidates}
+          detailedMap={candidateDetailedMap}
+          archivedCandidates={archivedCandidates}
+        />
+      )}
+
+      {/* =========================================================================
+          MÓDULO 5B: DETECTAR Y FUSIONAR CANDIDATOS DUPLICADOS
+         ========================================================================= */}
+      {activeTab === 'duplicados' && (
+        <DuplicateCandidatesPanel
+          theme={theme}
+          candidates={candidates}
+          detailedMap={candidateDetailedMap}
+          vacancies={vacancies}
+          archivedCandidates={archivedCandidates}
+          onMergeCluster={
+            onMergeDuplicateCluster ||
+            (async () => {
+              showToast('Fusión no disponible sin conexión de estado principal.');
+            })
+          }
+          onMergeBatch={onMergeDuplicateBatch}
+          onRefreshScan={onRefreshCandidatesScan}
+          onOpenCandidateProfile={onOpenCandidateProfile}
+          showToast={showToast}
+        />
       )}
 
       {/* =========================================================================

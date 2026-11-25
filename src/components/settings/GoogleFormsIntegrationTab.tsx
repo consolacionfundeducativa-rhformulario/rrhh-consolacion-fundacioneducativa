@@ -192,8 +192,12 @@ export const GoogleFormsIntegrationTab: React.FC<GoogleFormsIntegrationTabProps>
           `Revisión completada con ${result.errorCount} error(es). Revisa el "Registro de Errores".`
         );
       } else if (result.newlySyncedCount > 0) {
+        const mergedMsg =
+          result.mergedDuplicatesCount && result.mergedDuplicatesCount > 0
+            ? ` (${result.mergedDuplicatesCount} actualizadas/fusionadas por DNI o Email sin duplicar)`
+            : '';
         showToast(
-          `Sincronizada(s) ${result.newlySyncedCount} respuesta(s) pendiente(s) directamente en Supabase.`
+          `Sincronizada(s) ${result.newlySyncedCount} respuesta(s) pendiente(s) directamente en Supabase${mergedMsg}.`
         );
       } else {
         showToast('Todo al día: no faltaba ninguna respuesta por pasar a Supabase.');

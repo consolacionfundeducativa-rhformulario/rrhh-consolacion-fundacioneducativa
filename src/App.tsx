@@ -96,8 +96,10 @@ import {
   fetchCandidatesFromSupabase,
   fetchVacanciesFromSupabase,
   fetchAppRecords,
+  invalidateCandidatesCache,
   isSupabaseConfigured,
 } from './services/supabase';
+import type { MergeClusterPayload } from './components/candidates/DuplicateCandidatesPanel';
 
 export default function App() {
   const { user, isAuthorized, loading: authLoading, logout } = useAuth();
@@ -829,6 +831,84 @@ export default function App() {
     }
   };
 
+  const handleMergeDuplicatePayloads = async (payloads: MergeClusterPayload[]) => {
+    if (payloads.length === 0) return;
+
+    const mergedById = new Map<string, { cand: Candidate; det: CandidateDetailed }>();
+    const redundantToMaster = new Map<string, string>();
+    const vacancyUpdatesMap = new Map<string, VacancyItem>();
+
+    payloads.forEach((p) => {
+      mergedById.set(p.masterCandidate.id, {
+        cand: p.masterCandidate,
+        det: p.masterDetailed,
+      });
+      p.redundantIds.forEach((rid) => {
+        redundantToMaster.set(rid, p.masterCandidate.id);
+      });
+      p.updatedVacancies.forEach((vac) => {
+        vacancyUpdatesMap.set(vac.id, vac);
+      });
+    });
+
+    // Apply vacancy updates cascading any overlapping redundant IDs cleanly
+    const finalUpdatedVacancies: VacancyItem[] = [];
+    vacancies.forEach((vac) => {
+      const baseVac = vacancyUpdatesMap.get(vac.id) || vac;
+      const ids = baseVac.candidateIds || [];
+      if (ids.some((id) => redundantToMaster.has(id)) || vacancyUpdatesMap.has(vac.id)) {
+        const nextIds = Array.from(new Set(ids.map((id) => redundantToMaster.get(id) || id)));
+        finalUpdatedVacancies.push({
+          ...baseVac,
+          candidateIds: nextIds,
+          totalCandidatos: Math.max(baseVac.totalCandidatos || 0, nextIds.length),
+        });
+      }
+    });
+    const finalUpdatedVacMap = new Map(finalUpdatedVacancies.map((v) => [v.id, v]));
+
+    setCandidates((prev) =>
+      prev
+        .filter((c) => !redundantToMaster.has(c.id))
+        .map((c) => mergedById.get(c.id)?.cand || c)
+    );
+    setCandidateDetailedMap((prev) => {
+      const next = { ...prev };
+      redundantToMaster.forEach((_masterId, rid) => {
+        delete next[rid];
+      });
+      mergedById.forEach(({ det }, id) => {
+        next[id] = det;
+      });
+      return next;
+    });
+    if (finalUpdatedVacancies.length > 0) {
+      setVacancies((prev) => prev.map((v) => finalUpdatedVacMap.get(v.id) || v));
+    }
+    if (selectedCandidateIdForProfile && redundantToMaster.has(selectedCandidateIdForProfile)) {
+      setSelectedCandidateIdForProfile(redundantToMaster.get(selectedCandidateIdForProfile) || '');
+    }
+
+    const masterRecords = Array.from(mergedById.values());
+    const allRedundantIds = Array.from(redundantToMaster.keys());
+
+    await Promise.all([
+      ...masterRecords.map(({ cand, det }) => saveCandidate(cand, det)),
+      ...finalUpdatedVacancies.map((v) => saveVacancy(v)),
+    ]);
+    if (allRedundantIds.length > 0) {
+      await deleteCandidates(allRedundantIds);
+    }
+    invalidateCandidatesCache();
+  };
+
+  const handleRefreshAllCandidatesScan = async () => {
+    invalidateCandidatesCache();
+    const candRes = await fetchCandidatesFromSupabase();
+    setCandidates(candRes.candidates);
+    setCandidateDetailedMap(candRes.detailedMap);
+  };
+
   // Auth Loading state
   if (authLoading) {
     return (
@@ -1008,8 +1088,10 @@ export default function App() {
             /* Componente Completo para el Menú CANDIDATOS con 6 Módulos */
             <CandidatesView
               candidates={activeCandidatesForCourse}
+              allDatabaseCandidates={candidates}
               detailedMap={candidateDetailedMap}
               archivedCandidates={archivedCandidates}
+              vacancies={vacancies}
               academicYear={academicYear}
               theme={currentTheme}
               onBackToPanel={() => {
@@ -1037,6 +1119,9 @@ export default function App() {
               }}
               onArchiveCandidates={handleArchiveCandidatesList}
               onIncludeInBolsa={handleIncludeCandidatesInBolsa}
+              onMergeDuplicateCluster={async (payload) => handleMergeDuplicatePayloads([payload])}
+              onMergeDuplicateBatch={handleMergeDuplicatePayloads}
+              onRefreshCandidatesScan={handleRefreshAllCandidatesScan}
             />
           ) : currentNav === 'vacantes' ? (
             /* Componente Completo para el Menú VACANTES (Listado y Formulario) */
@@ -1146,6 +1231,8 @@ export default function App() {
               theme={currentTheme}
               candidates={candidates}
               candidateDetailedMap={candidateDetailedMap}
+              vacancies={vacancies}
+              archivedCandidates={archivedCandidates}
               onCandidateUpdated={async (updatedCand, updatedDet) => {
                 setCandidates((prev) =>
                   prev.map((c) => (c.id === updatedCand.id ? updatedCand : c))
@@ -1155,6 +1242,14 @@ export default function App() {
                   [updatedCand.id]: updatedDet,
                 }));
                 await saveCandidate(updatedCand, updatedDet);
+              }}
+              onMergeDuplicateCluster={async (payload) => handleMergeDuplicatePayloads([payload])}
+              onMergeDuplicateBatch={handleMergeDuplicatePayloads}
+              onRefreshCandidatesScan={handleRefreshAllCandidatesScan}
+              onOpenCandidateProfile={(candidateId) => {
+                setPendingCribaReturn(null);
+                setSelectedCandidateIdForProfile(candidateId);
+                setCurrentNav('candidatos');
               }}
               onBackToPanel={() => setCurrentNav('panel')}
               onSelectTheme={(id) => {

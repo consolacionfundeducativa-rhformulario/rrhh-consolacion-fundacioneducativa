@@ -22,15 +22,23 @@ import {
   ArrowDown,
   CalendarPlus,
   CheckCircle2,
-  ShieldCheck
+  ShieldCheck,
+  GitMerge
 } from 'lucide-react';
 import { FormImportView } from './FormImportView';
-import { NewCandidateModal } from './NewCandidateModal';
+import { ManualCandidateInput, NewCandidateModal } from './NewCandidateModal';
 import { MassiveCsvImportModal } from './MassiveCsvImportModal';
+import { DuplicateCandidatesModal, MergeClusterPayload } from './DuplicateCandidatesPanel';
 import { isSupabaseConfigured } from '../../services/supabase';
 import {
   autoHealCandidate,
 } from '../../services/canonicalCandidates';
+import {
+  buildCandidateLookupIndex,
+  detectDuplicateClusters,
+  findDuplicateMatch,
+  mergeCandidateRecords,
+} from '../../utils/candidateDuplicates';
 import {
   ArchiveRecordCandidate,
   Candidate,
@@ -43,7 +51,8 @@ import {
   AdministracionInfo,
   ValoracionInfo,
   MotivoArchivoCandidato,
-  CribaReturnContext
+  CribaReturnContext,
+  VacancyItem
 } from '../../types';
 import { getCandidateDetails, getEmptyCandidateDetails } from '../../data/candidateDetailsMock';
 import {
@@ -71,8 +80,10 @@ import { isCandidateVisibleInCourse, normalizeAcademicYearLabel } from '../../ut
 
 interface CandidatesViewProps {
   candidates: Candidate[];
+  allDatabaseCandidates?: Candidate[];
   detailedMap?: Record<string, CandidateDetailed>;
   archivedCandidates?: ArchiveRecordCandidate[];
+  vacancies?: VacancyItem[];
   academicYear?: string;
   theme: ThemeConfig;
   onBackToPanel: () => void;
@@ -90,6 +101,9 @@ interface CandidatesViewProps {
     items: Array<{ candidate: Candidate; detailed?: CandidateDetailed }>,
     options: IncludeBolsaPayload
   ) => Promise<void> | void;
+  onMergeDuplicateCluster?: (payload: MergeClusterPayload) => Promise<void>;
+  onMergeDuplicateBatch?: (payloads: MergeClusterPayload[]) => Promise<void>;
+  onRefreshCandidatesScan?: () => Promise<void>;
   cribaReturnContext?: CribaReturnContext | null;
   onReturnToCriba?: () => void;
 }
@@ -106,8 +120,10 @@ const getDefaultNextCourseLabel = (currentCourse?: string): string => {
 
 export const CandidatesView: React.FC<CandidatesViewProps> = ({
   candidates,
+  allDatabaseCandidates,
   detailedMap,
   archivedCandidates,
+  vacancies = [],
   academicYear,
   theme,
   onBackToPanel,
@@ -116,6 +132,9 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   onDeleteCandidates,
   onArchiveCandidates,
   onIncludeInBolsa,
+  onMergeDuplicateCluster,
+  onMergeDuplicateBatch,
+  onRefreshCandidatesScan,
   cribaReturnContext,
   onReturnToCriba,
 }) => {
@@ -175,6 +194,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const [dateSortOrder, setDateSortOrder] = useState<'default' | 'desc' | 'asc'>('default');
   const [isNewCandidateModalOpen, setIsNewCandidateModalOpen] = useState(false);
   const [isMassiveImportModalOpen, setIsMassiveImportModalOpen] = useState(false);
+  const [isDuplicatesModalOpen, setIsDuplicatesModalOpen] = useState(false);
   const [perfilesPasOptions, setPerfilesPasOptions] = useState<string[]>(() =>
     getActiveDropdownOptions('pasSubcategorias', SUBCATEGORIAS_PAS)
   );
@@ -1044,6 +1064,40 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       }
     };
 
+    // Control automático de duplicados por DNI / Email frente a la BD actual y archivo
+    const poolCandidates = allDatabaseCandidates || candidatesList;
+    const lookupIndex = buildCandidateLookupIndex(poolCandidates, detailedStore, archivedCandidates || []);
+    const dupMatch = findDuplicateMatch(newCandidate, newDetailed, lookupIndex);
+
+    if (dupMatch) {
+      const merged = mergeCandidateRecords(
+        dupMatch.existingCandidate,
+        dupMatch.existingDetailed,
+        newCandidate,
+        newDetailed,
+        { preferIncomingContact: true }
+      );
+      const targetId = merged.mergedCandidate.id;
+      setCandidatesList((prev) => {
+        const existsInList = prev.some((c) => c.id === targetId);
+        return existsInList
+          ? prev.map((c) => (c.id === targetId ? merged.mergedCandidate : c))
+          : [merged.mergedCandidate, ...prev];
+      });
+      setDetailedStore((prev) => ({ ...prev, [targetId]: merged.mergedDetailed }));
+      setCurrentCandidateId(targetId);
+      setViewMode('profile');
+      try {
+        saveCandidate(merged.mergedCandidate, merged.mergedDetailed, sub).catch(console.error);
+      } catch (e) {
+        console.error(e);
+      }
+      showFeedback(
+        `¡Coincidencia por ${dupMatch.matchType.toUpperCase()}! Ficha de ${merged.mergedCandidate.name} actualizada sin crear duplicados.`
+      );
+      return;
+    }
+
     setCandidatesList((prev) => [newCandidate, ...prev]);
     setDetailedStore((prev) => ({ ...prev, [newId]: newDetailed }));
     setCurrentCandidateId(newId);
@@ -1056,24 +1110,14 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     showFeedback(`¡Candidata ${nombreCompleto} importada con éxito! Accediendo a sus 5 pestañas de expediente.`);
   };
 
-  const handleAddManualCandidate = async (data: {
-    nombre: string;
-    apellidos: string;
-    dni: string;
-    email: string;
-    telefono: string;
-    department: string;
-    specialty: string;
-    education: string;
-    bilingualLevel: string;
-    deca: boolean;
-    ciudad: string;
-    provincia: string;
-  }) => {
-    const newId = `cand-manual-${Date.now()}`;
+  const buildManualCandidateObjects = (
+    id: string,
+    data: ManualCandidateInput,
+    driveUrl?: string
+  ): { candidate: Candidate; detailed: CandidateDetailed } => {
     const newCandidate: Candidate = {
-      id: newId,
-      name: `${data.nombre} ${data.apellidos}`,
+      id,
+      name: `${data.nombre} ${data.apellidos}`.trim(),
       email: data.email,
       phone: data.telefono,
       department: data.department,
@@ -1085,42 +1129,131 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       education: data.education,
       bilingualLevel: data.bilingualLevel,
       rating: 4.9,
-      appliedDate: new Date().toLocaleDateString(),
-      tags: ['Alta Manual', data.deca ? 'DECA' : 'Sin DECA', data.bilingualLevel]
+      appliedDate: new Date().toLocaleDateString('es-ES'),
+      tags: ['Alta Manual', data.deca ? 'DECA' : 'Sin DECA', data.bilingualLevel],
+      city: data.ciudad,
+      province: data.provincia,
     };
-
-    // Automatically create Google Drive folder named after surname inside parent folder 1KCdGQnnyx4KQi4sJptFvyoCpdZsS9jVq
-    const driveFolder = await createCandidateDriveFolder(data.apellidos);
-
+    const empty = getEmptyCandidateDetails(newCandidate);
     const newDetailed: CandidateDetailed = {
-      ...getEmptyCandidateDetails(newCandidate),
-      id: newId,
+      ...empty,
+      id,
       refId: `Ref: ${String(candidatesList.length + 1).padStart(2, '0')}/2026`,
-      driveFolderUrl: driveFolder.folderUrl,
+      driveFolderUrl: driveUrl || empty.driveFolderUrl,
       estadoGeneral: 'En Proceso',
       personal: {
-        ...getEmptyCandidateDetails(newCandidate).personal,
+        ...empty.personal,
         apellidos: data.apellidos,
         nombre: data.nombre,
         dni: data.dni,
+        email: data.email,
         ciudad: data.ciudad,
         provincia: data.provincia,
         telefono: data.telefono,
       },
       titulacion: {
-        ...getEmptyCandidateDetails(newCandidate).titulacion,
+        ...empty.titulacion,
+        primeraTitulacion: {
+          ...empty.titulacion.primeraTitulacion,
+          estudios: data.education,
+        },
+        idiomas: {
+          ...empty.titulacion.idiomas,
+          ingles: data.bilingualLevel,
+        },
         master: {
-           ...getEmptyCandidateDetails(newCandidate).titulacion.master,
-           deca: data.deca,
-        }
+          ...empty.titulacion.master,
+          deca: data.deca,
+        },
       },
       administracion: {
-        ...getEmptyCandidateDetails(newCandidate).administracion,
+        ...empty.administracion,
         nif: data.dni,
         driveSyncStatus: 'sincronizado',
-        ultimaSincronizacionDrive: `Hoy, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-      }
+        ultimaSincronizacionDrive: `Hoy, ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+      },
     };
+    return { candidate: newCandidate, detailed: newDetailed };
+  };
+
+  const handleMergeManualIntoExisting = async (
+    existingCandidateId: string,
+    data: ManualCandidateInput
+  ) => {
+    const pool = allDatabaseCandidates || candidatesList;
+    const baseCand = pool.find((c) => c.id === existingCandidateId);
+    if (!baseCand) return;
+    const baseDet = detailedStore[existingCandidateId] || getCandidateDetails(baseCand);
+    const incoming = buildManualCandidateObjects(existingCandidateId, data);
+
+    const { mergedCandidate, mergedDetailed } = mergeCandidateRecords(
+      baseCand,
+      baseDet,
+      incoming.candidate,
+      incoming.detailed,
+      { preferIncomingContact: true }
+    );
+
+    setCandidatesList((prev) => {
+      const exists = prev.some((c) => c.id === existingCandidateId);
+      return exists
+        ? prev.map((c) => (c.id === existingCandidateId ? mergedCandidate : c))
+        : [mergedCandidate, ...prev];
+    });
+    setDetailedStore((prev) => ({ ...prev, [existingCandidateId]: mergedDetailed }));
+    setCurrentCandidateId(existingCandidateId);
+    setViewMode('profile');
+    try {
+      await saveCandidate(mergedCandidate, mergedDetailed);
+    } catch (e) {
+      console.error(e);
+    }
+    showFeedback(`Ficha existente de ${mergedCandidate.name} actualizada y fusionada sin duplicar.`);
+  };
+
+  const handleAddManualCandidate = async (data: ManualCandidateInput) => {
+    // Control automático por DNI / Email frente a candidatos activos y Archivo
+    const pool = allDatabaseCandidates || candidatesList;
+    const lookupIndex = buildCandidateLookupIndex(pool, detailedStore, archivedCandidates || []);
+    const incomingDraft = buildManualCandidateObjects(`cand-manual-${Date.now()}`, data);
+    const dupMatch = findDuplicateMatch(incomingDraft.candidate, incomingDraft.detailed, lookupIndex);
+
+    if (dupMatch) {
+      const merged = mergeCandidateRecords(
+        dupMatch.existingCandidate,
+        dupMatch.existingDetailed,
+        incomingDraft.candidate,
+        incomingDraft.detailed,
+        { preferIncomingContact: true }
+      );
+      const targetId = merged.mergedCandidate.id;
+      setCandidatesList((prev) => {
+        const exists = prev.some((c) => c.id === targetId);
+        return exists
+          ? prev.map((c) => (c.id === targetId ? merged.mergedCandidate : c))
+          : [merged.mergedCandidate, ...prev];
+      });
+      setDetailedStore((prev) => ({ ...prev, [targetId]: merged.mergedDetailed }));
+      setCurrentCandidateId(targetId);
+      setViewMode('profile');
+      try {
+        await saveCandidate(merged.mergedCandidate, merged.mergedDetailed);
+      } catch (e) {
+        console.error(e);
+      }
+      showFeedback(
+        `Candidato detectado por ${dupMatch.matchType.toUpperCase()}: ficha de ${merged.mergedCandidate.name} actualizada sin duplicar.`
+      );
+      return;
+    }
+
+    const newId = incomingDraft.candidate.id;
+    const driveFolder = await createCandidateDriveFolder(data.apellidos);
+    const { candidate: newCandidate, detailed: newDetailed } = buildManualCandidateObjects(
+      newId,
+      data,
+      driveFolder.folderUrl
+    );
 
     setCandidatesList((prev) => [newCandidate, ...prev]);
     setDetailedStore((prev) => ({
@@ -1136,6 +1269,11 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     }
     showFeedback(`¡Candidato/a ${data.nombre} ${data.apellidos} registrado/a! Carpeta creada en Google Drive: ${driveFolder.folderName}`);
   };
+
+  const dbDuplicateCount = React.useMemo(() => {
+    const pool = allDatabaseCandidates || candidatesList;
+    return detectDuplicateClusters(pool, detailedStore, vacancies, archivedCandidates || []).clusters.length;
+  }, [allDatabaseCandidates, candidatesList, detailedStore, vacancies, archivedCandidates]);
 
   return (
     <div className="space-y-5">
@@ -1388,6 +1526,25 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               >
                 <FileSpreadsheet className="w-4 h-4 shrink-0" />
                 <span>Exportar a Hoja de cálculo</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsDuplicatesModalOpen(true)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0 border ${
+                  dbDuplicateCount > 0
+                    ? 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300'
+                    : 'bg-neutral-50 hover:bg-neutral-100 text-neutral-700 border-neutral-200'
+                }`}
+                title="Detectar y fusionar candidatos duplicados por DNI, Email o Nombre y Teléfono"
+              >
+                <GitMerge className={`w-4 h-4 shrink-0 ${dbDuplicateCount > 0 ? 'text-amber-700' : 'text-neutral-500'}`} />
+                <span>Duplicados</span>
+                {dbDuplicateCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-bold tabular-nums">
+                    {dbDuplicateCount}
+                  </span>
+                )}
               </button>
 
               <button
@@ -2100,6 +2257,14 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
         isOpen={isNewCandidateModalOpen}
         onClose={() => setIsNewCandidateModalOpen(false)}
         onAddCandidate={handleAddManualCandidate}
+        onMergeIntoExisting={handleMergeManualIntoExisting}
+        onOpenExistingCandidate={(cid) => {
+          setCurrentCandidateId(cid);
+          setViewMode('profile');
+        }}
+        existingCandidates={allDatabaseCandidates || candidatesList}
+        detailedMap={detailedStore}
+        archivedCandidates={archivedCandidates}
         theme={theme}
       />
 
@@ -2593,10 +2758,50 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
         isOpen={isMassiveImportModalOpen}
         onClose={() => setIsMassiveImportModalOpen(false)}
         theme={theme}
-        existingCount={candidatesList.length}
+        existingCount={(allDatabaseCandidates || candidatesList).length}
+        existingCandidates={allDatabaseCandidates || candidatesList}
+        detailedMap={detailedStore}
+        archivedCandidates={archivedCandidates}
         onSuccess={(count) => {
           showFeedback(`¡Importación completada! Se han registrado ${count.toLocaleString()} aspirantes docentes en Supabase.`);
         }}
+      />
+
+      {/* Detectar y Fusionar Duplicados Modal */}
+      <DuplicateCandidatesModal
+        isOpen={isDuplicatesModalOpen}
+        onClose={() => setIsDuplicatesModalOpen(false)}
+        theme={theme}
+        candidates={allDatabaseCandidates || candidatesList}
+        detailedMap={detailedStore}
+        vacancies={vacancies}
+        archivedCandidates={archivedCandidates}
+        onMergeCluster={
+          onMergeDuplicateCluster ||
+          (async (payload) => {
+            setCandidatesList((prev) =>
+              prev
+                .filter((c) => !payload.redundantIds.includes(c.id))
+                .map((c) => (c.id === payload.masterCandidate.id ? payload.masterCandidate : c))
+            );
+            setDetailedStore((prev) => ({
+              ...prev,
+              [payload.masterCandidate.id]: payload.masterDetailed,
+            }));
+            await saveCandidate(payload.masterCandidate, payload.masterDetailed);
+            if (payload.redundantIds.length > 0) {
+              await deleteCandidates(payload.redundantIds);
+            }
+          })
+        }
+        onMergeBatch={onMergeDuplicateBatch}
+        onRefreshScan={onRefreshCandidatesScan}
+        onOpenCandidateProfile={(cid) => {
+          setCurrentCandidateId(cid);
+          setViewMode('profile');
+          setIsDuplicatesModalOpen(false);
+        }}
+        showToast={showFeedback}
       />
 
       {/* Floating Action / Toast Feedback */}

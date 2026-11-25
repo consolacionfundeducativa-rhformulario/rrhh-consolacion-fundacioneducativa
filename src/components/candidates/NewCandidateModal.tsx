@@ -1,32 +1,47 @@
-import React, { useState } from 'react';
-import { X, UserPlus, GraduationCap, Mail, Phone, MapPin, Building, ShieldCheck } from 'lucide-react';
-import { Candidate, ThemeConfig } from '../../types';
+import React, { useMemo, useState } from 'react';
+import { X, UserPlus, AlertTriangle, ExternalLink, GitMerge } from 'lucide-react';
+import { ArchiveRecordCandidate, Candidate, CandidateDetailed, ThemeConfig } from '../../types';
+import {
+  buildCandidateLookupIndex,
+  findDuplicateMatchByFields,
+} from '../../utils/candidateDuplicates';
+
+export interface ManualCandidateInput {
+  nombre: string;
+  apellidos: string;
+  dni: string;
+  email: string;
+  telefono: string;
+  department: string;
+  specialty: string;
+  education: string;
+  bilingualLevel: string;
+  deca: boolean;
+  ciudad: string;
+  provincia: string;
+}
 
 interface NewCandidateModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onAddCandidate: (candidateData: {
-    nombre: string;
-    apellidos: string;
-    dni: string;
-    email: string;
-    telefono: string;
-    department: string;
-    specialty: string;
-    education: string;
-    bilingualLevel: string;
-    deca: boolean;
-    ciudad: string;
-    provincia: string;
-  }) => void;
+  onAddCandidate: (candidateData: ManualCandidateInput) => void;
   theme: ThemeConfig;
+  existingCandidates?: Candidate[];
+  detailedMap?: Record<string, CandidateDetailed>;
+  archivedCandidates?: ArchiveRecordCandidate[];
+  onOpenExistingCandidate?: (candidateId: string) => void;
+  onMergeIntoExisting?: (existingCandidateId: string, candidateData: ManualCandidateInput) => void;
 }
 
 export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
   isOpen,
   onClose,
   onAddCandidate,
-  theme,
+  existingCandidates = [],
+  detailedMap = {},
+  archivedCandidates = [],
+  onOpenExistingCandidate,
+  onMergeIntoExisting,
 }) => {
   const [nombre, setNombre] = useState('');
   const [apellidos, setApellidos] = useState('');
@@ -40,31 +55,64 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
   const [deca, setDeca] = useState(false);
   const [ciudad, setCiudad] = useState('');
   const [provincia, setProvincia] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const lookupIndex = useMemo(
+    () => buildCandidateLookupIndex(existingCandidates, detailedMap, archivedCandidates),
+    [existingCandidates, detailedMap, archivedCandidates]
+  );
+
+  const liveDuplicate = useMemo(() => {
+    if (!dni.trim() && !email.trim()) return null;
+    return findDuplicateMatchByFields({ dni, email }, lookupIndex);
+  }, [dni, email, lookupIndex]);
 
   if (!isOpen) return null;
+
+  const buildPayload = (): ManualCandidateInput => ({
+    nombre: nombre.trim(),
+    apellidos: apellidos.trim(),
+    dni: dni.trim(),
+    email: email.trim(),
+    telefono: telefono.trim(),
+    department,
+    specialty: specialty.trim(),
+    education: education.trim(),
+    bilingualLevel,
+    deca,
+    ciudad: ciudad.trim(),
+    provincia: provincia.trim(),
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!nombre.trim() || !apellidos.trim()) {
-      alert('Por favor, introduzca al menos el nombre y los apellidos del candidato.');
+      setFormError('Por favor, introduzca al menos el nombre y los apellidos del candidato.');
       return;
     }
+    if (liveDuplicate) {
+      setFormError(
+        `Ya existe una ficha registrada con ese ${liveDuplicate.matchType === 'dni' ? 'DNI' : 'Email'} (${liveDuplicate.existingCandidate.name}). Utiliza "Actualizar y fusionar" o abre la ficha existente.`
+      );
+      return;
+    }
+    setFormError(null);
+    onAddCandidate(buildPayload());
+    onClose();
+  };
 
-    onAddCandidate({
-      nombre: nombre.trim(),
-      apellidos: apellidos.trim(),
-      dni: dni.trim(),
-      email: email.trim(),
-      telefono: telefono.trim(),
-      department,
-      specialty: specialty.trim(),
-      education: education.trim(),
-      bilingualLevel,
-      deca,
-      ciudad: ciudad.trim(),
-      provincia: provincia.trim(),
-    });
-
+  const handleMergeExisting = () => {
+    if (!liveDuplicate) return;
+    if (!nombre.trim() && !apellidos.trim() && !liveDuplicate.existingCandidate.name) {
+      setFormError('Introduce los datos que deseas actualizar o fusionar.');
+      return;
+    }
+    setFormError(null);
+    if (onMergeIntoExisting && liveDuplicate.source === 'active') {
+      onMergeIntoExisting(liveDuplicate.existingCandidate.id, buildPayload());
+    } else {
+      onAddCandidate(buildPayload());
+    }
     onClose();
   };
 
@@ -80,7 +128,7 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
             <div>
               <h3 className="font-black text-lg">Nuevo Candidato / Docente</h3>
               <p className="text-xs text-neutral-400 font-medium">
-                Alta manual de aspirante en el repositorio oficial de selección
+                Alta manual con control automático de duplicados por DNI y Email
               </p>
             </div>
           </div>
@@ -95,6 +143,59 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-5 flex-1 text-sm">
+          {formError && (
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          {liveDuplicate && (
+            <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 space-y-2.5">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-amber-950">
+                    Candidato duplicado detectado por {liveDuplicate.matchType === 'dni' ? 'DNI / NIE' : 'Email'} ({liveDuplicate.matchedValue})
+                  </p>
+                  <p className="text-xs text-amber-900 mt-0.5">
+                    Ficha existente: <strong>{liveDuplicate.existingCandidate.name}</strong> ·{' '}
+                    {liveDuplicate.source === 'archived'
+                      ? `En Archivo e Histórico (${liveDuplicate.archiveRecord?.motivoLabel || 'Histórico'} · Curso ${liveDuplicate.archiveRecord?.cursoEscolar || ''})`
+                      : `${liveDuplicate.existingCandidate.stageLabel} · ${liveDuplicate.existingCandidate.specialty}`}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {liveDuplicate.source === 'active' && onOpenExistingCandidate && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenExistingCandidate(liveDuplicate.existingCandidate.id);
+                      onClose();
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-amber-300 hover:bg-amber-100 text-amber-950 text-xs font-bold cursor-pointer"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Ver ficha existente</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleMergeExisting}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold cursor-pointer"
+                >
+                  <GitMerge className="w-3.5 h-3.5" />
+                  <span>
+                    {liveDuplicate.source === 'archived'
+                      ? 'Reactivar y fusionar con historial'
+                      : 'Actualizar y fusionar con ficha existente'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-black uppercase tracking-wider text-neutral-700 mb-1.5">

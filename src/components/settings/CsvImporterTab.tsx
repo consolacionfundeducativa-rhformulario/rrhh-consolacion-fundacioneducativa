@@ -13,13 +13,23 @@ import {
   ShieldCheck,
   ExternalLink
 } from 'lucide-react';
-import { ThemeConfig } from '../../types';
+import { ArchiveRecordCandidate, Candidate, CandidateDetailed, ThemeConfig } from '../../types';
 import {
   parseDelimitedText,
   convertCsvRowsToCandidates,
   ParsedCsvCandidate,
   decodeCsvBuffer
 } from '../../utils/csvParser';
+import {
+  deduplicateIncomingBatch,
+  DeduplicatedBatchResult,
+} from '../../utils/candidateDuplicates';
+import {
+  fetchAppRecords,
+  fetchCandidatesFromSupabase,
+  invalidateCandidatesCache,
+  isSupabaseConfigured,
+} from '../../services/supabase';
 import {
   batchUpsertCandidates,
   BatchImportProgress
@@ -29,6 +39,9 @@ interface CsvImporterTabProps {
   theme: ThemeConfig;
   showToast: (msg: string) => void;
   onCandidatesImported?: () => void;
+  existingCandidates?: Candidate[];
+  detailedMap?: Record<string, CandidateDetailed>;
+  archivedCandidates?: ArchiveRecordCandidate[];
 }
 
 const SAMPLE_CSV_CONTENT = `Marca temporal\tDNI \t\tNombre\tFecha de nacimiento\tTeléfono de contacto\tEmail de contacto\tCiudad de residencia\tProvincia\t1ª Titulación: Estudios de Grado/Licenciatura\tUniversidad 1ª Titulación\tAño de finalización 1ª Titulación\t2ª Titulación (opcional): Estudios de Grado/Licenciatura\tUniversidad 2ª Titulación\tAño de finalización 2ª Titulación\tEspecialidad Maestro/a en Educación Infantil\tEspecialidad Maestro/a en Educación Primaria\tEstudios de Máster\tUniversidad del Máster\tAño de finalización del Máster\tDECA\tNivel de Idiomas (acreditados) [Inglés]\tNivel de Idiomas (acreditados) [Francés]\tNivel de Idiomas (acreditados) [Catalán]\tNivel de Idiomas (acreditados) [Valenciano]\tCertificación del Inglés (entidad/instituto/organización que acredita el título)\tCertificado de capacitación para la enseñanza de idiomas\t¿Has realizado prácticas curriculares en alguno de nuestros centros?\tEn caso afirmativo en la pregunta anterior, por favor indica el centro\tVinculación con la familia Consolación\tEtapa\tColegio(s) de interés \tNombre de la vacante (si aplica)\t¿Cómo has conocido la oferta?\tAcepto la Política de Privacidad y la Ley Orgánica de Protección de Datos \t\tMi CV\t\t\t
@@ -41,6 +54,9 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
   theme,
   showToast,
   onCandidatesImported,
+  existingCandidates = [],
+  detailedMap = {},
+  archivedCandidates = [],
 }) => {
   const [file, setFile] = useState<File | null>(null);
   const [fileName, setFileName] = useState<string>('');
@@ -48,6 +64,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
   const [isParsing, setIsParsing] = useState<boolean>(false);
   const [parsedCandidates, setParsedCandidates] = useState<ParsedCsvCandidate[]>([]);
   const [parseErrors, setParseErrors] = useState<string[]>([]);
+  const [dedupeStats, setDedupeStats] = useState<DeduplicatedBatchResult['stats'] | null>(null);
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
 
   // Ingestion progress
@@ -75,6 +92,17 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
         const { candidates, errors } = convertCsvRowsToCandidates(rows);
         setParsedCandidates(candidates);
         setParseErrors(errors);
+        if (candidates.length > 0) {
+          const preview = deduplicateIncomingBatch(
+            candidates.map((c) => ({ summary: c.summary, detailed: c.detailed, formRawData: c.raw })),
+            existingCandidates,
+            detailedMap,
+            archivedCandidates
+          );
+          setDedupeStats(preview.stats);
+        } else {
+          setDedupeStats(null);
+        }
         setIsParsing(false);
         setCurrentPage(1);
         showToast(`Archivo procesado: se han interpretado ${candidates.length.toLocaleString()} candidatos.`);
@@ -132,24 +160,19 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
     setFileSize('');
     setParsedCandidates([]);
     setParseErrors([]);
+    setDedupeStats(null);
     setImportCompleted(false);
     setSavedCount(0);
     setImportProgress(null);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  // Import candidate records into Supabase in batches.
+  // Import candidate records into Supabase in batches with automatic DNI/Email deduplication.
   const handleExecuteImport = async () => {
     if (parsedCandidates.length === 0) return;
 
     setIsImporting(true);
     setImportCompleted(false);
-
-    const payload = parsedCandidates.map((c) => ({
-      summary: c.summary,
-      detailed: c.detailed,
-      formRawData: c.raw
-    }));
 
     setImportProgress({
       total: parsedCandidates.length,
@@ -160,7 +183,34 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
     });
 
     try {
-      const res = await batchUpsertCandidates(payload, (p) => {
+      let liveCandidates = existingCandidates;
+      let liveDetailed = detailedMap;
+      let liveArchived = archivedCandidates;
+      if (isSupabaseConfigured()) {
+        try {
+          invalidateCandidatesCache();
+          const [activeRes, archRes] = await Promise.all([
+            fetchCandidatesFromSupabase(),
+            fetchAppRecords<ArchiveRecordCandidate>('archived_candidates').catch(() => liveArchived),
+          ]);
+          liveCandidates = activeRes.candidates;
+          liveDetailed = activeRes.detailedMap;
+          liveArchived = archRes;
+        } catch {
+          // Fallback to provided props
+        }
+      }
+
+      const rawPayload = parsedCandidates.map((c) => ({
+        summary: c.summary,
+        detailed: c.detailed,
+        formRawData: c.raw
+      }));
+
+      const deduped = deduplicateIncomingBatch(rawPayload, liveCandidates, liveDetailed, liveArchived);
+      setDedupeStats(deduped.stats);
+
+      const res = await batchUpsertCandidates(deduped.records, (p) => {
         setImportProgress({
           total: p.total,
           processed: p.processed,
@@ -174,7 +224,9 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
       setImportCompleted(true);
       setIsImporting(false);
       window.dispatchEvent(new Event('supabase_candidates_updated'));
-      showToast(`¡Importación completada en Supabase! ${res.successCount.toLocaleString()} candidatos guardados.`);
+      showToast(
+        `¡Importación completada! ${res.successCount.toLocaleString()} expedientes guardados (${deduped.stats.updatedExistingCount} fusionados por DNI/Email).`
+      );
       if (onCandidatesImported) {
         onCandidatesImported();
       }
@@ -296,37 +348,60 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
 
           {/* Action Bar when file is loaded */}
           {parsedCandidates.length > 0 && (
-            <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-xs font-bold text-neutral-700">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span>{parsedCandidates.length.toLocaleString()} registros preparados para importación</span>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleClear}
-                  className="px-4 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-bold cursor-pointer transition-all flex items-center gap-1.5"
-                >
-                  <Trash2 className="w-3.5 h-3.5 text-neutral-500" />
-                  <span>Descartar archivo</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleExecuteImport}
-                  disabled={isImporting || importCompleted}
-                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 text-white text-xs font-black shadow-md shadow-purple-600/20 cursor-pointer transition-all flex items-center gap-2 active:scale-98 disabled:opacity-50"
-                >
-                  <Database className={`w-4 h-4 ${isImporting ? 'animate-spin' : ''}`} />
-                  <span>
-                    {isImporting
-                      ? 'Importando a Supabase...'
-                      : importCompleted
-                      ? '✓ Importación Completada'
-                      : `Importar ${parsedCandidates.length.toLocaleString()} Candidatos a Supabase`}
+            <div className="pt-2 space-y-3">
+              {dedupeStats && (
+                <div className="p-3.5 rounded-2xl bg-sky-50 border border-sky-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-semibold text-sky-950">
+                    Control automático de duplicados (DNI / Email):
                   </span>
-                </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-lg bg-white border border-sky-200 font-bold text-emerald-800">
+                      {dedupeStats.newCount.toLocaleString()} nuevos
+                    </span>
+                    <span className="px-2 py-0.5 rounded-lg bg-white border border-sky-200 font-bold text-blue-800">
+                      {dedupeStats.updatedExistingCount.toLocaleString()} fusionados con BD
+                    </span>
+                    {dedupeStats.mergedWithinFileCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-lg bg-white border border-amber-200 font-bold text-amber-800">
+                        {dedupeStats.mergedWithinFileCount.toLocaleString()} duplicados internos unificados
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs font-bold text-neutral-700">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <span>{parsedCandidates.length.toLocaleString()} registros preparados para importación</span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleClear}
+                    className="px-4 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-bold cursor-pointer transition-all flex items-center gap-1.5"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-neutral-500" />
+                    <span>Descartar archivo</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleExecuteImport}
+                    disabled={isImporting || importCompleted}
+                    className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 text-white text-xs font-black shadow-md shadow-purple-600/20 cursor-pointer transition-all flex items-center gap-2 active:scale-98 disabled:opacity-50"
+                  >
+                    <Database className={`w-4 h-4 ${isImporting ? 'animate-spin' : ''}`} />
+                    <span>
+                      {isImporting
+                        ? 'Importando a Supabase...'
+                        : importCompleted
+                        ? '✓ Importación Completada'
+                        : `Importar ${parsedCandidates.length.toLocaleString()} Candidatos a Supabase`}
+                    </span>
+                  </button>
+                </div>
               </div>
             </div>
           )}

@@ -21,13 +21,23 @@ import {
   ClipboardPaste,
   FileText
 } from 'lucide-react';
-import { ThemeConfig } from '../../types';
+import { ArchiveRecordCandidate, Candidate, CandidateDetailed, ThemeConfig } from '../../types';
 import {
   parseDelimitedText,
   convertCsvRowsToCandidates,
   ParsedCsvCandidate,
   decodeCsvBuffer
 } from '../../utils/csvParser';
+import {
+  deduplicateIncomingBatch,
+  DeduplicatedBatchResult,
+} from '../../utils/candidateDuplicates';
+import {
+  fetchAppRecords,
+  fetchCandidatesFromSupabase,
+  invalidateCandidatesCache,
+  isSupabaseConfigured,
+} from '../../services/supabase';
 import {
   batchUpsertCandidates,
   BatchImportProgress
@@ -39,6 +49,9 @@ interface MassiveCsvImportModalProps {
   theme: ThemeConfig;
   onSuccess: (count: number) => void;
   existingCount?: number;
+  existingCandidates?: Candidate[];
+  detailedMap?: Record<string, CandidateDetailed>;
+  archivedCandidates?: ArchiveRecordCandidate[];
 }
 
 const SAMPLE_CSV_CONTENT = `Marca temporal,DNI , ,Nombre,Fecha de nacimiento,Teléfono de contacto,Email de contacto,Ciudad de residencia,Provincia,1ª Titulación: Estudios de Grado/Licenciatura,Universidad 1ª Titulación,Año de finalización 1ª Titulación,2ª Titulación (opcional): Estudios de Grado/Licenciatura,Universidad 2ª Titulación,Año de finalización 2ª Titulación,Especialidad Maestro/a en Educación Infantil,Especialidad Maestro/a en Educación Primaria,Estudios de Máster,Universidad del Máster,Año de finalización del Máster,DECA,Nivel de Idiomas (acreditados) [Inglés],Nivel de Idiomas (acreditados) [Francés],Nivel de Idiomas (acreditados) [Catalán],Nivel de Idiomas (acreditados) [Valenciano],Certificación del Inglés (entidad/instituto/organización que acredita el título),Certificado de capacitación para la enseñanza de idiomas,¿Has realizado prácticas curriculares en alguno de nuestros centros?,"En caso afirmativo en la pregunta anterior, por favor indica el centro",Vinculación con la familia Consolación,Etapa,Colegio(s) de interés ,Nombre de la vacante (si aplica),¿Cómo has conocido la oferta?,Acepto la Política de Privacidad y la Ley Orgánica de Protección de Datos ,,Mi CV
@@ -52,6 +65,9 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
   theme,
   onSuccess,
   existingCount = 0,
+  existingCandidates = [],
+  detailedMap = {},
+  archivedCandidates = [],
 }) => {
   const [inputMode, setInputMode] = useState<'file' | 'paste'>('file');
   const [rawText, setRawText] = useState('');
@@ -59,6 +75,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
   const [isParsing, setIsParsing] = useState(false);
   const [parsedCandidates, setParsedCandidates] = useState<ParsedCsvCandidate[]>([]);
   const [parseErrors, setParseErrors] = useState<string[]>([]);
+  const [dedupePreviewStats, setDedupePreviewStats] = useState<DeduplicatedBatchResult['stats'] | null>(null);
 
   // Ingestion status
   const [isImporting, setIsImporting] = useState(false);
@@ -67,6 +84,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
     successCount: number;
     errorCount: number;
     errors: string[];
+    dedupeStats?: DeduplicatedBatchResult['stats'];
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -85,6 +103,17 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
         const { candidates, errors } = convertCsvRowsToCandidates(rows, existingCount + 1);
         setParsedCandidates(candidates);
         setParseErrors(errors);
+        if (candidates.length > 0) {
+          const preview = deduplicateIncomingBatch(
+            candidates.map((c) => ({ summary: c.summary, detailed: c.detailed, formRawData: c.raw })),
+            existingCandidates,
+            detailedMap,
+            archivedCandidates
+          );
+          setDedupePreviewStats(preview.stats);
+        } else {
+          setDedupePreviewStats(null);
+        }
         if (name) setFileName(name);
       } catch (err) {
         console.error(err);
@@ -150,13 +179,40 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
     });
 
     try {
-      const payload = parsedCandidates.map((c) => ({
+      let liveCandidates = existingCandidates;
+      let liveDetailedMap = detailedMap;
+      let liveArchived = archivedCandidates;
+
+      if (isSupabaseConfigured()) {
+        try {
+          invalidateCandidatesCache();
+          const [activeRes, archRes] = await Promise.all([
+            fetchCandidatesFromSupabase(),
+            fetchAppRecords<ArchiveRecordCandidate>('archived_candidates').catch(() => liveArchived),
+          ]);
+          liveCandidates = activeRes.candidates;
+          liveDetailedMap = activeRes.detailedMap;
+          liveArchived = archRes;
+        } catch {
+          // Fallback to props if network check fails
+        }
+      }
+
+      const rawPayload = parsedCandidates.map((c) => ({
         summary: c.summary,
         detailed: c.detailed,
         formRawData: c.raw
       }));
 
-      const res = await batchUpsertCandidates(payload, (p) => {
+      const deduped = deduplicateIncomingBatch(
+        rawPayload,
+        liveCandidates,
+        liveDetailedMap,
+        liveArchived
+      );
+      setDedupePreviewStats(deduped.stats);
+
+      const res = await batchUpsertCandidates(deduped.records, (p) => {
         setImportProgress({
           total: p.total,
           processed: p.processed,
@@ -170,7 +226,8 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
       setImportResult({
         successCount: res.successCount,
         errorCount: res.errorCount,
-        errors: res.errors
+        errors: res.errors,
+        dedupeStats: deduped.stats,
       });
 
       if (res.successCount > 0) {
@@ -190,6 +247,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
   const resetAll = () => {
     setParsedCandidates([]);
     setParseErrors([]);
+    setDedupePreviewStats(null);
     setImportProgress(null);
     setImportResult(null);
     setRawText('');
@@ -397,6 +455,37 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                 </div>
               </div>
 
+              {dedupePreviewStats && (
+                <div className="p-4 rounded-2xl bg-sky-50 border border-sky-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                  <div className="space-y-0.5">
+                    <span className="font-bold text-sky-950 block">
+                      Control automático de duplicados por DNI y Email activo
+                    </span>
+                    <p className="text-sky-800">
+                      Se conservarán las valoraciones, notas y entrevistas previas al actualizar expedientes existentes.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <span className="px-2.5 py-1 rounded-lg bg-white border border-sky-200 font-bold text-emerald-800">
+                      {dedupePreviewStats.newCount.toLocaleString()} nuevos
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg bg-white border border-sky-200 font-bold text-blue-800">
+                      {dedupePreviewStats.updatedExistingCount.toLocaleString()} fusionados con BD
+                    </span>
+                    {dedupePreviewStats.mergedWithinFileCount > 0 && (
+                      <span className="px-2.5 py-1 rounded-lg bg-white border border-amber-200 font-bold text-amber-800">
+                        {dedupePreviewStats.mergedWithinFileCount.toLocaleString()} duplicados internos unificados
+                      </span>
+                    )}
+                    {dedupePreviewStats.matchedInArchiveCount > 0 && (
+                      <span className="px-2.5 py-1 rounded-lg bg-white border border-teal-200 font-bold text-teal-800">
+                        {dedupePreviewStats.matchedInArchiveCount.toLocaleString()} con historial en Archivo/Bolsa
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Sample Table Preview (First 5 records) */}
               <div className="border border-neutral-200 rounded-2xl overflow-hidden shadow-2xs">
                 <div className="bg-neutral-100/90 px-4 py-2.5 border-b border-neutral-200 flex items-center justify-between text-xs font-black text-neutral-700">
@@ -595,10 +684,13 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                     <h4 className="text-2xl font-black text-emerald-950">
                       ¡Importación Masiva Completada con Éxito!
                     </h4>
-                    <p className="text-sm text-emerald-800 max-w-md mx-auto">
-                      Se han registrado y sincronizado en la base de datos{' '}
+                    <p className="text-sm text-emerald-800 max-w-lg mx-auto">
+                      Se han sincronizado{' '}
                       <strong className="font-black">{importResult.successCount.toLocaleString()}</strong> expedientes
-                      docentes listos para consulta, baremación y selección.
+                      docentes en Supabase
+                      {importResult.dedupeStats
+                        ? ` (${importResult.dedupeStats.newCount.toLocaleString()} nuevos · ${importResult.dedupeStats.updatedExistingCount.toLocaleString()} actualizados por DNI/Email · ${importResult.dedupeStats.mergedWithinFileCount.toLocaleString()} duplicados del CSV unificados).`
+                        : ' listos para consulta, baremación y selección.'}
                     </p>
                   </div>
 
