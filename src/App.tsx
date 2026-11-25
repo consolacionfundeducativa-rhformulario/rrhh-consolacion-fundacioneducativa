@@ -42,6 +42,7 @@ import {
   mergeRemoteUsersAccessSettings,
 } from './utils/fundacionStorage';
 import { buildVacancyRegistrationNumber } from './utils/vacancyCode';
+import { isCandidateVisibleInCourse, normalizeAcademicYearLabel } from './utils/candidateCourseFilter';
 import { DEFAULT_SYSTEM_LOGO_URL } from './components/ConsolacionLogo';
 import { Sidebar } from './components/Sidebar';
 import { DashboardHeader } from './components/DashboardHeader';
@@ -198,6 +199,14 @@ export default function App() {
   const [archivedCandidates, setArchivedCandidates] = useState<ArchiveRecordCandidate[]>([]);
   const [archivedVacancies, setArchivedVacancies] = useState<ArchiveRecordVacancy[]>([]);
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
+
+  const activeCandidatesForCourse = React.useMemo(
+    () =>
+      candidates.filter((c) =>
+        isCandidateVisibleInCourse(c, candidateDetailedMap[c.id], academicYear, archivedCandidates)
+      ),
+    [candidates, candidateDetailedMap, academicYear, archivedCandidates]
+  );
 
   React.useEffect(() => {
     let unsubCandidates = () => {};
@@ -728,7 +737,7 @@ export default function App() {
       return { updatedCand, updatedDet, bolsaArchiveRecord };
     });
 
-    // Mantener SIEMPRE activos en Candidatos (nunca eliminar) y actualizar sus campos
+    // Actualizar campos de curso sucesivo (se filtrará del curso actual vía activeCandidatesForCourse)
     const updatedCandMap = new Map(updatedPairs.map((p) => [p.updatedCand.id, p.updatedCand]));
     setCandidates((prev) => prev.map((c) => updatedCandMap.get(c.id) || c));
     setCandidateDetailedMap((prev) => {
@@ -738,6 +747,15 @@ export default function App() {
       });
       return next;
     });
+
+    if (
+      selectedCandidateIdForProfile &&
+      updatedCandMap.has(selectedCandidateIdForProfile) &&
+      (normalizeAcademicYearLabel(targetCourse) !== normalizeAcademicYearLabel(academicYear) ||
+        normalizeAcademicYearLabel(sourceCourse) === normalizeAcademicYearLabel(academicYear))
+    ) {
+      setSelectedCandidateIdForProfile('');
+    }
 
     // Upsert en Archivo e Histórico (Bolsa de Reserva) evitando duplicados de registro de bolsa
     const upsertedIds = new Set(updatedPairs.map((p) => p.bolsaArchiveRecord.id));
@@ -755,8 +773,8 @@ export default function App() {
       );
       showToast(
         items.length === 1
-          ? `${items[0].candidate.name} incluido en Curso ${targetCourse} y en Bolsa de Reserva (Archivo e Histórico).`
-          : `${items.length} candidatos incluidos en Curso ${targetCourse} y en Bolsa de Reserva (Archivo e Histórico).`
+          ? `${items[0].candidate.name} retirado/a del curso ${sourceCourse}, incluido/a para ${targetCourse} y guardado/a en Bolsa de Reserva.`
+          : `${items.length} candidatos retirados del curso ${sourceCourse}, incluidos para ${targetCourse} y guardados en Bolsa de Reserva.`
       );
     } catch (error) {
       console.error('Error al incluir en Bolsa de Reserva:', error);
@@ -846,7 +864,7 @@ export default function App() {
         isOpenMobile={isMobileMenuOpen}
         onCloseMobile={() => setIsMobileMenuOpen(false)}
         onLogoutClick={() => setIsLogoutOpen(true)}
-        candidatesCount={candidates.length}
+        candidatesCount={activeCandidatesForCourse.length}
         vacanciesCount={vacancies.length}
         calendarEventsCount={0}
         keywordSearchQuery={keywordSearchQuery}
@@ -916,9 +934,9 @@ export default function App() {
               {/* B. SECCIÓN DE MÉTRICAS / TARJETAS KPI */}
               <KpiCards
                 theme={currentTheme}
-                candidatesCount={candidates.length}
+                candidatesCount={activeCandidatesForCourse.length}
                 advancedCandidatesCount={
-                  candidates.filter((c) =>
+                  activeCandidatesForCourse.filter((c) =>
                     ['entrevista', 'simulacion', 'oferta', 'contratado'].includes(c.stage)
                   ).length
                 }
@@ -928,7 +946,7 @@ export default function App() {
                 totalVacanciesCount={vacancies.length}
                 completedCount={
                   vacancies.filter((v) => ['Cerrada', 'Incorporación', 'Seguimiento'].includes(v.estadoProceso)).length +
-                  candidates.filter((c) => ['contratado', 'descartado'].includes(c.stage)).length
+                  activeCandidatesForCourse.filter((c) => ['contratado', 'descartado'].includes(c.stage)).length
                 }
                 onFilterCandidates={() => setCurrentNav('candidatos')}
                 onFilterVacancies={() => setCurrentNav('vacantes')}
@@ -941,7 +959,7 @@ export default function App() {
                 <DistributionBlock
                   theme={currentTheme}
                   onViewAllCandidates={() => setCurrentNav('candidatos')}
-                  candidates={candidates}
+                  candidates={activeCandidatesForCourse}
                 />
 
                 {/* Bloque 2: Vacantes */}
@@ -958,7 +976,7 @@ export default function App() {
                 theme={currentTheme}
                 onOpenCandidateDetail={(candidate) => handleOpenCandidateFullProfile(candidate)}
                 onOpenCalendar={() => setCurrentNav('calendario')}
-                candidates={candidates}
+                candidates={activeCandidatesForCourse}
                 interviews={calendarEvents.filter((event) => event.category === 'entrevistas').map((event) => ({
                   id: event.id,
                   candidateName: event.linkedName || event.title,
@@ -975,7 +993,7 @@ export default function App() {
             <KeywordSearchView
               query={keywordSearchQuery}
               onQueryChange={setKeywordSearchQuery}
-              candidates={candidates}
+              candidates={activeCandidatesForCourse}
               detailedMap={candidateDetailedMap}
               theme={currentTheme}
               onBackToPanel={() => setCurrentNav('panel')}
@@ -989,7 +1007,7 @@ export default function App() {
           ) : currentNav === 'candidatos' ? (
             /* Componente Completo para el Menú CANDIDATOS con 6 Módulos */
             <CandidatesView
-              candidates={candidates}
+              candidates={activeCandidatesForCourse}
               detailedMap={candidateDetailedMap}
               archivedCandidates={archivedCandidates}
               academicYear={academicYear}
@@ -1024,7 +1042,7 @@ export default function App() {
             /* Componente Completo para el Menú VACANTES (Listado y Formulario) */
             <VacanciesView
               theme={currentTheme}
-              candidates={candidates}
+              candidates={activeCandidatesForCourse}
               candidateDetailedMap={candidateDetailedMap}
               vacancies={vacancies}
               academicYear={academicYear}
@@ -1048,7 +1066,7 @@ export default function App() {
             <CalendarView
               theme={currentTheme}
               events={calendarEvents}
-              candidates={candidates}
+              candidates={activeCandidatesForCourse}
               vacancies={vacancies}
               onSaveEvent={async (event) => { await saveEvent(event); }}
               onBackToPanel={() => setCurrentNav('panel')}
@@ -1063,9 +1081,11 @@ export default function App() {
             /* Componente Completo para el Menú LISTADOS E INFORMES */
             <ReportsView
               theme={currentTheme}
-              candidates={candidates}
+              candidates={activeCandidatesForCourse}
               candidateDetailedMap={candidateDetailedMap}
               vacancies={vacancies}
+              archivedCandidates={archivedCandidates}
+              academicYear={academicYear}
               onBackToPanel={() => setCurrentNav('panel')}
               onOpenCandidateProfile={(candidateId) => {
                 setPendingCribaReturn(null);
@@ -1078,7 +1098,7 @@ export default function App() {
             /* Componente Completo para el Menú COMPARAR */
             <CompareView
               theme={currentTheme}
-              candidates={candidates}
+              candidates={activeCandidatesForCourse}
               candidateDetailedMap={candidateDetailedMap}
               vacancies={vacancies}
               currentUserName={
@@ -1101,7 +1121,7 @@ export default function App() {
               theme={currentTheme}
               academicYear={academicYear}
               onBackToPanel={() => setCurrentNav('panel')}
-              activeCandidates={candidates}
+              activeCandidates={activeCandidatesForCourse}
               activeVacancies={vacancies}
               archivedCandidates={archivedCandidates}
               archivedVacancies={archivedVacancies}
@@ -1227,7 +1247,7 @@ export default function App() {
           setKeywordSearchQuery(q);
           setCurrentNav('busqueda');
         }}
-        candidates={candidates}
+        candidates={activeCandidatesForCourse}
         detailedMap={candidateDetailedMap}
         vacancies={vacancies}
       />

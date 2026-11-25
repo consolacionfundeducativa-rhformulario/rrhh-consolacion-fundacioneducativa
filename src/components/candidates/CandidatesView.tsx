@@ -67,6 +67,7 @@ import { resolveZonaIdsFromStrings } from '../../data/reportsMock';
 import { SUBCATEGORIAS_PAS } from '../../data/vacanciesMock';
 import { getActiveDropdownOptions } from '../../utils/fundacionStorage';
 import { getCandidateMatchedPerfiles } from '../../utils/candidateKeywordSearch';
+import { isCandidateVisibleInCourse, normalizeAcademicYearLabel } from '../../utils/candidateCourseFilter';
 
 interface CandidatesViewProps {
   candidates: Candidate[];
@@ -118,8 +119,16 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   cribaReturnContext,
   onReturnToCriba,
 }) => {
+  const courseVisibleCandidates = React.useMemo(
+    () =>
+      candidates.filter((c) =>
+        isCandidateVisibleInCourse(c, detailedMap?.[c.id], academicYear, archivedCandidates || [])
+      ),
+    [candidates, detailedMap, academicYear, archivedCandidates]
+  );
+
   // Candidate Selection State
-  const [candidatesList, setCandidatesList] = useState<Candidate[]>(candidates);
+  const [candidatesList, setCandidatesList] = useState<Candidate[]>(courseVisibleCandidates);
 
   const [selectedCandidateIds, setSelectedCandidateIds] = useState<string[]>([]);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -211,21 +220,26 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   });
 
   useEffect(() => {
-    setCandidatesList(candidates);
-    if (selectedCandidateId) {
+    setCandidatesList(courseVisibleCandidates);
+    if (selectedCandidateId && courseVisibleCandidates.some((c) => c.id === selectedCandidateId)) {
       setCurrentCandidateId(selectedCandidateId);
       setViewMode('profile');
       if (selectedTab) {
         setActiveTab(selectedTab);
       }
     } else {
-      if (!currentCandidateId || !candidates.some((c) => c.id === currentCandidateId)) {
-        if (candidates.length > 0) {
-          setCurrentCandidateId(candidates[0].id);
+      if (!currentCandidateId || !courseVisibleCandidates.some((c) => c.id === currentCandidateId)) {
+        if (courseVisibleCandidates.length > 0) {
+          setCurrentCandidateId(courseVisibleCandidates[0].id);
+        } else {
+          setCurrentCandidateId('');
+        }
+        if (viewMode === 'profile') {
+          setViewMode('directory');
         }
       }
     }
-  }, [candidates, selectedCandidateId, selectedTab]);
+  }, [courseVisibleCandidates, selectedCandidateId, selectedTab]);
 
   useEffect(() => {
     setDetailedStore((prev) => {
@@ -796,17 +810,38 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       );
     }
 
+    const activeCourseNorm = normalizeAcademicYearLabel(academicYear || '2026/27');
+    const targetCourseNorm = normalizeAcademicYearLabel(payload.targetCourse);
+    const sourceCourseNorm = normalizeAcademicYearLabel(payload.sourceCourse);
+    const leavesCurrentCourse =
+      !payload.keepActiveInNextCourse ||
+      targetCourseNorm !== activeCourseNorm ||
+      sourceCourseNorm === activeCourseNorm;
+
+    if (leavesCurrentCourse) {
+      const movedIds = new Set(targetItems.map((c) => c.id));
+      const remaining = candidatesList.filter((c) => !movedIds.has(c.id));
+      setCandidatesList(remaining);
+      setSelectedCandidateIds((prev) => prev.filter((id) => !movedIds.has(id)));
+      if (movedIds.has(currentCandidateId)) {
+        setCurrentCandidateId(remaining[0]?.id || '');
+        if (viewMode === 'profile') {
+          setViewMode('directory');
+        }
+      }
+    }
+
     if (payload.keepActiveInNextCourse) {
       showFeedback(
         prepared.length === 1
-          ? `${prepared[0].candidate.name} incluido en Curso ${payload.targetCourse} y registrado en Archivo e Histórico → Bolsa de Reserva.`
-          : `${prepared.length} candidatos incluidos en Curso ${payload.targetCourse} y registrados en Archivo e Histórico → Bolsa de Reserva.`
+          ? `${prepared[0].candidate.name} retirado/a del curso ${payload.sourceCourse}, incluido/a para Curso ${payload.targetCourse} y guardado/a en Bolsa de Reserva.`
+          : `${prepared.length} candidatos retirados del curso ${payload.sourceCourse}, incluidos para Curso ${payload.targetCourse} y guardados en Bolsa de Reserva.`
       );
     } else {
       showFeedback(
         prepared.length === 1
-          ? `${prepared[0].candidate.name} custodiado en Archivo e Histórico → Bolsa de Reserva (${payload.targetCourse}).`
-          : `${prepared.length} candidatos custodiados en Archivo e Histórico → Bolsa de Reserva (${payload.targetCourse}).`
+          ? `${prepared[0].candidate.name} retirado/a del curso ${payload.sourceCourse} y custodiado/a en Archivo e Histórico → Bolsa de Reserva (${payload.targetCourse}).`
+          : `${prepared.length} candidatos retirados del curso ${payload.sourceCourse} y custodiados en Archivo e Histórico → Bolsa de Reserva (${payload.targetCourse}).`
       );
     }
   };
@@ -2266,8 +2301,9 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                       className="mt-0.5 w-4 h-4 rounded border-teal-300 text-teal-600 focus:ring-teal-500 cursor-pointer"
                     />
                     <span className="text-xs text-teal-950 leading-relaxed">
-                      <strong>Incluir también activo en el curso sucesivo (no perder candidato):</strong>{' '}
-                      mantiene la ficha disponible en Candidatos para el curso seleccionado y además la registra en{' '}
+                      <strong>Incluir en el curso sucesivo + Bolsa de Reserva:</strong>{' '}
+                      retira el expediente del listado del curso actual ({archiveCurso}), lo asigna al{' '}
+                      <strong>Curso {archiveTargetCourseIfBolsa}</strong> y lo custodia también en{' '}
                       <strong>Archivo e Histórico → Bolsa de Reserva</strong>.
                     </span>
                   </label>
@@ -2469,14 +2505,14 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-teal-950">
-                      Activo en Curso {bolsaTargetCourse} + Bolsa de Reserva
+                      Pasar a Curso {bolsaTargetCourse} + Bolsa de Reserva
                     </span>
                     <CheckCircle2
                       className={`w-4 h-4 shrink-0 ${bolsaKeepActive ? 'text-teal-600' : 'text-neutral-300'}`}
                     />
                   </div>
                   <p className="text-[11px] text-neutral-600 mt-1 leading-snug">
-                    <strong>Recomendado:</strong> permanece visible en Candidatos y se registra copia en Archivo e Histórico → Bolsa de Reserva.
+                    Desaparece del listado del curso {bolsaSourceCourse}, queda asignado al Curso {bolsaTargetCourse} y guardado en Archivo e Histórico → Bolsa de Reserva.
                   </p>
                 </button>
 
@@ -2498,7 +2534,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                     />
                   </div>
                   <p className="text-[11px] text-neutral-600 mt-1 leading-snug">
-                    Retira del listado activo y lo guarda íntegro en Archivo e Histórico → Bolsa de Reserva para renovarlo después.
+                    Desaparece del listado del curso {bolsaSourceCourse} y queda custodiado íntegro en Archivo e Histórico → Bolsa de Reserva hasta su activación.
                   </p>
                 </button>
               </div>

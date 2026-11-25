@@ -225,10 +225,10 @@ export const TabIncluirBolsa: React.FC<TabIncluirBolsaProps> = ({
                     : 'bg-white border-neutral-200 hover:border-teal-300'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-teal-950">
                     <Users className="w-4 h-4 text-teal-700 shrink-0" />
-                    <span>Mantener activo en Candidatos + Bolsa de Reserva</span>
+                    <span>Pasar a Curso {targetCourse} + Bolsa de Reserva</span>
                   </span>
                   <span
                     className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
@@ -239,8 +239,8 @@ export const TabIncluirBolsa: React.FC<TabIncluirBolsaProps> = ({
                   </span>
                 </div>
                 <p className="text-xs text-neutral-600 mt-1.5 leading-relaxed">
-                  <strong>Recomendado:</strong> el candidato sigue disponible en el directorio de Candidatos asignado al{' '}
-                  <strong>Curso {targetCourse}</strong> y queda también anotado en{' '}
+                  <strong>Recomendado:</strong> desaparece del listado del curso actual ({sourceCourse}), pasa al{' '}
+                  <strong>Curso {targetCourse}</strong> y queda también custodiado en{' '}
                   <strong>Archivo e Histórico → Bolsa de Reserva</strong>.
                 </p>
               </button>
@@ -268,8 +268,8 @@ export const TabIncluirBolsa: React.FC<TabIncluirBolsaProps> = ({
                   </span>
                 </div>
                 <p className="text-xs text-neutral-600 mt-1.5 leading-relaxed">
-                  Traslada la ficha completa fuera del directorio actual hacia{' '}
-                  <strong>Archivo e Histórico → Bolsa de Reserva</strong> para renovarla en un clic cuando comience el{' '}
+                  Desaparece del listado del curso actual ({sourceCourse}) y traslada la ficha completa a{' '}
+                  <strong>Archivo e Histórico → Bolsa de Reserva</strong> para renovarla cuando comience el{' '}
                   <strong>Curso {targetCourse}</strong>.
                 </p>
               </button>

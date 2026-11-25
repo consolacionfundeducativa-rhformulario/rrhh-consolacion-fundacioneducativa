@@ -276,9 +276,22 @@ export function autoHealCandidate(
 
   const empty = getEmptyCandidateDetails(healedSummary);
   const baseDetailed = detailed || empty;
+  const resolvedCurso = cand.cursoEscolar || baseDetailed.cursoEscolar;
+  const resolvedRenovado = cand.renovadoDesdeCurso || baseDetailed.renovadoDesdeCurso;
+  const resolvedHistorial = cand.historialCursos || baseDetailed.historialCursos;
+
+  const healedSummaryWithCourse: Candidate = {
+    ...healedSummary,
+    cursoEscolar: resolvedCurso,
+    renovadoDesdeCurso: resolvedRenovado,
+    historialCursos: resolvedHistorial,
+  };
 
   const healedDetailed: CandidateDetailed = {
     ...baseDetailed,
+    cursoEscolar: resolvedCurso,
+    renovadoDesdeCurso: resolvedRenovado,
+    historialCursos: resolvedHistorial,
     personal: {
       ...baseDetailed.personal,
       nombre: healBrokenSpanishText(baseDetailed.personal?.nombre || ''),
@@ -294,6 +307,6 @@ export function autoHealCandidate(
     },
   };
 
-  return { healedSummary, healedDetailed };
+  return { healedSummary: healedSummaryWithCourse, healedDetailed };
 }
 

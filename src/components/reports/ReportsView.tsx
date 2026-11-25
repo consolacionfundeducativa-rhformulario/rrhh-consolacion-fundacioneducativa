@@ -44,7 +44,7 @@ import {
   Languages,
   Activity
 } from 'lucide-react';
-import { ThemeConfig, Candidate, VacancyItem, CandidateDetailed } from '../../types';
+import { ThemeConfig, Candidate, VacancyItem, CandidateDetailed, ArchiveRecordCandidate } from '../../types';
 import {
   TAXONOMY_ZONAS,
   TAXONOMY_ETAPAS,
@@ -67,6 +67,7 @@ import { getSchoolsSettings } from '../../utils/fundacionStorage';
 import { matchesTargetSchoolDirectly } from '../../utils/vacancyMatching';
 import { getCandidateDetails } from '../../data/candidateDetailsMock';
 import { autoHealCandidate } from '../../services/canonicalCandidates';
+import { isCandidateVisibleInCourse } from '../../utils/candidateCourseFilter';
 import { CandidatePrintModal } from '../candidates/CandidatePrintModal';
 import { PrintPreviewModal } from './PrintPreviewModal';
 import { ScheduledReportModal } from './ScheduledReportModal';
@@ -80,6 +81,8 @@ interface ReportsViewProps {
   candidates?: Candidate[];
   candidateDetailedMap?: Record<string, CandidateDetailed>;
   vacancies?: VacancyItem[];
+  archivedCandidates?: ArchiveRecordCandidate[];
+  academicYear?: string;
 }
 
 type MainMode = 'candidatos' | 'vacantes' | 'analitica';
@@ -134,6 +137,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   candidates = [],
   candidateDetailedMap = {},
   vacancies = [],
+  archivedCandidates = [],
+  academicYear = '2026/27',
 }) => {
   // Main Mode: [Listados de Candidatos] | [Listados de Vacantes] | [Informes Gráficos y Analítica]
   const [activeMode, setActiveMode] = useState<MainMode>('candidatos');
@@ -221,13 +226,17 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [deletedCandidateIds, setDeletedCandidateIds] = useState<Set<string>>(new Set());
   const [deletedVacancyIds, setDeletedVacancyIds] = useState<Set<string>>(new Set());
 
-  // Compute full candidate & vacancy rows with memoization
+  // Compute full candidate & vacancy rows with memoization (excluding archived & next-course Bolsa candidates)
   const candidatesData = useMemo<CandidateReportRow[]>(() => {
     if (!candidates || candidates.length === 0) return [];
     return candidates
-      .filter((c) => !deletedCandidateIds.has(c.id))
+      .filter(
+        (c) =>
+          !deletedCandidateIds.has(c.id) &&
+          isCandidateVisibleInCourse(c, candidateDetailedMap?.[c.id], academicYear, archivedCandidates)
+      )
       .map((c) => mapCandidateToReportRow(c, candidateDetailedMap?.[c.id]));
-  }, [candidates, candidateDetailedMap, deletedCandidateIds, dropdownsVersion]);
+  }, [candidates, candidateDetailedMap, deletedCandidateIds, dropdownsVersion, academicYear, archivedCandidates]);
 
   const vacanciesData = useMemo<VacancyReportRow[]>(() => {
     if (!vacancies || vacancies.length === 0) return [];
@@ -787,7 +796,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 <span className="text-sm font-semibold text-slate-800 tabular-nums">
                   {activeMode === 'vacantes'
                     ? `${filteredVacancies.length.toLocaleString('es-ES')} de ${vacanciesData.length.toLocaleString('es-ES')} vacantes`
-                    : `${filteredCandidates.length.toLocaleString('es-ES')} de ${candidatesData.length.toLocaleString('es-ES')} aspirantes`}
+                    : `${filteredCandidates.length.toLocaleString('es-ES')} de ${candidatesData.length.toLocaleString('es-ES')} aspirantes (Curso ${academicYear})`}
                 </span>
                 {totalActiveFilterCount > 0 && (
                   <>
