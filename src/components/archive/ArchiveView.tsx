@@ -16,7 +16,9 @@ import {
   Sparkles,
   RotateCw,
   CalendarPlus,
-  History
+  History,
+  Trash2,
+  AlertTriangle
 } from 'lucide-react';
 import {
   ThemeConfig,
@@ -72,6 +74,7 @@ interface ArchiveViewProps {
     targetCourse: string,
     note?: string
   ) => Promise<void> | void;
+  onDeleteArchivedCandidates?: (records: ArchiveRecordCandidate[]) => Promise<void> | void;
 }
 
 const getDefaultNextCourse = (currentAcademicYear?: string): string => {
@@ -97,7 +100,8 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
   onArchiveVacancy,
   onReactivateCandidate,
   onReactivateVacancy,
-  onRenewCandidates
+  onRenewCandidates,
+  onDeleteArchivedCandidates
 }) => {
   const [schools, setSchools] = useState<SchoolRecord[]>(() =>
     [...getSchoolsSettings()].sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true }))
@@ -143,6 +147,13 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
   const [renewTargetCourse, setRenewTargetCourse] = useState<string>(defaultNextCourse);
   const [renewNote, setRenewNote] = useState<string>('');
   const [isRenewing, setIsRenewing] = useState<boolean>(false);
+
+  // Permanent deletion state (selected candidates or Borrado total)
+  const [deleteModalRecords, setDeleteModalRecords] = useState<ArchiveRecordCandidate[] | null>(null);
+  const [isTotalDeleteModal, setIsTotalDeleteModal] = useState<boolean>(false);
+  const [totalDeleteScope, setTotalDeleteScope] = useState<'all' | 'visible'>('all');
+  const [totalDeleteConfirmed, setTotalDeleteConfirmed] = useState<boolean>(false);
+  const [isDeletingCandidates, setIsDeletingCandidates] = useState<boolean>(false);
 
   // Form state for New Archive Modal
   const [archiveTargetType, setArchiveTargetType] = useState<'vacante' | 'candidato'>('vacante');
@@ -255,9 +266,17 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
   ).length;
   const cursosCount = Array.from(new Set(allGenericItems.map((i) => i.cursoEscolar))).length;
 
-  const visibleCandidateIds = useMemo(
-    () => filteredItems.filter((item) => item.type === 'candidato').map((item) => item.id),
+  const visibleCandidateRecords = useMemo(
+    () =>
+      filteredItems
+        .filter((item) => item.type === 'candidato')
+        .map((item) => item.rawRecord as ArchiveRecordCandidate),
     [filteredItems]
+  );
+
+  const visibleCandidateIds = useMemo(
+    () => visibleCandidateRecords.map((rec) => rec.id),
+    [visibleCandidateRecords]
   );
 
   const selectedVisibleCandidateCount = useMemo(
@@ -277,6 +296,62 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
       setSelectedArchiveCandidateIds((prev) => prev.filter((id) => !visibleCandidateIds.includes(id)));
     } else {
       setSelectedArchiveCandidateIds((prev) => Array.from(new Set([...prev, ...visibleCandidateIds])));
+    }
+  };
+
+  const openSelectedDeleteModal = (records: ArchiveRecordCandidate[]) => {
+    if (records.length === 0) return;
+    setIsTotalDeleteModal(false);
+    setTotalDeleteConfirmed(false);
+    setDeleteModalRecords(records);
+  };
+
+  const openTotalDeleteModal = () => {
+    if (archivedCandidates.length === 0) {
+      showToast('No hay candidatos en Archivo e Histórico para borrar.');
+      return;
+    }
+    const hasFilteredSubset =
+      visibleCandidateRecords.length > 0 && visibleCandidateRecords.length < archivedCandidates.length;
+    setTotalDeleteScope(hasFilteredSubset ? 'visible' : 'all');
+    setTotalDeleteConfirmed(false);
+    setDeleteModalRecords(null);
+    setIsTotalDeleteModal(true);
+  };
+
+  const totalModalTargetRecords = useMemo(() => {
+    if (!isTotalDeleteModal) return deleteModalRecords || [];
+    return totalDeleteScope === 'visible' ? visibleCandidateRecords : archivedCandidates;
+  }, [isTotalDeleteModal, totalDeleteScope, visibleCandidateRecords, archivedCandidates, deleteModalRecords]);
+
+  const handleExecuteDeleteCandidates = async () => {
+    if (totalModalTargetRecords.length === 0) return;
+    if (isTotalDeleteModal && !totalDeleteConfirmed) return;
+
+    setIsDeletingCandidates(true);
+    try {
+      const targetIds = new Set(totalModalTargetRecords.map((r) => r.id));
+      if (onDeleteArchivedCandidates) {
+        await onDeleteArchivedCandidates(totalModalTargetRecords);
+      } else {
+        if (!propArchivedCandidates) {
+          setLocalArchivedCandidates((prev) => prev.filter((c) => !targetIds.has(c.id)));
+        }
+        showToast(
+          totalModalTargetRecords.length === 1
+            ? `${totalModalTargetRecords[0].candidateName} eliminado definitivamente.`
+            : `${totalModalTargetRecords.length} candidatos eliminados definitivamente del archivo.`
+        );
+      }
+      setSelectedArchiveCandidateIds((prev) => prev.filter((id) => !targetIds.has(id)));
+      if (selectedItemForDetail && targetIds.has(selectedItemForDetail.id)) {
+        setSelectedItemForDetail(null);
+      }
+      setDeleteModalRecords(null);
+      setIsTotalDeleteModal(false);
+      setTotalDeleteConfirmed(false);
+    } finally {
+      setIsDeletingCandidates(false);
     }
   };
 
@@ -536,6 +611,17 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
 
           <button
             type="button"
+            onClick={openTotalDeleteModal}
+            disabled={archivedCandidates.length === 0}
+            className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-45 disabled:cursor-not-allowed text-rose-800 border border-rose-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0"
+            title="Borrado total definitivo de candidatos archivados"
+          >
+            <Trash2 className="w-4 h-4 text-rose-600" />
+            <span>Borrado total</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
               setArchiveTargetType('vacante');
               setSelectedTargetId(activeVacancies[0]?.id || '');
@@ -703,10 +789,29 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
             </button>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <span className="text-xs font-medium text-neutral-500 tabular-nums">
               Mostrando <strong className="text-neutral-900">{filteredItems.length}</strong> de {totalCount} registros
             </span>
+            {visibleCandidateIds.length > 0 && (
+              <button
+                type="button"
+                onClick={handleToggleSelectAllVisibleCandidates}
+                className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  selectedVisibleCandidateCount === visibleCandidateIds.length
+                    ? 'bg-teal-600 text-white border-teal-600'
+                    : 'bg-neutral-50 hover:bg-neutral-100 text-neutral-800 border-neutral-200'
+                }`}
+                title="Seleccionar o deseleccionar todos los candidatos visibles para renovar o borrar definitivamente"
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>
+                  {selectedVisibleCandidateCount === visibleCandidateIds.length
+                    ? `Deseleccionar candidatos (${selectedVisibleCandidateCount})`
+                    : `Seleccionar candidatos (${visibleCandidateIds.length})`}
+                </span>
+              </button>
+            )}
             {hasActiveFilters && (
               <button
                 type="button"
@@ -823,13 +928,13 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
         </div>
       </div>
 
-      {/* Barra de acción masiva para renovación de curso */}
+      {/* Barra de acción masiva para renovación o borrado definitivo */}
       {selectedArchiveCandidateIds.length > 0 && (
         <div className="bg-teal-50 border border-teal-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
           <div className="flex items-center gap-2.5 text-xs sm:text-sm text-teal-950 font-semibold">
-            <CalendarPlus className="w-4 h-4 text-teal-700 shrink-0" />
+            <Users className="w-4 h-4 text-teal-700 shrink-0" />
             <span>
-              {selectedArchiveCandidateIds.length} candidato{selectedArchiveCandidateIds.length > 1 ? 's' : ''} seleccionado{selectedArchiveCandidateIds.length > 1 ? 's' : ''} para renovar curso
+              {selectedArchiveCandidateIds.length} candidato{selectedArchiveCandidateIds.length > 1 ? 's' : ''} seleccionado{selectedArchiveCandidateIds.length > 1 ? 's' : ''}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -854,6 +959,17 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
             >
               <CalendarPlus className="w-3.5 h-3.5" />
               <span>Renovar selección</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const selectedRecs = archivedCandidates.filter((c) => selectedArchiveCandidateIds.includes(c.id));
+                openSelectedDeleteModal(selectedRecs);
+              }}
+              className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shadow-2xs"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Borrar definitivamente ({selectedArchiveCandidateIds.length})</span>
             </button>
             <button
               type="button"
@@ -1046,6 +1162,17 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                             <RotateCcw className="w-3.5 h-3.5 text-emerald-700" />
                             <span>Reactivar</span>
                           </button>
+
+                          {!isVacante && candRecord && (
+                            <button
+                              type="button"
+                              onClick={() => openSelectedDeleteModal([candRecord])}
+                              className="p-1.5 rounded-lg text-neutral-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-colors cursor-pointer shrink-0"
+                              title="Borrar candidato definitivamente del Archivo e Histórico"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1366,16 +1493,29 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
             <div className="pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-neutral-100">
               <div className="flex flex-wrap items-center gap-2">
                 {selectedItemForDetail.type === 'candidato' && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleOpenRenewModal([selectedItemForDetail.rawRecord as ArchiveRecordCandidate])
-                    }
-                    className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
-                  >
-                    <CalendarPlus className="w-4 h-4" />
-                    <span>Renovar para próximo curso</span>
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleOpenRenewModal([selectedItemForDetail.rawRecord as ArchiveRecordCandidate])
+                      }
+                      className="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+                    >
+                      <CalendarPlus className="w-4 h-4" />
+                      <span>Renovar para próximo curso</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openSelectedDeleteModal([selectedItemForDetail.rawRecord as ArchiveRecordCandidate])
+                      }
+                      className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center gap-1.5"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      <span>Borrar definitivamente</span>
+                    </button>
+                  </>
                 )}
 
                 <button
@@ -1557,6 +1697,166 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                 className="px-4 py-2 rounded-xl bg-neutral-900 text-white text-xs sm:text-sm font-semibold hover:bg-neutral-800 transition-colors cursor-pointer"
               >
                 Entendido
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* MODAL: Confirmación de Borrado Definitivo (Selección o Borrado Total) */}
+      {(isTotalDeleteModal || (deleteModalRecords && deleteModalRecords.length > 0)) && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/65 backdrop-blur-xs animate-in fade-in">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-neutral-200 space-y-5 animate-in zoom-in-95">
+            <div className="flex items-start justify-between gap-3 pb-3.5 border-b border-neutral-100">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-xl bg-rose-100 border border-rose-200 text-rose-700 flex items-center justify-center shrink-0">
+                  {isTotalDeleteModal ? (
+                    <AlertTriangle className="w-5 h-5 text-rose-600" />
+                  ) : (
+                    <Trash2 className="w-5 h-5 text-rose-600" />
+                  )}
+                </div>
+                <div>
+                  <h3 className="font-bold text-base sm:text-lg text-neutral-950">
+                    {isTotalDeleteModal
+                      ? 'Borrado total de candidatos en Archivo e Histórico'
+                      : `¿Borrar definitivamente ${totalModalTargetRecords.length} candidato${totalModalTargetRecords.length > 1 ? 's' : ''}?`}
+                  </h3>
+                  <p className="text-xs text-neutral-500 mt-0.5">
+                    Eliminación permanente e irreversible del histórico y su reserva asociada
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isDeletingCandidates}
+                onClick={() => {
+                  setDeleteModalRecords(null);
+                  setIsTotalDeleteModal(false);
+                  setTotalDeleteConfirmed(false);
+                }}
+                className="p-2 text-neutral-400 hover:text-neutral-700 rounded-xl hover:bg-neutral-100 cursor-pointer disabled:opacity-50"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {isTotalDeleteModal &&
+              visibleCandidateRecords.length > 0 &&
+              visibleCandidateRecords.length < archivedCandidates.length && (
+                <div className="space-y-2">
+                  <span className="text-xs font-semibold text-neutral-700 block">
+                    Alcance del borrado total:
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setTotalDeleteScope('visible')}
+                      className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                        totalDeleteScope === 'visible'
+                          ? 'border-rose-500 bg-rose-50 text-rose-950'
+                          : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
+                      }`}
+                    >
+                      <span className="font-bold text-xs block">
+                        Solo filtrados visibles ({visibleCandidateRecords.length})
+                      </span>
+                      <span className="text-[11px] text-neutral-500 mt-0.5 block">
+                        Borra únicamente los candidatos mostrados con los filtros actuales
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTotalDeleteScope('all')}
+                      className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                        totalDeleteScope === 'all'
+                          ? 'border-rose-500 bg-rose-50 text-rose-950'
+                          : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
+                      }`}
+                    >
+                      <span className="font-bold text-xs block">
+                        Todo el archivo ({archivedCandidates.length})
+                      </span>
+                      <span className="text-[11px] text-neutral-500 mt-0.5 block">
+                        Vacía todos los candidatos de Archivo e Histórico
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 leading-relaxed">
+              Esta acción eliminará definitivamente <strong>{totalModalTargetRecords.length}</strong>{' '}
+              {totalModalTargetRecords.length === 1 ? 'expediente de candidato' : 'expedientes de candidatos'} de Archivo e Histórico (incluyendo registros de Bolsa de Reserva asociados). Las vacantes archivadas no se verán afectadas.
+            </div>
+
+            {totalModalTargetRecords.length > 0 && (
+              <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 max-h-44 overflow-y-auto space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 block">
+                  Candidatos que se borrarán definitivamente:
+                </span>
+                {totalModalTargetRecords.slice(0, 25).map((rec) => (
+                  <div
+                    key={rec.id}
+                    className="flex items-center justify-between gap-2 text-xs py-1 border-b border-neutral-200/60 last:border-none"
+                  >
+                    <span className="font-semibold text-neutral-900 truncate">{rec.candidateName}</span>
+                    <span className="text-neutral-500 font-mono shrink-0">
+                      Curso {rec.cursoEscolar} · {rec.motivoLabel}
+                    </span>
+                  </div>
+                ))}
+                {totalModalTargetRecords.length > 25 && (
+                  <p className="text-[11px] font-semibold text-rose-700 pt-1">
+                    ...y {totalModalTargetRecords.length - 25} candidatos más.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {isTotalDeleteModal && (
+              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-neutral-50 border border-neutral-200 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={totalDeleteConfirmed}
+                  onChange={(e) => setTotalDeleteConfirmed(e.target.checked)}
+                  className="w-4 h-4 mt-0.5 rounded border-neutral-300 text-rose-600 focus:ring-rose-500 cursor-pointer"
+                />
+                <span className="text-xs font-medium text-neutral-800 leading-snug">
+                  Confirmo que deseo realizar el borrado definitivo de estos{' '}
+                  <strong>{totalModalTargetRecords.length}</strong> candidatos y entiendo que no se pueden recuperar.
+                </span>
+              </label>
+            )}
+
+            <div className="pt-3 flex items-center justify-end gap-2.5 border-t border-neutral-100">
+              <button
+                type="button"
+                disabled={isDeletingCandidates}
+                onClick={() => {
+                  setDeleteModalRecords(null);
+                  setIsTotalDeleteModal(false);
+                  setTotalDeleteConfirmed(false);
+                }}
+                className="px-4 py-2 rounded-xl border border-neutral-200 text-neutral-700 text-xs sm:text-sm font-medium hover:bg-neutral-100 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={
+                  isDeletingCandidates ||
+                  totalModalTargetRecords.length === 0 ||
+                  (isTotalDeleteModal && !totalDeleteConfirmed)
+                }
+                onClick={handleExecuteDeleteCandidates}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>
+                  {isDeletingCandidates
+                    ? 'Borrando...'
+                    : `Sí, Borrar Definitivamente (${totalModalTargetRecords.length})`}
+                </span>
               </button>
             </div>
           </div>

@@ -15,7 +15,7 @@ import {
   getSupabaseClient, fetchCandidatesFromSupabase, fetchSchoolsFromSupabase, fetchVacanciesFromSupabase, invalidateCandidatesCache,
   saveCandidateToSupabase, deleteMultipleCandidatesFromSupabase, batchUpsertCandidatesToSupabase,
   saveVacancyToSupabase, deleteVacancyFromSupabase, saveSchoolToSupabase, deleteSchoolFromSupabase,
-  upsertSchoolsToSupabase, fetchAppRecords, upsertAppRecord, deleteAppRecord, subscribeAppRecords,
+  upsertSchoolsToSupabase, fetchAppRecords, upsertAppRecord, deleteAppRecord, deleteAppRecords, subscribeAppRecords,
   fetchGoogleFormSyncLogsFromSupabase, upsertGoogleFormSyncLogsToSupabase, FetchSyncLogsResult,
 } from './supabase';
 
@@ -81,6 +81,7 @@ export const deleteVacancy = deleteVacancyFromSupabase;
 export const subscribeArchivedCandidates = (cb: (items: ArchiveRecordCandidate[]) => void) => subscribeAppRecords('archived_candidates', cb);
 export const saveArchivedCandidate = (record: ArchiveRecordCandidate) => upsertAppRecord('archived_candidates', record);
 export const deleteArchivedCandidate = (id: string) => deleteAppRecord('archived_candidates', id);
+export const deleteArchivedCandidates = (ids: string[]) => deleteAppRecords('archived_candidates', ids);
 export const subscribeArchivedVacancies = (cb: (items: ArchiveRecordVacancy[]) => void) => subscribeAppRecords('archived_vacancies', cb);
 export const saveArchivedVacancy = (record: ArchiveRecordVacancy) => upsertAppRecord('archived_vacancies', record);
 export const deleteArchivedVacancy = (id: string) => deleteAppRecord('archived_vacancies', id);

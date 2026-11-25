@@ -82,6 +82,7 @@ import {
   subscribeArchivedCandidates,
   saveArchivedCandidate,
   deleteArchivedCandidate,
+  deleteArchivedCandidates,
   subscribeArchivedVacancies,
   saveArchivedVacancy,
   deleteArchivedVacancy,
@@ -615,6 +616,81 @@ export default function App() {
     } catch (error) {
       console.error('Error al renovar candidatos:', error);
       showToast('Error al sincronizar la renovación de curso en Supabase.');
+    }
+  };
+
+  const handleDeleteArchivedCandidates = async (records: ArchiveRecordCandidate[]) => {
+    if (!records.length) return;
+    const archiveIdsToDelete = Array.from(new Set(records.map((r) => r.id)));
+    const archiveIdSet = new Set(archiveIdsToDelete);
+
+    const remainingArchived = archivedCandidates.filter((r) => !archiveIdSet.has(r.id));
+    const remainingCandidateIdRefs = new Set(
+      remainingArchived.map((r) => r.candidateId).filter(Boolean)
+    );
+
+    const linkedCandidateIdsToDelete = Array.from(
+      new Set(
+        records
+          .map((r) => r.candidateId)
+          .filter((cid): cid is string => Boolean(cid) && !remainingCandidateIdRefs.has(cid))
+      )
+    );
+    const linkedCandIdSet = new Set(linkedCandidateIdsToDelete);
+    const existingActiveCandIdsToDelete = linkedCandidateIdsToDelete.filter((cid) =>
+      candidates.some((c) => c.id === cid)
+    );
+
+    const touchedVacancies: VacancyItem[] = [];
+    vacancies.forEach((vac) => {
+      const ids = vac.candidateIds || [];
+      if (ids.some((id) => linkedCandIdSet.has(id))) {
+        const nextIds = ids.filter((id) => !linkedCandIdSet.has(id));
+        touchedVacancies.push({
+          ...vac,
+          candidateIds: nextIds,
+          totalCandidatos: nextIds.length,
+        });
+      }
+    });
+    const touchedVacMap = new Map(touchedVacancies.map((v) => [v.id, v]));
+
+    setArchivedCandidates(remainingArchived);
+    if (existingActiveCandIdsToDelete.length > 0) {
+      const activeDelSet = new Set(existingActiveCandIdsToDelete);
+      setCandidates((prev) => prev.filter((c) => !activeDelSet.has(c.id)));
+      setCandidateDetailedMap((prev) => {
+        const next = { ...prev };
+        existingActiveCandIdsToDelete.forEach((cid) => {
+          delete next[cid];
+        });
+        return next;
+      });
+      if (selectedCandidateIdForProfile && activeDelSet.has(selectedCandidateIdForProfile)) {
+        setSelectedCandidateIdForProfile('');
+      }
+    }
+    if (touchedVacancies.length > 0) {
+      setVacancies((prev) => prev.map((v) => touchedVacMap.get(v.id) || v));
+    }
+
+    try {
+      await deleteArchivedCandidates(archiveIdsToDelete);
+      if (existingActiveCandIdsToDelete.length > 0) {
+        await deleteCandidates(existingActiveCandIdsToDelete);
+      }
+      if (touchedVacancies.length > 0) {
+        await Promise.all(touchedVacancies.map((v) => saveVacancy(v)));
+      }
+      invalidateCandidatesCache();
+      showToast(
+        records.length === 1
+          ? `${records[0].candidateName} eliminado definitivamente del Archivo e Histórico.`
+          : `${records.length} candidatos eliminados definitivamente del Archivo e Histórico.`
+      );
+    } catch (error) {
+      console.error('Error al borrar definitivamente candidatos del archivo:', error);
+      showToast('Error al eliminar definitivamente los registros en Supabase.');
     }
   };
 
@@ -1223,6 +1299,7 @@ export default function App() {
               onArchiveVacancy={handleArchiveVacancyRecord}
               onReactivateCandidate={handleReactivateCandidateRecord}
               onRenewCandidates={handleRenewCandidateRecords}
+              onDeleteArchivedCandidates={handleDeleteArchivedCandidates}
               onReactivateVacancy={handleReactivateVacancyRecord}
             />
           ) : currentNav === 'ajustes' ? (

@@ -692,8 +692,13 @@ export async function deleteAppRecords(recordType: AppRecordType, ids: string[])
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase no está configurado. Define VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.');
   if (!ids.length) return;
-  const { error } = await client.from('app_records').delete().eq('record_type', recordType).in('id', ids);
-  if (error) throw new Error(`Error eliminando ${recordType} de Supabase: ${error.message}`);
+
+  const CHUNK_SIZE = 100;
+  for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
+    const chunk = ids.slice(i, i + CHUNK_SIZE);
+    const { error } = await client.from('app_records').delete().eq('record_type', recordType).in('id', chunk);
+    if (error) throw new Error(`Error eliminando ${recordType} de Supabase: ${error.message}`);
+  }
 }
 
 let appRecordChannelSeq = 0;

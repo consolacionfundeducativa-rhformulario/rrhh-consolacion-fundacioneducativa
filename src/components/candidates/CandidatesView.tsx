@@ -1710,7 +1710,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="text-xs font-semibold uppercase tracking-wider text-neutral-500 border-b border-neutral-200">
-                  <th className="pb-3 pl-3 w-10 text-center">
+                  <th className="pb-3 pl-2.5 w-9 text-center">
                     <input
                       type="checkbox"
                       checked={paginatedCandidates.length > 0 && allCurrentPageSelected}
@@ -1719,10 +1719,10 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                       title={allCurrentPageSelected ? 'Deseleccionar aspirantes de esta página' : 'Seleccionar aspirantes de esta página'}
                     />
                   </th>
-                  <th className="pb-3 pl-2 pr-4">Aspirante</th>
-                  <th className="pb-3 pr-4">Especialidad y etapa</th>
-                  <th className="pb-3 pr-4">Colegios de interés</th>
-                  <th className="pb-3 pr-4 whitespace-nowrap">
+                  <th className="pb-3 pl-1.5 pr-3">Aspirante</th>
+                  <th className="pb-3 pr-3">Especialidad y etapa</th>
+                  <th className="pb-3 pr-3">Colegios de interés</th>
+                  <th className="pb-3 pr-3 whitespace-nowrap">
                     <button
                       type="button"
                       onClick={toggleDateSortOrder}
@@ -1743,8 +1743,8 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                       )}
                     </button>
                   </th>
-                  <th className="pb-3 pr-4 whitespace-nowrap">Fase actual</th>
-                  <th className="pb-3 text-right pr-3 whitespace-nowrap">Acción</th>
+                  <th className="pb-3 pr-3 whitespace-nowrap">Fase actual</th>
+                  <th className="pb-3 text-right pr-2.5 whitespace-nowrap">Acción</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
@@ -1780,7 +1780,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                         isSelected ? 'bg-blue-50/70' : 'hover:bg-neutral-50/90'
                       }`}
                     >
-                      <td className="py-3.5 pl-3 text-center" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-3.5 pl-2.5 text-center" onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
                           checked={isSelected}
@@ -1788,39 +1788,42 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                           className="w-4 h-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                         />
                       </td>
-                      <td className="py-3.5 pl-2 pr-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-slate-900 text-amber-300 font-bold flex items-center justify-center text-xs shrink-0">
+                      <td className="py-3.5 pl-1.5 pr-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-9 h-9 rounded-xl bg-slate-900 text-amber-300 font-bold flex items-center justify-center text-xs shrink-0">
                             {healedSummary.name[0]}
                             {healedSummary.name.split(' ')[1]?.[0] || ''}
                           </div>
                           <div className="min-w-0">
-                            <p className="font-semibold text-sm sm:text-base text-neutral-950 group-hover:text-blue-700 transition-colors truncate max-w-[230px]">
+                            <p className="font-semibold text-sm text-neutral-950 group-hover:text-blue-700 transition-colors truncate max-w-[175px]">
                               {healedSummary.name}
                             </p>
-                            <p className="text-xs text-neutral-500 tabular-nums mt-0.5 truncate max-w-[230px]">
+                            <p className="text-xs text-neutral-500 tabular-nums mt-0.5 truncate max-w-[175px]">
                               {healedDetailed.refId} · DNI {healedDetailed.personal.dni || 'Sin DNI'}
                             </p>
                           </div>
                         </div>
                       </td>
-                      <td className="py-3.5 pr-4">
-                        <p className="font-semibold text-sm text-neutral-900 truncate max-w-[220px]" title={healedSummary.specialty}>
+                      <td className="py-3.5 pr-3">
+                        <p
+                          className="font-semibold text-[13px] text-neutral-900 line-clamp-2 whitespace-normal leading-snug max-w-[165px]"
+                          title={healedSummary.specialty}
+                        >
                           {healedSummary.specialty}
                         </p>
-                        <p className="text-xs text-neutral-500 truncate max-w-[220px]" title={healedSummary.department}>
+                        <p className="text-xs text-neutral-500 truncate max-w-[165px] mt-0.5" title={healedSummary.department}>
                           {healedSummary.department}
                         </p>
                       </td>
-                      <td className="py-3.5 pr-4">
+                      <td className="py-3.5 pr-3">
                         {primarySchool ? (
-                          <div className="min-w-0 max-w-[250px]" title={cleanSchools.join(', ')}>
-                            <div className="flex items-center gap-1.5 text-sm font-medium text-neutral-900">
-                              <Building2 className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
-                              <span className="truncate">{primarySchool}</span>
+                          <div className="min-w-[140px] max-w-[190px]" title={cleanSchools.join(', ')}>
+                            <div className="flex items-start gap-1.5 text-[13px] font-medium text-neutral-900 leading-snug">
+                              <Building2 className="w-3.5 h-3.5 text-neutral-400 shrink-0 mt-0.5" />
+                              <span className="line-clamp-2 whitespace-normal break-words">{primarySchool}</span>
                             </div>
                             {extraSchoolsCount > 0 && (
-                              <p className="text-xs text-neutral-500 pl-5 mt-0.5">
+                              <p className="text-[11px] text-neutral-500 pl-5 mt-0.5 leading-tight">
                                 +{extraSchoolsCount} colegio{extraSchoolsCount > 1 ? 's' : ''} más
                               </p>
                             )}
@@ -1831,9 +1834,9 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                           </span>
                         )}
                       </td>
-                      <td className="py-3.5 pr-4 whitespace-nowrap">
+                      <td className="py-3.5 pr-3 whitespace-nowrap">
                         {healedSummary.appliedDate ? (
-                          <span className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-neutral-700 tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-xs font-mono font-semibold text-neutral-700 tabular-nums">
                             <Calendar className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                             <span>{healedSummary.appliedDate}</span>
                           </span>
@@ -1841,7 +1844,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                           <span className="text-xs text-neutral-400 italic">Sin fecha</span>
                         )}
                       </td>
-                      <td className="py-3.5 pr-4 whitespace-nowrap">
+                      <td className="py-3.5 pr-3 whitespace-nowrap">
                         {(() => {
                           const renewedTag = healedSummary.tags?.find((t) => t.startsWith('Renovado '));
                           const hasBolsaTag = healedSummary.tags?.includes('Bolsa de Reserva');
@@ -1862,7 +1865,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                           return (
                             <div className="flex flex-col items-start gap-1">
                               <span
-                                className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border whitespace-nowrap ${getStatusBadgeClasses(
+                                className={`inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-semibold border whitespace-nowrap ${getStatusBadgeClasses(
                                   healedDetailed.estadoGeneral
                                 )}`}
                               >
@@ -1886,12 +1889,12 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                           );
                         })()}
                       </td>
-                      <td className="py-3.5 text-right pr-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                        <div className="inline-flex items-center justify-end gap-1.5">
+                      <td className="py-3.5 text-right pr-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <div className="inline-flex items-center justify-end gap-1">
                           <button
                             type="button"
                             onClick={() => openBolsaModal([cand])}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                             title="Incluir en curso sucesivo y en Archivo e Histórico (Bolsa de Reserva)"
                           >
                             <CalendarPlus className="w-3.5 h-3.5" />
@@ -1900,7 +1903,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                           <button
                             type="button"
                             onClick={() => openArchiveModal([cand])}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                             title="Archivar candidato y enviar al histórico"
                           >
                             <Archive className="w-3.5 h-3.5" />
@@ -1920,10 +1923,10 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                               setCurrentCandidateId(cand.id);
                               setViewMode('profile');
                             }}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
                           >
                             <span>Ver ficha</span>
-                            <ChevronRight className="w-4 h-4" />
+                            <ChevronRight className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </td>
