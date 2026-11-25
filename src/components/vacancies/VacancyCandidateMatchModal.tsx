@@ -23,6 +23,8 @@ import {
   compareCandidateEvaluations,
   computeCribaFunnelStats,
   evaluateCandidateForVacancy,
+  getDefaultCribaOptionsForVacancy,
+  isPerfilesYPasVacancy,
   matchesCribaOptions,
   resolveEffectiveCribaFlags,
 } from '../../utils/vacancyMatching';
@@ -58,10 +60,26 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
   assignedCandidateIds = [],
   initialCribaState,
 }) => {
+  const isPasVacancy = useMemo(() => isPerfilesYPasVacancy(vacancy), [vacancy]);
+
+  const sanitizeCribaOptions = (opts: CribaFilterOptions): CribaFilterOptions => {
+    if (!isPasVacancy) return opts;
+    return {
+      ...opts,
+      enforceEtapa: false,
+      enforceMaster: false,
+      enforceDeca: false,
+      enforceTitulacion: false,
+      excludeDocentesInPas: opts.excludeDocentesInPas ?? true,
+    };
+  };
+
   const [searchQuery, setSearchQuery] = useState(initialCribaState?.searchQuery ?? '');
   const [minAfinidad, setMinAfinidad] = useState<number>(initialCribaState?.minAfinidad ?? 0);
-  const [cribaOptions, setCribaOptions] = useState<CribaFilterOptions>(
-    initialCribaState?.cribaOptions || DEFAULT_CRIBA_OPTIONS
+  const [cribaOptions, setCribaOptions] = useState<CribaFilterOptions>(() =>
+    initialCribaState?.cribaOptions
+      ? sanitizeCribaOptions(initialCribaState.cribaOptions)
+      : getDefaultCribaOptionsForVacancy(vacancy)
   );
   const [isCribaPrintOpen, setIsCribaPrintOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -72,10 +90,16 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
       setSearchQuery(initialCribaState.searchQuery ?? '');
       setMinAfinidad(initialCribaState.minAfinidad ?? 0);
       if (initialCribaState.cribaOptions) {
-        setCribaOptions(initialCribaState.cribaOptions);
+        setCribaOptions(sanitizeCribaOptions(initialCribaState.cribaOptions));
+      } else {
+        setCribaOptions(getDefaultCribaOptionsForVacancy(vacancy));
       }
+    } else {
+      setSearchQuery('');
+      setMinAfinidad(0);
+      setCribaOptions(getDefaultCribaOptionsForVacancy(vacancy));
     }
-  }, [isOpen, vacancy.id, initialCribaState]);
+  }, [isOpen, vacancy.id, initialCribaState, isPasVacancy]);
 
   const schools = useMemo(() => getSchoolsSettings(), [isOpen, vacancy.codigoColegio]);
   const targetSchool = useMemo(
@@ -111,7 +135,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     setTimeout(() => setToastMessage(null), 3200);
   };
 
-  const flags = resolveEffectiveCribaFlags(cribaOptions);
+  const flags = resolveEffectiveCribaFlags(cribaOptions, isPasVacancy);
 
   const filteredEvaluations = evaluations.filter((ev) => {
     if (!matchesCribaOptions(ev, cribaOptions, schools)) return false;
@@ -203,21 +227,34 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
   };
 
   const toggleStep = (
-    key: 'enforceZona' | 'enforceEtapa' | 'enforceEspecialidad' | 'enforceMaster' | 'enforceDeca' | 'enforceIdiomas' | 'enforceExperiencia'
+    key:
+      | 'enforceZona'
+      | 'enforceEtapa'
+      | 'enforceEspecialidad'
+      | 'enforceMaster'
+      | 'enforceDeca'
+      | 'enforceIdiomas'
+      | 'enforceExperiencia'
+      | 'excludeDocentesInPas'
   ) => {
     setCribaOptions((prev) => {
-      const resolved = resolveEffectiveCribaFlags(prev);
-      const next = {
+      const resolved = resolveEffectiveCribaFlags(prev, isPasVacancy);
+      const next: CribaFilterOptions = {
         ...prev,
         enforceEtapa: resolved.enforceEtapa,
         enforceEspecialidad: resolved.enforceEspecialidad,
         enforceMaster: resolved.enforceMaster,
         enforceDeca: resolved.enforceDeca,
         enforceIdiomas: resolved.enforceIdiomas,
+        excludeDocentesInPas: resolved.excludeDocentesInPas,
         [key]: !resolved[key],
       };
-      next.enforceTitulacion = Boolean(next.enforceEtapa && next.enforceEspecialidad);
-      next.enforceRequisitos = Boolean(next.enforceMaster && next.enforceDeca && next.enforceIdiomas);
+      next.enforceTitulacion = isPasVacancy
+        ? false
+        : Boolean(next.enforceEtapa && next.enforceEspecialidad);
+      next.enforceRequisitos = isPasVacancy
+        ? Boolean(next.enforceIdiomas)
+        : Boolean(next.enforceMaster && next.enforceDeca && next.enforceIdiomas);
       return next;
     });
   };
@@ -232,8 +269,10 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     showToast(`${unassignedFilteredIds.length} candidatos asignados a ${vacancy.numRegistro}`);
   };
 
+  const defaultOptionsForVacancy = getDefaultCribaOptionsForVacancy(vacancy);
+
   const handleResetFilters = () => {
-    setCribaOptions(DEFAULT_CRIBA_OPTIONS);
+    setCribaOptions(defaultOptionsForVacancy);
     setSearchQuery('');
     setMinAfinidad(0);
   };
@@ -244,73 +283,119 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     vacancy.requiereFrances ? 'Francés' : null,
   ].filter(Boolean) as string[];
 
-  const hasCustomFilters =
-    locationDropdownValue !== 'zona_or_school' ||
-    !flags.enforceZona ||
-    !flags.enforceEtapa ||
-    !flags.enforceEspecialidad ||
-    !flags.enforceMaster ||
-    !flags.enforceDeca ||
-    !flags.enforceIdiomas ||
-    !flags.enforceExperiencia ||
-    searchQuery.trim() !== '' ||
-    minAfinidad > 0;
+  const hasCustomFilters = isPasVacancy
+    ? locationDropdownValue !== 'zona_or_school' ||
+      !flags.enforceZona ||
+      !flags.excludeDocentesInPas ||
+      flags.enforceEspecialidad !== Boolean(defaultOptionsForVacancy.enforceEspecialidad) ||
+      flags.enforceIdiomas !== Boolean(defaultOptionsForVacancy.enforceIdiomas) ||
+      flags.enforceExperiencia !== Boolean(defaultOptionsForVacancy.enforceExperiencia) ||
+      searchQuery.trim() !== '' ||
+      minAfinidad > 0
+    : locationDropdownValue !== 'zona_or_school' ||
+      !flags.enforceZona ||
+      !flags.enforceEtapa ||
+      !flags.enforceEspecialidad ||
+      !flags.enforceMaster ||
+      !flags.enforceDeca ||
+      !flags.enforceIdiomas ||
+      !flags.enforceExperiencia ||
+      searchQuery.trim() !== '' ||
+      minAfinidad > 0;
 
-  const subjectDisplay =
-    vacancy.etapa === 'PAS'
-      ? vacancy.subcategoriaPas || vacancy.nombreAsignatura || 'Sin especificar'
-      : vacancy.nombreAsignatura || 'Sin especificar';
+  const subjectDisplay = isPasVacancy
+    ? vacancy.subcategoriaPas || vacancy.nombreAsignatura || 'Sin especificar'
+    : vacancy.nombreAsignatura || 'Sin especificar';
 
-  const cribaSteps = [
-    {
-      num: 1,
-      key: 'enforceZona' as const,
-      label: 'Colegio (zona)',
-      detail: targetSchool?.zona || 'Zona vacante',
-      active: flags.enforceZona,
-      count: funnelStats.step1Zona,
-    },
-    {
-      num: 2,
-      key: 'enforceEtapa' as const,
-      label: 'Etapa',
-      detail: vacancy.etapa || 'Todas',
-      active: flags.enforceEtapa,
-      count: funnelStats.step2Etapa,
-    },
-    {
-      num: 3,
-      key: 'enforceEspecialidad' as const,
-      label: 'Especialidad',
-      detail: subjectDisplay,
-      active: flags.enforceEspecialidad,
-      count: funnelStats.step3Especialidad,
-    },
-    {
-      num: 4,
-      key: 'enforceMaster' as const,
-      label: 'Máster',
-      detail: vacancy.requiereMasterHabilitacion ? 'Requerido' : 'No req.',
-      active: flags.enforceMaster,
-      count: funnelStats.step4Master,
-    },
-    {
-      num: 5,
-      key: 'enforceDeca' as const,
-      label: 'DECA',
-      detail: vacancy.requiereDeca ? 'Requerida' : 'No req.',
-      active: flags.enforceDeca,
-      count: funnelStats.step5Deca,
-    },
-    {
-      num: 6,
-      key: 'enforceIdiomas' as const,
-      label: 'Idiomas',
-      detail: activeIdiomasReq.length > 0 ? activeIdiomasReq.join(', ') : 'No req.',
-      active: flags.enforceIdiomas,
-      count: funnelStats.step6Idiomas,
-    },
-  ];
+  const cribaSteps = isPasVacancy
+    ? [
+        {
+          num: 1,
+          key: 'enforceZona' as const,
+          label: 'Colegio (zona)',
+          detail: targetSchool?.zona || 'Zona vacante',
+          active: flags.enforceZona,
+          count: funnelStats.step1Zona,
+        },
+        {
+          num: 2,
+          key: 'excludeDocentesInPas' as const,
+          label: 'Solo PAS / No doc.',
+          detail: 'Excluye personal docente',
+          active: flags.excludeDocentesInPas,
+          count: funnelStats.stepPasRole,
+        },
+        {
+          num: 3,
+          key: 'enforceEspecialidad' as const,
+          label: 'Perfil PAS concreto',
+          detail: subjectDisplay,
+          active: flags.enforceEspecialidad,
+          count: funnelStats.step3Especialidad,
+        },
+        ...(activeIdiomasReq.length > 0 || flags.enforceIdiomas
+          ? [
+              {
+                num: 4,
+                key: 'enforceIdiomas' as const,
+                label: 'Idiomas req.',
+                detail: activeIdiomasReq.length > 0 ? activeIdiomasReq.join(', ') : 'No req.',
+                active: flags.enforceIdiomas,
+                count: funnelStats.step6Idiomas,
+              },
+            ]
+          : []),
+      ]
+    : [
+        {
+          num: 1,
+          key: 'enforceZona' as const,
+          label: 'Colegio (zona)',
+          detail: targetSchool?.zona || 'Zona vacante',
+          active: flags.enforceZona,
+          count: funnelStats.step1Zona,
+        },
+        {
+          num: 2,
+          key: 'enforceEtapa' as const,
+          label: 'Etapa',
+          detail: vacancy.etapa || 'Todas',
+          active: flags.enforceEtapa,
+          count: funnelStats.step2Etapa,
+        },
+        {
+          num: 3,
+          key: 'enforceEspecialidad' as const,
+          label: 'Especialidad',
+          detail: subjectDisplay,
+          active: flags.enforceEspecialidad,
+          count: funnelStats.step3Especialidad,
+        },
+        {
+          num: 4,
+          key: 'enforceMaster' as const,
+          label: 'Máster',
+          detail: vacancy.requiereMasterHabilitacion ? 'Requerido' : 'No req.',
+          active: flags.enforceMaster,
+          count: funnelStats.step4Master,
+        },
+        {
+          num: 5,
+          key: 'enforceDeca' as const,
+          label: 'DECA',
+          detail: vacancy.requiereDeca ? 'Requerida' : 'No req.',
+          active: flags.enforceDeca,
+          count: funnelStats.step5Deca,
+        },
+        {
+          num: 6,
+          key: 'enforceIdiomas' as const,
+          label: 'Idiomas',
+          detail: activeIdiomasReq.length > 0 ? activeIdiomasReq.join(', ') : 'No req.',
+          active: flags.enforceIdiomas,
+          count: funnelStats.step6Idiomas,
+        },
+      ];
 
   const activeStepsSummary = [
     ...cribaSteps.map((s) => `${s.num}. ${s.label}: ${s.active ? s.detail : 'Omitido'}`),
@@ -368,11 +453,13 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
               )}
             </div>
             <h3 className="text-xl font-black text-neutral-950">
-              Buscar candidatos afines · Criba ordenada (1 → 6)
+              {isPasVacancy
+                ? 'Buscar candidatos afines · Perfiles y PAS (1. Zona · Sin requisitos docentes)'
+                : 'Buscar candidatos afines · Criba ordenada (1 → 6)'}
             </h3>
             <p className="text-xs sm:text-sm text-neutral-600 truncate">
               {vacancy.puestoVacante || 'Sin denominación'}
-              {vacancy.etapa ? ` · ${vacancy.etapa}` : ''}
+              {isPasVacancy ? ' · Perfiles y PAS' : vacancy.etapa ? ` · ${vacancy.etapa}` : ''}
               {subjectDisplay !== 'Sin especificar' ? ` · ${subjectDisplay}` : ''}
             </p>
           </div>
@@ -502,11 +589,13 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
             </div>
           </div>
 
-          {/* Fila 2: Embudo secuencial estricto 1 -> 2 -> 3 -> 4 -> 5 -> 6 */}
+          {/* Fila 2: Embudo secuencial estricto */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-600">
               <span className="font-semibold">
-                Orden estricto de criba (haz clic para activar o relajar cada paso):
+                {isPasVacancy
+                  ? 'Criba Perfiles y PAS (por Zona/Colegio y perfil no docente · Sin DECA, Máster ni Etapas):'
+                  : 'Orden estricto de criba (haz clic para activar o relajar cada paso):'}
               </span>
               <div className="flex items-center gap-3">
                 {(vacancy.experienciaMinima || 0) > 0 && (
@@ -541,7 +630,15 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            <div
+              className={`grid gap-2.5 ${
+                isPasVacancy
+                  ? cribaSteps.length === 4
+                    ? 'grid-cols-2 sm:grid-cols-4'
+                    : 'grid-cols-1 sm:grid-cols-3'
+                  : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
+              }`}
+            >
               {cribaSteps.map((step) => (
                 <button
                   key={step.key}
@@ -618,7 +715,9 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                   No hay candidatos que superen todos los filtros activos
                 </p>
                 <p className="text-xs sm:text-sm text-neutral-500 mt-1 max-w-md mx-auto">
-                  Revisa los contadores del embudo (1 → 6) para ver en qué criterio se reduce la bolsa, o pulsa abajo para ver el ranking completo ordenado.
+                  {isPasVacancy
+                    ? 'Revisa el criterio de Zona/Colegio o el filtro de perfil PAS/No docente, o pulsa abajo para ver el ranking completo.'
+                    : 'Revisa los contadores del embudo (1 → 6) para ver en qué criterio se reduce la bolsa, o pulsa abajo para ver el ranking completo ordenado.'}
                 </p>
               </div>
               <div className="flex items-center justify-center gap-2 flex-wrap pt-1">
@@ -632,6 +731,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                       enforceMaster: false,
                       enforceDeca: false,
                       enforceIdiomas: false,
+                      excludeDocentesInPas: false,
                       enforceTitulacion: false,
                       enforceExperiencia: false,
                       enforceRequisitos: false,
@@ -692,7 +792,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
 
                         {passesFull6 && ev.passesExperiencia ? (
                           <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                            Apto 6/6 · {ev.afinidad}%
+                            {isPasVacancy ? `Apto PAS · ${ev.afinidad}%` : `Apto 6/6 · ${ev.afinidad}%`}
                           </span>
                         ) : (
                           <span
@@ -726,80 +826,141 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                         )}
                       </div>
 
-                      {/* Barra compacta con el desglose exacto 1 -> 2 -> 3 -> 4 -> 5 -> 6 */}
-                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[11px]">
-                        <div
-                          className={`px-2 py-1 rounded-lg border truncate ${
-                            ev.passesZona
-                              ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
-                              : 'bg-rose-50/70 border-rose-200 text-rose-800'
-                          }`}
-                          title={ev.zoneLabel}
-                        >
-                          {ev.passesZona ? '✓' : '✕'} 1. Zona
-                        </div>
-                        <div
-                          className={`px-2 py-1 rounded-lg border truncate ${
-                            ev.etapaMatch
-                              ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
-                              : 'bg-rose-50/70 border-rose-200 text-rose-800'
-                          }`}
-                          title={`Etapas CV: ${ev.candidateEtapas.join(', ')}`}
-                        >
-                          {ev.etapaMatch ? '✓' : '✕'} 2. Etapa
-                        </div>
-                        <div
-                          className={`px-2 py-1 rounded-lg border truncate ${
-                            ev.specialtyMatch
-                              ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
-                              : 'bg-rose-50/70 border-rose-200 text-rose-800'
-                          }`}
-                          title={ev.candidateTitulacion}
-                        >
-                          {ev.specialtyMatch ? '✓' : '✕'} 3. Esp.
-                        </div>
-                        <div
-                          className={`px-2 py-1 rounded-lg border truncate ${
-                            ev.passesMaster
-                              ? ev.hasMaster
+                      {/* Barra compacta con el desglose */}
+                      {isPasVacancy ? (
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px]">
+                          <div
+                            className={`px-2 py-1 rounded-lg border truncate ${
+                              ev.passesZona
+                                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                                : 'bg-rose-50/70 border-rose-200 text-rose-800'
+                            }`}
+                            title={ev.zoneLabel}
+                          >
+                            {ev.passesZona ? '✓' : '✕'} 1. Zona
+                          </div>
+                          <div
+                            className={`px-2 py-1 rounded-lg border truncate ${
+                              ev.passesPasRole
+                                ? ev.hasPasProfileSignal
+                                  ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                                  : 'bg-teal-50/70 border-teal-200 text-teal-900'
+                                : 'bg-rose-50/70 border-rose-200 text-rose-800'
+                            }`}
+                            title={ev.titulationLabel}
+                          >
+                            {ev.passesPasRole
+                              ? ev.hasPasProfileSignal
+                                ? '✓ Perfil PAS'
+                                : '✓ No docente'
+                              : '✕ Perfil docente'}
+                          </div>
+                          <div
+                            className={`px-2 py-1 rounded-lg border truncate ${
+                              ev.specialtyMatch
                                 ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
                                 : 'bg-neutral-100 border-neutral-200 text-neutral-700'
-                              : 'bg-rose-50/70 border-rose-200 text-rose-800'
-                          }`}
-                          title={ev.masterLabel}
-                        >
-                          {ev.passesMaster ? (ev.hasMaster ? '✓' : '–') : '✕'} 4. Máster
+                            }`}
+                            title={ev.candidateTitulacion}
+                          >
+                            {ev.specialtyMatch ? '✓ Perfil puesto' : '– Otros PAS'}
+                          </div>
+                          {(activeIdiomasReq.length > 0 || ev.languagesCount > 0) && (
+                            <div
+                              className={`px-2 py-1 rounded-lg border truncate ${
+                                ev.passesIdiomas
+                                  ? ev.languagesCount > 0
+                                    ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                                    : 'bg-neutral-100 border-neutral-200 text-neutral-700'
+                                  : 'bg-rose-50/70 border-rose-200 text-rose-800'
+                              }`}
+                              title={[
+                                ev.hasCatalan ? `Cat./Val.: ${ev.catalanLevel}` : null,
+                                ev.hasIngles ? `Inglés: ${ev.inglesLevel}` : null,
+                                ev.hasFrances ? `Francés: ${ev.francesLevel}` : null,
+                              ]
+                                .filter(Boolean)
+                                .join(' · ') || 'Sin idiomas acreditados'}
+                            >
+                              {ev.passesIdiomas ? (ev.languagesCount > 0 ? '✓' : '–') : '✕'} Idiomas
+                            </div>
+                          )}
                         </div>
-                        <div
-                          className={`px-2 py-1 rounded-lg border truncate ${
-                            ev.passesDeca
-                              ? ev.hasDeca
+                      ) : (
+                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-[11px]">
+                          <div
+                            className={`px-2 py-1 rounded-lg border truncate ${
+                              ev.passesZona
                                 ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
-                                : 'bg-neutral-100 border-neutral-200 text-neutral-700'
-                              : 'bg-rose-50/70 border-rose-200 text-rose-800'
-                          }`}
-                        >
-                          {ev.passesDeca ? (ev.hasDeca ? '✓' : '–') : '✕'} 5. DECA
-                        </div>
-                        <div
-                          className={`px-2 py-1 rounded-lg border truncate ${
-                            ev.passesIdiomas
-                              ? ev.languagesCount > 0
+                                : 'bg-rose-50/70 border-rose-200 text-rose-800'
+                            }`}
+                            title={ev.zoneLabel}
+                          >
+                            {ev.passesZona ? '✓' : '✕'} 1. Zona
+                          </div>
+                          <div
+                            className={`px-2 py-1 rounded-lg border truncate ${
+                              ev.etapaMatch
                                 ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
-                                : 'bg-neutral-100 border-neutral-200 text-neutral-700'
-                              : 'bg-rose-50/70 border-rose-200 text-rose-800'
-                          }`}
-                          title={[
-                            ev.hasCatalan ? `Cat./Val.: ${ev.catalanLevel}` : null,
-                            ev.hasIngles ? `Inglés: ${ev.inglesLevel}` : null,
-                            ev.hasFrances ? `Francés: ${ev.francesLevel}` : null,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ') || 'Sin idiomas acreditados'}
-                        >
-                          {ev.passesIdiomas ? (ev.languagesCount > 0 ? '✓' : '–') : '✕'} 6. Idiomas
+                                : 'bg-rose-50/70 border-rose-200 text-rose-800'
+                            }`}
+                            title={`Etapas CV: ${ev.candidateEtapas.join(', ')}`}
+                          >
+                            {ev.etapaMatch ? '✓' : '✕'} 2. Etapa
+                          </div>
+                          <div
+                            className={`px-2 py-1 rounded-lg border truncate ${
+                              ev.specialtyMatch
+                                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                                : 'bg-rose-50/70 border-rose-200 text-rose-800'
+                            }`}
+                            title={ev.candidateTitulacion}
+                          >
+                            {ev.specialtyMatch ? '✓' : '✕'} 3. Esp.
+                          </div>
+                          <div
+                            className={`px-2 py-1 rounded-lg border truncate ${
+                              ev.passesMaster
+                                ? ev.hasMaster
+                                  ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                                  : 'bg-neutral-100 border-neutral-200 text-neutral-700'
+                                : 'bg-rose-50/70 border-rose-200 text-rose-800'
+                            }`}
+                            title={ev.masterLabel}
+                          >
+                            {ev.passesMaster ? (ev.hasMaster ? '✓' : '–') : '✕'} 4. Máster
+                          </div>
+                          <div
+                            className={`px-2 py-1 rounded-lg border truncate ${
+                              ev.passesDeca
+                                ? ev.hasDeca
+                                  ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                                  : 'bg-neutral-100 border-neutral-200 text-neutral-700'
+                                : 'bg-rose-50/70 border-rose-200 text-rose-800'
+                            }`}
+                          >
+                            {ev.passesDeca ? (ev.hasDeca ? '✓' : '–') : '✕'} 5. DECA
+                          </div>
+                          <div
+                            className={`px-2 py-1 rounded-lg border truncate ${
+                              ev.passesIdiomas
+                                ? ev.languagesCount > 0
+                                  ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                                  : 'bg-neutral-100 border-neutral-200 text-neutral-700'
+                                : 'bg-rose-50/70 border-rose-200 text-rose-800'
+                            }`}
+                            title={[
+                              ev.hasCatalan ? `Cat./Val.: ${ev.catalanLevel}` : null,
+                              ev.hasIngles ? `Inglés: ${ev.inglesLevel}` : null,
+                              ev.hasFrances ? `Francés: ${ev.francesLevel}` : null,
+                            ]
+                              .filter(Boolean)
+                              .join(' · ') || 'Sin idiomas acreditados'}
+                          >
+                            {ev.passesIdiomas ? (ev.languagesCount > 0 ? '✓' : '–') : '✕'} 6. Idiomas
+                          </div>
                         </div>
-                      </div>
+                      )}
 
                       {/* Titulación, residencia, experiencia e idiomas acreditados */}
                       <div className="flex items-center gap-2 flex-wrap text-xs text-neutral-600">
@@ -891,7 +1052,9 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
         {/* PIE SENCILLO */}
         <div className="px-6 py-3.5 bg-neutral-50 border-t border-neutral-200 flex items-center justify-between gap-3 text-xs text-neutral-500 shrink-0">
           <span>
-            {strictEligibleCount} candidatos superan los 6 criterios de la criba en el orden establecido.
+            {isPasVacancy
+              ? `${strictEligibleCount} candidatos aptos por Zona y perfil PAS/No docente (sin requisitos docentes de Etapa, Máster ni DECA).`
+              : `${strictEligibleCount} candidatos superan los 6 criterios de la criba en el orden establecido.`}
           </span>
           <button
             type="button"

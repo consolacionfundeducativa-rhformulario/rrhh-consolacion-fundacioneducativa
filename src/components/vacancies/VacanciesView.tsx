@@ -48,6 +48,7 @@ import {
 } from '../../utils/vacancyCode';
 import { resolvePerfilMatchesFromTexts } from '../../data/reportsMock';
 import { normalizeSearchText } from '../../utils/candidateKeywordSearch';
+import { isPerfilesYPasVacancy } from '../../utils/vacancyMatching';
 
 interface VacanciesViewProps {
   theme: ThemeConfig;
@@ -703,14 +704,14 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                           <div className="space-y-1.5">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className={`text-[11px] font-black px-2.5 py-0.5 rounded-lg border ${etapaStyle.bg} ${etapaStyle.text}`}>
-                                {vac.etapa || '—'}
+                                {isPerfilesYPasVacancy(vac) ? 'PAS' : vac.etapa || '—'}
                               </span>
-                              {vac.requiereMasterHabilitacion && (
+                              {!isPerfilesYPasVacancy(vac) && vac.requiereMasterHabilitacion && (
                                 <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200">
                                   Máster Req.
                                 </span>
                               )}
-                              {vac.requiereDeca && (
+                              {!isPerfilesYPasVacancy(vac) && vac.requiereDeca && (
                                 <span className="text-[10px] font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200">
                                   DECA Req.
                                 </span>
@@ -824,7 +825,11 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                                 setSelectedVacancyForMatching(vac);
                               }}
                               className="p-2 text-amber-700 hover:text-amber-900 rounded-xl hover:bg-amber-50 transition-colors cursor-pointer"
-                              title="Buscar candidatos afines (Criba: 1. Colegio/Zona · 2. Etapa · 3. Especialidad · 4. Máster · 5. DECA · 6. Idiomas)"
+                              title={
+                                isPerfilesYPasVacancy(vac)
+                                  ? 'Buscar candidatos afines (Perfiles y PAS: 1. Colegio/Zona sin requisitos docentes)'
+                                  : 'Buscar candidatos afines (Criba: 1. Colegio/Zona · 2. Etapa · 3. Especialidad · 4. Máster · 5. DECA · 6. Idiomas)'
+                              }
                             >
                               <Sparkles className="w-4 h-4" />
                             </button>
@@ -944,17 +949,17 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                   {/* Etapa & Especialidad */}
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`text-xs font-black px-2.5 py-1 rounded-lg border ${etapaStyle.bg} ${etapaStyle.text}`}>
-                      {vac.etapa || '—'}
+                      {isPerfilesYPasVacancy(vac) ? 'PAS' : vac.etapa || '—'}
                     </span>
                     <span className="text-xs font-bold text-neutral-800 bg-neutral-100 px-2.5 py-1 rounded-lg border border-neutral-200">
                       {especialidadText}
                     </span>
-                    {vac.requiereMasterHabilitacion && (
+                    {!isPerfilesYPasVacancy(vac) && vac.requiereMasterHabilitacion && (
                       <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200">
                         Máster Req.
                       </span>
                     )}
-                    {vac.requiereDeca && (
+                    {!isPerfilesYPasVacancy(vac) && vac.requiereDeca && (
                       <span className="text-[10px] font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200">
                         DECA Req.
                       </span>
@@ -1049,7 +1054,11 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                         setSelectedVacancyForMatching(vac);
                       }}
                       className="px-2.5 py-1 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-black text-xs flex items-center gap-1 transition-colors cursor-pointer border border-amber-300 shadow-2xs"
-                      title="Ranking automático de candidatos afines por competencias"
+                      title={
+                        isPerfilesYPasVacancy(vac)
+                          ? 'Buscar candidatos afines (Perfiles y PAS: 1. Colegio/Zona sin requisitos docentes)'
+                          : 'Ranking automático de candidatos afines por competencias'
+                      }
                     >
                       <Sparkles className="w-3.5 h-3.5 text-amber-700" />
                       <span>Ranking IA</span>

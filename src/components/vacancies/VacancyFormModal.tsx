@@ -68,6 +68,9 @@ import {
   compareCandidateEvaluations,
   computeCribaFunnelStats,
   evaluateCandidateForVacancy,
+  getDefaultCribaOptionsForVacancy,
+  isPerfilesYPasText,
+  isPerfilesYPasVacancy,
   matchesCribaOptions,
   resolveEffectiveCribaFlags,
 } from '../../utils/vacancyMatching';
@@ -185,8 +188,8 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   const [candidateTabFilter, setCandidateTabFilter] = useState<'all' | 'assigned' | 'recommended'>(
     initialCribaState?.candidateTabFilter ?? 'recommended'
   );
-  const [cribaOptions, setCribaOptions] = useState<CribaFilterOptions>(
-    initialCribaState?.cribaOptions || DEFAULT_CRIBA_OPTIONS
+  const [cribaOptions, setCribaOptions] = useState<CribaFilterOptions>(() =>
+    initialCribaState?.cribaOptions || getDefaultCribaOptionsForVacancy(vacancyToEdit)
   );
   const [isCandidateCatalogExpanded, setIsCandidateCatalogExpanded] = useState(
     initialCribaState?.isCatalogExpanded ?? true
@@ -198,6 +201,8 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
       setIsCribaPrintOpen(false);
       return;
     }
+    const baseDefaults = getDefaultCribaOptionsForVacancy(vacancyToEdit);
+    const isPasEdit = isPerfilesYPasVacancy(vacancyToEdit);
     if (
       initialCribaState &&
       (!initialCribaState.vacancyId || !vacancyToEdit || initialCribaState.vacancyId === vacancyToEdit.id)
@@ -205,13 +210,26 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
       setCandidateSearchQuery(initialCribaState.searchQuery ?? '');
       setCandidateTabFilter(initialCribaState.candidateTabFilter ?? 'recommended');
       if (initialCribaState.cribaOptions) {
-        setCribaOptions(initialCribaState.cribaOptions);
+        setCribaOptions(
+          isPasEdit
+            ? {
+                ...initialCribaState.cribaOptions,
+                enforceEtapa: false,
+                enforceMaster: false,
+                enforceDeca: false,
+                enforceTitulacion: false,
+                excludeDocentesInPas: initialCribaState.cribaOptions.excludeDocentesInPas ?? true,
+              }
+            : initialCribaState.cribaOptions
+        );
+      } else {
+        setCribaOptions(baseDefaults);
       }
       setIsCandidateCatalogExpanded(initialCribaState.isCatalogExpanded ?? true);
     } else {
       setCandidateSearchQuery('');
       setCandidateTabFilter('recommended');
-      setCribaOptions(DEFAULT_CRIBA_OPTIONS);
+      setCribaOptions(baseDefaults);
       setIsCandidateCatalogExpanded(true);
     }
   }, [isOpen, vacancyToEdit?.id, initialCribaState]);
@@ -282,14 +300,20 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         ? parsedCourseMatch[1]
         : formatVacancyCourseCode(academicYear || vacancyToEdit.fechaRegistro || todayIso);
 
+      const isPasVac = isPerfilesYPasVacancy(vacancyToEdit);
       setCursoCodigo(resolvedCourse);
       setFormData({
         ...vacancyToEdit,
+        etapa: isPasVac ? 'PAS' : vacancyToEdit.etapa,
+        subcategoriaPas: isPasVac
+          ? vacancyToEdit.subcategoriaPas || vacancyToEdit.nombreAsignatura || ''
+          : vacancyToEdit.subcategoriaPas || '',
         codigoColegio: effectiveCode,
         nombreColegio: matched
           ? `${matched.nombre} (${matched.ciudad})`
           : vacancyToEdit.nombreColegio,
-        requiereDeca: Boolean(vacancyToEdit.requiereDeca),
+        requiereMasterHabilitacion: isPasVac ? false : Boolean(vacancyToEdit.requiereMasterHabilitacion),
+        requiereDeca: isPasVac ? false : Boolean(vacancyToEdit.requiereDeca),
         requiereCatalan: Boolean(vacancyToEdit.requiereCatalan),
         requiereIngles: Boolean(vacancyToEdit.requiereIngles),
         requiereFrances: Boolean(vacancyToEdit.requiereFrances),
@@ -438,20 +462,32 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     });
   };
 
+  const isPasVacancy = isPerfilesYPasVacancy(formData);
+
   const handleEtapaChange = (newEtapa: VacancyEtapa | '') => {
+    const switchingToPas = newEtapa === 'PAS';
+    const switchingFromPas = formData.etapa === 'PAS' && newEtapa !== 'PAS';
     setFormData((prev) => {
       const next: VacancyFormState = {
         ...prev,
         etapa: newEtapa,
-        requiereMasterHabilitacion: newEtapa === 'SEC' || newEtapa === 'BACH',
-        subcategoriaPas: newEtapa === 'PAS' ? prev.subcategoriaPas : '',
-        nombreAsignatura: newEtapa === 'PAS' ? (prev.subcategoriaPas || '') : (prev.etapa === 'PAS' ? '' : prev.nombreAsignatura),
+        requiereMasterHabilitacion: switchingToPas ? false : (newEtapa === 'SEC' || newEtapa === 'BACH'),
+        requiereDeca: switchingToPas ? false : prev.requiereDeca,
+        subcategoriaPas: switchingToPas ? prev.subcategoriaPas : '',
+        nombreAsignatura: switchingToPas
+          ? prev.subcategoriaPas || (isPerfilesYPasText(prev.nombreAsignatura) ? prev.nombreAsignatura : '')
+          : prev.etapa === 'PAS'
+          ? ''
+          : prev.nombreAsignatura,
       };
       return updateRegistrationCodeIfCreating(next);
     });
-    if (newEtapa === 'PAS') {
+    if (switchingToPas) {
       setIsCustomAsignatura(false);
       setCustomAsignaturaText('');
+      setCribaOptions(getDefaultCribaOptionsForVacancy({ ...formData, etapa: 'PAS' }));
+    } else if (switchingFromPas) {
+      setCribaOptions({ ...DEFAULT_CRIBA_OPTIONS });
     }
   };
 
@@ -461,6 +497,31 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
       setFormData({ ...formData, nombreAsignatura: customAsignaturaText });
     } else {
       setIsCustomAsignatura(false);
+      const isPasProfileOption =
+        (pasSubcategoriasOptions.includes(asig) && !asignaturasOptions.includes(asig)) ||
+        isPerfilesYPasText(asig);
+      if (isPasProfileOption) {
+        setFormData((prev) => {
+          const next: VacancyFormState = {
+            ...prev,
+            etapa: 'PAS',
+            subcategoriaPas: asig,
+            nombreAsignatura: asig,
+            requiereMasterHabilitacion: false,
+            requiereDeca: false,
+          };
+          return updateRegistrationCodeIfCreating(next);
+        });
+        setCribaOptions(
+          getDefaultCribaOptionsForVacancy({
+            ...formData,
+            etapa: 'PAS',
+            subcategoriaPas: asig,
+            nombreAsignatura: asig,
+          })
+        );
+        return;
+      }
       const isRel = /religi[oó]n/i.test(asig);
       const isCatVal = /valenciano|catal[aá]n/i.test(asig);
       const isIng = /ingl[eé]s/i.test(asig);
@@ -481,13 +542,21 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     setFormData({ ...formData, nombreAsignatura: val });
   };
 
-  const effectiveCribaFlags = resolveEffectiveCribaFlags(cribaOptions);
+  const effectiveCribaFlags = resolveEffectiveCribaFlags(cribaOptions, isPasVacancy);
 
   const toggleCribaStep = (
-    key: 'enforceZona' | 'enforceEtapa' | 'enforceEspecialidad' | 'enforceMaster' | 'enforceDeca' | 'enforceIdiomas' | 'enforceExperiencia'
+    key:
+      | 'enforceZona'
+      | 'enforceEtapa'
+      | 'enforceEspecialidad'
+      | 'enforceMaster'
+      | 'enforceDeca'
+      | 'enforceIdiomas'
+      | 'enforceExperiencia'
+      | 'excludeDocentesInPas'
   ) => {
     setCribaOptions((prev) => {
-      const resolved = resolveEffectiveCribaFlags(prev);
+      const resolved = resolveEffectiveCribaFlags(prev, isPasVacancy);
       const next: CribaFilterOptions = {
         ...prev,
         enforceEtapa: resolved.enforceEtapa,
@@ -495,10 +564,15 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         enforceMaster: resolved.enforceMaster,
         enforceDeca: resolved.enforceDeca,
         enforceIdiomas: resolved.enforceIdiomas,
+        excludeDocentesInPas: resolved.excludeDocentesInPas,
         [key]: !resolved[key],
       };
-      next.enforceTitulacion = Boolean(next.enforceEtapa && next.enforceEspecialidad);
-      next.enforceRequisitos = Boolean(next.enforceMaster && next.enforceDeca && next.enforceIdiomas);
+      next.enforceTitulacion = isPasVacancy
+        ? false
+        : Boolean(next.enforceEtapa && next.enforceEspecialidad);
+      next.enforceRequisitos = isPasVacancy
+        ? Boolean(next.enforceIdiomas)
+        : Boolean(next.enforceMaster && next.enforceDeca && next.enforceIdiomas);
       return next;
     });
   };
@@ -645,28 +719,51 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     isCatalogExpanded: isCandidateCatalogExpanded,
   });
 
-  const activeStepsSummary = [
-    effectiveCribaFlags.enforceZona
-      ? cribaOptions.filterSchoolId
-        ? '1. Colegio concreto'
-        : cribaOptions.filterZonaId
-        ? `1. Zona (${TAXONOMY_ZONAS.find((z) => z.id === cribaOptions.filterZonaId)?.name || 'Seleccionada'})`
-        : cribaOptions.zonaMode === 'exact_school_only'
-        ? '1. Solo colegio vacante'
-        : '1. Colegio / Zona'
-      : null,
-    effectiveCribaFlags.enforceEtapa ? '2. Etapa' : null,
-    effectiveCribaFlags.enforceEspecialidad ? '3. Especialidad' : null,
-    effectiveCribaFlags.enforceMaster ? '4. Máster' : null,
-    effectiveCribaFlags.enforceDeca ? '5. DECA' : null,
-    effectiveCribaFlags.enforceIdiomas ? '6. Idiomas' : null,
-    effectiveCribaFlags.enforceExperiencia ? `Exp. ${formData.experienciaMinima || 0}+ años` : null,
-    candidateTabFilter === 'assigned'
-      ? 'Vista: Solo asignados'
-      : candidateTabFilter === 'all'
-      ? 'Vista: Todos los candidatos'
-      : null,
-  ]
+  const activeStepsSummary = (
+    isPasVacancy
+      ? [
+          effectiveCribaFlags.enforceZona
+            ? cribaOptions.filterSchoolId
+              ? '1. Colegio concreto'
+              : cribaOptions.filterZonaId
+              ? `1. Zona (${TAXONOMY_ZONAS.find((z) => z.id === cribaOptions.filterZonaId)?.name || 'Seleccionada'})`
+              : cribaOptions.zonaMode === 'exact_school_only'
+              ? '1. Solo colegio vacante'
+              : '1. Colegio / Zona'
+            : null,
+          effectiveCribaFlags.excludeDocentesInPas ? '2. Solo PAS / No docente' : null,
+          effectiveCribaFlags.enforceEspecialidad ? '3. Perfil PAS concreto' : null,
+          effectiveCribaFlags.enforceIdiomas ? 'Idiomas req.' : null,
+          effectiveCribaFlags.enforceExperiencia ? `Exp. ${formData.experienciaMinima || 0}+ años` : null,
+          candidateTabFilter === 'assigned'
+            ? 'Vista: Solo asignados'
+            : candidateTabFilter === 'all'
+            ? 'Vista: Todos los candidatos'
+            : null,
+        ]
+      : [
+          effectiveCribaFlags.enforceZona
+            ? cribaOptions.filterSchoolId
+              ? '1. Colegio concreto'
+              : cribaOptions.filterZonaId
+              ? `1. Zona (${TAXONOMY_ZONAS.find((z) => z.id === cribaOptions.filterZonaId)?.name || 'Seleccionada'})`
+              : cribaOptions.zonaMode === 'exact_school_only'
+              ? '1. Solo colegio vacante'
+              : '1. Colegio / Zona'
+            : null,
+          effectiveCribaFlags.enforceEtapa ? '2. Etapa' : null,
+          effectiveCribaFlags.enforceEspecialidad ? '3. Especialidad' : null,
+          effectiveCribaFlags.enforceMaster ? '4. Máster' : null,
+          effectiveCribaFlags.enforceDeca ? '5. DECA' : null,
+          effectiveCribaFlags.enforceIdiomas ? '6. Idiomas' : null,
+          effectiveCribaFlags.enforceExperiencia ? `Exp. ${formData.experienciaMinima || 0}+ años` : null,
+          candidateTabFilter === 'assigned'
+            ? 'Vista: Solo asignados'
+            : candidateTabFilter === 'all'
+            ? 'Vista: Todos los candidatos'
+            : null,
+        ]
+  )
     .filter(Boolean)
     .join(' · ') || 'Sin filtros restrictivos';
 
@@ -692,17 +789,16 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
       setValidationError('Por favor, indique la denominación del Puesto Vacante a cubrir.');
       return;
     }
-    if (!formData.etapa) {
+    if (!formData.etapa && !isPasVacancy) {
       setValidationError('Por favor, seleccione la Etapa Educativa / Área de la vacante.');
       return;
     }
-    const effectiveSubject =
-      formData.etapa === 'PAS'
-        ? (formData.subcategoriaPas || '').trim()
-        : (formData.nombreAsignatura || '').trim();
+    const effectiveSubject = isPasVacancy
+      ? (formData.subcategoriaPas || formData.nombreAsignatura || formData.puestoVacante || '').trim()
+      : (formData.nombreAsignatura || '').trim();
     if (!effectiveSubject) {
       setValidationError(
-        formData.etapa === 'PAS'
+        isPasVacancy
           ? 'Por favor, seleccione el Perfil / Subcategoría PAS de la vacante.'
           : 'Por favor, indique la Asignatura o Especialidad requerida.'
       );
@@ -714,7 +810,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     }
 
     setValidationError(null);
-    if (formData.etapa !== 'PAS' && isCustomAsignatura && saveCustomAsignaturaToCatalog && effectiveSubject) {
+    if (!isPasVacancy && isCustomAsignatura && saveCustomAsignaturaToCatalog && effectiveSubject) {
       const supabaseActive = isSupabaseConfigured();
       const { added, bundle } = registerCustomAsignaturaIfMissing(effectiveSubject, {
         pendingSync: supabaseActive,
@@ -727,7 +823,10 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     }
     const finalItem: VacancyItem = {
       ...formData,
-      etapa: formData.etapa as VacancyEtapa,
+      etapa: (isPasVacancy ? 'PAS' : formData.etapa) as VacancyEtapa,
+      subcategoriaPas: isPasVacancy ? (formData.subcategoriaPas || effectiveSubject) : '',
+      requiereMasterHabilitacion: isPasVacancy ? false : Boolean(formData.requiereMasterHabilitacion),
+      requiereDeca: isPasVacancy ? false : Boolean(formData.requiereDeca),
       prioridad: formData.prioridad as VacancyPriority,
       nombreAsignatura: effectiveSubject,
       candidateIds: formData.candidateIds || [],
@@ -835,13 +934,17 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
             </span>
           </div>
           <div>
-            <span className="text-[10px] font-bold uppercase text-neutral-500 block">Etapa</span>
+            <span className="text-[10px] font-bold uppercase text-neutral-500 block">
+              {isPasVacancy ? 'Área' : 'Etapa'}
+            </span>
             <span className="font-bold text-neutral-900 truncate block">
-              {formData.etapa || 'Sin seleccionar'}
+              {isPasVacancy ? 'Perfiles y PAS' : formData.etapa || 'Sin seleccionar'}
             </span>
           </div>
           <div>
-            <span className="text-[10px] font-bold uppercase text-neutral-500 block">Especialidad</span>
+            <span className="text-[10px] font-bold uppercase text-neutral-500 block">
+              {isPasVacancy ? 'Perfil PAS' : 'Especialidad'}
+            </span>
             <span className="font-bold text-neutral-900 truncate block" title={especialidadResumen}>
               {especialidadResumen}
             </span>
@@ -866,12 +969,20 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
           </div>
           <div className="col-span-2 sm:col-span-3 lg:col-span-6 pt-1.5 border-t border-neutral-200/70 flex flex-wrap items-center gap-2 text-[11px]">
             <span className="font-bold uppercase text-neutral-500 mr-1">Requisitos:</span>
-            <span className={`px-2 py-0.5 rounded font-semibold border ${formData.requiereMasterHabilitacion ? 'bg-emerald-50 text-emerald-900 border-emerald-200' : 'bg-white text-neutral-500 border-neutral-200'}`}>
-              Máster: {formData.requiereMasterHabilitacion ? 'Sí' : 'No'}
-            </span>
-            <span className={`px-2 py-0.5 rounded font-semibold border ${formData.requiereDeca ? 'bg-amber-50 text-amber-900 border-amber-200' : 'bg-white text-neutral-500 border-neutral-200'}`}>
-              DECA: {formData.requiereDeca ? 'Sí' : 'No'}
-            </span>
+            {isPasVacancy ? (
+              <span className="px-2.5 py-0.5 rounded font-semibold border bg-teal-50 text-teal-900 border-teal-200">
+                Perfiles y PAS · Sin DECA, Máster ni Etapas docentes (criba por 1. Zona)
+              </span>
+            ) : (
+              <>
+                <span className={`px-2 py-0.5 rounded font-semibold border ${formData.requiereMasterHabilitacion ? 'bg-emerald-50 text-emerald-900 border-emerald-200' : 'bg-white text-neutral-500 border-neutral-200'}`}>
+                  Máster: {formData.requiereMasterHabilitacion ? 'Sí' : 'No'}
+                </span>
+                <span className={`px-2 py-0.5 rounded font-semibold border ${formData.requiereDeca ? 'bg-amber-50 text-amber-900 border-amber-200' : 'bg-white text-neutral-500 border-neutral-200'}`}>
+                  DECA: {formData.requiereDeca ? 'Sí' : 'No'}
+                </span>
+              </>
+            )}
             <span className={`px-2 py-0.5 rounded font-semibold border ${formData.requiereCatalan ? 'bg-sky-50 text-sky-900 border-sky-200' : 'bg-white text-neutral-500 border-neutral-200'}`}>
               Catalán: {formData.requiereCatalan ? 'Sí' : 'No'}
             </span>
@@ -1199,53 +1310,67 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                 </div>
               )}
 
-              {/* Requiere Máster / Habilitación Docente (Interruptor Switch / Radio: Sí / No) */}
-              <div className="md:col-span-6">
-                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2.5">
-                  Requiere Máster / Habilitación Docente *
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <label
-                    className={`flex items-center gap-3 p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
-                      formData.requiereMasterHabilitacion
-                        ? 'border-emerald-500 bg-emerald-50/80 shadow-2xs'
-                        : 'border-neutral-200 bg-white hover:bg-neutral-50'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="master"
-                      checked={formData.requiereMasterHabilitacion === true}
-                      onChange={() => setFormData({ ...formData, requiereMasterHabilitacion: true })}
-                      className="w-4 h-4 text-emerald-600 focus:ring-emerald-500"
-                    />
-                    <div>
-                      <span className="text-sm font-black text-neutral-950 block">Sí (Requerido)</span>
-                      <span className="text-[11px] text-neutral-500">Máster de Profesorado o CAP</span>
-                    </div>
-                  </label>
-
-                  <label
-                    className={`flex items-center gap-3 p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
-                      !formData.requiereMasterHabilitacion
-                        ? 'border-emerald-500 bg-emerald-50/80 shadow-2xs'
-                        : 'border-neutral-200 bg-white hover:bg-neutral-50'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="master"
-                      checked={formData.requiereMasterHabilitacion === false}
-                      onChange={() => setFormData({ ...formData, requiereMasterHabilitacion: false })}
-                      className="w-4 h-4 text-emerald-600 focus:ring-emerald-500"
-                    />
-                    <div>
-                      <span className="text-sm font-black text-neutral-950 block">No (No requerido)</span>
-                      <span className="text-[11px] text-neutral-500">Magisterio o personal PAS</span>
-                    </div>
-                  </label>
+              {isPasVacancy ? (
+                <div className="md:col-span-6 p-4 rounded-2xl border-2 border-teal-200 bg-teal-50/70 flex items-start gap-3">
+                  <ShieldCheck className="w-5 h-5 text-teal-700 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <span className="text-xs font-black text-teal-950 uppercase tracking-wider block">
+                      Puesto de Perfiles y PAS (No Docente)
+                    </span>
+                    <p className="text-xs text-teal-900 font-medium leading-relaxed">
+                      Para vacantes de <strong>Perfiles y PAS</strong> no se requiere DECA, Máster del Profesorado ni Etapas educativas docentes. La criba filtra por <strong>1. Colegio / Zona</strong> y perfiles PAS / no docentes.
+                    </p>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                /* Requiere Máster / Habilitación Docente (Interruptor Switch / Radio: Sí / No) */
+                <div className="md:col-span-6">
+                  <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2.5">
+                    Requiere Máster / Habilitación Docente *
+                  </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label
+                      className={`flex items-center gap-3 p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
+                        formData.requiereMasterHabilitacion
+                          ? 'border-emerald-500 bg-emerald-50/80 shadow-2xs'
+                          : 'border-neutral-200 bg-white hover:bg-neutral-50'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="master"
+                        checked={formData.requiereMasterHabilitacion === true}
+                        onChange={() => setFormData({ ...formData, requiereMasterHabilitacion: true })}
+                        className="w-4 h-4 text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <div>
+                        <span className="text-sm font-black text-neutral-950 block">Sí (Requerido)</span>
+                        <span className="text-[11px] text-neutral-500">Máster de Profesorado o CAP</span>
+                      </div>
+                    </label>
+
+                    <label
+                      className={`flex items-center gap-3 p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
+                        !formData.requiereMasterHabilitacion
+                          ? 'border-emerald-500 bg-emerald-50/80 shadow-2xs'
+                          : 'border-neutral-200 bg-white hover:bg-neutral-50'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="master"
+                        checked={formData.requiereMasterHabilitacion === false}
+                        onChange={() => setFormData({ ...formData, requiereMasterHabilitacion: false })}
+                        className="w-4 h-4 text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <div>
+                        <span className="text-sm font-black text-neutral-950 block">No (No requerido)</span>
+                        <span className="text-[11px] text-neutral-500">Magisterio o personal PAS</span>
+                      </div>
+                    </label>
+                  </div>
+                </div>
+              )}
 
               {/* Experiencia Mínima Exigida (Campo numérico en años: 0, 1, 2, 3, +5 años) */}
               <div className="md:col-span-3">
@@ -1286,57 +1411,67 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                 </p>
               </div>
 
-              {/* Requisitos de Titulación e Idiomas: DECA / Catalán-Valenciano / Inglés / Francés */}
+              {/* Requisitos de Titulación e Idiomas: DECA (solo docentes) / Catalán-Valenciano / Inglés / Francés */}
               <div className="md:col-span-12 pt-3 border-t border-emerald-200/80">
                 <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-3">
-                  Requisitos Adicionales de Habilitación e Idiomas (¿Son requeridos?)
+                  {isPasVacancy
+                    ? 'Idiomas opcionales del puesto PAS (¿Son requeridos?)'
+                    : 'Requisitos Adicionales de Habilitación e Idiomas (¿Son requeridos?)'}
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  {/* DECA */}
-                  <div className="p-3.5 rounded-2xl border-2 border-emerald-200/70 bg-white space-y-2.5">
-                    <div>
-                      <span className="text-xs font-black text-neutral-900 uppercase tracking-wide block">
-                        5. DECA
-                      </span>
-                      <span className="text-[11px] text-neutral-500">
-                        Declaración Eclesiástica de Competencia Académica
-                      </span>
+                <div
+                  className={`grid gap-4 ${
+                    isPasVacancy
+                      ? 'grid-cols-1 sm:grid-cols-3'
+                      : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
+                  }`}
+                >
+                  {/* DECA (solo vacantes docentes; nunca en Perfiles y PAS) */}
+                  {!isPasVacancy && (
+                    <div className="p-3.5 rounded-2xl border-2 border-emerald-200/70 bg-white space-y-2.5">
+                      <div>
+                        <span className="text-xs font-black text-neutral-900 uppercase tracking-wide block">
+                          5. DECA
+                        </span>
+                        <span className="text-[11px] text-neutral-500">
+                          Declaración Eclesiástica de Competencia Académica
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <label
+                          className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
+                            formData.requiereDeca
+                              ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
+                              : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="deca_req"
+                            checked={Boolean(formData.requiereDeca) === true}
+                            onChange={() => setFormData({ ...formData, requiereDeca: true })}
+                            className="w-3.5 h-3.5 text-emerald-600"
+                          />
+                          <span>Sí requerido</span>
+                        </label>
+                        <label
+                          className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
+                            !formData.requiereDeca
+                              ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
+                              : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="deca_req"
+                            checked={Boolean(formData.requiereDeca) === false}
+                            onChange={() => setFormData({ ...formData, requiereDeca: false })}
+                            className="w-3.5 h-3.5 text-emerald-600"
+                          />
+                          <span>No requerido</span>
+                        </label>
+                      </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <label
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
-                          formData.requiereDeca
-                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
-                            : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="deca_req"
-                          checked={Boolean(formData.requiereDeca) === true}
-                          onChange={() => setFormData({ ...formData, requiereDeca: true })}
-                          className="w-3.5 h-3.5 text-emerald-600"
-                        />
-                        <span>Sí requerido</span>
-                      </label>
-                      <label
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
-                          !formData.requiereDeca
-                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
-                            : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="deca_req"
-                          checked={Boolean(formData.requiereDeca) === false}
-                          onChange={() => setFormData({ ...formData, requiereDeca: false })}
-                          className="w-3.5 h-3.5 text-emerald-600"
-                        />
-                        <span>No requerido</span>
-                      </label>
-                    </div>
-                  </div>
+                  )}
 
                   {/* CATALÁN / VALENCIANO */}
                   <div className="p-3.5 rounded-2xl border-2 border-emerald-200/70 bg-white space-y-2.5">
@@ -1953,11 +2088,13 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                       </div>
                     </div>
 
-                    {/* Criba ordenada 1 -> 2 -> 3 -> 4 -> 5 -> 6 */}
+                    {/* Criba ordenada */}
                     <div className="space-y-2 pt-2 border-t border-neutral-100">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="text-[11px] font-semibold text-neutral-600">
-                          Criba ordenada (1. Colegio/Zona → 2. Etapa → 3. Especialidad → 4. Máster → 5. DECA → 6. Idiomas):
+                          {isPasVacancy
+                            ? 'Criba Perfiles y PAS (1. Colegio / Zona · Sin DECA, Máster ni Etapas docentes):'
+                            : 'Criba ordenada (1. Colegio/Zona → 2. Etapa → 3. Especialidad → 4. Máster → 5. DECA → 6. Idiomas):'}
                         </span>
                         <div className="flex flex-wrap items-center gap-2">
                           {(formData.experienciaMinima || 0) > 0 && (
@@ -2019,87 +2156,139 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-[11px]">
-                        {[
-                          {
-                            num: 1,
-                            key: 'enforceZona' as const,
-                            label: 'Colegio (zona)',
-                            active: effectiveCribaFlags.enforceZona,
-                            count: funnelStats.step1Zona,
-                          },
-                          {
-                            num: 2,
-                            key: 'enforceEtapa' as const,
-                            label: 'Etapa',
-                            active: effectiveCribaFlags.enforceEtapa,
-                            count: funnelStats.step2Etapa,
-                          },
-                          {
-                            num: 3,
-                            key: 'enforceEspecialidad' as const,
-                            label: 'Especialidad',
-                            active: effectiveCribaFlags.enforceEspecialidad,
-                            count: funnelStats.step3Especialidad,
-                          },
-                          {
-                            num: 4,
-                            key: 'enforceMaster' as const,
-                            label: 'Máster',
-                            active: effectiveCribaFlags.enforceMaster,
-                            count: funnelStats.step4Master,
-                          },
-                          {
-                            num: 5,
-                            key: 'enforceDeca' as const,
-                            label: 'DECA',
-                            active: effectiveCribaFlags.enforceDeca,
-                            count: funnelStats.step5Deca,
-                          },
-                          {
-                            num: 6,
-                            key: 'enforceIdiomas' as const,
-                            label: 'Idiomas',
-                            active: effectiveCribaFlags.enforceIdiomas,
-                            count: funnelStats.step6Idiomas,
-                          },
-                        ].map((step) => (
-                          <button
-                            key={step.key}
-                            type="button"
-                            onClick={() => toggleCribaStep(step.key)}
-                            aria-pressed={step.active}
-                            title={`${step.num}. ${step.label} (${step.active ? 'Activo — clic para omitir' : 'Omitido — clic para activar'})`}
-                            className={`px-2.5 py-2 rounded-xl border flex items-center justify-between gap-1.5 cursor-pointer transition-all ${
-                              step.active
-                                ? 'bg-blue-600 text-white border-blue-700 shadow-sm ring-1 ring-blue-500/25 font-bold hover:bg-blue-700'
-                                : 'bg-neutral-100/80 text-neutral-400 border-dashed border-neutral-300 font-medium hover:bg-white hover:border-neutral-400 hover:text-neutral-600'
+                      {(() => {
+                        const pasHasIdiomasReq = Boolean(
+                          formData.requiereCatalan || formData.requiereIngles || formData.requiereFrances || effectiveCribaFlags.enforceIdiomas
+                        );
+                        const stepList = isPasVacancy
+                          ? [
+                              {
+                                num: 1,
+                                key: 'enforceZona' as const,
+                                label: 'Colegio (zona)',
+                                active: effectiveCribaFlags.enforceZona,
+                                count: funnelStats.step1Zona,
+                              },
+                              {
+                                num: 2,
+                                key: 'excludeDocentesInPas' as const,
+                                label: 'Solo PAS / No doc.',
+                                active: effectiveCribaFlags.excludeDocentesInPas,
+                                count: funnelStats.stepPasRole,
+                              },
+                              {
+                                num: 3,
+                                key: 'enforceEspecialidad' as const,
+                                label: 'Perfil PAS concreto',
+                                active: effectiveCribaFlags.enforceEspecialidad,
+                                count: funnelStats.step3Especialidad,
+                              },
+                              ...(pasHasIdiomasReq
+                                ? [
+                                    {
+                                      num: 4,
+                                      key: 'enforceIdiomas' as const,
+                                      label: 'Idiomas req.',
+                                      active: effectiveCribaFlags.enforceIdiomas,
+                                      count: funnelStats.step6Idiomas,
+                                    },
+                                  ]
+                                : []),
+                            ]
+                          : [
+                              {
+                                num: 1,
+                                key: 'enforceZona' as const,
+                                label: 'Colegio (zona)',
+                                active: effectiveCribaFlags.enforceZona,
+                                count: funnelStats.step1Zona,
+                              },
+                              {
+                                num: 2,
+                                key: 'enforceEtapa' as const,
+                                label: 'Etapa',
+                                active: effectiveCribaFlags.enforceEtapa,
+                                count: funnelStats.step2Etapa,
+                              },
+                              {
+                                num: 3,
+                                key: 'enforceEspecialidad' as const,
+                                label: 'Especialidad',
+                                active: effectiveCribaFlags.enforceEspecialidad,
+                                count: funnelStats.step3Especialidad,
+                              },
+                              {
+                                num: 4,
+                                key: 'enforceMaster' as const,
+                                label: 'Máster',
+                                active: effectiveCribaFlags.enforceMaster,
+                                count: funnelStats.step4Master,
+                              },
+                              {
+                                num: 5,
+                                key: 'enforceDeca' as const,
+                                label: 'DECA',
+                                active: effectiveCribaFlags.enforceDeca,
+                                count: funnelStats.step5Deca,
+                              },
+                              {
+                                num: 6,
+                                key: 'enforceIdiomas' as const,
+                                label: 'Idiomas',
+                                active: effectiveCribaFlags.enforceIdiomas,
+                                count: funnelStats.step6Idiomas,
+                              },
+                            ];
+
+                        return (
+                          <div
+                            className={`grid gap-2 text-[11px] ${
+                              isPasVacancy
+                                ? stepList.length === 4
+                                  ? 'grid-cols-2 sm:grid-cols-4'
+                                  : 'grid-cols-1 sm:grid-cols-3'
+                                : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
                             }`}
                           >
-                            <span className="flex items-center gap-1.5 min-w-0">
-                              {step.active ? (
-                                <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-white text-blue-600 shrink-0">
-                                  <Check className="w-2.5 h-2.5 stroke-[3]" />
+                            {stepList.map((step) => (
+                              <button
+                                key={step.key}
+                                type="button"
+                                onClick={() => toggleCribaStep(step.key)}
+                                aria-pressed={step.active}
+                                title={`${step.num}. ${step.label} (${step.active ? 'Activo — clic para omitir' : 'Omitido — clic para activar'})`}
+                                className={`px-2.5 py-2 rounded-xl border flex items-center justify-between gap-1.5 cursor-pointer transition-all ${
+                                  step.active
+                                    ? 'bg-blue-600 text-white border-blue-700 shadow-sm ring-1 ring-blue-500/25 font-bold hover:bg-blue-700'
+                                    : 'bg-neutral-100/80 text-neutral-400 border-dashed border-neutral-300 font-medium hover:bg-white hover:border-neutral-400 hover:text-neutral-600'
+                                }`}
+                              >
+                                <span className="flex items-center gap-1.5 min-w-0">
+                                  {step.active ? (
+                                    <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-white text-blue-600 shrink-0">
+                                      <Check className="w-2.5 h-2.5 stroke-[3]" />
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full border border-neutral-300 bg-white shrink-0" />
+                                  )}
+                                  <span className="truncate">{step.num}. {step.label}</span>
                                 </span>
-                              ) : (
-                                <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full border border-neutral-300 bg-white shrink-0" />
-                              )}
-                              <span className="truncate">{step.num}. {step.label}</span>
-                            </span>
-                            <span
-                              className={`font-mono font-black tabular-nums px-1.5 py-0.5 rounded text-[10px] shrink-0 ${
-                                step.active
-                                  ? step.count > 0
-                                    ? 'bg-white text-blue-700'
-                                    : 'bg-rose-500 text-white'
-                                  : 'bg-neutral-200/80 text-neutral-500 font-semibold'
-                              }`}
-                            >
-                              {step.count}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
+                                <span
+                                  className={`font-mono font-black tabular-nums px-1.5 py-0.5 rounded text-[10px] shrink-0 ${
+                                    step.active
+                                      ? step.count > 0
+                                        ? 'bg-white text-blue-700'
+                                        : 'bg-rose-500 text-white'
+                                      : 'bg-neutral-200/80 text-neutral-500 font-semibold'
+                                  }`}
+                                >
+                                  {step.count}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
 
                     {/* Lista limpia de candidatos */}
@@ -2146,7 +2335,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                     <span className="font-bold text-sm text-neutral-950">{cand.name}</span>
                                     {ev.passesCore6Criba && ev.passesExperiencia ? (
                                       <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                                        Apto 6/6 · {ev.afinidad}%
+                                        {isPasVacancy ? `Apto PAS · ${ev.afinidad}%` : `Apto 6/6 · ${ev.afinidad}%`}
                                       </span>
                                     ) : (
                                       <span
@@ -2158,31 +2347,67 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                     )}
                                   </div>
 
-                                  <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
-                                    <span className={ev.passesZona ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
-                                      {ev.passesZona ? '✓' : '✕'} 1.Zona
-                                    </span>
-                                    <span className="text-neutral-300">·</span>
-                                    <span className={ev.etapaMatch ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
-                                      {ev.etapaMatch ? '✓' : '✕'} 2.Etapa
-                                    </span>
-                                    <span className="text-neutral-300">·</span>
-                                    <span className={ev.specialtyMatch ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
-                                      {ev.specialtyMatch ? '✓' : '✕'} 3.Esp.
-                                    </span>
-                                    <span className="text-neutral-300">·</span>
-                                    <span className={ev.passesMaster ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
-                                      {ev.passesMaster ? (ev.hasMaster ? '✓' : '–') : '✕'} 4.Máster
-                                    </span>
-                                    <span className="text-neutral-300">·</span>
-                                    <span className={ev.passesDeca ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
-                                      {ev.passesDeca ? (ev.hasDeca ? '✓' : '–') : '✕'} 5.DECA
-                                    </span>
-                                    <span className="text-neutral-300">·</span>
-                                    <span className={ev.passesIdiomas ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
-                                      {ev.passesIdiomas ? (ev.languagesCount > 0 ? '✓' : '–') : '✕'} 6.Idiomas
-                                    </span>
-                                  </div>
+                                  {isPasVacancy ? (
+                                    <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
+                                      <span className={ev.passesZona ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
+                                        {ev.passesZona ? '✓' : '✕'} 1.Zona
+                                      </span>
+                                      <span className="text-neutral-300">·</span>
+                                      <span
+                                        className={
+                                          ev.passesPasRole
+                                            ? ev.hasPasProfileSignal
+                                              ? 'text-emerald-700 font-semibold'
+                                              : 'text-teal-700 font-semibold'
+                                            : 'text-rose-700 font-semibold'
+                                        }
+                                      >
+                                        {ev.passesPasRole
+                                          ? ev.hasPasProfileSignal
+                                            ? '✓ Perfil PAS'
+                                            : '✓ No docente'
+                                          : '✕ Perfil docente'}
+                                      </span>
+                                      <span className="text-neutral-300">·</span>
+                                      <span className={ev.specialtyMatch ? 'text-emerald-700 font-semibold' : 'text-neutral-600'}>
+                                        {ev.specialtyMatch ? '✓ Perfil puesto' : '– Otros PAS'}
+                                      </span>
+                                      {(formData.requiereCatalan || formData.requiereIngles || formData.requiereFrances || ev.languagesCount > 0) && (
+                                        <>
+                                          <span className="text-neutral-300">·</span>
+                                          <span className={ev.passesIdiomas ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
+                                            {ev.passesIdiomas ? (ev.languagesCount > 0 ? '✓' : '–') : '✕'} Idiomas
+                                          </span>
+                                        </>
+                                      )}
+                                    </div>
+                                  ) : (
+                                    <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
+                                      <span className={ev.passesZona ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
+                                        {ev.passesZona ? '✓' : '✕'} 1.Zona
+                                      </span>
+                                      <span className="text-neutral-300">·</span>
+                                      <span className={ev.etapaMatch ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
+                                        {ev.etapaMatch ? '✓' : '✕'} 2.Etapa
+                                      </span>
+                                      <span className="text-neutral-300">·</span>
+                                      <span className={ev.specialtyMatch ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
+                                        {ev.specialtyMatch ? '✓' : '✕'} 3.Esp.
+                                      </span>
+                                      <span className="text-neutral-300">·</span>
+                                      <span className={ev.passesMaster ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
+                                        {ev.passesMaster ? (ev.hasMaster ? '✓' : '–') : '✕'} 4.Máster
+                                      </span>
+                                      <span className="text-neutral-300">·</span>
+                                      <span className={ev.passesDeca ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
+                                        {ev.passesDeca ? (ev.hasDeca ? '✓' : '–') : '✕'} 5.DECA
+                                      </span>
+                                      <span className="text-neutral-300">·</span>
+                                      <span className={ev.passesIdiomas ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
+                                        {ev.passesIdiomas ? (ev.languagesCount > 0 ? '✓' : '–') : '✕'} 6.Idiomas
+                                      </span>
+                                    </div>
+                                  )}
 
                                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-600">
                                     <span className="truncate">{ev.candidateTitulacion} · {ev.candidateExperienceYears} años exp.</span>

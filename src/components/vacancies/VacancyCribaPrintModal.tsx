@@ -8,7 +8,11 @@ import {
   ShieldCheck,
   CheckCircle2
 } from 'lucide-react';
-import { CandidateVacancyEvaluation, VacancyMatchTarget } from '../../utils/vacancyMatching';
+import {
+  CandidateVacancyEvaluation,
+  VacancyMatchTarget,
+  isPerfilesYPasVacancy,
+} from '../../utils/vacancyMatching';
 import { getFundacionSettings } from '../../utils/fundacionStorage';
 import { exportElementToPdf, printElementCleanly, safeTriggerPrint } from '../../utils/pdfExport';
 
@@ -28,28 +32,50 @@ export function exportCribaToSpreadsheet({
   const escapeCell = (val: string | number | boolean | undefined | null) =>
     `"${String(val ?? '').replace(/"/g, '""')}"`;
 
-  const headers = [
-    'Ranking',
-    'Candidato/a',
-    'DNI / NIE',
-    'Lugar de residencia',
-    'Teléfono',
-    'Email',
-    'Afinidad (%)',
-    'Apto 6/6',
-    'Asignado a vacante',
-    '1. Zona / Colegio',
-    '2. Etapa',
-    '3. Especialidad',
-    '4. Máster',
-    '5. DECA',
-    '6. Idiomas',
-    'Idiomas acreditados',
-    'Titulación principal',
-    'Experiencia (años)',
-    'Colegios de interés',
-    'Observación / Motivo criba'
-  ];
+  const isPasVacancy = isPerfilesYPasVacancy(vacancy);
+
+  const headers = isPasVacancy
+    ? [
+        'Ranking',
+        'Candidato/a',
+        'DNI / NIE',
+        'Lugar de residencia',
+        'Teléfono',
+        'Email',
+        'Afinidad (%)',
+        'Apto PAS',
+        'Asignado a vacante',
+        '1. Zona / Colegio',
+        'Perfil PAS / No docente',
+        'Perfil PAS específico',
+        'Idiomas acreditados',
+        'Titulación / Perfil',
+        'Experiencia (años)',
+        'Colegios de interés',
+        'Observación / Motivo criba',
+      ]
+    : [
+        'Ranking',
+        'Candidato/a',
+        'DNI / NIE',
+        'Lugar de residencia',
+        'Teléfono',
+        'Email',
+        'Afinidad (%)',
+        'Apto 6/6',
+        'Asignado a vacante',
+        '1. Zona / Colegio',
+        '2. Etapa',
+        '3. Especialidad',
+        '4. Máster',
+        '5. DECA',
+        '6. Idiomas',
+        'Idiomas acreditados',
+        'Titulación principal',
+        'Experiencia (años)',
+        'Colegios de interés',
+        'Observación / Motivo criba',
+      ];
 
   const rows = evaluations.map((ev, idx) => {
     const idiomasDesc =
@@ -66,30 +92,54 @@ export function exportCribaToSpreadsheet({
     const phone = ev.detailed?.personal?.telefono || ev.candidate.phone || '';
     const email = ev.detailed?.personal?.email || ev.candidate.email || '';
 
-    return [
-      idx + 1,
-      ev.candidate.name,
-      dni,
-      ev.candidateResidence || 'No especificado',
-      phone,
-      email,
-      `${ev.afinidad}%`,
-      ev.passesCore6Criba && ev.passesExperiencia ? 'Sí' : 'Parcial',
-      isAssigned ? 'Sí' : 'No',
-      ev.passesZona ? `Sí (${ev.zoneLabel})` : `No (${ev.zoneLabel})`,
-      ev.etapaMatch ? 'Sí' : 'No',
-      ev.specialtyMatch ? 'Sí' : 'No',
-      ev.passesMaster ? (ev.hasMaster ? 'Sí' : 'No requerido') : 'No',
-      ev.passesDeca ? (ev.hasDeca ? 'Sí' : 'No requerida') : 'No',
-      ev.passesIdiomas ? 'Sí' : 'No',
-      idiomasDesc,
-      ev.candidateTitulacion,
-      ev.candidateExperienceYears,
-      ev.candidateInterestSchools.join(' | ') || 'Sin centros declarados',
-      ev.failedReasons.join(' | ') || 'Cumple todos los criterios'
-    ]
-      .map(escapeCell)
-      .join(';');
+    const rowValues = isPasVacancy
+      ? [
+          idx + 1,
+          ev.candidate.name,
+          dni,
+          ev.candidateResidence || 'No especificado',
+          phone,
+          email,
+          `${ev.afinidad}%`,
+          ev.passesCore6Criba && ev.passesExperiencia ? 'Sí' : 'Parcial',
+          isAssigned ? 'Sí' : 'No',
+          ev.passesZona ? `Sí (${ev.zoneLabel})` : `No (${ev.zoneLabel})`,
+          ev.passesPasRole
+            ? ev.hasPasProfileSignal
+              ? 'Sí (Perfil PAS)'
+              : 'Sí (No docente)'
+            : 'No (Perfil docente)',
+          ev.specialtyMatch ? 'Sí' : 'Opcional / Otros perfiles',
+          idiomasDesc,
+          ev.candidateTitulacion,
+          ev.candidateExperienceYears,
+          ev.candidateInterestSchools.join(' | ') || 'Sin centros declarados',
+          ev.failedReasons.join(' | ') || 'Cumple criterios PAS',
+        ]
+      : [
+          idx + 1,
+          ev.candidate.name,
+          dni,
+          ev.candidateResidence || 'No especificado',
+          phone,
+          email,
+          `${ev.afinidad}%`,
+          ev.passesCore6Criba && ev.passesExperiencia ? 'Sí' : 'Parcial',
+          isAssigned ? 'Sí' : 'No',
+          ev.passesZona ? `Sí (${ev.zoneLabel})` : `No (${ev.zoneLabel})`,
+          ev.etapaMatch ? 'Sí' : 'No',
+          ev.specialtyMatch ? 'Sí' : 'No',
+          ev.passesMaster ? (ev.hasMaster ? 'Sí' : 'No requerido') : 'No',
+          ev.passesDeca ? (ev.hasDeca ? 'Sí' : 'No requerida') : 'No',
+          ev.passesIdiomas ? 'Sí' : 'No',
+          idiomasDesc,
+          ev.candidateTitulacion,
+          ev.candidateExperienceYears,
+          ev.candidateInterestSchools.join(' | ') || 'Sin centros declarados',
+          ev.failedReasons.join(' | ') || 'Cumple todos los criterios',
+        ];
+
+    return rowValues.map(escapeCell).join(';');
   });
 
   const csvContent = '\uFEFF' + [headers.map(escapeCell).join(';'), ...rows].join('\r\n');
@@ -140,6 +190,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
 
   const fundacion = getFundacionSettings();
   const emissionDate = new Date().toLocaleDateString('es-ES');
+  const isPasVacancy = isPerfilesYPasVacancy(vacancy);
 
   const handlePrint = async () => {
     setToastMessage('Abriendo diálogo de impresión en formato DIN A4...');
@@ -225,7 +276,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                 INFORME OFICIAL DIN A4 · CRIBA DE CANDIDATOS AFINES
               </span>
               <h3 className="text-sm sm:text-base font-black text-white mt-1">
-                {vacancy.numRegistro || 'Vacante'} · {vacancy.puestoVacante || 'Puesto docente'} ({evaluations.length} candidatos)
+                {vacancy.numRegistro || 'Vacante'} · {vacancy.puestoVacante || (isPasVacancy ? 'Puesto Perfiles y PAS' : 'Puesto docente')} ({evaluations.length} candidatos)
               </h3>
             </div>
 
@@ -353,7 +404,9 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
               {/* Resumen de criterios aplicados */}
               <div className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 text-xs space-y-1">
                 <p className="font-bold text-neutral-800">
-                  Criterios de criba aplicados (Orden estricto 1 → 6):
+                  {isPasVacancy
+                    ? 'Criterios de criba aplicados (Perfiles y PAS · Zona y perfil no docente, sin Etapa, Máster ni DECA):'
+                    : 'Criterios de criba aplicados (Orden estricto 1 → 6):'}
                 </p>
                 <p className="text-neutral-700 leading-relaxed">{activeStepsSummary}</p>
               </div>
@@ -369,8 +422,12 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                       {includeContact && (
                         <th className="py-2 px-2.5 font-bold border border-blue-900">Contacto</th>
                       )}
-                      <th className="py-2 px-2.5 font-bold border border-blue-900">Titulación y Exp.</th>
-                      <th className="py-2 px-2.5 font-bold border border-blue-900">Criba 1→6 e Idiomas</th>
+                      <th className="py-2 px-2.5 font-bold border border-blue-900">
+                        {isPasVacancy ? 'Perfil / Titulación y Exp.' : 'Titulación y Exp.'}
+                      </th>
+                      <th className="py-2 px-2.5 font-bold border border-blue-900">
+                        {isPasVacancy ? 'Criba PAS (Zona / Perfil)' : 'Criba 1→6 e Idiomas'}
+                      </th>
                       {includeInterests && (
                         <th className="py-2 px-2.5 font-bold border border-blue-900">Colegios de interés</th>
                       )}
@@ -428,17 +485,30 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                             <td className="py-2 px-2.5 border border-neutral-200 align-top">
                               <p className="font-semibold text-neutral-900">{ev.candidateTitulacion}</p>
                               <p className="text-[10px] text-neutral-600">
-                                {ev.candidateExperienceYears} años exp. · {ev.candidateEtapas.join(', ') || 'Sin etapa'}
+                                {ev.candidateExperienceYears} años exp.
+                                {!isPasVacancy ? ` · ${ev.candidateEtapas.join(', ') || 'Sin etapa'}` : ''}
                               </p>
                             </td>
                             <td className="py-2 px-2.5 border border-neutral-200 align-top space-y-0.5">
-                              <p className="text-[10px] font-semibold text-neutral-800">
-                                {ev.passesZona ? '✓' : '✕'} Zona · {ev.etapaMatch ? '✓' : '✕'} Etapa ·{' '}
-                                {ev.specialtyMatch ? '✓' : '✕'} Esp. ·{' '}
-                                {ev.passesMaster ? (ev.hasMaster ? '✓' : '–') : '✕'} Máster ·{' '}
-                                {ev.passesDeca ? (ev.hasDeca ? '✓' : '–') : '✕'} DECA ·{' '}
-                                {ev.passesIdiomas ? (ev.languagesCount > 0 ? '✓' : '–') : '✕'} Idiomas
-                              </p>
+                              {isPasVacancy ? (
+                                <p className="text-[10px] font-semibold text-neutral-800">
+                                  {ev.passesZona ? '✓' : '✕'} 1. Zona ·{' '}
+                                  {ev.passesPasRole
+                                    ? ev.hasPasProfileSignal
+                                      ? '✓ Perfil PAS'
+                                      : '✓ No docente'
+                                    : '✕ Docente'}{' '}
+                                  · {ev.specialtyMatch ? '✓ Puesto PAS' : '– Otros PAS'}
+                                </p>
+                              ) : (
+                                <p className="text-[10px] font-semibold text-neutral-800">
+                                  {ev.passesZona ? '✓' : '✕'} Zona · {ev.etapaMatch ? '✓' : '✕'} Etapa ·{' '}
+                                  {ev.specialtyMatch ? '✓' : '✕'} Esp. ·{' '}
+                                  {ev.passesMaster ? (ev.hasMaster ? '✓' : '–') : '✕'} Máster ·{' '}
+                                  {ev.passesDeca ? (ev.hasDeca ? '✓' : '–') : '✕'} DECA ·{' '}
+                                  {ev.passesIdiomas ? (ev.languagesCount > 0 ? '✓' : '–') : '✕'} Idiomas
+                                </p>
+                              )}
                               {idiomasDesc && (
                                 <p className="text-[10px] text-emerald-800 font-medium">{idiomasDesc}</p>
                               )}

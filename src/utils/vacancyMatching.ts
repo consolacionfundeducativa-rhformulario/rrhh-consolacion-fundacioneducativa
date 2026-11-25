@@ -8,12 +8,15 @@ import {
   normalizeSchoolZone,
   schoolZoneToZonaId,
   LEGACY_SCHOOL_CODE_MAP,
+  getActiveDropdownOptions,
 } from './fundacionStorage';
 import {
   resolveEtapasForCandidate,
   resolveMateriaKeysFromTexts,
+  resolvePerfilMatchesFromTexts,
   resolveZonaIdsFromStrings,
 } from '../data/reportsMock';
+import { SUBCATEGORIAS_PAS } from '../data/vacanciesMock';
 import { buildValoracionAutomatica } from './candidateScoring';
 
 export type VacancyMatchTarget = Omit<VacancyItem, 'etapa' | 'prioridad'> & {
@@ -77,6 +80,11 @@ export interface CandidateVacancyEvaluation {
   passesExperiencia: boolean;
   candidateExperienceYears: number;
   requiredExperienceYears: number;
+  // Clasificación Perfiles y PAS vs Personal Docente
+  isPasVacancy: boolean;
+  hasPasProfileSignal: boolean;
+  isPureDocenteCandidate: boolean;
+  passesPasRole: boolean;
   // Resumen de criba y baremo
   passesCore6Criba: boolean;
   passesAllCriba: boolean;
@@ -98,6 +106,7 @@ export interface CribaFilterOptions {
   enforceMaster?: boolean; // 4. Requiere Máster
   enforceDeca?: boolean; // 5. DECA
   enforceIdiomas?: boolean; // 6. Idiomas
+  excludeDocentesInPas?: boolean; // En vacantes Perfiles y PAS, excluir personal exclusivamente docente
   // Legacy / agregados compatibles
   enforceTitulacion: boolean;
   enforceExperiencia: boolean;
@@ -114,6 +123,7 @@ export const DEFAULT_CRIBA_OPTIONS: CribaFilterOptions = {
   enforceMaster: true,
   enforceDeca: true,
   enforceIdiomas: true,
+  excludeDocentesInPas: true,
   enforceTitulacion: true,
   enforceExperiencia: true,
   enforceRequisitos: true,
@@ -122,6 +132,7 @@ export const DEFAULT_CRIBA_OPTIONS: CribaFilterOptions = {
 export interface CribaFunnelStats {
   total: number;
   step1Zona: number;
+  stepPasRole: number;
   step2Etapa: number;
   step3Especialidad: number;
   step4Master: number;
@@ -130,7 +141,20 @@ export interface CribaFunnelStats {
   afterExperiencia: number;
 }
 
-export function resolveEffectiveCribaFlags(options: CribaFilterOptions) {
+export function resolveEffectiveCribaFlags(options: CribaFilterOptions, isPasVacancy = false) {
+  if (isPasVacancy) {
+    return {
+      enforceZona: options.enforceZona,
+      enforceEtapa: false,
+      enforceEspecialidad: options.enforceEspecialidad ?? false,
+      enforceMaster: false,
+      enforceDeca: false,
+      enforceIdiomas: options.enforceIdiomas ?? options.enforceRequisitos,
+      enforceExperiencia: options.enforceExperiencia,
+      excludeDocentesInPas: options.excludeDocentesInPas ?? true,
+    };
+  }
+
   const enforceEtapa = options.enforceEtapa ?? options.enforceTitulacion;
   const enforceEspecialidad = options.enforceEspecialidad ?? options.enforceTitulacion;
   const enforceMaster = options.enforceMaster ?? options.enforceRequisitos;
@@ -145,6 +169,7 @@ export function resolveEffectiveCribaFlags(options: CribaFilterOptions) {
     enforceDeca,
     enforceIdiomas,
     enforceExperiencia: options.enforceExperiencia,
+    excludeDocentesInPas: options.excludeDocentesInPas ?? true,
   };
 }
 
@@ -154,6 +179,134 @@ function norm(s?: string): string {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .trim();
+}
+
+export function isPerfilesYPasText(text?: string): boolean {
+  const n = norm(text);
+  if (!n || n === 'otros' || n === 'otra / no aplica') return false;
+
+  const activePasOptions = getActiveDropdownOptions('pasSubcategorias', SUBCATEGORIAS_PAS)
+    .map((opt) => norm(opt))
+    .filter((opt) => opt && opt !== 'otros');
+
+  if (activePasOptions.includes(n)) {
+    return true;
+  }
+
+  return /\b(porteria|porter[oa]|conserjeria|conserje|recepcion|mantenimiento|limpieza|desinfeccion|cocina|comedor|hosteleria|secretaria academica|administracion y contabilidad|guarderia matinal|monitor de comedor|monitores de apoyo|servicios generales|personal de administracion y servicios|personal pas|bedel|ordenanza)\b/.test(
+    n
+  );
+}
+
+export function isPerfilesYPasVacancy(
+  vacancy?: Partial<VacancyMatchTarget> | null
+): boolean {
+  if (!vacancy) return false;
+  if (vacancy.etapa === 'PAS') return true;
+  if ((vacancy.subcategoriaPas || '').trim().length > 0) return true;
+
+  if (isPerfilesYPasText(vacancy.nombreAsignatura)) return true;
+
+  const titleNorm = norm(vacancy.puestoVacante);
+  if (
+    titleNorm &&
+    !/\b(profesor|profesora|maestro|maestra|docente|tutoria)\b/.test(titleNorm) &&
+    isPerfilesYPasText(vacancy.puestoVacante)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+export function getDefaultCribaOptionsForVacancy(
+  vacancy?: Partial<VacancyMatchTarget> | null
+): CribaFilterOptions {
+  if (isPerfilesYPasVacancy(vacancy)) {
+    const hasIdiomasReq = Boolean(
+      vacancy?.requiereCatalan || vacancy?.requiereIngles || vacancy?.requiereFrances
+    );
+    return {
+      enforceZona: true,
+      zonaMode: 'zona_or_school',
+      filterZonaId: '',
+      filterSchoolId: '',
+      enforceEtapa: false,
+      enforceEspecialidad: false,
+      enforceMaster: false,
+      enforceDeca: false,
+      enforceIdiomas: hasIdiomasReq,
+      excludeDocentesInPas: true,
+      enforceTitulacion: false,
+      enforceExperiencia: (Number(vacancy?.experienciaMinima) || 0) > 0,
+      enforceRequisitos: hasIdiomasReq,
+    };
+  }
+  return { ...DEFAULT_CRIBA_OPTIONS };
+}
+
+function classifyCandidateRoleProfile(
+  cand: Candidate,
+  detailed: CandidateDetailed
+): { hasPasSignal: boolean; isPureDocente: boolean } {
+  const nivelesNorm = norm(
+    [...(detailed.postulaA?.nivelesEducativos || []), cand.department || ''].join(' | ')
+  );
+
+  const explicitTeachingNiveles =
+    /0-3|aula infantil|infantil|primaria|secundaria|\beso\b|bachillerato|orientacion|\bfp\b|formacion profesional|cfgm|cfgs/.test(
+      nivelesNorm
+    );
+
+  const explicitPasNiveles =
+    /\bpas\b|administracion y servicios|personal de administracion|servicios generales|porteria|porter[oa]|conserj|recepcion|mantenimiento|limpiez|cocin|comedor|hosteleria|secretaria|guarderia/.test(
+      nivelesNorm
+    );
+
+  const profileTexts = [
+    detailed.postulaA?.vacanteEspecifica || '',
+    detailed.postulaA?.comentarios || '',
+    cand.specialty || '',
+    cand.education || '',
+    detailed.titulacion?.primeraTitulacion?.estudios || '',
+    detailed.titulacion?.segundaTitulacion?.estudios || '',
+    detailed.titulacion?.master?.estudios || '',
+    ...(cand.tags || []),
+  ];
+
+  const allCandidateTextNorm = norm([nivelesNorm, ...profileTexts].join(' | '));
+
+  const pasSpecificKeywords =
+    /\b(pas|porteria|porter[oa]|conserje|conserjeria|recepcion|recepcionista|telefonista|mantenimiento|electricista|fontaner|instalaciones|limpieza|limpiador|limpiadora|desinfeccion|cocina|cociner[oa]|pinche|comedor|hosteleria|secretario|secretaria|administrativ[oa]|auxiliar administrativo|contabilidad|contable|guarderia matinal|monitor de comedor|servicios generales|bedel|ordenanza)\b/.test(
+      allCandidateTextNorm
+    );
+
+  const perfilMatches = resolvePerfilMatchesFromTexts(
+    [
+      cand.specialty,
+      cand.department,
+      detailed.postulaA?.vacanteEspecifica || '',
+      ...(detailed.postulaA?.nivelesEducativos || []),
+      cand.education,
+      detailed.titulacion?.primeraTitulacion?.estudios || '',
+      detailed.titulacion?.segundaTitulacion?.estudios || '',
+    ],
+    []
+  );
+
+  const hasPasSignal = explicitPasNiveles || pasSpecificKeywords || perfilMatches.labels.length > 0;
+
+  const teachingCreds =
+    /\b(magisterio|maestr[oa]|profesor|profesora|docente|pedagogia terapeutica|audicion y lenguaje|educacion infantil|educacion primaria|educacion secundaria|master.*profesorado|master.*formacion.*profesor|master.*secundaria|\bmupes\b|\bmaes\b|\bcap\b|\bdeca\b|tutoria)\b/.test(
+      allCandidateTextNorm
+    ) ||
+    Boolean(detailed.titulacion?.especialidades?.infantil) ||
+    Boolean(detailed.titulacion?.especialidades?.primaria) ||
+    Boolean(detailed.titulacion?.master?.deca);
+
+  const isPureDocente = explicitTeachingNiveles || teachingCreds;
+
+  return { hasPasSignal, isPureDocente };
 }
 
 const ZONA_DISPLAY_MAP: Record<string, string> = {
@@ -294,6 +447,44 @@ export function compareCandidateEvaluations(
   a: CandidateVacancyEvaluation,
   b: CandidateVacancyEvaluation
 ): number {
+  // Flujo específico para vacantes de Perfiles y PAS (sin Etapa, Máster ni DECA)
+  if (a.isPasVacancy || b.isPasVacancy) {
+    // 1. Colegio elegido / Zona
+    if (a.passesZona !== b.passesZona) {
+      return a.passesZona ? -1 : 1;
+    }
+    // 2. Excluir / relegar personal exclusivamente docente frente a perfiles PAS o no docentes
+    if (a.passesPasRole !== b.passesPasRole) {
+      return a.passesPasRole ? -1 : 1;
+    }
+    // 3. Candidatos con señal explícita PAS antes que perfiles neutros
+    if (a.hasPasProfileSignal !== b.hasPasProfileSignal) {
+      return a.hasPasProfileSignal ? -1 : 1;
+    }
+    // 4. Especificidad del colegio/zona (colegio exacto > zona > residencia)
+    if (b.zonePriority !== a.zonePriority) {
+      return b.zonePriority - a.zonePriority;
+    }
+    // 5. Afinidad con el perfil PAS concreto (ej. Portería, Conserjería, etc.)
+    if (a.specialtyMatch !== b.specialtyMatch) {
+      return a.specialtyMatch ? -1 : 1;
+    }
+    // 6. Idiomas solo si aplican
+    if (a.passesIdiomas !== b.passesIdiomas) {
+      return a.passesIdiomas ? -1 : 1;
+    }
+    if (a.passesExperiencia !== b.passesExperiencia) {
+      return a.passesExperiencia ? -1 : 1;
+    }
+    if (b.matchScore !== a.matchScore) {
+      return b.matchScore - a.matchScore;
+    }
+    if (b.baremoScore !== a.baremoScore) {
+      return b.baremoScore - a.baremoScore;
+    }
+    return b.candidateExperienceYears - a.candidateExperienceYears;
+  }
+
   // 1. Colegio elegido / Zona (cumplimiento)
   if (a.passesZona !== b.passesZona) {
     return a.passesZona ? -1 : 1;
@@ -501,139 +692,141 @@ function evaluateSpecialtyMatch(
     hasDeca: boolean;
   }
 ): boolean {
-  const subjectRaw =
-    vacancy.etapa === 'PAS'
-      ? vacancy.subcategoriaPas || vacancy.nombreAsignatura || vacancy.puestoVacante
-      : vacancy.nombreAsignatura || vacancy.puestoVacante;
+  const isPasVacancy = isPerfilesYPasVacancy(vacancy);
+  const subjectRaw = isPasVacancy
+    ? vacancy.subcategoriaPas || vacancy.nombreAsignatura || vacancy.puestoVacante
+    : vacancy.nombreAsignatura || vacancy.puestoVacante;
 
   const subjNorm = norm(subjectRaw);
   if (!subjNorm || subjNorm === 'sin especificar' || subjNorm === 'otra / no aplica') return true;
 
-  // 1. Specific domain rules for canonical school subjects
-  if (/matematic/.test(subjNorm)) {
-    return /matematic|estadistic|fisic|ingenier|arquitect|\bstem\b|actuar|econom/.test(allEduTextNorm);
-  }
-  if (/fisica y quimica|fisic|quimic/.test(subjNorm)) {
-    return /fisic|quimic|ingenier|bioquim|farmac|materiales|ciencias/.test(allEduTextNorm);
-  }
-  if (/biologia|geologia|ciencias naturales|naturales|anatomia/.test(subjNorm)) {
-    return /biolog|geolog|ambient|bioquim|sanidad|enfermer|farmac|veterin|nutricion|naturales|ciencias/.test(
-      allEduTextNorm
-    );
-  }
-  if (/tecnologia|digitalizacion|robotica|\bia\b|inteligencia artificial|programacion/.test(subjNorm)) {
-    return /tecnolog|ingenier|informatic|industrial|telecom|arquitect|robotic|electron|programacion/.test(
-      allEduTextNorm
-    );
-  }
-  if (/informatica|computacion|sistemas microinformaticos|redes/.test(subjNorm)) {
-    return /informatic|computac|software|sistemas|telecom|ingenier|datos|\btic\b/.test(allEduTextNorm);
-  }
-  if (/lengua castellana|literatura/.test(subjNorm)) {
-    return /filologia hisp|hispanica|lengua|literatura|humanidades|periodismo|comunicacion|espanol/.test(
-      allEduTextNorm
-    );
-  }
-  if (/lengua catalana|valenciano|catalan/.test(subjNorm)) {
-    return (
-      /catalan|valenciano|filologia catalana|capacitacio/.test(allEduTextNorm) ||
-      langFlags.hasCatalan
-    );
-  }
-  if (/latin|griego|cultura clasica/.test(subjNorm)) {
-    return /latin|griego|clasic|filologia clasica|humanidades/.test(allEduTextNorm);
-  }
-  if (/geografia e historia|historia|ciencias sociales/.test(subjNorm)) {
-    return /historia|geografia|humanidades|arte|sociolog|politica|arqueolog|clasic/.test(allEduTextNorm);
-  }
-  if (/filosofia|valores eticos|ciudadania/.test(subjNorm)) {
-    return /filosof|humanidades|etica|teolog|politica|sociolog/.test(allEduTextNorm);
-  }
-  if (/economia|empresa|fol|iniciativa emprendedora/.test(subjNorm)) {
-    return /econom|\bade\b|administracion y direccion|finanz|empresarial|comercio|contab|derecho|relaciones laborales/.test(
-      allEduTextNorm
-    );
-  }
-  if (/ingles|english/.test(subjNorm)) {
-    return (
-      /ingles|english|filologia inglesa|estudios ingleses|traduccion|mencion ingles|lenguas modernas|bilingu/.test(
+  // 1. Specific domain rules for canonical school subjects (solo cuando NO es Perfiles y PAS)
+  if (!isPasVacancy) {
+    if (/matematic/.test(subjNorm)) {
+      return /matematic|estadistic|fisic|ingenier|arquitect|\bstem\b|actuar|econom/.test(allEduTextNorm);
+    }
+    if (/fisica y quimica|fisic|quimic/.test(subjNorm)) {
+      return /fisic|quimic|ingenier|bioquim|farmac|materiales|ciencias/.test(allEduTextNorm);
+    }
+    if (/biologia|geologia|ciencias naturales|naturales|anatomia/.test(subjNorm)) {
+      return /biolog|geolog|ambient|bioquim|sanidad|enfermer|farmac|veterin|nutricion|naturales|ciencias/.test(
         allEduTextNorm
-      ) ||
-      (langFlags.hasIngles &&
-        (vacancy.etapa === 'INF' || vacancy.etapa === 'PRIM' || vacancy.etapa === 'AULA_03'))
-    );
-  }
-  if (/frances/.test(subjNorm)) {
-    return (
-      /frances|francais|filologia francesa|traduccion|lenguas modernas|mencion frances/.test(
+      );
+    }
+    if (/tecnologia|digitalizacion|robotica|\bia\b|inteligencia artificial|programacion/.test(subjNorm)) {
+      return /tecnolog|ingenier|informatic|industrial|telecom|arquitect|robotic|electron|programacion/.test(
         allEduTextNorm
-      ) ||
-      (langFlags.hasFrances &&
-        (vacancy.etapa === 'INF' || vacancy.etapa === 'PRIM' || vacancy.etapa === 'AULA_03'))
-    );
-  }
-  if (/educacion fisica/.test(subjNorm)) {
-    return /educacion fisica|cafyd|ccafd|inef|actividad fisica|deporte|mencion.*fisica/.test(
-      allEduTextNorm
-    );
-  }
-  if (/musica/.test(subjNorm)) {
-    return /music|conservatorio|magisterio.*music/.test(allEduTextNorm);
-  }
-  if (/dibujo|artes plasticas|plastica|visual/.test(subjNorm)) {
-    return /bellas artes|dibujo|diseno|arquitect|audiovisual|plastica|artes/.test(allEduTextNorm);
-  }
-  if (/religion/.test(subjNorm)) {
-    return (
-      langFlags.hasDeca ||
-      /religion|teologia|ciencias religiosas|\bdeca\b/.test(allEduTextNorm)
-    );
-  }
-  if (/pedagogia terapeutica|\bpt\b|audicion y lenguaje|\bal\b|educacion especial/.test(subjNorm)) {
-    return /pedagogia terapeutica|\bpt\b|audicion y lenguaje|\bal\b|logoped|educacion especial|psicopedagog|pedagog/.test(
-      allEduTextNorm
-    );
-  }
-  if (/orientacion|psicopedagog/.test(subjNorm)) {
-    return /orientacion|psicolog|psicopedagog|pedagog/.test(allEduTextNorm);
-  }
-  if (/tutoria|generalista|educacion infantil|educacion primaria/.test(subjNorm)) {
-    return /infantil|primaria|magisterio|maestro|pedagog/.test(allEduTextNorm);
-  }
+      );
+    }
+    if (/informatica|computacion|sistemas microinformaticos|redes/.test(subjNorm)) {
+      return /informatic|computac|software|sistemas|telecom|ingenier|datos|\btic\b/.test(allEduTextNorm);
+    }
+    if (/lengua castellana|literatura/.test(subjNorm)) {
+      return /filologia hisp|hispanica|lengua|literatura|humanidades|periodismo|comunicacion|espanol/.test(
+        allEduTextNorm
+      );
+    }
+    if (/lengua catalana|valenciano|catalan/.test(subjNorm)) {
+      return (
+        /catalan|valenciano|filologia catalana|capacitacio/.test(allEduTextNorm) ||
+        langFlags.hasCatalan
+      );
+    }
+    if (/latin|griego|cultura clasica/.test(subjNorm)) {
+      return /latin|griego|clasic|filologia clasica|humanidades/.test(allEduTextNorm);
+    }
+    if (/geografia e historia|historia|ciencias sociales/.test(subjNorm)) {
+      return /historia|geografia|humanidades|arte|sociolog|politica|arqueolog|clasic/.test(allEduTextNorm);
+    }
+    if (/filosofia|valores eticos|ciudadania/.test(subjNorm)) {
+      return /filosof|humanidades|etica|teolog|politica|sociolog/.test(allEduTextNorm);
+    }
+    if (/economia|empresa|fol|iniciativa emprendedora/.test(subjNorm)) {
+      return /econom|\bade\b|administracion y direccion|finanz|empresarial|comercio|contab|derecho|relaciones laborales/.test(
+        allEduTextNorm
+      );
+    }
+    if (/ingles|english/.test(subjNorm)) {
+      return (
+        /ingles|english|filologia inglesa|estudios ingleses|traduccion|mencion ingles|lenguas modernas|bilingu/.test(
+          allEduTextNorm
+        ) ||
+        (langFlags.hasIngles &&
+          (vacancy.etapa === 'INF' || vacancy.etapa === 'PRIM' || vacancy.etapa === 'AULA_03'))
+      );
+    }
+    if (/frances/.test(subjNorm)) {
+      return (
+        /frances|francais|filologia francesa|traduccion|lenguas modernas|mencion frances/.test(
+          allEduTextNorm
+        ) ||
+        (langFlags.hasFrances &&
+          (vacancy.etapa === 'INF' || vacancy.etapa === 'PRIM' || vacancy.etapa === 'AULA_03'))
+      );
+    }
+    if (/educacion fisica/.test(subjNorm)) {
+      return /educacion fisica|cafyd|ccafd|inef|actividad fisica|deporte|mencion.*fisica/.test(
+        allEduTextNorm
+      );
+    }
+    if (/musica/.test(subjNorm)) {
+      return /music|conservatorio|magisterio.*music/.test(allEduTextNorm);
+    }
+    if (/dibujo|artes plasticas|plastica|visual/.test(subjNorm)) {
+      return /bellas artes|dibujo|diseno|arquitect|audiovisual|plastica|artes/.test(allEduTextNorm);
+    }
+    if (/religion/.test(subjNorm)) {
+      return (
+        langFlags.hasDeca ||
+        /religion|teologia|ciencias religiosas|\bdeca\b/.test(allEduTextNorm)
+      );
+    }
+    if (/pedagogia terapeutica|\bpt\b|audicion y lenguaje|\bal\b|educacion especial/.test(subjNorm)) {
+      return /pedagogia terapeutica|\bpt\b|audicion y lenguaje|\bal\b|logoped|educacion especial|psicopedagog|pedagog/.test(
+        allEduTextNorm
+      );
+    }
+    if (/orientacion|psicopedagog/.test(subjNorm)) {
+      return /orientacion|psicolog|psicopedagog|pedagog/.test(allEduTextNorm);
+    }
+    if (/tutoria|generalista|educacion infantil|educacion primaria/.test(subjNorm)) {
+      return /infantil|primaria|magisterio|maestro|pedagog/.test(allEduTextNorm);
+    }
 
-  // FP / Ciclos formativos
-  if (/cuidados auxiliares|tcae|enfermeria|farmacia|parafarmacia|sanitaria/.test(subjNorm)) {
-    return /enfermer|farmac|medicina|biolog|sanidad|sanitari|tcae|auxiliar|nutricion|fisioterap/.test(
-      allEduTextNorm
-    );
-  }
-  if (/dependencia|sociocultural|integracion social|atencion a personas/.test(subjNorm)) {
-    return /trabajo social|educacion social|integracion social|psicolog|pedagog|enfermer|dependencia/.test(
-      allEduTextNorm
-    );
-  }
-  if (/gestion administrativa|administracion y finanzas/.test(subjNorm)) {
-    return /econom|\bade\b|administrac|finanz|contab|gestion|derecho|empresarial/.test(allEduTextNorm);
+    // FP / Ciclos formativos
+    if (/cuidados auxiliares|tcae|enfermeria|farmacia|parafarmacia|sanitaria/.test(subjNorm)) {
+      return /enfermer|farmac|medicina|biolog|sanidad|sanitari|tcae|auxiliar|nutricion|fisioterap/.test(
+        allEduTextNorm
+      );
+    }
+    if (/dependencia|sociocultural|integracion social|atencion a personas/.test(subjNorm)) {
+      return /trabajo social|educacion social|integracion social|psicolog|pedagog|enfermer|dependencia/.test(
+        allEduTextNorm
+      );
+    }
+    if (/gestion administrativa|administracion y finanzas/.test(subjNorm)) {
+      return /econom|\bade\b|administrac|finanz|contab|gestion|derecho|empresarial/.test(allEduTextNorm);
+    }
   }
 
   // PAS subcategories y Perfiles y PAS
-  if (/secretaria|administracion/.test(subjNorm)) {
-    return /pas|administrac|secretar|finanz|contab|\bade\b|gestion|oficina|auxiliar/.test(
+  if (/secretaria|administracion|contabilidad/.test(subjNorm)) {
+    return /\bpas\b|administrativ[oa]|administracion y servicios|administracion escolar|secretar|contab|gestion escolar|oficina|auxiliar administrativo/.test(
       allEduTextNorm
     );
   }
-  if (/recepcion|conserjeria|atencion/.test(subjNorm)) {
-    return /pas|recepc|conserj|atencion|secretar|administrac|auxiliar|turismo/.test(
+  if (/recepcion|porteria|porter[oa]|conserjeria|conserje|informacion/.test(subjNorm)) {
+    return /\bpas\b|porteria|porter[oa]|recepc|conserj|atencion al publico|telefon|ordenanza|bedel/.test(
       allEduTextNorm
     );
   }
-  if (/mantenimiento|servicios generales|limpieza|comedor|cocina/.test(subjNorm)) {
-    return /pas|mantenim|electric|fontan|servicios|limp|cocin|comedor|hosteleria|auxiliar/.test(
+  if (/mantenimiento|servicios generales|limpieza|desinfeccion|comedor|cocina|hosteleria|guarderia/.test(subjNorm)) {
+    return /\bpas\b|mantenim|electric|fontan|instalaciones|servicios generales|limp|desinfecc|cocin|comedor|hosteleria|guarderia|monitor/.test(
       allEduTextNorm
     );
   }
-  if (/apoyo educativo|servicios auxiliares/.test(subjNorm)) {
-    return /pas|apoyo|auxiliar|educacion|integracion|monitor|infantil/.test(allEduTextNorm);
+  if (/apoyo educativo|servicios auxiliares|monitores/.test(subjNorm)) {
+    return /\bpas\b|apoyo|auxiliar|guarderia|monitor|comedor|servicios generales/.test(allEduTextNorm);
   }
   if (/tecnico it|sistemas/.test(subjNorm)) {
     return /informatic|sistemas|tecnic|redes|soporte|teleco/.test(allEduTextNorm);
@@ -884,12 +1077,19 @@ export function evaluateCandidateForVacancy(
     Boolean(healedDetailed.titulacion?.master?.deca) ||
     (healedSummary.tags || []).some((t) => /\bdeca\b/i.test(t));
 
+  const isPasVacancy = isPerfilesYPasVacancy(vacancy);
+  const roleProfile = classifyCandidateRoleProfile(healedSummary, healedDetailed);
+  const passesPasRole = !isPasVacancy || (!roleProfile.isPureDocente && roleProfile.hasPasSignal);
+
   // --------------------------------------------------------------------------
-  // CRITERIO 2: ETAPA
+  // CRITERIO 2: ETAPA (No aplica en Perfiles y PAS)
   // --------------------------------------------------------------------------
   let etapaMatch = true;
-  const vacEtapa = (vacancy.etapa || '') as VacancyEtapa | '';
-  if (vacEtapa === 'AULA_03') {
+  const vacEtapa = (isPasVacancy ? 'PAS' : vacancy.etapa || '') as VacancyEtapa | '';
+  if (isPasVacancy) {
+    // En Perfiles y PAS no se criba por etapas docentes ni se penaliza por etapa
+    etapaMatch = true;
+  } else if (vacEtapa === 'AULA_03') {
     etapaMatch =
       /0-3|aula infantil|infantil/.test(declaredNivelesNorm) ||
       Boolean(healedDetailed.titulacion?.especialidades?.infantil) ||
@@ -946,12 +1146,6 @@ export function evaluateCandidateForVacancy(
       !/\bfp\b|formacion profesional|cfgm|cfgs|ciclo/.test(declaredNivelesNorm);
 
     etapaMatch = !isMagisterioOnlyForFp && (hasDeclaredFp || hasFpSpecificDegree);
-  } else if (vacEtapa === 'PAS') {
-    etapaMatch =
-      /\bpas\b|administracion|servicios/.test(declaredNivelesNorm) ||
-      /\bpas\b|administrac|secretar|recepc|mantenim|conserj|limp|cocin|comedor|contab|finanz|\bade\b|rrhh|auxiliar/.test(
-        academicCredentialsNorm
-      );
   }
 
   const pasAndProfileTextNorm = norm(
@@ -969,7 +1163,7 @@ export function evaluateCandidateForVacancy(
   );
 
   // --------------------------------------------------------------------------
-  // CRITERIO 3: ESPECIALIDAD - ASIGNATURA
+  // CRITERIO 3: ESPECIALIDAD - ASIGNATURA (en PAS evalúa subperfil PAS)
   // --------------------------------------------------------------------------
   const candMateriaKeys = resolveMateriaKeysFromTexts(
     [
@@ -986,7 +1180,7 @@ export function evaluateCandidateForVacancy(
 
   const specialtyMatch = evaluateSpecialtyMatch(
     vacancy,
-    vacEtapa === 'PAS' ? pasAndProfileTextNorm : academicCredentialsNorm,
+    isPasVacancy ? pasAndProfileTextNorm : academicCredentialsNorm,
     norm([degreeTextNorm, vacanteEsp].join(' | ')),
     candMateriaKeys,
     candEtapas,
@@ -998,20 +1192,30 @@ export function evaluateCandidateForVacancy(
     }
   );
 
-  const passesTitulacion = etapaMatch && specialtyMatch;
+  const passesTitulacion = isPasVacancy
+    ? passesPasRole && specialtyMatch
+    : etapaMatch && specialtyMatch;
   const candidateTitulacion =
     tit1 || healedSummary.education || healedSummary.specialty || 'Sin titulación registrada';
-  let titulationLabel = 'Cumple etapa y especialidad';
-  if (!etapaMatch && !specialtyMatch) {
-    titulationLabel = 'No coincide etapa ni especialidad';
-  } else if (!etapaMatch) {
-    titulationLabel = `Etapa CV (${candEtapas.join('/')}) distinta a ${vacEtapa}`;
-  } else if (!specialtyMatch) {
-    titulationLabel = `Especialidad no afín a ${vacancy.nombreAsignatura || vacancy.subcategoriaPas || vacancy.puestoVacante}`;
+  let titulationLabel = isPasVacancy
+    ? roleProfile.hasPasSignal
+      ? 'Perfil PAS compatible'
+      : passesPasRole
+      ? 'Perfil no docente compatible'
+      : 'Perfil exclusivamente docente'
+    : 'Cumple etapa y especialidad';
+  if (!isPasVacancy) {
+    if (!etapaMatch && !specialtyMatch) {
+      titulationLabel = 'No coincide etapa ni especialidad';
+    } else if (!etapaMatch) {
+      titulationLabel = `Etapa CV (${candEtapas.join('/')}) distinta a ${vacEtapa}`;
+    } else if (!specialtyMatch) {
+      titulationLabel = `Especialidad no afín a ${vacancy.nombreAsignatura || vacancy.subcategoriaPas || vacancy.puestoVacante}`;
+    }
   }
 
   // --------------------------------------------------------------------------
-  // CRITERIO 4: REQUIERE MÁSTER
+  // CRITERIO 4: REQUIERE MÁSTER (No aplica en Perfiles y PAS)
   // --------------------------------------------------------------------------
   const hasMaster =
     (!isNegativeOrEmpty(masterStr) && masterStr.length > 2) ||
@@ -1024,12 +1228,12 @@ export function evaluateCandidateForVacancy(
     ? 'Máster/CAP detectado'
     : 'Sin Máster/CAP';
 
-  const passesMaster = !vacancy.requiereMasterHabilitacion || hasMaster;
+  const passesMaster = isPasVacancy || !vacancy.requiereMasterHabilitacion || hasMaster;
 
   // --------------------------------------------------------------------------
-  // CRITERIO 5: DECA
+  // CRITERIO 5: DECA (No aplica en Perfiles y PAS)
   // --------------------------------------------------------------------------
-  const passesDeca = !vacancy.requiereDeca || hasDeca;
+  const passesDeca = isPasVacancy || !vacancy.requiereDeca || hasDeca;
 
   // --------------------------------------------------------------------------
   // CRITERIO 6: IDIOMAS (Catalán/Valenciano + Capacitació, Inglés, Francés)
@@ -1045,7 +1249,9 @@ export function evaluateCandidateForVacancy(
     (frCheck.hasFrances ? 1 : 0) +
     (catCheck.hasCapacitacion ? 0.5 : 0);
 
-  const passesRequisitos = passesMaster && passesDeca && passesIdiomas;
+  const passesRequisitos = isPasVacancy
+    ? passesIdiomas
+    : passesMaster && passesDeca && passesIdiomas;
 
   // --------------------------------------------------------------------------
   // EXPERIENCIA MÍNIMA (Complementario)
@@ -1062,68 +1268,95 @@ export function evaluateCandidateForVacancy(
   const passesExperiencia = candidateExperienceYears >= requiredExperienceYears;
 
   // --------------------------------------------------------------------------
-  // RESULTADO GLOBAL Y PUNTUACIÓN COMBINADA (Orden estricto 1 > 2 > 3 > 4 > 5 > 6)
+  // RESULTADO GLOBAL Y PUNTUACIÓN COMBINADA
   // --------------------------------------------------------------------------
   const failedReasons: string[] = [];
   if (!passesZona) failedReasons.push(`1. Colegio/Zona: ${zoneLabel}`);
-  if (!etapaMatch) {
-    failedReasons.push(`2. Etapa: CV (${candEtapas.join('/')}) distinta a ${vacEtapa || 'vacante'}`);
+  if (isPasVacancy) {
+    if (!passesPasRole) {
+      failedReasons.push('Perfil docente (vacante de Perfiles y PAS)');
+    }
+  } else {
+    if (!etapaMatch) {
+      failedReasons.push(`2. Etapa: CV (${candEtapas.join('/')}) distinta a ${vacEtapa || 'vacante'}`);
+    }
+    if (!specialtyMatch) {
+      failedReasons.push(
+        `3. Asignatura: no afín a ${vacancy.nombreAsignatura || vacancy.subcategoriaPas || vacancy.puestoVacante}`
+      );
+    }
+    if (!passesMaster) failedReasons.push('4. Falta Máster / Habilitación docente');
+    if (!passesDeca) failedReasons.push('5. Falta DECA requerida');
   }
-  if (!specialtyMatch) {
-    failedReasons.push(
-      `3. Asignatura: no afín a ${vacancy.nombreAsignatura || vacancy.subcategoriaPas || vacancy.puestoVacante}`
-    );
-  }
-  if (!passesMaster) failedReasons.push('4. Falta Máster / Habilitación docente');
-  if (!passesDeca) failedReasons.push('5. Falta DECA requerida');
-  if (!passesCatalan) failedReasons.push('6. Falta Catalán / Valenciano requerido');
-  if (!passesIngles) failedReasons.push('6. Falta Inglés requerido');
-  if (!passesFrances) failedReasons.push('6. Falta Francés requerido');
+  if (!passesCatalan) failedReasons.push(isPasVacancy ? 'Falta Catalán / Valenciano requerido' : '6. Falta Catalán / Valenciano requerido');
+  if (!passesIngles) failedReasons.push(isPasVacancy ? 'Falta Inglés requerido' : '6. Falta Inglés requerido');
+  if (!passesFrances) failedReasons.push(isPasVacancy ? 'Falta Francés requerido' : '6. Falta Francés requerido');
   if (!passesExperiencia) {
     failedReasons.push(`Exp.: ${candidateExperienceYears}a < ${requiredExperienceYears}a req.`);
   }
 
-  const passesCore6Criba =
-    passesZona && etapaMatch && specialtyMatch && passesMaster && passesDeca && passesIdiomas;
+  const passesCore6Criba = isPasVacancy
+    ? passesZona && passesPasRole && passesIdiomas
+    : passesZona && etapaMatch && specialtyMatch && passesMaster && passesDeca && passesIdiomas;
   const passesAllCriba = passesCore6Criba && passesExperiencia;
 
-  const tipoPuesto = vacEtapa === 'PAS' ? 'pas' : 'docente';
+  const tipoPuesto = isPasVacancy ? 'pas' : 'docente';
   const autoVal = buildValoracionAutomatica(healedDetailed, tipoPuesto);
   const baremoScore = autoVal.puntuacionGlobal;
 
   let weightedPoints = 0;
-  // 1. Colegio elegido (zona) -> max 3.0
-  if (zoneStatus === 'exact_school') weightedPoints += 3.0;
-  else if (zoneStatus === 'zone_match') weightedPoints += 2.4;
-  else if (zoneStatus === 'residence_match' || zoneStatus === 'no_vacancy_school') weightedPoints += 1.7;
-  else weightedPoints += 0.0;
+  if (isPasVacancy) {
+    // Vacantes de Perfiles y PAS: criba centrada exclusivamente en Zona/Colegio + perfil PAS/no docente (SIN Máster, DECA ni Etapas)
+    if (zoneStatus === 'exact_school') weightedPoints += 4.5;
+    else if (zoneStatus === 'zone_match') weightedPoints += 3.6;
+    else if (zoneStatus === 'residence_match' || zoneStatus === 'no_vacancy_school') weightedPoints += 2.6;
 
-  // 2. Etapa -> max 2.2
-  if (etapaMatch) weightedPoints += 2.2;
+    if (roleProfile.hasPasSignal) weightedPoints += 2.8;
+    else if (!roleProfile.isPureDocente) weightedPoints += 1.6;
 
-  // 3. Especialidad - asignatura -> max 2.0
-  if (specialtyMatch) weightedPoints += 2.0;
+    if (specialtyMatch) weightedPoints += 1.2;
 
-  // 4. Requiere Máster -> max 1.0
-  if (passesMaster) {
-    weightedPoints += hasMaster ? 1.0 : 0.75;
+    if (passesIdiomas) {
+      weightedPoints += 0.35 + Math.min(0.25, languagesCount * 0.08);
+    }
+    if (passesExperiencia) {
+      weightedPoints += Math.min(0.45, 0.15 + candidateExperienceYears * 0.05);
+    }
+    weightedPoints += (baremoScore / 10) * 0.45;
+  } else {
+    // 1. Colegio elegido (zona) -> max 3.0
+    if (zoneStatus === 'exact_school') weightedPoints += 3.0;
+    else if (zoneStatus === 'zone_match') weightedPoints += 2.4;
+    else if (zoneStatus === 'residence_match' || zoneStatus === 'no_vacancy_school') weightedPoints += 1.7;
+    else weightedPoints += 0.0;
+
+    // 2. Etapa -> max 2.2
+    if (etapaMatch) weightedPoints += 2.2;
+
+    // 3. Especialidad - asignatura -> max 2.0
+    if (specialtyMatch) weightedPoints += 2.0;
+
+    // 4. Requiere Máster -> max 1.0
+    if (passesMaster) {
+      weightedPoints += hasMaster ? 1.0 : 0.75;
+    }
+
+    // 5. DECA -> max 0.7
+    if (passesDeca) {
+      weightedPoints += hasDeca ? 0.7 : 0.5;
+    }
+
+    // 6. Idiomas -> max 0.6
+    if (passesIdiomas) {
+      weightedPoints += 0.35 + Math.min(0.25, languagesCount * 0.08);
+    }
+
+    // Desempate Baremo & Experiencia -> max 0.5
+    if (passesExperiencia) {
+      weightedPoints += Math.min(0.25, 0.1 + candidateExperienceYears * 0.03);
+    }
+    weightedPoints += (baremoScore / 10) * 0.25;
   }
-
-  // 5. DECA -> max 0.7
-  if (passesDeca) {
-    weightedPoints += hasDeca ? 0.7 : 0.5;
-  }
-
-  // 6. Idiomas -> max 0.6
-  if (passesIdiomas) {
-    weightedPoints += 0.35 + Math.min(0.25, languagesCount * 0.08);
-  }
-
-  // Desempate Baremo & Experiencia -> max 0.5
-  if (passesExperiencia) {
-    weightedPoints += Math.min(0.25, 0.1 + candidateExperienceYears * 0.03);
-  }
-  weightedPoints += (baremoScore / 10) * 0.25;
 
   const matchScore = parseFloat(Math.min(10, Math.max(0.5, weightedPoints)).toFixed(1));
   const afinidad = Math.min(100, Math.round(matchScore * 10));
@@ -1151,6 +1384,10 @@ export function evaluateCandidateForVacancy(
     passesExperiencia,
     candidateExperienceYears,
     requiredExperienceYears,
+    isPasVacancy,
+    hasPasProfileSignal: roleProfile.hasPasSignal,
+    isPureDocenteCandidate: roleProfile.isPureDocente,
+    passesPasRole,
     passesMaster,
     hasMaster,
     masterLabel,
@@ -1214,9 +1451,18 @@ export function matchesCribaOptions(
   schoolsList?: SchoolRecord[]
 ): boolean {
   const schools = schoolsList && schoolsList.length > 0 ? schoolsList : getSchoolsSettings();
-  const flags = resolveEffectiveCribaFlags(options);
+  const flags = resolveEffectiveCribaFlags(options, evalResult.isPasVacancy);
 
   if (!passesZonaCriteria(evalResult, options, schools)) return false;
+
+  if (evalResult.isPasVacancy) {
+    if (flags.excludeDocentesInPas && !evalResult.passesPasRole) return false;
+    if (flags.enforceEspecialidad && !evalResult.specialtyMatch) return false;
+    if (flags.enforceIdiomas && !evalResult.passesIdiomas) return false;
+    if (flags.enforceExperiencia && !evalResult.passesExperiencia) return false;
+    return true;
+  }
+
   if (flags.enforceEtapa && !evalResult.etapaMatch) return false;
   if (flags.enforceEspecialidad && !evalResult.specialtyMatch) return false;
   if (flags.enforceMaster && !evalResult.passesMaster) return false;
@@ -1227,7 +1473,9 @@ export function matchesCribaOptions(
 }
 
 /**
- * Calcula los contadores acumulados del embudo secuencial de criba en el orden estricto 1 → 2 → 3 → 4 → 5 → 6.
+ * Calcula los contadores acumulados del embudo secuencial de criba.
+ * En vacantes docentes: 1 → 2 → 3 → 4 → 5 → 6.
+ * En vacantes de Perfiles y PAS: 1. Zona → Perfil PAS / No docente → (opcional) Perfil PAS concreto → Idiomas.
  */
 export function computeCribaFunnelStats(
   evaluations: CandidateVacancyEvaluation[],
@@ -1235,9 +1483,11 @@ export function computeCribaFunnelStats(
   schoolsList?: SchoolRecord[]
 ): CribaFunnelStats {
   const schools = schoolsList && schoolsList.length > 0 ? schoolsList : getSchoolsSettings();
-  const flags = resolveEffectiveCribaFlags(options);
+  const isPasVacancy = evaluations.some((e) => e.isPasVacancy);
+  const flags = resolveEffectiveCribaFlags(options, isPasVacancy);
 
   let step1Zona = 0;
+  let stepPasRole = 0;
   let step2Etapa = 0;
   let step3Especialidad = 0;
   let step4Master = 0;
@@ -1249,6 +1499,27 @@ export function computeCribaFunnelStats(
     const ok1 = passesZonaCriteria(ev, options, schools);
     if (!ok1) continue;
     step1Zona++;
+
+    if (ev.isPasVacancy) {
+      const okPasRole = !flags.excludeDocentesInPas || ev.passesPasRole;
+      if (!okPasRole) continue;
+      stepPasRole++;
+      step2Etapa++;
+
+      const okSpec = !flags.enforceEspecialidad || ev.specialtyMatch;
+      if (!okSpec) continue;
+      step3Especialidad++;
+      step4Master++;
+      step5Deca++;
+
+      const okIdiomas = !flags.enforceIdiomas || ev.passesIdiomas;
+      if (!okIdiomas) continue;
+      step6Idiomas++;
+
+      const okExp = !flags.enforceExperiencia || ev.passesExperiencia;
+      if (okExp) afterExperiencia++;
+      continue;
+    }
 
     const ok2 = !flags.enforceEtapa || ev.etapaMatch;
     if (!ok2) continue;
@@ -1277,6 +1548,7 @@ export function computeCribaFunnelStats(
   return {
     total: evaluations.length,
     step1Zona,
+    stepPasRole,
     step2Etapa,
     step3Especialidad,
     step4Master,

@@ -317,7 +317,11 @@ export function resolveEtapasForCandidate(
   if (/bachillerato/.test(combined)) etapas.add('BACH');
   if (/cfgm|grado medio/.test(combined)) etapas.add('CFGM');
   if (/\bfp\b|formacion profesional|ciclo/.test(combined)) etapas.add('FP');
-  if (/\bpas\b|administracion y servicios|secretaria|recepcion|mantenimiento|limpieza/.test(combined)) {
+  if (
+    /\bpas\b|administracion y servicios|servicios generales|secretaria|recepcion|porteria|porter[oa]|conserj|mantenimiento|limpieza|cocin|comedor|hosteleria|guarderia|monitor/.test(
+      combined
+    )
+  ) {
     etapas.add('PAS');
   }
 
@@ -333,7 +337,13 @@ export function resolveEtapasForCandidate(
     const eduNorm = normText(`${cand.specialty} ${cand.education}`);
     if (/infantil/.test(eduNorm)) etapas.add('INF');
     if (/primaria/.test(eduNorm)) etapas.add('PRIM');
-    if (/pas|administracion|secretaria/.test(eduNorm)) etapas.add('PAS');
+    if (
+      /\bpas\b|administracion|secretaria|recepcion|porteria|porter[oa]|conserj|mantenimiento|limpieza|cocin|comedor|hosteleria|guarderia|monitor/.test(
+        eduNorm
+      )
+    ) {
+      etapas.add('PAS');
+    }
   }
 
   if (etapas.size === 0) {
@@ -513,7 +523,11 @@ function textMatchesPerfilName(combinedNorm: string, perfilNameNorm: string): bo
 
   // Domain rules for built-in Perfiles y PAS items
   if (/administrac|contabilidad/.test(perfilNameNorm)) {
-    if (/\b(administrativ[oa]|administracion|contabilidad|contable|finanzas|\bade\b|gestion escolar|auxiliar administrativo)\b/.test(combinedNorm)) {
+    if (
+      /\b(administrativ[oa]|administracion y servicios|administracion escolar|contabilidad|contable|gestion escolar|auxiliar administrativo)\b/.test(
+        combinedNorm
+      )
+    ) {
       return true;
     }
   }

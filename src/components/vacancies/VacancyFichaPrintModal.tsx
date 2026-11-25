@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { X, Printer, Download, Loader2, CheckCircle } from 'lucide-react';
 import { VacancyItem, Candidate, ThemeConfig } from '../../types';
 import { getFundacionSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
+import { isPerfilesYPasVacancy } from '../../utils/vacancyMatching';
 import { exportElementToPdf, printElementCleanly, safeTriggerPrint } from '../../utils/pdfExport';
 import { ConsolacionEmblem } from '../ConsolacionEmblem';
 
@@ -37,6 +38,7 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
   if (!isOpen) return null;
 
   const fundacion = getFundacionSettings();
+  const isPasVacancy = isPerfilesYPasVacancy(vacancy);
   const school = resolveSchoolRecord(vacancy.codigoColegio, vacancy.nombreColegio);
   const schoolCode = school?.codigo || vacancy.codigoColegio || '—';
   const schoolName = school?.nombre || vacancy.nombreColegio || '—';
@@ -232,19 +234,23 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
             {/* Bloque 2: Etapa, Especialidad y Requisitos */}
             <section className="space-y-2.5">
               <h2 className="text-xs font-bold uppercase tracking-wider text-blue-900 border-b border-slate-200 pb-1">
-                2. Etapa, Especialidad y Requisitos
+                {isPasVacancy ? '2. Área PAS, Perfil y Requisitos' : '2. Etapa, Especialidad y Requisitos'}
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                 <div className="p-2.5 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">Etapa Educativa</span>
-                  <span className="font-bold text-slate-900">{ETAPA_FULL_LABEL[vacancy.etapa] || vacancy.etapa || '—'}</span>
+                  <span className="text-slate-500 block text-[11px]">
+                    {isPasVacancy ? 'Categoría' : 'Etapa Educativa'}
+                  </span>
+                  <span className="font-bold text-slate-900">
+                    {isPasVacancy ? ETAPA_FULL_LABEL.PAS : (ETAPA_FULL_LABEL[vacancy.etapa] || vacancy.etapa || '—')}
+                  </span>
                 </div>
                 <div className="p-2.5 rounded-lg border border-slate-200">
                   <span className="text-slate-500 block text-[11px]">
-                    {vacancy.etapa === 'PAS' ? 'Área PAS / Especialidad' : 'Especialidad / Asignatura'}
+                    {isPasVacancy ? 'Perfil / Subcategoría PAS' : 'Especialidad / Asignatura'}
                   </span>
                   <span className="font-bold text-slate-900">
-                    {vacancy.etapa === 'PAS'
+                    {isPasVacancy
                       ? (vacancy.subcategoriaPas || vacancy.nombreAsignatura || '—')
                       : (vacancy.nombreAsignatura || '—')}
                   </span>
@@ -255,18 +261,22 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
                     {vacancy.experienciaMinima ?? 0} años · {vacancy.plazas || 1} {(vacancy.plazas || 1) > 1 ? 'plazas' : 'plaza'}
                   </span>
                 </div>
-                <div className="p-2.5 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">Máster / Habilitación</span>
-                  <span className="font-bold text-slate-900">
-                    {vacancy.requiereMasterHabilitacion ? 'Sí requerido' : 'No requerido'}
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">DECA</span>
-                  <span className="font-bold text-slate-900">
-                    {vacancy.requiereDeca ? 'Sí requerido' : 'No requerido'}
-                  </span>
-                </div>
+                {!isPasVacancy && (
+                  <>
+                    <div className="p-2.5 rounded-lg border border-slate-200">
+                      <span className="text-slate-500 block text-[11px]">Máster / Habilitación</span>
+                      <span className="font-bold text-slate-900">
+                        {vacancy.requiereMasterHabilitacion ? 'Sí requerido' : 'No requerido'}
+                      </span>
+                    </div>
+                    <div className="p-2.5 rounded-lg border border-slate-200">
+                      <span className="text-slate-500 block text-[11px]">DECA</span>
+                      <span className="font-bold text-slate-900">
+                        {vacancy.requiereDeca ? 'Sí requerido' : 'No requerido'}
+                      </span>
+                    </div>
+                  </>
+                )}
                 <div className="p-2.5 rounded-lg border border-slate-200">
                   <span className="text-slate-500 block text-[11px]">Catalán / Valenciano</span>
                   <span className="font-bold text-slate-900">
