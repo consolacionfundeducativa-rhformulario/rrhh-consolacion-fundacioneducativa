@@ -281,7 +281,7 @@ export function mapEtapaAndNiveles(rawEtapa: string, vacanteEspecifica = ''): {
     /\bpas\b/.test(norm) ||
     /porter|conserj|recepcion|mantenimiento|limpiez|cocin|comedor|servicios generales|guarderia/.test(norm) ||
     ((!norm || norm === 'otros' || norm === 'otra') &&
-      /porter|conserj|recepcion|mantenimiento|limpiez|cocin|comedor|administrativ|secretari|auxiliar|enfermer|monitora de comedor|servicios generales/.test(
+      /porter|conserj|recepcion|mantenimiento|limpiez|cocin|comedor|administrativ|secretari|auxiliar|enfermer|monitor[ae]?|monitores|vetlladora|escuela matutina|matinera|servicios generales|prevencion de riesgos|recursos humanos|relaciones laborales/.test(
         vacNorm
       ));
 
@@ -569,8 +569,8 @@ export function mapFormFieldsToCandidate(
           }
         : undefined,
       especialidades: {
-        infantil: /infantil|religi[oó]n|audici[oó]n|pedagog[ií]a|ingl[eé]s|m[uú]sica|f[ií]sica/i.test(espInfantil) || /infantil/i.test(espPrimaria) || /s[ií]/i.test(espInfantil),
-        primaria: /primaria|audici[oó]n|pedagog[ií]a|ingl[eé]s|m[uú]sica|f[ií]sica|religi[oó]n|franc[eé]s/i.test(espPrimaria) || /s[ií]/i.test(espPrimaria),
+        infantil: /infantil|religi[oó]n|audici[oó]n|pedagog[ií]a|ingl[eé]s|m[uú]sica|f[ií]sica/i.test(espInfantil) || /infantil/i.test(espPrimaria) || /^\s*s[ií]\b/i.test(espInfantil),
+        primaria: /primaria|audici[oó]n|pedagog[ií]a|ingl[eé]s|m[uú]sica|f[ií]sica|religi[oó]n|franc[eé]s/i.test(espPrimaria) || /^\s*s[ií]\b/i.test(espPrimaria),
       },
       master: {
         estudios: cleanAccentedText(master),

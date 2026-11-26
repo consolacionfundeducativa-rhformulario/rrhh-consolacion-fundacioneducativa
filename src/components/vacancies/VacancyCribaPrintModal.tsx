@@ -405,7 +405,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
               <div className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 text-xs space-y-1">
                 <p className="font-bold text-neutral-800">
                   {isPasVacancy
-                    ? 'Criterios de criba aplicados (Perfiles y PAS · Zona y perfil no docente, sin Etapa, Máster ni DECA):'
+                    ? 'Criterios de criba aplicados (Perfiles y PAS · Zona y perfil no docente, sin Idiomas, Etapa, Máster ni DECA):'
                     : 'Criterios de criba aplicados (Orden estricto 1 → 6):'}
                 </p>
                 <p className="text-neutral-700 leading-relaxed">{activeStepsSummary}</p>
