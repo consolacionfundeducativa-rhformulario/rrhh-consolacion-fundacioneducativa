@@ -18,12 +18,14 @@ export interface ParsedCsvCandidate {
  * Capable of parsing 5,000+ lines in milliseconds without blocking.
  */
 export function parseDelimitedText(text: string, customDelimiter?: string): string[][] {
-  if (!text || !text.trim()) return [];
+  if (!text) return [];
+  const cleanText = text.replace(/^\uFEFF/, '');
+  if (!cleanText.trim()) return [];
 
   // 1. Detect delimiter if not forced
   let delimiter = customDelimiter;
   if (!delimiter) {
-    const firstLine = text.slice(0, 1000).split(/\r\n|\n|\r/)[0] || '';
+    const firstLine = cleanText.slice(0, 1000).split(/\r\n|\n|\r/)[0] || '';
     const commas = (firstLine.match(/,/g) || []).length;
     const tabs = (firstLine.match(/\t/g) || []).length;
     const semis = (firstLine.match(/;/g) || []).length;
@@ -41,11 +43,11 @@ export function parseDelimitedText(text: string, customDelimiter?: string): stri
   let currentRow: string[] = [];
   let currentVal = '';
   let insideQuotes = false;
-  const len = text.length;
+  const len = cleanText.length;
 
   for (let i = 0; i < len; i++) {
-    const char = text[i];
-    const nextChar = i + 1 < len ? text[i + 1] : '';
+    const char = cleanText[i];
+    const nextChar = i + 1 < len ? cleanText[i + 1] : '';
 
     if (char === '"') {
       if (insideQuotes && nextChar === '"') {
@@ -249,7 +251,7 @@ export function mapColegiosInteres(rawStr: string): string[] {
   return result;
 }
 
-export function mapEtapaAndNiveles(rawEtapa: string): {
+export function mapEtapaAndNiveles(rawEtapa: string, vacanteEspecifica = ''): {
   department: string;
   stageCode: string;
   niveles: string[];
@@ -260,18 +262,39 @@ export function mapEtapaAndNiveles(rawEtapa: string): {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 
+  const vacNorm = cleanAccentedText(vacanteEspecifica)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
   const niveles: string[] = [];
 
+  if (norm.includes('0-3') || norm.includes('aula infantil')) niveles.push('Aula 0-3');
   if (norm.includes('infantil')) niveles.push('Infantil');
   if (norm.includes('primaria')) niveles.push('Primaria');
   if (norm.includes('secundaria') || norm.includes('eso')) niveles.push('Secundaria');
   if (norm.includes('bachillerato')) niveles.push('Bachillerato');
   if (norm.includes('fp') || norm.includes('ciclo') || norm.includes('formacion profesional')) niveles.push('FP');
 
+  const isPasEtapa =
+    norm.includes('administracion') ||
+    /\bpas\b/.test(norm) ||
+    /porter|conserj|recepcion|mantenimiento|limpiez|cocin|comedor|servicios generales|guarderia/.test(norm) ||
+    ((!norm || norm === 'otros' || norm === 'otra') &&
+      /porter|conserj|recepcion|mantenimiento|limpiez|cocin|comedor|administrativ|secretari|auxiliar|enfermer|monitora de comedor|servicios generales/.test(
+        vacNorm
+      ));
+
   let department = 'Secundaria y Bachillerato';
   let stageCode = 'SEC';
 
-  if (norm.includes('infantil') && norm.includes('primaria')) {
+  if (isPasEtapa) {
+    department = 'Personal de Administración y Servicios (PAS)';
+    stageCode = 'PAS';
+    if (niveles.length === 0) {
+      niveles.push('PAS');
+    }
+  } else if (norm.includes('infantil') && norm.includes('primaria')) {
     department = 'Educación Infantil y Primaria';
     stageCode = 'INF_PRIM';
   } else if (norm.includes('infantil')) {
@@ -286,10 +309,14 @@ export function mapEtapaAndNiveles(rawEtapa: string): {
   } else if (norm.includes('orientacion')) {
     department = 'Departamento de Orientación';
     stageCode = 'ORIENTACION';
-    if (niveles.length === 0) niveles.push('Secundaria', 'Primaria');
-  } else if (norm.includes('administracion') || norm.includes('pas')) {
-    department = 'Personal de Administración y Servicios (PAS)';
-    stageCode = 'PAS';
+    if (niveles.length === 0) niveles.push('Orientación');
+  } else if (norm === 'otros' || norm === 'otra') {
+    department = 'Otros';
+    stageCode = 'OTROS';
+    if (niveles.length === 0) niveles.push('Otros');
+  } else if (!norm) {
+    department = 'Educación Primaria';
+    stageCode = 'PRIM';
   }
 
   if (niveles.length === 0) {
@@ -299,14 +326,23 @@ export function mapEtapaAndNiveles(rawEtapa: string): {
   return { department, stageCode, niveles };
 }
 
-function formatAppliedDateEs(rawTimestamp?: string, isoFallback?: string): string {
-  if (rawTimestamp && rawTimestamp.trim()) {
-    const datePart = rawTimestamp.trim().split(/[\sT]/)[0];
+function formatAppliedDateEs(rawTimestamp?: string, isoFallback?: string, monthFirst = false): string {
+  const trimmed = (rawTimestamp || '').trim();
+  const isLiteralHeader = /^(marca temporal|fecha de registro|fecha registro)$/i.test(trimmed);
+  if (trimmed && !isLiteralHeader) {
+    const datePart = trimmed.split(/[\sT]/)[0];
     const parts = datePart.split(/[\/-]/);
     if (parts.length === 3) {
       if (parts[0].length === 4) {
         // YYYY-MM-DD -> DD/MM/YYYY
         return `${parts[2].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[0]}`;
+      }
+      const p0 = parseInt(parts[0], 10);
+      const p1 = parseInt(parts[1], 10);
+      const isUsMonthFirst = (p1 > 12 && p0 >= 1 && p0 <= 12) || (monthFirst && p0 >= 1 && p0 <= 12 && p1 >= 1 && p1 <= 31);
+      if (isUsMonthFirst) {
+        // MM/DD/YYYY -> DD/MM/YYYY
+        return `${String(p1).padStart(2, '0')}/${String(p0).padStart(2, '0')}/${parts[2]}`;
       }
       // D/M/YYYY -> DD/MM/YYYY
       return `${parts[0].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[2]}`;
@@ -339,6 +375,7 @@ export interface MapFormFieldsOptions {
   responseId?: string;
   respondentEmail?: string;
   seenDnis?: Set<string>;
+  monthFirstTimestamps?: boolean;
 }
 
 /**
@@ -358,6 +395,7 @@ export function mapFormFieldsToCandidate(
     responseId,
     respondentEmail,
     seenDnis,
+    monthFirstTimestamps = false,
   } = options;
 
   const normMap: Record<string, string> = {};
@@ -381,7 +419,7 @@ export function mapFormFieldsToCandidate(
   const regNum = getField('nregistro', 'noregistro', 'numeroderegistro');
   const timestamp = getField('fechaderegistro', 'fecharegistro', 'marcatemporal');
   const dni = getField('dninie', 'dni', 'nie', 'nif', 'documento');
-  const apellidos = getField('apellidos', 'apellido');
+  const apellidos = getField('apellidos', 'apellido', 'col2');
   const nombre = getField('nombre');
   const fechaNac = getField('fechadenacimiento', 'fechanacimiento', 'fechanac');
   const telefono = getField('telefono', 'telefonodecontacto', 'movil');
@@ -427,11 +465,11 @@ export function mapFormFieldsToCandidate(
   const centroPracticas = getField('colac', 'encasoafirmativoenlapreguntaanteriorporfavorindicaelcentro');
   const vinculacion = getField('vinculacionconlainstitucion', 'vinculacionconlafamiliaconsolacion');
 
-  const etapa = getField('etapaeducativadeinteres', 'etapa') || 'Educación Primaria';
+  const etapa = getField('etapaeducativadeinteres', 'etapa');
   const colegiosInteres = getField('localidadesdeinteres', 'colegiosdeinteres', 'colegiosinteres');
   const vacanteEspecifica = getField('colag', 'nombredelavacantesiaplica', 'nombrevacante');
   const comoConocio = getField('colah', 'comohasconocidalaoferta');
-  const observacionesExtra = getField('columna36', 'observaciones', 'comentarios');
+  const observacionesExtra = getField('columna36', 'observaciones', 'comentarios', 'col35');
 
   let cvUrl = getField('enlacecv', 'micv', 'cv', 'curriculum');
   if (!cvUrl) {
@@ -469,7 +507,7 @@ export function mapFormFieldsToCandidate(
   if (nivelCatalan) tags.push(`Catalán ${nivelCatalan}`);
   if (/s[ií]/i.test(practicas)) tags.push('Prácticas Consolación');
 
-  const etapaInfo = mapEtapaAndNiveles(etapa);
+  const etapaInfo = mapEtapaAndNiveles(etapa, vacanteEspecifica);
   const anioParsed = parseInt(anio1, 10);
 
   const summary: Candidate = {
@@ -478,17 +516,20 @@ export function mapFormFieldsToCandidate(
     email: email || `${cleanDni.toLowerCase() || 'aspirante'}@consolacion.edu`,
     phone: telefono || '600000000',
     department: etapaInfo.department,
-    specialty: cleanAccentedText(tit1) || 'Docencia Colegiada',
+    specialty:
+      cleanAccentedText(tit1) ||
+      cleanAccentedText(vacanteEspecifica) ||
+      (etapaInfo.stageCode === 'PAS' ? 'Personal PAS' : 'Docencia Colegiada'),
     stage: 'revision',
     stageLabel: 'Revisión Curricular',
     source: 'Portal Claustro',
     experienceYears: !Number.isNaN(anioParsed) && anioParsed > 1950
       ? Math.max(1, new Date().getFullYear() - anioParsed)
       : 3,
-    education: cleanAccentedText(tit1) || 'Grado Universitario',
+    education: cleanAccentedText(tit1) || (etapaInfo.stageCode === 'PAS' ? 'Perfiles y PAS' : 'Grado Universitario'),
     bilingualLevel: nivelIngles || (nivelValenciano || nivelCatalan ? 'C1' : 'No especificado'),
     rating: 4.8,
-    appliedDate: formatAppliedDateEs(timestamp, submittedAtIso),
+    appliedDate: formatAppliedDateEs(timestamp, submittedAtIso, monthFirstTimestamps),
     tags,
     city: cleanAccentedText(ciudad),
     province: cleanAccentedText(provincia),
@@ -582,6 +623,74 @@ export function mapFormFieldsToCandidate(
   };
 }
 
+const GOOGLE_FORMS_POSITIONAL_HEADERS = [
+  'Marca temporal',
+  'DNI',
+  'Apellidos',
+  'Nombre',
+  'Fecha de nacimiento',
+  'Teléfono de contacto',
+  'Email de contacto',
+  'Ciudad de residencia',
+  'Provincia',
+  '1ª Titulación: Estudios de Grado/Licenciatura',
+  'Universidad 1ª Titulación',
+  'Año de finalización 1ª Titulación',
+  '2ª Titulación (opcional): Estudios de Grado/Licenciatura',
+  'Universidad 2ª Titulación',
+  'Año de finalización 2ª Titulación',
+  'Especialidad Maestro/a en Educación Infantil',
+  'Especialidad Maestro/a en Educación Primaria',
+  'Estudios de Máster',
+  'Universidad del Máster',
+  'Año de finalización del Máster',
+  'DECA',
+  'Nivel de Idiomas (acreditados) [Inglés]',
+  'Nivel de Idiomas (acreditados) [Francés]',
+  'Nivel de Idiomas (acreditados) [Catalán]',
+  'Nivel de Idiomas (acreditados) [Valenciano]',
+  'Certificación del Inglés (entidad/instituto/organización que acredita el título)',
+  'Certificado de capacitación para la enseñanza de idiomas',
+  '¿Has realizado prácticas curriculares en alguno de nuestros centros?',
+  'En caso afirmativo en la pregunta anterior, por favor indica el centro',
+  'Vinculación con la familia Consolación',
+  'Etapa',
+  'Colegio(s) de interés',
+  'Nombre de la vacante (si aplica)',
+  '¿Cómo has conocido la oferta?',
+  'Acepto la Política de Privacidad y la Ley Orgánica de Protección de Datos',
+  'Comentarios',
+  'Mi CV',
+];
+
+function isLikelyCandidateDataRow(row: string[]): boolean {
+  if (!row || row.length < 5) return false;
+  const hasEmail = row.slice(0, 12).some((c) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((c || '').trim()));
+  const hasDni = row
+    .slice(0, 5)
+    .some((c) => /^([0-9]{7,8}[A-Za-z]|[XYZxyz][0-9]{6,8}[A-Za-z]?)$/.test((c || '').trim()));
+  const hasDriveUrl = row.some((c) => /drive\.google\.com/i.test(c || ''));
+  return hasEmail || hasDni || hasDriveUrl;
+}
+
+function detectMonthFirstTimestamps(rows: string[][], startIdx: number, tsColIdx: number): boolean {
+  if (tsColIdx < 0) return false;
+  for (let i = startIdx; i < rows.length; i++) {
+    const raw = (rows[i]?.[tsColIdx] || '').trim();
+    if (!raw) continue;
+    const datePart = raw.split(/[\sT]/)[0];
+    const parts = datePart.split(/[\/-]/);
+    if (parts.length === 3 && parts[0].length <= 2) {
+      const p0 = parseInt(parts[0], 10);
+      const p1 = parseInt(parts[1], 10);
+      if (p1 > 12 && p0 >= 1 && p0 <= 12) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 /**
  * Maps parsed CSV rows into Candidate and CandidateDetailed models.
  */
@@ -589,16 +698,51 @@ export function convertCsvRowsToCandidates(
   rows: string[][],
   startRefNumber = 1
 ): { candidates: ParsedCsvCandidate[]; errors: string[] } {
-  if (rows.length < 2) {
+  if (rows.length === 0) {
     return { candidates: [], errors: ['El archivo no contiene filas de datos suficientes.'] };
   }
 
-  const headerRow = rows[0];
+  let headerRow = rows[0];
+  let dataStartIndex = 1;
+
+  if (isLikelyCandidateDataRow(rows[0])) {
+    // Row 0 already contains candidate data (headerless CSV or overwritten first cell like 'Marca temporal;DNI;Apellidos;...')
+    const hasRegCol =
+      /^\d+$/.test((rows[0][0] || '').trim()) &&
+      /^([0-9]{7,8}[A-Za-z]|[XYZxyz][0-9]{6,8}[A-Za-z]?)$/.test((rows[0][2] || '').trim());
+    headerRow = hasRegCol
+      ? ['Nº registro', ...GOOGLE_FORMS_POSITIONAL_HEADERS]
+      : [...GOOGLE_FORMS_POSITIONAL_HEADERS];
+    dataStartIndex = 0;
+  } else {
+    if (rows.length < 2) {
+      return { candidates: [], errors: ['El archivo no contiene filas de datos suficientes.'] };
+    }
+    // Repair standard Google Forms exports where Col 2 (Apellidos) or Col 35 (Comentarios) have blank header cells
+    const h0 = normHeader(headerRow[0] || '');
+    const h1 = normHeader(headerRow[1] || '');
+    if (h0 === 'marcatemporal' && (h1 === 'dni' || h1 === 'dninie')) {
+      headerRow = headerRow.map((h, idx) => {
+        if (!h || !h.trim()) {
+          if (idx === 2) return 'Apellidos';
+          if (idx === 35) return 'Comentarios';
+        }
+        return h;
+      });
+    }
+  }
+
+  const tsColIdx = headerRow.findIndex((h) => {
+    const nh = normHeader(h || '');
+    return nh === 'marcatemporal' || nh === 'fechaderegistro' || nh === 'fecharegistro';
+  });
+  const monthFirstTimestamps = detectMonthFirstTimestamps(rows, dataStartIndex, tsColIdx);
+
   const candidates: ParsedCsvCandidate[] = [];
   const errors: string[] = [];
   const seenDnis = new Set<string>();
 
-  for (let r = 1; r < rows.length; r++) {
+  for (let r = dataStartIndex; r < rows.length; r++) {
     const row = rows[r];
     if (row.length === 0 || row.every((c) => !c.trim())) continue;
 
@@ -615,6 +759,7 @@ export function convertCsvRowsToCandidates(
         indexOffset: candidates.length,
         sourceTag: 'Importación CSV',
         seenDnis,
+        monthFirstTimestamps,
       })
     );
   }

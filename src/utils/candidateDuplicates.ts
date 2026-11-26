@@ -241,6 +241,17 @@ export function computeCandidateCompletenessScore(
   return score;
 }
 
+function extractDriveFileKey(url?: string): string {
+  if (!url) return '';
+  const trimmed = url.trim();
+  if (!trimmed || trimmed.includes('1KCdGQnnyx4KQi4sJptFvyoCpdZsS9jVq')) return '';
+  const idParam = trimmed.match(/[?&]id=([a-zA-Z0-9_-]{15,})/)?.[1];
+  if (idParam) return idParam;
+  const pathId = trimmed.match(/\/d\/([a-zA-Z0-9_-]{15,})/)?.[1];
+  if (pathId) return pathId;
+  return '';
+}
+
 export interface CandidateDuplicateMatch {
   matchType: 'dni' | 'email';
   matchedValue: string;
@@ -261,6 +272,7 @@ export interface CandidateLookupIndex {
   byDni: Map<string, CandidateLookupEntry>;
   byEmail: Map<string, CandidateLookupEntry>;
   byId: Map<string, CandidateLookupEntry>;
+  byBrokenDriveKey: Map<string, CandidateLookupEntry>;
 }
 
 export function buildCandidateLookupIndex(
@@ -271,6 +283,7 @@ export function buildCandidateLookupIndex(
   const byDni = new Map<string, CandidateLookupEntry>();
   const byEmail = new Map<string, CandidateLookupEntry>();
   const byId = new Map<string, CandidateLookupEntry>();
+  const byBrokenDriveKey = new Map<string, CandidateLookupEntry>();
 
   const registerEntry = (entry: CandidateLookupEntry) => {
     const id = entry.candidate.id;
@@ -289,6 +302,17 @@ export function buildCandidateLookupIndex(
       const prev = byEmail.get(email);
       if (!prev || (prev.source === 'archived' && entry.source === 'active')) {
         byEmail.set(email, entry);
+      }
+    }
+    const isBrokenPlaceholder =
+      !dni &&
+      !email &&
+      (!isMeaningfulText(entry.candidate.name, ['Aspirante', 'Candidato Google Forms']) ||
+        /^aspirante@consolacion\.edu$/i.test(entry.candidate.email || ''));
+    if (isBrokenPlaceholder && entry.source === 'active') {
+      const driveKey = extractDriveFileKey(entry.detailed?.driveFolderUrl);
+      if (driveKey && !byBrokenDriveKey.has(driveKey)) {
+        byBrokenDriveKey.set(driveKey, entry);
       }
     }
   };
@@ -326,7 +350,7 @@ export function buildCandidateLookupIndex(
     });
   });
 
-  return { byDni, byEmail, byId };
+  return { byDni, byEmail, byId, byBrokenDriveKey };
 }
 
 export function registerCandidateInLookupIndex(
@@ -390,7 +414,7 @@ export function findDuplicateMatch(
   detailed: CandidateDetailed | undefined,
   index: CandidateLookupIndex
 ): CandidateDuplicateMatch | null {
-  return findDuplicateMatchByFields(
+  const direct = findDuplicateMatchByFields(
     {
       dni: detailed?.personal?.dni || detailed?.administracion?.nif,
       email: detailed?.personal?.email || cand.email,
@@ -398,6 +422,23 @@ export function findDuplicateMatch(
     index,
     undefined
   );
+  if (direct) return direct;
+
+  const driveKey = extractDriveFileKey(detailed?.driveFolderUrl);
+  if (driveKey) {
+    const brokenMatch = index.byBrokenDriveKey.get(driveKey);
+    if (brokenMatch) {
+      return {
+        matchType: 'email',
+        matchedValue: driveKey,
+        source: brokenMatch.source,
+        existingCandidate: brokenMatch.candidate,
+        existingDetailed: brokenMatch.detailed,
+        archiveRecord: brokenMatch.archiveRecord,
+      };
+    }
+  }
+  return null;
 }
 
 export interface MergeCandidateOptions {
@@ -471,14 +512,17 @@ export function mergeCandidateRecords(
   const mergedValenciano = pickHigherLangLevel(masterDet.titulacion?.idiomas?.valenciano, incomingDet.titulacion?.idiomas?.valenciano);
   const mergedBilingual = pickHigherLangLevel(masterCand.bilingualLevel, incomingCand.bilingualLevel) || mergedIngles;
 
+  const isMasterUnmappedPlaceholder = !masterNameClean && Boolean(incomingNameClean);
   const mergedColegios = mergeUniqueStrings(
     masterDet.postulaA?.colegiosInteres,
     incomingDet.postulaA?.colegiosInteres
   );
-  const mergedNiveles = mergeUniqueStrings(
-    masterDet.postulaA?.nivelesEducativos,
-    incomingDet.postulaA?.nivelesEducativos
-  );
+  const mergedNiveles = isMasterUnmappedPlaceholder
+    ? (incomingDet.postulaA?.nivelesEducativos || [])
+    : mergeUniqueStrings(
+        masterDet.postulaA?.nivelesEducativos,
+        incomingDet.postulaA?.nivelesEducativos
+      );
   const mergedTags = mergeUniqueStrings(masterCand.tags, incomingCand.tags);
   const mergedHistoriales = mergeCourseHistories(
     masterDet.historialCursos || masterCand.historialCursos,
@@ -571,14 +615,18 @@ export function mergeCandidateRecords(
     email: mergedEmail,
     phone: mergedPhone,
     specialty: pickBestText(masterCand.specialty, incomingCand.specialty, ['Docencia Colegiada', 'Docencia']),
-    department: pickBestText(masterCand.department, incomingCand.department),
+    department: isMasterUnmappedPlaceholder
+      ? (incomingCand.department || masterCand.department)
+      : pickBestText(masterCand.department, incomingCand.department),
     stage: keepMasterStage ? masterCand.stage : incomingCand.stage,
     stageLabel: keepMasterStage ? masterCand.stageLabel : incomingCand.stageLabel,
     experienceYears: Math.max(masterCand.experienceYears || 0, incomingCand.experienceYears || 0),
     education: pickBestText(masterCand.education, incomingCand.education, ['Grado Universitario']),
     bilingualLevel: mergedBilingual || masterCand.bilingualLevel,
     rating: Math.max(masterCand.rating || 0, incomingCand.rating || 0),
-    appliedDate: pickBestText(masterCand.appliedDate, incomingCand.appliedDate),
+    appliedDate: isMasterUnmappedPlaceholder
+      ? (incomingCand.appliedDate || masterCand.appliedDate)
+      : pickBestText(masterCand.appliedDate, incomingCand.appliedDate),
     tags: mergedTags,
     city: mergedCity,
     province: mergedProvince,
