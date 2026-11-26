@@ -9,13 +9,14 @@ import {
   normalizeUnmappedRawData,
 } from '../utils/csvParser';
 
-const LEGACY_CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v1';
-const CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v2';
+const LEGACY_CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v2';
+const CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v3';
 const CANDIDATES_CACHE_TTL = 5 * 60 * 1000;
 const persistedHealedCandidateIds = new Set<string>();
 
 export function invalidateCandidatesCache(): void {
   if (typeof window !== 'undefined') {
+    localStorage.removeItem('claustro_supabase_candidates_v1');
     localStorage.removeItem(LEGACY_CANDIDATES_CACHE_KEY);
     localStorage.removeItem(CANDIDATES_CACHE_KEY);
   }

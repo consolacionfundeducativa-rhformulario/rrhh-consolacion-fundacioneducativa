@@ -5,6 +5,7 @@
 
 import { Candidate, CandidateDetailed } from '../types';
 import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
+import { mapColegiosInteres, mapEtapaAndNiveles } from '../utils/csvParser';
 
 /**
  * Heals broken Spanish accented characters, replacement symbols (Mojibake / \uFFFD)
@@ -287,6 +288,32 @@ export function autoHealCandidate(
     historialCursos: resolvedHistorial,
   };
 
+  const rawNiveles = baseDetailed.postulaA?.nivelesEducativos || [];
+  let normalizedNiveles = rawNiveles.map(healBrokenSpanishText);
+  if (
+    normalizedNiveles.length === 1 &&
+    /educaci[oó]n|administraci[oó]n|secundaria y bachillerato|\//i.test(normalizedNiveles[0] || '')
+  ) {
+    normalizedNiveles = mapEtapaAndNiveles(
+      normalizedNiveles[0],
+      baseDetailed.postulaA?.vacanteEspecifica || ''
+    ).niveles;
+  }
+
+  const normalizedColegios: string[] = [];
+  const seenColegios = new Set<string>();
+  (baseDetailed.postulaA?.colegiosInteres || []).forEach((rawCol) => {
+    const mappedList = mapColegiosInteres(healBrokenSpanishText(rawCol || ''));
+    mappedList.forEach((col) => {
+      const cleanCol = col.trim();
+      const key = cleanCol.toLowerCase();
+      if (cleanCol && !seenColegios.has(key)) {
+        seenColegios.add(key);
+        normalizedColegios.push(cleanCol);
+      }
+    });
+  });
+
   const healedDetailed: CandidateDetailed = {
     ...baseDetailed,
     cursoEscolar: resolvedCurso,
@@ -301,8 +328,8 @@ export function autoHealCandidate(
     },
     postulaA: {
       ...baseDetailed.postulaA,
-      nivelesEducativos: (baseDetailed.postulaA?.nivelesEducativos || []).map(healBrokenSpanishText),
-      colegiosInteres: (baseDetailed.postulaA?.colegiosInteres || []).map(healBrokenSpanishText),
+      nivelesEducativos: normalizedNiveles,
+      colegiosInteres: normalizedColegios,
       vinculacionConsolacion: healBrokenSpanishText(baseDetailed.postulaA?.vinculacionConsolacion || ''),
     },
   };
