@@ -3,12 +3,22 @@ import { Candidate, CandidateDetailed, VacancyItem, InterviewEvent, GoogleFormSy
 import { SchoolRecord, INITIAL_SCHOOLS } from '../data/settingsMock';
 import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
 import { autoHealCandidate } from './canonicalCandidates';
-import { mapFormFieldsToCandidate } from '../utils/csvParser';
+import {
+  hasMonthFirstDatesInRawRows,
+  mapFormFieldsToCandidate,
+  normalizeUnmappedRawData,
+} from '../utils/csvParser';
 
-const CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v1';
+const LEGACY_CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v1';
+const CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v2';
 const CANDIDATES_CACHE_TTL = 5 * 60 * 1000;
+const persistedHealedCandidateIds = new Set<string>();
+
 export function invalidateCandidatesCache(): void {
-  if (typeof window !== 'undefined') localStorage.removeItem(CANDIDATES_CACHE_KEY);
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem(LEGACY_CANDIDATES_CACHE_KEY);
+    localStorage.removeItem(CANDIDATES_CACHE_KEY);
+  }
 }
 
 let cachedClient: SupabaseClient | null = null;
@@ -167,6 +177,7 @@ export async function fetchCandidatesFromSupabase(): Promise<{
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase no está configurado. Define VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.');
   if (typeof window !== 'undefined') {
+    localStorage.removeItem(LEGACY_CANDIDATES_CACHE_KEY);
     try {
       const cached = JSON.parse(localStorage.getItem(CANDIDATES_CACHE_KEY) || 'null');
       if (cached && Date.now() - cached.savedAt < CANDIDATES_CACHE_TTL) return cached.value;
@@ -203,45 +214,157 @@ export async function fetchCandidatesFromSupabase(): Promise<{
     }
   }
 
-  const candidates: Candidate[] = [];
-  const detailedMap: Record<string, CandidateDetailed> = {};
+  const isPlaceholderName = (v?: string): boolean => {
+    const t = (v || '').trim().toLowerCase();
+    return !t || t === 'aspirante' || t === 'candidato google forms';
+  };
+  const isPlaceholderEmail = (v?: string): boolean => {
+    const t = (v || '').trim().toLowerCase();
+    return !t || /^aspirante@consolacion\.edu$/.test(t);
+  };
+  const isPlaceholderPhone = (v?: string): boolean => {
+    const digits = (v || '').replace(/\D/g, '');
+    return !digits || digits === '600000000' || digits === '000000000';
+  };
+
+  // Pre-normalize unmapped raw_data rows to detect MM/DD/YYYY batch date ordering consistently
+  const normalizedRawByRowId = new Map<string, { normalized: Record<string, string>; wasLegacyUnmapped: boolean }>();
+  const legacyRawObjectsForDateScan: Record<string, string>[] = [];
 
   allRows.forEach((row: any) => {
-    const hasDetailedPersonal = Boolean(row.detailed && row.detailed.personal && row.detailed.personal.nombre);
     const hasRawData = Boolean(row.raw_data && typeof row.raw_data === 'object' && Object.keys(row.raw_data).length > 0);
+    if (!hasRawData) return;
+
+    const rawDni = (row.detailed?.personal?.dni || '').trim();
+    const hasValidDetailedPersonal =
+      Boolean(row.detailed?.personal) &&
+      !isPlaceholderName(row.detailed.personal.nombre) &&
+      (!isPlaceholderEmail(row.detailed.personal.email || row.email) || Boolean(rawDni));
+    const isBrokenRow =
+      !hasValidDetailedPersonal ||
+      (isPlaceholderName(row.name) && isPlaceholderEmail(row.email));
+
+    if (isBrokenRow) {
+      const normRes = normalizeUnmappedRawData(row.raw_data);
+      normalizedRawByRowId.set(row.id, normRes);
+      if (normRes.wasLegacyUnmapped) {
+        legacyRawObjectsForDateScan.push(normRes.normalized);
+      }
+    }
+  });
+
+  const legacyBatchMonthFirst = hasMonthFirstDatesInRawRows(legacyRawObjectsForDateScan);
+
+  const candidates: Candidate[] = [];
+  const detailedMap: Record<string, CandidateDetailed> = {};
+  const rowsToPersistInDb: Array<Record<string, any>> = [];
+
+  allRows.forEach((row: any) => {
+    const normRes = normalizedRawByRowId.get(row.id);
 
     let rawSummary: Candidate;
     let rawDetailed: CandidateDetailed;
+    let healedFromRaw = false;
 
-    if (!hasDetailedPersonal && hasRawData) {
-      const flatRaw: Record<string, string> = {};
-      Object.entries(row.raw_data).forEach(([k, v]) => {
-        flatRaw[k] = Array.isArray(v) ? v.join(', ') : String(v ?? '');
+    if (normRes) {
+      const hydrated = mapFormFieldsToCandidate(normRes.normalized, {
+        sourceTag: row.source === 'Google Forms' ? 'Google Forms' : 'Importación CSV',
+        submittedAtIso: row.raw_data?.submittedAtIso || row.created_at,
+        responseId: row.raw_data?.googleFormResponseId,
+        monthFirstTimestamps: normRes.wasLegacyUnmapped ? legacyBatchMonthFirst : false,
       });
-      const hydrated = mapFormFieldsToCandidate(flatRaw, {
-        sourceTag: 'Google Forms',
-        submittedAtIso: row.raw_data.submittedAtIso || row.created_at,
-        responseId: row.raw_data.googleFormResponseId,
-      });
-      rawSummary = {
-        ...hydrated.summary,
-        id: row.id,
-        name: row.name || hydrated.summary.name,
-        email: row.email || hydrated.summary.email,
-        phone: row.phone || hydrated.summary.phone,
-        stage: row.stage || hydrated.summary.stage,
-        stageLabel: row.stage_label || hydrated.summary.stageLabel,
-        appliedDate: row.applied_date || hydrated.summary.appliedDate,
-        tags: Array.isArray(row.tags) && row.tags.length > 0 ? row.tags : hydrated.summary.tags,
-        cursoEscolar: row.detailed?.cursoEscolar,
-        renovadoDesdeCurso: row.detailed?.renovadoDesdeCurso,
-        historialCursos: Array.isArray(row.detailed?.historialCursos) ? row.detailed.historialCursos : undefined,
-      };
-      rawDetailed = {
-        ...hydrated.detailed,
-        ...(row.detailed || {}),
-        id: row.id,
-      };
+
+      const recoveredRealData =
+        !isPlaceholderName(hydrated.summary.name) ||
+        !isPlaceholderEmail(hydrated.summary.email) ||
+        Boolean(hydrated.detailed.personal.dni);
+
+      if (recoveredRealData) {
+        healedFromRaw = true;
+        const existingTags = Array.isArray(row.tags) ? row.tags : [];
+        const continuityTags = existingTags.filter(
+          (t: string) => t === 'Bolsa de Reserva' || t === 'Reactivado' || t.startsWith('Renovado ')
+        );
+        const mergedTags = Array.from(new Set([...continuityTags, ...(hydrated.summary.tags || [])]));
+
+        const preservedPhone = !isPlaceholderPhone(row.phone) ? row.phone : hydrated.summary.phone;
+        const preservedStage = row.stage && row.stage !== 'revision' ? row.stage : hydrated.summary.stage;
+        const preservedStageLabel =
+          row.stage && row.stage !== 'revision' && row.stage_label
+            ? row.stage_label
+            : hydrated.summary.stageLabel;
+
+        rawSummary = {
+          ...hydrated.summary,
+          id: row.id,
+          phone: preservedPhone,
+          stage: preservedStage,
+          stageLabel: preservedStageLabel,
+          rating: Number(row.rating) > 0 && Number(row.rating) !== 4.8 ? Number(row.rating) : hydrated.summary.rating,
+          tags: mergedTags,
+          cursoEscolar: row.detailed?.cursoEscolar,
+          renovadoDesdeCurso: row.detailed?.renovadoDesdeCurso,
+          historialCursos: Array.isArray(row.detailed?.historialCursos) ? row.detailed.historialCursos : undefined,
+        };
+
+        const existingDet = row.detailed || {};
+        const hasRealEval =
+          (existingDet.valoracion?.evaluadoresProfesionales?.length || 0) > 0 ||
+          Boolean(existingDet.valoracion?.reportes?.informeRrhh?.trim()) ||
+          Boolean(existingDet.valoracion?.reportes?.informeTutor?.trim()) ||
+          Boolean(existingDet.valoracion?.reportes?.informeDireccion?.trim());
+
+        rawDetailed = {
+          ...hydrated.detailed,
+          id: row.id,
+          refId: existingDet.refId || hydrated.detailed.refId,
+          fotoUrl: existingDet.fotoUrl || hydrated.detailed.fotoUrl,
+          estadoGeneral:
+            existingDet.estadoGeneral && existingDet.estadoGeneral !== 'En Proceso'
+              ? existingDet.estadoGeneral
+              : hydrated.detailed.estadoGeneral,
+          cursoEscolar: existingDet.cursoEscolar || hydrated.detailed.cursoEscolar,
+          renovadoDesdeCurso: existingDet.renovadoDesdeCurso || hydrated.detailed.renovadoDesdeCurso,
+          historialCursos: Array.isArray(existingDet.historialCursos)
+            ? existingDet.historialCursos
+            : hydrated.detailed.historialCursos,
+          valoracion: hasRealEval ? existingDet.valoracion : hydrated.detailed.valoracion,
+          administracion: {
+            ...(existingDet.administracion || hydrated.detailed.administracion),
+            nif: hydrated.detailed.personal.dni || existingDet.administracion?.nif || '',
+            driveSyncStatus: hydrated.detailed.administracion.driveSyncStatus,
+            ultimaSincronizacionDrive: hydrated.detailed.administracion.ultimaSincronizacionDrive,
+          },
+          driveIndexedDocs: Array.isArray(existingDet.driveIndexedDocs)
+            ? existingDet.driveIndexedDocs
+            : hydrated.detailed.driveIndexedDocs,
+        };
+      } else {
+        rawSummary = {
+          id: row.id,
+          name: row.name,
+          email: row.email,
+          phone: row.phone || '',
+          specialty: row.specialty || '',
+          department: row.department || '',
+          stage: row.stage || 'revision',
+          stageLabel: row.stage_label || 'Revisión Curricular',
+          source: row.source || 'Portal Claustro',
+          experienceYears: Number(row.experience_years) || 0,
+          education: row.education || '',
+          bilingualLevel: row.bilingual_level || 'B2',
+          rating: Number(row.rating) || 4.5,
+          appliedDate: row.applied_date || '',
+          tags: Array.isArray(row.tags) ? row.tags : [],
+          cursoEscolar: row.detailed?.cursoEscolar,
+          renovadoDesdeCurso: row.detailed?.renovadoDesdeCurso,
+          historialCursos: Array.isArray(row.detailed?.historialCursos) ? row.detailed.historialCursos : undefined,
+        };
+        rawDetailed =
+          row.detailed && Object.keys(row.detailed).length > 0
+            ? { ...getEmptyCandidateDetails(rawSummary), ...row.detailed, id: row.id }
+            : getEmptyCandidateDetails(rawSummary);
+      }
     } else {
       rawSummary = {
         id: row.id,
@@ -279,7 +402,46 @@ export async function fetchCandidatesFromSupabase(): Promise<{
 
     candidates.push(healedSummary);
     detailedMap[row.id] = healedDetailed;
+
+    if (healedFromRaw && normRes && !persistedHealedCandidateIds.has(row.id)) {
+      persistedHealedCandidateIds.add(row.id);
+      rowsToPersistInDb.push({
+        id: row.id,
+        name: healedSummary.name,
+        email: healedSummary.email,
+        phone: healedSummary.phone || '',
+        specialty: healedSummary.specialty || '',
+        department: healedSummary.department || '',
+        stage: healedSummary.stage || 'revision',
+        stage_label: healedSummary.stageLabel || 'Revisión Curricular',
+        source: healedSummary.source || 'Portal Claustro',
+        experience_years: healedSummary.experienceYears || 0,
+        education: healedSummary.education || '',
+        bilingual_level: healedSummary.bilingualLevel || 'No especificado',
+        rating: healedSummary.rating || 4.8,
+        applied_date: healedSummary.appliedDate || '',
+        tags: healedSummary.tags || [],
+        detailed: healedDetailed,
+        raw_data: normRes.normalized,
+        updated_at: new Date().toISOString(),
+      });
+    }
   });
+
+  if (rowsToPersistInDb.length > 0 && typeof window !== 'undefined') {
+    void (async () => {
+      try {
+        const CHUNK_SIZE = 100;
+        for (let i = 0; i < rowsToPersistInDb.length; i += CHUNK_SIZE) {
+          const chunk = rowsToPersistInDb.slice(i, i + CHUNK_SIZE);
+          await client.from('candidates').upsert(chunk, { onConflict: 'id' });
+        }
+        invalidateCandidatesCache();
+      } catch (err) {
+        console.warn('[Supabase] No se pudo persistir la autoreparación en segundo plano:', err);
+      }
+    })();
+  }
 
   const result = { candidates, detailedMap };
   if (typeof window !== 'undefined') {

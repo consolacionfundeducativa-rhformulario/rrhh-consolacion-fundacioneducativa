@@ -623,7 +623,7 @@ export function mapFormFieldsToCandidate(
   };
 }
 
-const GOOGLE_FORMS_POSITIONAL_HEADERS = [
+export const GOOGLE_FORMS_POSITIONAL_HEADERS = [
   'Marca temporal',
   'DNI',
   'Apellidos',
@@ -662,6 +662,127 @@ const GOOGLE_FORMS_POSITIONAL_HEADERS = [
   'Comentarios',
   'Mi CV',
 ];
+
+const LEGACY_CARINA_KEY_TO_COL_INDEX: Record<string, number> = {
+  [normHeader('Marca temporal')]: 0,
+  [normHeader('19007236J')]: 1,
+  [normHeader('FERRÉ TOMÁS')]: 2,
+  [normHeader('CARINA')]: 3,
+  [normHeader('06/04/1976')]: 4,
+  [normHeader('635414181')]: 5,
+  [normHeader('kferre@hotmail.es')]: 6,
+  [normHeader('VINAROS')]: 7,
+  [normHeader('Castellón')]: 8,
+  [normHeader('Filología Hispánica /Lengua y Literatura Española')]: 9,
+  [normHeader('UNED')]: 10,
+  [normHeader('2020')]: 11,
+  [normHeader('No')]: 27,
+  [normHeader('Ninguna')]: 29,
+  [normHeader('Educación Secundaria y Bachillerato')]: 30,
+  [normHeader('Benicarló, Vinaroz, Tortosa')]: 31,
+  [normHeader('No hay oferta, incluyo mi CV en la base de datos para futuras vacantes')]: 33,
+  [normHeader('Sí, acepto')]: 34,
+  [normHeader('https://drive.google.com/open?id=12HSIWyvXtk2tCUKBNc5W3ocrAbRmA20R')]: 36,
+};
+
+/**
+ * Remaps raw_data objects stored before headerless/blank-header CSV fixes into
+ * canonical Google Forms headers (preserving metadata keys like submittedAtIso).
+ */
+export function normalizeUnmappedRawData(
+  rawObj: Record<string, any>
+): { normalized: Record<string, string>; wasLegacyUnmapped: boolean } {
+  const flatRaw: Record<string, string> = {};
+  Object.entries(rawObj || {}).forEach(([k, v]) => {
+    flatRaw[k] = Array.isArray(v) ? v.join(', ') : String(v ?? '');
+  });
+
+  const normKeys = new Set(Object.keys(flatRaw).map((k) => normHeader(k)));
+  const isCarinaLegacy =
+    normKeys.has('19007236j') ||
+    normKeys.has('kferrehotmailes') ||
+    (normKeys.has('carina') && normKeys.has('ferretomas'));
+
+  const hasCanonicalIdentity =
+    normKeys.has('nombre') &&
+    (normKeys.has('apellidos') || normKeys.has('emaildecontacto') || normKeys.has('dni') || normKeys.has('dninie'));
+
+  if (!isCarinaLegacy && hasCanonicalIdentity) {
+    // Still upgrade blank positional headers Col_2 / Col_35 if present
+    const upgraded: Record<string, string> = { ...flatRaw };
+    Object.entries(flatRaw).forEach(([k, val]) => {
+      const m = /^col_?(\d+)$/i.exec(k.trim());
+      if (m) {
+        const colIdx = parseInt(m[1], 10);
+        if (colIdx === 2 && !upgraded['Apellidos']) upgraded['Apellidos'] = val;
+        if (colIdx === 35 && !upgraded['Comentarios']) upgraded['Comentarios'] = val;
+      }
+    });
+    return { normalized: upgraded, wasLegacyUnmapped: false };
+  }
+
+  const normalized: Record<string, string> = {};
+  let remappedCount = 0;
+
+  Object.entries(flatRaw).forEach(([k, val]) => {
+    const trimmedKey = k.trim();
+    const nk = normHeader(trimmedKey);
+
+    if (isCarinaLegacy && LEGACY_CARINA_KEY_TO_COL_INDEX[nk] !== undefined) {
+      const colIdx = LEGACY_CARINA_KEY_TO_COL_INDEX[nk];
+      const canonicalHeader = GOOGLE_FORMS_POSITIONAL_HEADERS[colIdx];
+      if (canonicalHeader && (normalized[canonicalHeader] === undefined || normalized[canonicalHeader] === '')) {
+        normalized[canonicalHeader] = val;
+        if (colIdx > 0) remappedCount += 1;
+        return;
+      }
+    }
+
+    const colMatch = /^col_?(\d+)$/i.exec(trimmedKey);
+    if (colMatch) {
+      const colIdx = parseInt(colMatch[1], 10);
+      if (colIdx >= 0 && colIdx < GOOGLE_FORMS_POSITIONAL_HEADERS.length) {
+        const canonicalHeader = GOOGLE_FORMS_POSITIONAL_HEADERS[colIdx];
+        if (normalized[canonicalHeader] === undefined || normalized[canonicalHeader] === '') {
+          normalized[canonicalHeader] = val;
+          remappedCount += 1;
+          return;
+        }
+      }
+    }
+
+    if (normalized[trimmedKey] === undefined) {
+      normalized[trimmedKey] = val;
+    }
+  });
+
+  return {
+    normalized,
+    wasLegacyUnmapped: isCarinaLegacy || (!hasCanonicalIdentity && remappedCount >= 3),
+  };
+}
+
+export function hasMonthFirstDatesInRawRows(rawList: Record<string, string>[]): boolean {
+  for (const raw of rawList) {
+    const ts =
+      raw['Marca temporal'] ||
+      raw['Fecha de registro'] ||
+      raw['Fecha registro'] ||
+      '';
+    const trimmed = ts.trim();
+    if (!trimmed) continue;
+    const datePart = trimmed.split(/[\sT]/)[0];
+    const parts = datePart.split(/[\/-]/);
+    if (parts.length === 3 && parts[0].length <= 2) {
+      const p0 = parseInt(parts[0], 10);
+      const p1 = parseInt(parts[1], 10);
+      if (p1 > 12 && p0 >= 1 && p0 <= 12) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 function isLikelyCandidateDataRow(row: string[]): boolean {
   if (!row || row.length < 5) return false;

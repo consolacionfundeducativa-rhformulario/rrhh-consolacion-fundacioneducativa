@@ -265,6 +265,7 @@ export default function App() {
     // Refresh the cached candidate data after imports.
     const handleSupabaseEvent = async () => {
       try {
+        invalidateCandidatesCache();
         const candRes = await fetchCandidatesFromSupabase();
         setCandidates(candRes.candidates);
         setCandidateDetailedMap(candRes.detailedMap);
