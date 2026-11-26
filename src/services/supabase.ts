@@ -973,6 +973,27 @@ export async function upsertGoogleFormSyncLogsToSupabase(logs: GoogleFormSyncLog
   return { missingTable: false };
 }
 
+export async function deleteGoogleFormSyncLogsFromSupabase(ids: string[]): Promise<{ missingTable: boolean; error?: string }> {
+  const client = getSupabaseClient();
+  if (!client || ids.length === 0) {
+    return { missingTable: false };
+  }
+
+  const CHUNK_SIZE = 100;
+  for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
+    const chunk = ids.slice(i, i + CHUNK_SIZE);
+    const { error } = await client.from('google_form_sync_logs').delete().in('id', chunk);
+    if (error) {
+      const isMissing = error.code === '42P01' || /does not exist/i.test(error.message);
+      return {
+        missingTable: isMissing,
+        error: error.message,
+      };
+    }
+  }
+  return { missingTable: false };
+}
+
 // ==============================================================================
 // SCRIPT DE GOOGLE FORMS A SUPABASE EN TIEMPO REAL (Apps Script)
 // ==============================================================================
@@ -1070,45 +1091,47 @@ function onFormSubmitRealtime(e) {
       return "";
     };
 
-    var dni = getF("DNI ", "DNI", "DNI / NIE", "DNI/NIE").toUpperCase().replace(/\\s+/g, "");
+    var dni = getF("DNI ", "DNI", "DNI / NIE", "DNI/NIE", "NIF", "Documento").toUpperCase().replace(/\\s+/g, "");
     var nombre = getF("Nombre") || "Aspirante";
-    var apellidos = getF("Apellidos");
+    var apellidos = getF("Apellidos", "Apellido");
     fullName = apellidos ? (nombre + " " + apellidos) : nombre;
-    email = getF("Email de contacto", "Email", "Correo electrónico");
-    var phone = getF("Teléfono de contacto", "Teléfono");
+    email = getF("Email de contacto", "Email", "Correo electrónico", "Dirección de correo electrónico");
+    var phone = getF("Teléfono de contacto", "Teléfono", "Móvil");
     var fechaNac = getF("Fecha de nacimiento");
-    var ciudad = getF("Ciudad de residencia", "Localidad");
+    var ciudad = getF("Ciudad de residencia", "Localidad", "Ciudad", "Municipio");
     var provincia = getF("Provincia");
 
-    var tit1 = getF("1ª Titulación: Estudios de Grado/Licenciatura") || "Docencia Colegiada";
-    var univ1 = getF("Universidad 1ª Titulación");
-    var anio1 = getF("Año de finalización 1ª Titulación");
-    var tit2 = getF("2ª Titulación (opcional): Estudios de Grado/Licenciatura");
-    var univ2 = getF("Universidad 2ª Titulación");
-    var anio2 = getF("Año de finalización 2ª Titulación");
+    var etapa = getF("Etapa educativa de interés", "Etapa", "Etapa educativa", "Perfil / Etapa") || "Por clasificar";
+    var isPasEtapa = /pas|administraci[oó]n|servicios|mantenimiento|limpieza|conserj|cocin|comedor|recepci/i.test(etapa);
+
+    var tit1 = getF("1ª Titulación: Estudios de Grado/Licenciatura", "1ª Titulación", "Titulación 1", "Titulación") || (isPasEtapa ? "Personal PAS" : "Docencia Colegiada");
+    var univ1 = getF("Universidad 1ª Titulación", "Universidad 1");
+    var anio1 = getF("Año de finalización 1ª Titulación", "Año 1");
+    var tit2 = getF("2ª Titulación (opcional): Estudios de Grado/Licenciatura", "2ª Titulación", "Titulación 2");
+    var univ2 = getF("Universidad 2ª Titulación", "Universidad 2");
+    var anio2 = getF("Año de finalización 2ª Titulación", "Año 2");
 
     var espInf = getF("Especialidad Maestro/a en Educación Infantil");
     var espPri = getF("Especialidad Maestro/a en Educación Primaria");
-    var master = getF("Estudios de Máster");
-    var univMaster = getF("Universidad del Máster");
-    var anioMaster = getF("Año de finalización del Máster");
+    var master = getF("Estudios de Máster", "Máster / Formación complementaria", "Máster");
+    var univMaster = getF("Universidad del Máster", "Centro del Máster / Formación");
+    var anioMaster = getF("Año de finalización del Máster", "Año Máster / Formación");
     var deca = /s[ií]/i.test(getF("DECA"));
 
-    var ingles = getF("Nivel de Idiomas (acreditados) [Inglés]");
-    var frances = getF("Nivel de Idiomas (acreditados) [Francés]");
-    var catalan = getF("Nivel de Idiomas (acreditados) [Catalán]");
-    var valenciano = getF("Nivel de Idiomas (acreditados) [Valenciano]");
-    var certIngles = getF("Certificación del Inglés (entidad/instituto/organización que acredita el título)");
-    var capacitacion = getF("Certificado de capacitación para la enseñanza de idiomas");
+    var ingles = getF("Nivel de Idiomas (acreditados) [Inglés]", "Inglés");
+    var frances = getF("Nivel de Idiomas (acreditados) [Francés]", "Francés");
+    var catalan = getF("Nivel de Idiomas (acreditados) [Catalán]", "Catalán");
+    var valenciano = getF("Nivel de Idiomas (acreditados) [Valenciano]", "Valenciano");
+    var certIngles = getF("Certificación del Inglés (entidad/instituto/organización que acredita el título)", "Certificación del Inglés");
+    var capacitacion = getF("Certificado de capacitación para la enseñanza de idiomas", "Capacitación");
 
     var practicas = getF("¿Has realizado prácticas curriculares en alguno de nuestros centros?");
     var centroPracticas = getF("En caso afirmativo en la pregunta anterior, por favor indica el centro");
-    var vinculacion = getF("Vinculación con la familia Consolación");
-    var etapa = getF("Etapa") || "Educación Primaria";
-    var colegiosRaw = getF("Colegio(s) de interés ", "Colegio(s) de interés");
-    var vacante = getF("Nombre de la vacante (si aplica)");
+    var vinculacion = getF("Vinculación con la familia Consolación", "Vinculación con la institución");
+    var colegiosRaw = getF("Colegio(s) de interés ", "Colegio(s) de interés", "Colegios de interés", "Localidades de interés", "Centro(s) de interés");
+    var vacante = getF("Nombre de la vacante (si aplica)", "Vacante específica");
     var comoConocio = getF("¿Cómo has conocido la oferta?");
-    var cvUrl = getF("Mi CV", "Enlace CV");
+    var cvUrl = getF("Mi CV", "Enlace CV", "CV", "Currículum", "Adjunta tu CV");
     if (cvUrl && cvUrl.indexOf("http") !== 0) {
       cvUrl = "https://drive.google.com/open?id=" + cvUrl.split(",")[0].trim();
     }

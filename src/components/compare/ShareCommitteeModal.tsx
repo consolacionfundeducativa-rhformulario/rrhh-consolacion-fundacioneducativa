@@ -8,7 +8,7 @@ import {
   UserPlus,
   Users
 } from 'lucide-react';
-import { RESPONSABLES_SELECCION } from '../../data/vacanciesMock';
+import { getConfiguredExaminadores } from '../../utils/fundacionStorage';
 import { CandidateCompareData } from '../../data/compareMock';
 import { ComparativeReport, ThemeConfig } from '../../types';
 
@@ -35,10 +35,13 @@ export const ShareCommitteeModal: React.FC<ShareCommitteeModalProps> = ({
   onShareSuccess,
   onShareConfirm
 }) => {
-  const [selectedRecipients, setSelectedRecipients] = useState<string[]>([
-    RESPONSABLES_SELECCION[0].nombre,
-    RESPONSABLES_SELECCION[1].nombre
-  ]);
+  const [configuredExaminers, setConfiguredExaminers] = useState<string[]>(() =>
+    getConfiguredExaminadores()
+  );
+  const [selectedRecipients, setSelectedRecipients] = useState<string[]>(() => {
+    const initial = getConfiguredExaminadores();
+    return initial.length > 0 ? [initial[0]] : [];
+  });
   const [customRecipientInput, setCustomRecipientInput] = useState('');
   const [customRecipients, setCustomRecipients] = useState<string[]>([]);
   const [message, setMessage] = useState('');
@@ -46,9 +49,23 @@ export const ShareCommitteeModal: React.FC<ShareCommitteeModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
+    const syncExaminers = () => {
+      setConfiguredExaminers(getConfiguredExaminadores());
+    };
+    window.addEventListener('taxonomies_settings_changed', syncExaminers);
+    window.addEventListener('dropdowns_settings_changed', syncExaminers);
+    return () => {
+      window.removeEventListener('taxonomies_settings_changed', syncExaminers);
+      window.removeEventListener('dropdowns_settings_changed', syncExaminers);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!isOpen) return;
 
-    const knownNames = new Set(RESPONSABLES_SELECCION.map((r) => r.nombre));
+    const latestExaminers = getConfiguredExaminadores();
+    setConfiguredExaminers(latestExaminers);
+    const knownNames = new Set(latestExaminers);
     const preShared = report?.sharedWith || [];
     const customFromReport = preShared.filter((r) => !knownNames.has(r));
 
@@ -56,7 +73,9 @@ export const ShareCommitteeModal: React.FC<ShareCommitteeModalProps> = ({
     setSelectedRecipients(
       preShared.length > 0
         ? preShared
-        : [RESPONSABLES_SELECCION[0].nombre, RESPONSABLES_SELECCION[1].nombre]
+        : latestExaminers.length > 0
+        ? [latestExaminers[0]]
+        : []
     );
 
     const candCount = report?.candidateNames?.length || candidates.length;
@@ -90,7 +109,7 @@ export const ShareCommitteeModal: React.FC<ShareCommitteeModalProps> = ({
   const handleAddCustomRecipient = () => {
     const val = customRecipientInput.trim();
     if (!val) return;
-    if (!customRecipients.includes(val) && !RESPONSABLES_SELECCION.some((r) => r.nombre === val)) {
+    if (!customRecipients.includes(val) && !configuredExaminers.includes(val)) {
       setCustomRecipients((prev) => [...prev, val]);
     }
     if (!selectedRecipients.includes(val)) {
@@ -166,12 +185,12 @@ export const ShareCommitteeModal: React.FC<ShareCommitteeModalProps> = ({
               Miembros del Equipo Convocados *
             </label>
             <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
-              {RESPONSABLES_SELECCION.map((resp) => {
-                const isChecked = selectedRecipients.includes(resp.nombre);
+              {configuredExaminers.map((examinerName) => {
+                const isChecked = selectedRecipients.includes(examinerName);
                 return (
                   <div
-                    key={resp.id}
-                    onClick={() => toggleRecipient(resp.nombre)}
+                    key={examinerName}
+                    onClick={() => toggleRecipient(examinerName)}
                     className={`p-3 rounded-2xl border-2 flex items-center justify-between cursor-pointer transition-all ${
                       isChecked
                         ? 'border-indigo-500 bg-indigo-50/70 text-indigo-950 shadow-2xs'
@@ -179,9 +198,9 @@ export const ShareCommitteeModal: React.FC<ShareCommitteeModalProps> = ({
                     }`}
                   >
                     <div className="min-w-0 pr-2">
-                      <span className="font-black text-sm block truncate">{resp.nombre}</span>
+                      <span className="font-black text-sm block truncate">{examinerName}</span>
                       <span className="text-[11px] text-neutral-500 font-medium block truncate">
-                        {resp.cargo} · {resp.email}
+                        Examinador / Tribunal configurado en Ajustes
                       </span>
                     </div>
                     {isChecked && <CheckCircle className="w-4 h-4 text-indigo-600 shrink-0" />}

@@ -20,6 +20,7 @@ import {
   CribaReturnContext,
 } from './types';
 import { THEME_OPTIONS } from './data/mockData';
+import { GoogleIntegrationSettings, INITIAL_GOOGLE_SETTINGS } from './data/settingsMock';
 import { MOTIVOS_CANDIDATOS_CONFIG, MOTIVOS_VACANTES_CONFIG } from './data/archiveMock';
 import { getCandidateDetails } from './data/candidateDetailsMock';
 import {
@@ -47,8 +48,10 @@ import { DEFAULT_SYSTEM_LOGO_URL } from './components/ConsolacionLogo';
 import { Sidebar } from './components/Sidebar';
 import { DashboardHeader } from './components/DashboardHeader';
 import { KpiCards } from './components/KpiCards';
+import { DashboardPulseStats } from './components/DashboardPulseStats';
 import { DistributionBlock } from './components/DistributionBlock';
 import { VacanciesBlock } from './components/VacanciesBlock';
+import { RecentGoogleFormsModule } from './components/RecentGoogleFormsModule';
 import { RecentActivityAndInterviews } from './components/RecentActivityAndInterviews';
 import { CandidatesView } from './components/candidates/CandidatesView';
 import { VacanciesView } from './components/vacancies/VacanciesView';
@@ -56,7 +59,7 @@ import { CalendarView } from './components/calendar/CalendarView';
 import { ReportsView } from './components/reports/ReportsView';
 import { CompareView } from './components/compare/CompareView';
 import { ArchiveView } from './components/archive/ArchiveView';
-import { SettingsView } from './components/settings/SettingsView';
+import { SettingsTab, SettingsView } from './components/settings/SettingsView';
 import { PlaceholderView } from './components/PlaceholderView';
 import { CandidateModal } from './components/CandidateModal';
 import { NewVacancyModal } from './components/NewVacancyModal';
@@ -111,6 +114,8 @@ export default function App() {
 
   // Fundacion Settings (logo and info)
   const [fundacion, setFundacion] = useState(getFundacionSettings());
+  const [googleSettings, setGoogleSettings] = useState<GoogleIntegrationSettings>(INITIAL_GOOGLE_SETTINGS);
+  const [initialSettingsTab, setInitialSettingsTab] = useState<SettingsTab | undefined>(undefined);
 
   React.useEffect(() => {
     const handleSettingsChanged = () => {
@@ -128,6 +133,7 @@ export default function App() {
   }), []);
 
   React.useEffect(() => subscribeGoogleFormsSettings((cfg) => {
+    setGoogleSettings(cfg);
     setConfiguredDriveRootFolderId(cfg.driveFolderRootId || cfg.driveFolderRootUrl);
   }), []);
 
@@ -1015,6 +1021,9 @@ export default function App() {
           if (id !== 'candidatos') {
             setPendingCribaReturn(null);
           }
+          if (id !== 'ajustes') {
+            setInitialSettingsTab(undefined);
+          }
           setCurrentNav(id);
         }}
         theme={currentTheme}
@@ -1110,6 +1119,17 @@ export default function App() {
                 onFilterCompleted={() => setCurrentNav('listados')}
               />
 
+              {/* B2. PULSO OPERATIVO DEL DÍA Y PRÓXIMAS CITAS */}
+              <DashboardPulseStats
+                theme={currentTheme}
+                candidates={activeCandidatesForCourse}
+                candidateDetailedMap={candidateDetailedMap}
+                calendarEvents={calendarEvents}
+                onOpenCandidates={() => setCurrentNav('candidatos')}
+                onOpenCalendar={() => setCurrentNav('calendario')}
+                onOpenReports={() => setCurrentNav('listados')}
+              />
+
               {/* C. SECCIÓN DE GRÁFICOS Y ESTADÍSTICAS (2 Bloques) */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
                 {/* Bloque 1: Distribución (Fase / Fuente) */}
@@ -1128,7 +1148,33 @@ export default function App() {
                 />
               </div>
 
-              {/* D. SECCIÓN DE MEJORAS RECOMENDADAS: Actividad y Entrevistas */}
+              {/* D. ÚLTIMOS FORMULARIOS REGISTRADOS DE GOOGLE FORMS Y VALIDACIÓN */}
+              <RecentGoogleFormsModule
+                theme={currentTheme}
+                candidates={candidates}
+                candidateDetailedMap={candidateDetailedMap}
+                googleSettings={googleSettings}
+                onOpenCandidateDetail={(candidate) => handleOpenCandidateFullProfile(candidate)}
+                onOpenGoogleFormsSettings={() => {
+                  setInitialSettingsTab('integracion');
+                  setCurrentNav('ajustes');
+                }}
+                onDeleteCandidates={async (idsToRemove) => {
+                  await deleteCandidates(idsToRemove);
+                  const idSet = new Set(idsToRemove);
+                  setCandidates((prev) => prev.filter((c) => !idSet.has(c.id)));
+                  setCandidateDetailedMap((prev) => {
+                    const next = { ...prev };
+                    idsToRemove.forEach((id) => {
+                      delete next[id];
+                    });
+                    return next;
+                  });
+                }}
+                showToast={showToast}
+              />
+
+              {/* E. SECCIÓN DE ACTIVIDAD Y ENTREVISTAS */}
               <RecentActivityAndInterviews
                 theme={currentTheme}
                 onOpenCandidateDetail={(candidate) => handleOpenCandidateFullProfile(candidate)}
@@ -1307,6 +1353,7 @@ export default function App() {
             /* Componente Completo para el Menú AJUSTES */
             <SettingsView
               theme={currentTheme}
+              initialTab={initialSettingsTab}
               candidates={candidates}
               candidateDetailedMap={candidateDetailedMap}
               vacancies={vacancies}

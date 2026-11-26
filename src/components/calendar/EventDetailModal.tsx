@@ -22,9 +22,12 @@ import {
 } from 'lucide-react';
 import { CalendarEvent, CalendarEventType, ThemeConfig, Candidate, VacancyItem } from '../../types';
 import { CALENDAR_CATEGORIES } from '../../data/calendarMock';
-import { RESPONSABLES_SELECCION } from '../../data/vacanciesMock';
 import { SchoolRecord } from '../../data/settingsMock';
-import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
+import {
+  getConfiguredExaminadores,
+  getSchoolsSettings,
+  resolveSchoolRecord,
+} from '../../utils/fundacionStorage';
 
 interface EventDetailModalProps {
   isOpen: boolean;
@@ -53,6 +56,10 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
     [...getSchoolsSettings()].sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true }))
   );
 
+  const [configuredExaminers, setConfiguredExaminers] = useState<string[]>(() =>
+    getConfiguredExaminadores()
+  );
+
   useEffect(() => {
     const syncSchools = () => {
       setSchools(
@@ -61,12 +68,23 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
         )
       );
     };
+    const syncExaminers = () => {
+      setConfiguredExaminers(getConfiguredExaminadores());
+    };
     syncSchools();
+    syncExaminers();
     window.addEventListener('schools_settings_changed', syncSchools);
-    return () => window.removeEventListener('schools_settings_changed', syncSchools);
+    window.addEventListener('taxonomies_settings_changed', syncExaminers);
+    window.addEventListener('dropdowns_settings_changed', syncExaminers);
+    return () => {
+      window.removeEventListener('schools_settings_changed', syncSchools);
+      window.removeEventListener('taxonomies_settings_changed', syncExaminers);
+      window.removeEventListener('dropdowns_settings_changed', syncExaminers);
+    };
   }, [isOpen]);
 
   const initialDefaultSchool = resolveSchoolRecord('09', 'Madrid', schools) || schools[0];
+  const defaultInterviewers = configuredExaminers.length > 0 ? [configuredExaminers[0]] : [];
 
   const [formData, setFormData] = useState<CalendarEvent>({
     id: '',
@@ -86,7 +104,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
     linkedType: 'ninguno',
     linkedId: '',
     linkedName: '',
-    interviewers: ['Dña. María José Consolación'],
+    interviewers: defaultInterviewers,
     reminder: '15m',
     hasAttachments: false,
     attachmentName: '',
@@ -100,6 +118,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
     const currentSchools = [...getSchoolsSettings()].sort((a, b) =>
       (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true })
     );
+    const currentExaminers = getConfiguredExaminadores();
     const fallbackSchool = resolveSchoolRecord('09', 'Madrid', currentSchools) || currentSchools[0];
 
     if (eventToEdit) {
@@ -131,7 +150,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
         linkedType: 'candidato',
         linkedId: candidates[0]?.id || '',
         linkedName: candidates[0]?.name || '',
-        interviewers: ['Dña. María José Consolación', 'D. Carlos Herrero'],
+        interviewers: currentExaminers.length > 0 ? [currentExaminers[0]] : [],
         reminder: '15m',
         hasAttachments: false,
         attachmentName: '',
@@ -528,31 +547,43 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
             )}
           </div>
 
-          {/* Entrevistadores / Responsables asignados */}
+          {/* Entrevistadores / Examinadores configurados */}
           <div>
             <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
               <Users className="w-3.5 h-3.5 text-blue-600" />
-              <span>Entrevistadores / Responsables Convocados (Múltiple)</span>
+              <span>
+                Entrevistadores / Examinadores ({configuredExaminers.length})
+              </span>
             </label>
             <div className="flex flex-wrap gap-2">
-              {RESPONSABLES_SELECCION.map((resp) => {
-                const isSelected = formData.interviewers.includes(resp.nombre);
+              {Array.from(
+                new Set([
+                  ...configuredExaminers,
+                  ...(eventToEdit ? formData.interviewers : []),
+                ])
+              ).map((examinerName) => {
+                const isSelected = formData.interviewers.includes(examinerName);
                 return (
                   <button
-                    key={resp.id}
+                    key={examinerName}
                     type="button"
-                    onClick={() => handleToggleInterviewer(resp.nombre)}
+                    onClick={() => handleToggleInterviewer(examinerName)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
                       isSelected
                         ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
                         : 'bg-white text-neutral-700 border-neutral-200 hover:border-blue-300'
                     }`}
                   >
-                    <span>{resp.nombre.split('(')[0]}</span>
+                    <span>{examinerName}</span>
                     {isSelected && <CheckCircle className="w-3.5 h-3.5 ml-0.5" />}
                   </button>
                 );
               })}
+              {configuredExaminers.length === 0 && (
+                <span className="text-xs text-neutral-500">
+                  No hay examinadores configurados en Ajustes.
+                </span>
+              )}
             </div>
           </div>
 

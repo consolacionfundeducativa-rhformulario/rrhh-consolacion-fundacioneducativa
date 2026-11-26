@@ -32,9 +32,9 @@ export const RecentActivityAndInterviews: React.FC<RecentActivityAndInterviewsPr
   );
 
   return (
-    <div className="bg-white rounded-3xl p-6 sm:p-7 border border-neutral-200/90 shadow-xs mb-8">
+    <div className="bg-gradient-to-br from-emerald-50/60 via-white to-teal-50/40 rounded-3xl p-6 sm:p-7 border border-emerald-200/80 shadow-xs mb-8">
       {/* Header with Tab switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-neutral-100">
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-emerald-100/80">
         <div>
           <span className="text-xs font-black uppercase tracking-wider text-emerald-600 block">
             ACTIVIDAD DOCENTE Y AGENDA

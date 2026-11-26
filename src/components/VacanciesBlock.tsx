@@ -37,10 +37,10 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
   ];
 
   return (
-    <div className="bg-white rounded-3xl p-6 sm:p-7 border border-neutral-200/90 shadow-xs flex flex-col justify-between h-full">
+    <div className="bg-gradient-to-br from-amber-50/60 via-white to-orange-50/40 rounded-3xl p-6 sm:p-7 border border-amber-200/80 shadow-xs flex flex-col justify-between h-full">
       <div>
         {/* Block Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-neutral-100">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-amber-100/80">
           <div>
             <span className="text-xs font-black uppercase tracking-wider text-amber-600 block">
               VACANTES
@@ -108,7 +108,7 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
                 return (
                   <div
                     key={vac.id}
-                    className="p-3.5 rounded-2xl border border-neutral-100 hover:border-neutral-200 hover:bg-neutral-50/70 transition-all cursor-pointer"
+                    className="p-3.5 rounded-2xl bg-white/85 border border-amber-100/80 hover:border-amber-300 hover:bg-white transition-all cursor-pointer"
                     onClick={onViewAllVacancies}
                   >
                     <div className="flex items-center justify-between gap-2 text-xs sm:text-sm mb-1.5">
@@ -149,7 +149,7 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
       </div>
 
       {/* Footer link */}
-      <div className="mt-6 pt-4 border-t border-neutral-100 flex items-center justify-between text-xs sm:text-sm">
+      <div className="mt-6 pt-4 border-t border-amber-100/80 flex items-center justify-between text-xs sm:text-sm">
         <span className="text-neutral-500 font-medium">
           {vacancies.length === 0
             ? 'Sin convocatorias registradas'

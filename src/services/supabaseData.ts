@@ -16,7 +16,7 @@ import {
   saveCandidateToSupabase, deleteMultipleCandidatesFromSupabase, batchUpsertCandidatesToSupabase,
   saveVacancyToSupabase, deleteVacancyFromSupabase, saveSchoolToSupabase, deleteSchoolFromSupabase,
   upsertSchoolsToSupabase, fetchAppRecords, upsertAppRecord, deleteAppRecord, deleteAppRecords, subscribeAppRecords,
-  fetchGoogleFormSyncLogsFromSupabase, upsertGoogleFormSyncLogsToSupabase, FetchSyncLogsResult,
+  fetchGoogleFormSyncLogsFromSupabase, upsertGoogleFormSyncLogsToSupabase, deleteGoogleFormSyncLogsFromSupabase, FetchSyncLogsResult,
 } from './supabase';
 
 export interface BatchImportProgress {
@@ -304,6 +304,7 @@ export const saveUsersAccessSettingsRemote = async (
 
 export const fetchGoogleFormSyncLogs = (limit = 150) => fetchGoogleFormSyncLogsFromSupabase(limit);
 export const upsertGoogleFormSyncLogs = (logs: GoogleFormSyncLog[]) => upsertGoogleFormSyncLogsToSupabase(logs);
+export const deleteGoogleFormSyncLogs = (ids: string[]) => deleteGoogleFormSyncLogsFromSupabase(ids);
 export const subscribeGoogleFormSyncLogs = (callback: (result: FetchSyncLogsResult) => void) =>
   subscribeTable('google_form_sync_logs', () => fetchGoogleFormSyncLogsFromSupabase(150), callback);
 

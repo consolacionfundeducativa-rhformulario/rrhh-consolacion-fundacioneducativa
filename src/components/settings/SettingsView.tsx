@@ -100,8 +100,20 @@ import { isSupabaseConfigured } from '../../services/supabase';
 import { DuplicateCandidatesPanel, MergeClusterPayload } from '../candidates/DuplicateCandidatesPanel';
 import { detectDuplicateClusters } from '../../utils/candidateDuplicates';
 
+export type SettingsTab =
+  | 'colegios'
+  | 'desplegables'
+  | 'taxonomias'
+  | 'integracion'
+  | 'importador'
+  | 'duplicados'
+  | 'usuarios'
+  | 'temas'
+  | 'backup';
+
 interface SettingsViewProps {
   theme: ThemeConfig;
+  initialTab?: SettingsTab;
   candidates?: Candidate[];
   candidateDetailedMap?: Record<string, CandidateDetailed>;
   vacancies?: VacancyItem[];
@@ -114,17 +126,6 @@ interface SettingsViewProps {
   onBackToPanel?: () => void;
   onSelectTheme?: (themeId: ThemeId) => void;
 }
-
-type SettingsTab =
-  | 'colegios'
-  | 'desplegables'
-  | 'taxonomias'
-  | 'integracion'
-  | 'importador'
-  | 'duplicados'
-  | 'usuarios'
-  | 'temas'
-  | 'backup';
 
 type ModuleColor = 'blue' | 'emerald' | 'purple' | 'sky' | 'indigo' | 'amber' | 'teal' | 'rose';
 
@@ -207,6 +208,7 @@ const MODULE_COLOR_STYLES: Record<
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
   theme,
+  initialTab,
   candidates = [],
   candidateDetailedMap = {},
   vacancies = [],
@@ -219,7 +221,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onSelectTheme
 }) => {
   const { user: currentAuthUser } = useAuth();
-  const [activeTab, setActiveTab] = useState<SettingsTab>('colegios');
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab || 'colegios');
+
+  React.useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
 
   // Tab 1: Colegios State (Synced with Supabase)
   const [schools, setSchools] = useState<SchoolRecord[]>(getSchoolsSettings());

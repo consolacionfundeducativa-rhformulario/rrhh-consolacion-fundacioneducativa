@@ -32,7 +32,7 @@ export const KpiCards: React.FC<KpiCardsProps> = ({
       {/* Tarjeta 1: CANDIDATOS ACTIVOS */}
       <div
         onClick={onFilterCandidates}
-        className="bg-white rounded-3xl p-6 sm:p-7 border-2 border-blue-100 hover:border-blue-300 shadow-sm hover:shadow-md transition-all cursor-pointer group relative overflow-hidden"
+        className="bg-gradient-to-br from-blue-50/90 via-blue-50/35 to-white rounded-3xl p-6 sm:p-7 border-2 border-blue-200/80 hover:border-blue-300 shadow-sm hover:shadow-md transition-all cursor-pointer group relative overflow-hidden"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3.5">
@@ -76,7 +76,7 @@ export const KpiCards: React.FC<KpiCardsProps> = ({
       {/* Tarjeta 2: VACANTES ABIERTAS */}
       <div
         onClick={onFilterVacancies}
-        className="bg-white rounded-3xl p-6 sm:p-7 border-2 border-amber-100 hover:border-amber-300 shadow-sm hover:shadow-md transition-all cursor-pointer group relative overflow-hidden"
+        className="bg-gradient-to-br from-amber-50/90 via-amber-50/35 to-white rounded-3xl p-6 sm:p-7 border-2 border-amber-200/80 hover:border-amber-300 shadow-sm hover:shadow-md transition-all cursor-pointer group relative overflow-hidden"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3.5">
@@ -128,7 +128,7 @@ export const KpiCards: React.FC<KpiCardsProps> = ({
       {/* Tarjeta 3: PROCESOS FINALIZADOS */}
       <div
         onClick={onFilterCompleted}
-        className="bg-white rounded-3xl p-6 sm:p-7 border-2 border-emerald-100 hover:border-emerald-300 shadow-sm hover:shadow-md transition-all cursor-pointer group relative overflow-hidden"
+        className="bg-gradient-to-br from-emerald-50/90 via-emerald-50/35 to-white rounded-3xl p-6 sm:p-7 border-2 border-emerald-200/80 hover:border-emerald-300 shadow-sm hover:shadow-md transition-all cursor-pointer group relative overflow-hidden"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3.5">

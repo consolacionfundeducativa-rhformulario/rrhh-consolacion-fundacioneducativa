@@ -55,10 +55,10 @@ export const DistributionBlock: React.FC<DistributionBlockProps> = ({
   const circumference = 2 * Math.PI * radius;
 
   return (
-    <div className="bg-white rounded-3xl p-6 sm:p-7 border border-neutral-200/90 shadow-xs flex flex-col justify-between h-full">
+    <div className="bg-gradient-to-br from-blue-50/65 via-white to-indigo-50/45 rounded-3xl p-6 sm:p-7 border border-blue-200/80 shadow-xs flex flex-col justify-between h-full">
       <div>
         {/* Block Header with Segmented Filter */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-neutral-100">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-blue-100/80">
           <div>
             <span className="text-xs font-black uppercase tracking-wider text-blue-600 block">
               DISTRIBUCIÓN
@@ -237,7 +237,7 @@ export const DistributionBlock: React.FC<DistributionBlockProps> = ({
       </div>
 
       {/* Footer Link with larger text */}
-      <div className="mt-6 pt-4 border-t border-neutral-100 flex items-center justify-between text-xs sm:text-sm">
+      <div className="mt-6 pt-4 border-t border-blue-100/80 flex items-center justify-between text-xs sm:text-sm">
         <span className="text-neutral-500 font-medium">
           Última baremación: hoy a las 08:30
         </span>

@@ -387,6 +387,49 @@ export const getTaxonomiesSettings = (): TaxonomyColorSetting[] => {
   return taxonomiesCache.items;
 };
 
+export const getConfiguredExaminadores = (): string[] => {
+  const initialTaxEx = INITIAL_TAXONOMY_COLORS.filter((t) => t.type === 'examinador');
+  const currentTaxEx = taxonomiesCache.items.filter((t) => t.type === 'examinador');
+
+  const isTaxCustomized =
+    currentTaxEx.length !== initialTaxEx.length ||
+    currentTaxEx.some(
+      (item, idx) =>
+        item.id !== initialTaxEx[idx]?.id ||
+        (item.name || '').trim() !== (initialTaxEx[idx]?.name || '').trim()
+    );
+
+  const initialDropEx = INITIAL_DROPDOWNS_DATA.examinadores || [];
+  const currentDropRaw = dropdownsBundleCache.data.examinadores || [];
+  const currentDropActive = currentDropRaw
+    .filter((i) => i && i.active)
+    .slice()
+    .sort((a, b) => (a.order || 0) - (b.order || 0));
+
+  const isDropCustomized =
+    currentDropActive.length !== initialDropEx.length ||
+    currentDropActive.some(
+      (item, idx) =>
+        item.id !== initialDropEx[idx]?.id ||
+        (item.name || '').trim() !== (initialDropEx[idx]?.name || '').trim()
+    );
+
+  const taxNames = Array.from(
+    new Set(currentTaxEx.map((t) => (t.name || '').trim()).filter(Boolean))
+  );
+  const dropNames = Array.from(
+    new Set(currentDropActive.map((i) => (i.name || '').trim()).filter(Boolean))
+  );
+
+  if (isTaxCustomized) {
+    return taxNames.length > 0 ? taxNames : dropNames;
+  }
+  if (isDropCustomized) {
+    return dropNames.length > 0 ? dropNames : taxNames;
+  }
+  return taxNames.length > 0 ? taxNames : dropNames;
+};
+
 export const getTaxonomiesBundle = (): { items: TaxonomyColorSetting[]; updatedAt?: string } => ({
   items: taxonomiesCache.items,
   updatedAt: taxonomiesCache.updatedAt || undefined,
