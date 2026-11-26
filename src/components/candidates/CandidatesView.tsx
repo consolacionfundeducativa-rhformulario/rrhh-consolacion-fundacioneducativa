@@ -191,7 +191,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const [selectedStage, setSelectedStage] = useState<string>('todas');
   const [dateFrom, setDateFrom] = useState<string>('');
   const [dateTo, setDateTo] = useState<string>('');
-  const [dateSortOrder, setDateSortOrder] = useState<'default' | 'desc' | 'asc'>('default');
+  const [dateSortOrder, setDateSortOrder] = useState<'default' | 'desc' | 'asc'>('desc');
   const [isNewCandidateModalOpen, setIsNewCandidateModalOpen] = useState(false);
   const [isMassiveImportModalOpen, setIsMassiveImportModalOpen] = useState(false);
   const [isDuplicatesModalOpen, setIsDuplicatesModalOpen] = useState(false);
@@ -707,14 +707,13 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   });
 
   const sortedCandidates = React.useMemo(() => {
-    if (dateSortOrder === 'default') return filteredCandidates;
     return [...filteredCandidates].sort((a, b) => {
       const aMs = parseRegistrationDateMs(getCandidateAppliedDate(a));
       const bMs = parseRegistrationDateMs(getCandidateAppliedDate(b));
       if (aMs === -1 && bMs === -1) return 0;
       if (aMs === -1) return 1;
       if (bMs === -1) return -1;
-      return dateSortOrder === 'desc' ? bMs - aMs : aMs - bMs;
+      return dateSortOrder === 'asc' ? aMs - bMs : bMs - aMs;
     });
   }, [filteredCandidates, dateSortOrder, detailedStore]);
 

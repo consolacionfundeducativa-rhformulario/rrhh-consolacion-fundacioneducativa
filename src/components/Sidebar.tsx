@@ -284,7 +284,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span className="truncate">Colegios Consolación</span>
             </div>
             <p className="text-[11px] text-white/70 mt-0.5 truncate">
-              Campus Madrid · Convocatoria 26/27
+              Convocatoria 26/27
             </p>
           </div>
 

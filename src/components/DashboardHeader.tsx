@@ -79,7 +79,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         <div className="mt-6 flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div className="max-w-2xl">
             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white font-sans text-balance drop-shadow-xs">
-              Panel de talento
+              Portal de Empleo
             </h2>
             <p className="mt-2.5 text-base sm:text-lg text-white/95 leading-relaxed font-medium">
               Supervisión en tiempo real de convocatorias abiertas, entrevistas pedagógicas y evaluación del cuerpo docente.

@@ -229,13 +229,38 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   // Compute full candidate & vacancy rows with memoization (excluding archived & next-course Bolsa candidates)
   const candidatesData = useMemo<CandidateReportRow[]>(() => {
     if (!candidates || candidates.length === 0) return [];
-    return candidates
+    const rows = candidates
       .filter(
         (c) =>
           !deletedCandidateIds.has(c.id) &&
           isCandidateVisibleInCourse(c, candidateDetailedMap?.[c.id], academicYear, archivedCandidates)
       )
       .map((c) => mapCandidateToReportRow(c, candidateDetailedMap?.[c.id]));
+
+    rows.sort((a, b) => {
+      const parseDate = (d?: string) => {
+        if (!d) return -1;
+        const parts = d.split(/[/.-]/);
+        if (parts.length === 3) {
+          const day = parseInt(parts[0], 10);
+          const month = parseInt(parts[1], 10) - 1;
+          const year = parseInt(parts[2], 10);
+          const fullYear = year < 100 ? 2000 + year : year;
+          const ms = new Date(fullYear, month, day).getTime();
+          if (!isNaN(ms)) return ms;
+        }
+        const ms2 = new Date(d).getTime();
+        return isNaN(ms2) ? -1 : ms2;
+      };
+      const aMs = parseDate(a.fechaInscripcion);
+      const bMs = parseDate(b.fechaInscripcion);
+      if (aMs === -1 && bMs === -1) return 0;
+      if (aMs === -1) return 1;
+      if (bMs === -1) return -1;
+      return bMs - aMs;
+    });
+
+    return rows;
   }, [candidates, candidateDetailedMap, deletedCandidateIds, dropdownsVersion, academicYear, archivedCandidates]);
 
   const vacanciesData = useMemo<VacancyReportRow[]>(() => {
