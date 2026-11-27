@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -8,24 +8,18 @@ import {
   CheckCircle,
   Video,
   Paperclip,
-  Clock,
   MapPin,
   Building,
   Users,
   Bell,
-  AlertTriangle,
-  Flame,
   Filter,
-  Check,
-  Eye,
   CheckSquare,
   Square,
   Sparkles,
   ExternalLink,
-  ChevronDown,
   CalendarCheck,
   CalendarDays,
-  ListOrdered
+  Link2
 } from 'lucide-react';
 import { CalendarEvent, CalendarEventType, CalendarAlert, ThemeConfig, Candidate, VacancyItem } from '../../types';
 import {
@@ -49,20 +43,92 @@ interface CalendarViewProps {
 
 type CalendarViewMode = 'mes' | 'semana' | 'dia' | 'agenda';
 
+const MONTH_NAMES = [
+  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+];
+
+const WEEKDAY_NAMES = [
+  'Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'
+];
+
+function getMadridTodayParts(): { year: number; month: number; day: number; iso: string } {
+  try {
+    const iso = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Madrid',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+    const [y, m, d] = iso.split('-').map((n) => parseInt(n, 10));
+    if (y && m && d) {
+      return { year: y, month: m - 1, day: d, iso };
+    }
+  } catch {
+    // fallback below
+  }
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const d = now.getDate();
+  const iso = `${y}-${(m + 1).toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
+  return { year: y, month: m, day: d, iso };
+}
+
+function toIsoDate(year: number, monthZeroBased: number, day: number): string {
+  const dt = new Date(Date.UTC(year, monthZeroBased, day));
+  return dt.toISOString().slice(0, 10);
+}
+
+function parseIsoParts(iso: string): { year: number; month: number; day: number } {
+  const [y, m, d] = iso.split('-').map((n) => parseInt(n, 10));
+  return { year: y || 2026, month: (m || 1) - 1, day: d || 1 };
+}
+
+function addDaysIso(iso: string, deltaDays: number): string {
+  const { year, month, day } = parseIsoParts(iso);
+  return toIsoDate(year, month, day + deltaDays);
+}
+
+function getIsoWeekNumber(iso: string): number {
+  const { year, month, day } = parseIsoParts(iso);
+  const dt = new Date(Date.UTC(year, month, day));
+  const dayNum = dt.getUTCDay() || 7;
+  dt.setUTCDate(dt.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+  return Math.ceil((((dt.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+}
+
+function formatLongDateEs(iso: string): string {
+  const { year, month, day } = parseIsoParts(iso);
+  const dt = new Date(Date.UTC(year, month, day));
+  const weekday = WEEKDAY_NAMES[dt.getUTCDay()];
+  return `${weekday}, ${day} de ${MONTH_NAMES[month]} de ${year}`;
+}
+
+function normalizeExternalUrl(rawUrl?: string): string | null {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(trimmed)) return `https://${trimmed}`;
+  return null;
+}
+
 export const CalendarView: React.FC<CalendarViewProps> = ({
   theme,
   events: remoteEvents = [],
   candidates,
   vacancies,
   onSaveEvent,
-  onBackToPanel,
-  onOpenCandidateProfile,
 }) => {
+  const todayParts = useMemo(() => getMadridTodayParts(), []);
+  const todayIso = todayParts.iso;
+
   // Navigation & View Mode
   const [viewMode, setViewMode] = useState<CalendarViewMode>('mes');
-  const [currentYear, setCurrentYear] = useState<number>(2026);
-  const [currentMonth, setCurrentMonth] = useState<number>(10); // 0-indexed: 10 = Noviembre
-  const [selectedDay, setSelectedDay] = useState<number>(5); // 5 de Noviembre (Today)
+  const [currentYear, setCurrentYear] = useState<number>(todayParts.year);
+  const [currentMonth, setCurrentMonth] = useState<number>(todayParts.month);
+  const [selectedDateIso, setSelectedDateIso] = useState<string>(todayParts.iso);
   const [selectedSchool, setSelectedSchool] = useState<string>('ALL');
   const [schools, setSchools] = useState<SchoolRecord[]>(() =>
     [...getSchoolsSettings()].sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true }))
@@ -88,11 +154,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // Events & Alerts Store State
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [alerts, setAlerts] = useState<CalendarAlert[]>(INITIAL_ALERTS);
+  const [dismissedEventAlertIds, setDismissedEventAlertIds] = useState<Set<string>>(() => new Set());
 
   // Modals & Interactivity
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
-  const [newEventDefaultDate, setNewEventDefaultDate] = useState<string>('2026-10-01');
+  const [newEventDefaultDate, setNewEventDefaultDate] = useState<string>(todayParts.iso);
   const [syncing, setSyncing] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState('Hace 3 min');
   const [activeAlertTab, setActiveAlertTab] = useState<'hoy' | 'esta_semana' | 'proximos_15_dias'>('hoy');
@@ -110,8 +177,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     setTimeout(() => {
       setSyncing(false);
       setLastSyncTime('Justo ahora');
-      showToast('Sincronización bidireccional completada con Google Calendar y Outlook.');
-    }, 900);
+      showToast('Sincronización actualizada.');
+    }, 600);
   };
 
   const toggleCategory = (catId: CalendarEventType) => {
@@ -133,13 +200,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   };
 
   const handleDeselectAllCategories = () => {
-    // Keep at least one
     setActiveCategories(new Set(['entrevistas']));
   };
 
   const handleOpenCreateModal = (dateStr?: string) => {
     setEditingEvent(null);
-    setNewEventDefaultDate(dateStr || `2026-10-${selectedDay.toString().padStart(2, '0')}`);
+    setNewEventDefaultDate(dateStr || selectedDateIso || todayIso);
     setIsModalOpen(true);
   };
 
@@ -162,7 +228,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       showToast(`Evento "${savedEvent.title}" actualizado con éxito.`);
     } else {
       setEvents([savedEvent, ...events]);
-      showToast(`Nuevo evento programado en el calendario.`);
+      showToast('Nuevo evento programado en el calendario.');
     }
   };
 
@@ -176,95 +242,202 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       return;
     }
     setEvents(events.filter((e) => e.id !== id));
-    showToast(`Evento eliminado correctamente.`);
+    showToast('Evento eliminado correctamente.');
   };
 
-  const handleResolveAlert = (alertId: string) => {
+  const handleResolveAlert = (alertId: string, eventId?: string) => {
+    if (eventId) {
+      setDismissedEventAlertIds((prev) => new Set([...prev, eventId]));
+    }
     setAlerts(alerts.filter((a) => a.id !== alertId));
     showToast('Alerta marcada como atendida.');
   };
 
-  // Month navigation
-  const monthNames = [
-    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
-  ];
+  const selectedParts = useMemo(() => parseIsoParts(selectedDateIso), [selectedDateIso]);
+
+  const handleSelectDate = (dateStr: string) => {
+    setSelectedDateIso(dateStr);
+    const parts = parseIsoParts(dateStr);
+    setCurrentYear(parts.year);
+    setCurrentMonth(parts.month);
+  };
 
   const handlePrevPeriod = () => {
     if (viewMode === 'mes') {
-      if (currentMonth === 0) {
-        setCurrentMonth(11);
-        setCurrentYear(currentYear - 1);
-      } else {
-        setCurrentMonth(currentMonth - 1);
-      }
+      const targetMonth = currentMonth === 0 ? 11 : currentMonth - 1;
+      const targetYear = currentMonth === 0 ? currentYear - 1 : currentYear;
+      const daysInTarget = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+      const clampedDay = Math.min(selectedParts.day, daysInTarget);
+      setCurrentYear(targetYear);
+      setCurrentMonth(targetMonth);
+      setSelectedDateIso(toIsoDate(targetYear, targetMonth, clampedDay));
     } else if (viewMode === 'dia') {
-      setSelectedDay(Math.max(1, selectedDay - 1));
+      const nextIso = addDaysIso(selectedDateIso, -1);
+      handleSelectDate(nextIso);
     } else if (viewMode === 'semana') {
-      setSelectedDay(Math.max(1, selectedDay - 7));
+      const nextIso = addDaysIso(selectedDateIso, -7);
+      handleSelectDate(nextIso);
+    } else {
+      const targetMonth = currentMonth === 0 ? 11 : currentMonth - 1;
+      const targetYear = currentMonth === 0 ? currentYear - 1 : currentYear;
+      setCurrentYear(targetYear);
+      setCurrentMonth(targetMonth);
+      setSelectedDateIso(toIsoDate(targetYear, targetMonth, 1));
     }
   };
 
   const handleNextPeriod = () => {
     if (viewMode === 'mes') {
-      if (currentMonth === 11) {
-        setCurrentMonth(0);
-        setCurrentYear(currentYear + 1);
-      } else {
-        setCurrentMonth(currentMonth + 1);
-      }
+      const targetMonth = currentMonth === 11 ? 0 : currentMonth + 1;
+      const targetYear = currentMonth === 11 ? currentYear + 1 : currentYear;
+      const daysInTarget = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+      const clampedDay = Math.min(selectedParts.day, daysInTarget);
+      setCurrentYear(targetYear);
+      setCurrentMonth(targetMonth);
+      setSelectedDateIso(toIsoDate(targetYear, targetMonth, clampedDay));
     } else if (viewMode === 'dia') {
-      setSelectedDay(Math.min(31, selectedDay + 1));
+      const nextIso = addDaysIso(selectedDateIso, 1);
+      handleSelectDate(nextIso);
     } else if (viewMode === 'semana') {
-      setSelectedDay(Math.min(31, selectedDay + 7));
+      const nextIso = addDaysIso(selectedDateIso, 7);
+      handleSelectDate(nextIso);
+    } else {
+      const targetMonth = currentMonth === 11 ? 0 : currentMonth + 1;
+      const targetYear = currentMonth === 11 ? currentYear + 1 : currentYear;
+      setCurrentYear(targetYear);
+      setCurrentMonth(targetMonth);
+      setSelectedDateIso(toIsoDate(targetYear, targetMonth, 1));
     }
   };
 
   const handleTodayClick = () => {
-    setCurrentYear(2026);
-    setCurrentMonth(10); // Noviembre
-    setSelectedDay(5);
-    showToast('Regresando al día de hoy (5 de Noviembre de 2026).');
+    const t = getMadridTodayParts();
+    setCurrentYear(t.year);
+    setCurrentMonth(t.month);
+    setSelectedDateIso(t.iso);
+    showToast(`Hoy: ${t.day} de ${MONTH_NAMES[t.month]} de ${t.year}.`);
   };
 
   // Filter events based on active categories and school filter
-  const filteredEvents = events.filter((evt) => {
-    const matchesCategory = activeCategories.has(evt.category);
-    const resolvedEvtSchool = evt.schoolCode === 'ALL' ? undefined : resolveSchoolRecord(evt.schoolCode, evt.schoolName, schools);
-    const effectiveEvtCode = resolvedEvtSchool?.codigo || evt.schoolCode;
-    const matchesSchool = selectedSchool === 'ALL' || effectiveEvtCode === selectedSchool || evt.schoolCode === 'ALL';
-    return matchesCategory && matchesSchool;
-  });
+  const filteredEvents = useMemo(
+    () =>
+      events.filter((evt) => {
+        const matchesCategory = activeCategories.has(evt.category);
+        const resolvedEvtSchool =
+          evt.schoolCode === 'ALL'
+            ? undefined
+            : resolveSchoolRecord(evt.schoolCode, evt.schoolName, schools);
+        const effectiveEvtCode = resolvedEvtSchool?.codigo || evt.schoolCode;
+        const matchesSchool =
+          selectedSchool === 'ALL' || effectiveEvtCode === selectedSchool || evt.schoolCode === 'ALL';
+        return matchesCategory && matchesSchool;
+      }),
+    [events, activeCategories, selectedSchool, schools]
+  );
 
-  // Events map by date: '2026-10-01' -> CalendarEvent[]
-  const eventsByDate = filteredEvents.reduce<Record<string, CalendarEvent[]>>((acc, evt) => {
-    if (!acc[evt.date]) acc[evt.date] = [];
-    acc[evt.date].push(evt);
-    return acc;
-  }, {});
+  // Events map by date: 'YYYY-MM-DD' -> CalendarEvent[]
+  const eventsByDate = useMemo(
+    () =>
+      filteredEvents.reduce<Record<string, CalendarEvent[]>>((acc, evt) => {
+        if (!acc[evt.date]) acc[evt.date] = [];
+        acc[evt.date].push(evt);
+        return acc;
+      }, {}),
+    [filteredEvents]
+  );
 
-  // Days of November 2026 (starts on Sunday Nov 1, 2026)
-  // Calendar grid: Sun Nov 1 ... Mon Nov 30
-  const daysInGrid: { dayNumber: number; isCurrentMonth: boolean; dateStr: string; isToday: boolean }[] = [];
+  // Dynamic Monday-start month grid for (currentYear, currentMonth)
+  const daysInGrid = useMemo(() => {
+    const firstDayUtc = new Date(Date.UTC(currentYear, currentMonth, 1));
+    const leadingDays = (firstDayUtc.getUTCDay() + 6) % 7; // 0 = Mon ... 6 = Sun
+    const daysInMonth = new Date(Date.UTC(currentYear, currentMonth + 1, 0)).getUTCDate();
+    const totalCells = Math.ceil((leadingDays + daysInMonth) / 7) * 7;
 
-  // Nov 1 is Sunday. To show Monday as start of week: Oct 26 (Mon) ... Oct 31 (Sat)
-  for (let d = 26; d <= 31; d++) {
-    daysInGrid.push({ dayNumber: d, isCurrentMonth: false, dateStr: `2026-10-${d}`, isToday: false });
-  }
+    const cells: { dayNumber: number; month: number; year: number; isCurrentMonth: boolean; dateStr: string; isToday: boolean }[] = [];
 
-  // 30 days of November
-  for (let d = 1; d <= 30; d++) {
-    const dStr = `2026-11-${d.toString().padStart(2, '0')}`;
-    daysInGrid.push({
-      dayNumber: d,
-      isCurrentMonth: true,
-      dateStr: dStr,
-      isToday: d === 5 && currentMonth === 10 && currentYear === 2026
+    for (let i = 0; i < totalCells; i++) {
+      const offset = i - leadingDays + 1;
+      const dt = new Date(Date.UTC(currentYear, currentMonth, offset));
+      const y = dt.getUTCFullYear();
+      const m = dt.getUTCMonth();
+      const d = dt.getUTCDate();
+      const dateStr = dt.toISOString().slice(0, 10);
+      cells.push({
+        dayNumber: d,
+        month: m,
+        year: y,
+        isCurrentMonth: y === currentYear && m === currentMonth,
+        dateStr,
+        isToday: dateStr === todayIso,
+      });
+    }
+    return cells;
+  }, [currentYear, currentMonth, todayIso]);
+
+  // Dynamic 7-day Monday..Sunday week around selectedDateIso
+  const weekDays = useMemo(() => {
+    const { year, month, day } = parseIsoParts(selectedDateIso);
+    const dt = new Date(Date.UTC(year, month, day));
+    const mondayOffset = -((dt.getUTCDay() + 6) % 7);
+    return Array.from({ length: 7 }, (_, idx) => {
+      const cellDate = new Date(Date.UTC(year, month, day + mondayOffset + idx));
+      const dateStr = cellDate.toISOString().slice(0, 10);
+      return {
+        dateStr,
+        dayNumber: cellDate.getUTCDate(),
+        month: cellDate.getUTCMonth(),
+        year: cellDate.getUTCFullYear(),
+        weekdayName: WEEKDAY_NAMES[cellDate.getUTCDay()],
+        isToday: dateStr === todayIso,
+      };
     });
-  }
+  }, [selectedDateIso, todayIso]);
 
-  // Filtered alerts by urgency tab
-  const filteredAlerts = alerts.filter((a) => a.urgency === activeAlertTab);
+  const currentIsoWeek = useMemo(() => getIsoWeekNumber(selectedDateIso), [selectedDateIso]);
+  const currentMonthPrefix = `${currentYear}-${(currentMonth + 1).toString().padStart(2, '0')}`;
+
+  const monthlyEvents = useMemo(
+    () => events.filter((e) => (e.date || '').startsWith(currentMonthPrefix)),
+    [events, currentMonthPrefix]
+  );
+
+  // Dynamic Alerts from upcoming events + any explicit INITIAL_ALERTS
+  const filteredAlerts = useMemo(() => {
+    const weekEndIso = addDaysIso(todayIso, 6);
+    const fortnightEndIso = addDaysIso(todayIso, 15);
+
+    const dynamicFromEvents: CalendarAlert[] = events
+      .filter((evt) => {
+        if (evt.status === 'completado' || evt.status === 'cancelado') return false;
+        if (dismissedEventAlertIds.has(evt.id)) return false;
+        if (!evt.date) return false;
+        if (activeAlertTab === 'hoy') return evt.date === todayIso;
+        if (activeAlertTab === 'esta_semana') return evt.date >= todayIso && evt.date <= weekEndIso;
+        return evt.date >= todayIso && evt.date <= fortnightEndIso;
+      })
+      .sort((a, b) => a.date.localeCompare(b.date) || (a.startTime || '').localeCompare(b.startTime || ''))
+      .map((evt) => ({
+        id: `evt-alert-${evt.id}`,
+        title: evt.title,
+        description: `${evt.allDay ? 'Todo el día' : `${evt.startTime || '09:00'} - ${evt.endTime || '10:00'}`} · ${evt.schoolName}`,
+        urgency: activeAlertTab,
+        category: evt.category,
+        date: evt.date,
+        actionLabel: 'Abrir ficha',
+        eventId: evt.id,
+      }));
+
+    const manualAlerts = alerts.filter((a) => a.urgency === activeAlertTab);
+    return [...manualAlerts, ...dynamicFromEvents];
+  }, [events, alerts, activeAlertTab, todayIso, dismissedEventAlertIds]);
+
+  const sortedFilteredEvents = useMemo(
+    () =>
+      [...filteredEvents].sort(
+        (a, b) => a.date.localeCompare(b.date) || (a.startTime || '').localeCompare(b.startTime || '')
+      ),
+    [filteredEvents]
+  );
 
   return (
     <div className="space-y-6">
@@ -297,7 +470,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           </div>
 
           {/* Date Controls: <, Hoy, > and Period Label */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <div className="flex items-center bg-white border-2 border-neutral-200 rounded-2xl p-1 shadow-2xs">
               <button
                 onClick={handlePrevPeriod}
@@ -309,6 +482,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               <button
                 onClick={handleTodayClick}
                 className="px-3.5 py-1.5 text-xs font-black text-blue-700 hover:bg-blue-50 rounded-xl transition-colors cursor-pointer"
+                title={`Ir a hoy (${todayParts.day} de ${MONTH_NAMES[todayParts.month]} de ${todayParts.year})`}
               >
                 Hoy
               </button>
@@ -323,19 +497,22 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
             {/* Central Period Label */}
             <div className="px-3 py-1.5">
-              <h2 className="text-xl sm:text-2xl font-black text-neutral-950 tracking-tight flex items-center gap-2">
-                <span>{monthNames[currentMonth]} {currentYear}</span>
+              <h2 className="text-xl sm:text-2xl font-black text-neutral-950 tracking-tight flex items-center gap-2 flex-wrap">
+                <span>{MONTH_NAMES[currentMonth]} {currentYear}</span>
                 {viewMode === 'dia' && (
                   <span className="text-sm font-bold text-neutral-500 font-mono">
-                    · Día {selectedDay}
+                    · Día {selectedParts.day}
                   </span>
                 )}
                 {viewMode === 'semana' && (
                   <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-lg border border-blue-200">
-                    Semana 40
+                    Semana {currentIsoWeek}
                   </span>
                 )}
               </h2>
+              <p className="text-[11px] font-semibold text-neutral-500 mt-0.5">
+                Hoy: {todayParts.day} de {MONTH_NAMES[todayParts.month]} de {todayParts.year}
+              </p>
             </div>
           </div>
         </div>
@@ -360,419 +537,457 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           </div>
 
           {/* External Sync Status Badge */}
-          <div
+          <button
+            type="button"
             onClick={handleSyncNow}
             className="flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-emerald-50 border-2 border-emerald-200 text-emerald-900 text-xs font-bold cursor-pointer hover:bg-emerald-100 transition-colors shadow-2xs"
-            title="Hacer clic para forzar sincronización con Google Calendar y Outlook"
+            title="Actualizar estado del calendario"
           >
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="hidden md:inline font-black">Google Calendar / Outlook</span>
-            <span className="text-emerald-700 font-medium">({syncing ? 'Sincronizando...' : lastSyncTime})</span>
+            <span className="hidden md:inline font-black">Sincronizado</span>
+            <span className="text-emerald-700 font-medium">({syncing ? 'Actualizando...' : lastSyncTime})</span>
             <RefreshCw className={`w-3.5 h-3.5 text-emerald-700 ${syncing ? 'animate-spin' : ''}`} />
-          </div>
+          </button>
 
-          {/* Primary Action Button: "+ Nuevo Evento / Recordatorio" */}
+          {/* Primary Action Button: "+ Nuevo Evento" */}
           <button
-            onClick={() => handleOpenCreateModal()}
+            onClick={() => handleOpenCreateModal(selectedDateIso)}
             className="flex items-center gap-2.5 px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-sm sm:text-base font-black transition-all shadow-md shadow-blue-600/30 active:scale-98 cursor-pointer shrink-0"
           >
             <Plus className="w-5 h-5 stroke-[3]" />
-            <span>+ Nuevo Evento</span>
+            <span>Nuevo Evento</span>
           </button>
         </div>
       </div>
 
       {/* =========================================================================
-          1. ÁREA PRINCIPAL DEL CALENDARIO (A TODO LO ANCHO - COMPLETO Y ESPACIOSO)
+          1. ÁREA PRINCIPAL DEL CALENDARIO
          ========================================================================= */}
       <div className="w-full space-y-4">
-          {/* Subheader info & Filter indicator */}
-          <div className="flex items-center justify-between text-xs text-neutral-500 px-2">
-            <span>
-              Mostrando <strong className="text-neutral-900 font-bold">{filteredEvents.length}</strong> eventos activos con los filtros aplicados
-            </span>
-            <span className="font-semibold">
-              Semana laboral española (Lunes a Domingo)
-            </span>
-          </div>
+        {/* Subheader info & Filter indicator */}
+        <div className="flex items-center justify-between text-xs text-neutral-500 px-2">
+          <span>
+            Mostrando <strong className="text-neutral-900 font-bold">{filteredEvents.length}</strong> eventos activos con los filtros aplicados
+          </span>
+          <span className="font-semibold">
+            Semana laboral española (Lunes a Domingo)
+          </span>
+        </div>
 
-          {/* VISTA MES (Default) */}
-          {viewMode === 'mes' && (
-            <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-sm overflow-hidden">
-              {/* Day Headers (LUN to DOM) */}
-              <div className="grid grid-cols-7 text-center py-3 bg-neutral-100/90 border-b-2 border-neutral-200 text-xs font-black text-neutral-700 tracking-wider">
-                <span>LUN</span>
-                <span>MAR</span>
-                <span>MIÉ</span>
-                <span>JUE</span>
-                <span>VIE</span>
-                <span className="text-blue-700">SÁB</span>
-                <span className="text-blue-700">DOM</span>
-              </div>
+        {/* VISTA MES (Default) */}
+        {viewMode === 'mes' && (
+          <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-sm overflow-hidden">
+            {/* Day Headers (LUN to DOM) */}
+            <div className="grid grid-cols-7 text-center py-3 bg-neutral-100/90 border-b-2 border-neutral-200 text-xs font-black text-neutral-700 tracking-wider">
+              <span>LUN</span>
+              <span>MAR</span>
+              <span>MIÉ</span>
+              <span>JUE</span>
+              <span>VIE</span>
+              <span className="text-blue-700">SÁB</span>
+              <span className="text-blue-700">DOM</span>
+            </div>
 
-              {/* Calendar Days Grid */}
-              <div className="grid grid-cols-7 divide-x divide-y divide-neutral-200/70 border-b border-neutral-200/70">
-                {daysInGrid.map((dayItem, idx) => {
-                  const dayEvents = eventsByDate[dayItem.dateStr] || [];
-                  const isDaySelected = selectedDay === dayItem.dayNumber && dayItem.isCurrentMonth;
+            {/* Calendar Days Grid */}
+            <div className="grid grid-cols-7 divide-x divide-y divide-neutral-200/70 border-b border-neutral-200/70">
+              {daysInGrid.map((dayItem, idx) => {
+                const dayEvents = eventsByDate[dayItem.dateStr] || [];
+                const isDaySelected = selectedDateIso === dayItem.dateStr;
 
-                  return (
-                    <div
-                      key={idx}
-                      onClick={() => {
-                        if (dayItem.isCurrentMonth) setSelectedDay(dayItem.dayNumber);
-                      }}
-                      className={`min-h-[110px] p-2 flex flex-col justify-between transition-colors relative group ${
-                        !dayItem.isCurrentMonth
-                          ? 'bg-neutral-50/50 text-neutral-300'
-                          : dayItem.isToday
-                          ? 'bg-blue-50/40 text-neutral-950 font-bold'
-                          : 'bg-white hover:bg-neutral-50/80 text-neutral-900'
-                      }`}
-                    >
-                      {/* Top Day row */}
-                      <div className="flex items-center justify-between mb-1.5">
-                        <span
-                          className={`text-xs font-mono font-black w-6 h-6 rounded-full flex items-center justify-center ${
-                            dayItem.isToday
-                              ? 'bg-blue-600 text-white shadow-xs'
-                              : isDaySelected
-                              ? 'bg-neutral-900 text-white'
-                              : dayItem.isCurrentMonth
-                              ? 'text-neutral-800'
-                              : 'text-neutral-400'
-                          }`}
-                        >
-                          {dayItem.dayNumber}
+                return (
+                  <div
+                    key={idx}
+                    onClick={() => handleSelectDate(dayItem.dateStr)}
+                    className={`min-h-[110px] p-2 flex flex-col justify-between transition-colors relative group cursor-pointer ${
+                      !dayItem.isCurrentMonth
+                        ? 'bg-neutral-50/50 text-neutral-300'
+                        : dayItem.isToday
+                        ? 'bg-blue-50/40 text-neutral-950 font-bold'
+                        : isDaySelected
+                        ? 'bg-neutral-50 text-neutral-950'
+                        : 'bg-white hover:bg-neutral-50/80 text-neutral-900'
+                    }`}
+                  >
+                    {/* Top Day row */}
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span
+                        className={`text-xs font-mono font-black w-6 h-6 rounded-full flex items-center justify-center ${
+                          dayItem.isToday
+                            ? 'bg-blue-600 text-white shadow-xs'
+                            : isDaySelected
+                            ? 'bg-neutral-900 text-white'
+                            : dayItem.isCurrentMonth
+                            ? 'text-neutral-800'
+                            : 'text-neutral-400'
+                        }`}
+                      >
+                        {dayItem.dayNumber}
+                      </span>
+
+                      {dayItem.isToday && (
+                        <span className="text-[10px] font-black uppercase text-blue-700 bg-blue-100 px-1.5 py-0.2 rounded-md border border-blue-200">
+                          Hoy
                         </span>
+                      )}
 
-                        {dayItem.isToday && (
-                          <span className="text-[10px] font-black uppercase text-blue-700 bg-blue-100 px-1.5 py-0.2 rounded-md border border-blue-200">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenCreateModal(dayItem.dateStr);
+                        }}
+                        className="opacity-0 group-hover:opacity-100 p-1 hover:bg-neutral-200 text-neutral-500 rounded-lg transition-all cursor-pointer"
+                        title="Añadir evento en este día"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Day Events Badges */}
+                    <div className="space-y-1.5 flex-1 overflow-hidden">
+                      {dayEvents.slice(0, 3).map((evt) => {
+                        const catConfig = CALENDAR_CATEGORIES.find((c) => c.id === evt.category) || CALENDAR_CATEGORIES[0];
+
+                        return (
+                          <div
+                            key={evt.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenEditModal(evt);
+                            }}
+                            className={`px-2 py-1 rounded-xl text-[11px] font-black transition-all cursor-pointer truncate shadow-2xs flex items-center justify-between gap-1 ${catConfig.calendarBarColor}`}
+                            title={`${evt.startTime ? evt.startTime + ' - ' : ''}${evt.title}`}
+                          >
+                            <div className="flex items-center gap-1 min-w-0">
+                              {evt.startTime && !evt.allDay && (
+                                <span className="font-mono text-[10px] opacity-90 shrink-0">
+                                  {evt.startTime}
+                                </span>
+                              )}
+                              <span className="truncate">{evt.title}</span>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0 opacity-80">
+                              {(evt.locationType === 'videollamada' || Boolean(evt.meetUrl?.trim())) && (
+                                <Video className="w-2.5 h-2.5" />
+                              )}
+                              {evt.hasAttachments && (
+                                <Paperclip className="w-2.5 h-2.5" />
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+
+                      {dayEvents.length > 3 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSelectDate(dayItem.dateStr);
+                            setViewMode('dia');
+                          }}
+                          className="text-[10px] font-black text-blue-700 hover:underline block text-center w-full cursor-pointer"
+                        >
+                          +{dayEvents.length - 3} más...
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* VISTA SEMANA */}
+        {viewMode === 'semana' && (
+          <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-sm p-5 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-neutral-200 flex-wrap gap-2">
+              <span className="text-xs font-black uppercase text-neutral-500">
+                Semana {currentIsoWeek}: del {weekDays[0].dayNumber} de {MONTH_NAMES[weekDays[0].month]} al {weekDays[6].dayNumber} de {MONTH_NAMES[weekDays[6].month]} de {weekDays[6].year}
+              </span>
+              <span className="text-xs font-bold text-blue-600">
+                Lunes a Domingo
+              </span>
+            </div>
+
+            <div className="space-y-3">
+              {weekDays.map((d) => {
+                const dayEvents = eventsByDate[d.dateStr] || [];
+                return (
+                  <div
+                    key={d.dateStr}
+                    className={`p-4 rounded-2xl border-2 transition-all ${
+                      d.isToday ? 'bg-blue-50/50 border-blue-300' : 'bg-neutral-50/50 border-neutral-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-black text-sm px-2.5 py-0.5 rounded-lg bg-white border border-neutral-300 text-neutral-900">
+                          {d.weekdayName} {d.dayNumber} {MONTH_NAMES[d.month]}
+                        </span>
+                        {d.isToday && (
+                          <span className="text-xs font-black uppercase text-blue-700 bg-blue-100 px-2 py-0.5 rounded-md border border-blue-200">
                             Hoy
                           </span>
                         )}
-
-                        {dayItem.isCurrentMonth && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleOpenCreateModal(dayItem.dateStr);
-                            }}
-                            className="opacity-0 group-hover:opacity-100 p-1 hover:bg-neutral-200 text-neutral-500 rounded-lg transition-all cursor-pointer"
-                            title="Añadir evento en este día"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
-                        )}
                       </div>
 
-                      {/* Day Events Badges */}
-                      <div className="space-y-1.5 flex-1 overflow-hidden">
-                        {dayEvents.slice(0, 3).map((evt) => {
-                          const catConfig = CALENDAR_CATEGORIES.find((c) => c.id === evt.category) || CALENDAR_CATEGORIES[0];
+                      <button
+                        onClick={() => handleOpenCreateModal(d.dateStr)}
+                        className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Añadir</span>
+                      </button>
+                    </div>
 
+                    {dayEvents.length === 0 ? (
+                      <p className="text-xs text-neutral-400 italic">No hay eventos ni citas agendadas.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {dayEvents.map((evt) => {
+                          const cat = CALENDAR_CATEGORIES.find((c) => c.id === evt.category) || CALENDAR_CATEGORIES[0];
+                          const externalLink = normalizeExternalUrl(evt.meetUrl);
                           return (
                             <div
                               key={evt.id}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenEditModal(evt);
-                              }}
-                              className={`px-2 py-1 rounded-xl text-[11px] font-black transition-all cursor-pointer truncate shadow-2xs flex items-center justify-between gap-1 ${catConfig.calendarBarColor}`}
-                              title={`${evt.startTime ? evt.startTime + ' - ' : ''}${evt.title}`}
+                              onClick={() => handleOpenEditModal(evt)}
+                              className={`p-3 rounded-xl border flex items-center justify-between gap-3 cursor-pointer hover:shadow-xs transition-all ${cat.bgBadge} ${cat.borderBadge}`}
                             >
-                              <div className="flex items-center gap-1 min-w-0">
-                                {evt.startTime && (
-                                  <span className="font-mono text-[10px] opacity-90 shrink-0">
-                                    {evt.startTime}
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className={`w-3 h-3 rounded-full shrink-0 ${cat.dotColor}`} />
+                                <div className="min-w-0">
+                                  <span className="text-xs font-mono font-bold text-neutral-600 mr-2">
+                                    {evt.allDay ? 'Todo el día' : `${evt.startTime} - ${evt.endTime}`}
                                   </span>
-                                )}
-                                <span className="truncate">{evt.title}</span>
+                                  <span className="text-xs sm:text-sm font-black text-neutral-950 truncate">
+                                    {evt.title}
+                                  </span>
+                                </div>
                               </div>
 
-                              <div className="flex items-center gap-1 shrink-0 opacity-80">
-                                {evt.locationType === 'videollamada' && (
-                                  <Video className="w-2.5 h-2.5" />
+                              <div className="flex items-center gap-2 shrink-0 text-xs">
+                                {externalLink && (
+                                  <a
+                                    href={externalLink}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="flex items-center gap-1 font-bold text-blue-700 hover:underline bg-white/80 px-2 py-0.5 rounded-lg border border-blue-200"
+                                  >
+                                    <ExternalLink className="w-3 h-3" />
+                                    <span>Enlace</span>
+                                  </a>
                                 )}
                                 {evt.hasAttachments && (
-                                  <Paperclip className="w-2.5 h-2.5" />
+                                  <Paperclip className="w-3.5 h-3.5 text-neutral-500" />
                                 )}
                               </div>
                             </div>
                           );
                         })}
-
-                        {dayEvents.length > 3 && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setSelectedDay(dayItem.dayNumber);
-                              setViewMode('dia');
-                            }}
-                            className="text-[10px] font-black text-blue-700 hover:underline block text-center w-full"
-                          >
-                            +{dayEvents.length - 3} más...
-                          </button>
-                        )}
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          )}
+          </div>
+        )}
 
-          {/* VISTA SEMANA */}
-          {viewMode === 'semana' && (
-            <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-sm p-5 space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-neutral-200">
-                <span className="text-xs font-black uppercase text-neutral-500">
-                  Semana del 28 de Septiembre al 4 de Octubre de 2026
+        {/* VISTA DÍA */}
+        {viewMode === 'dia' && (
+          <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-sm p-6 space-y-5">
+            <div className="flex items-center justify-between pb-3 border-b border-neutral-200">
+              <div>
+                <span className="text-xs font-black uppercase text-blue-700 tracking-wider">
+                  Vista Diaria Detallada
                 </span>
-                <span className="text-xs font-bold text-blue-600">
-                  7 Días Laborables y Lectivos
-                </span>
+                <h3 className="text-xl font-black text-neutral-950">
+                  {formatLongDateEs(selectedDateIso)}
+                  {selectedDateIso === todayIso ? ' (Hoy)' : ''}
+                </h3>
               </div>
 
-              <div className="space-y-3">
-                {daysInGrid.slice(0, 7).map((d) => {
-                  const dayEvents = eventsByDate[d.dateStr] || [];
+              <button
+                onClick={() => handleOpenCreateModal(selectedDateIso)}
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Añadir Evento</span>
+              </button>
+            </div>
+
+            {/* Day Events Cards */}
+            <div className="space-y-3.5">
+              {(eventsByDate[selectedDateIso] || []).length === 0 ? (
+                <div className="py-12 text-center text-neutral-500">
+                  <CalendarIcon className="w-10 h-10 text-neutral-300 mx-auto mb-2" />
+                  <p className="font-bold text-base text-neutral-800">No hay citas en este día</p>
+                  <p className="text-xs">Usa el botón superior para programar una reunión o entrevista.</p>
+                </div>
+              ) : (
+                (eventsByDate[selectedDateIso] || []).map((evt) => {
+                  const cat = CALENDAR_CATEGORIES.find((c) => c.id === evt.category) || CALENDAR_CATEGORIES[0];
+                  const externalLink = normalizeExternalUrl(evt.meetUrl);
                   return (
                     <div
-                      key={d.dateStr}
-                      className={`p-4 rounded-2xl border-2 transition-all ${
-                        d.isToday ? 'bg-blue-50/50 border-blue-300' : 'bg-neutral-50/50 border-neutral-200'
-                      }`}
+                      key={evt.id}
+                      onClick={() => handleOpenEditModal(evt)}
+                      className={`p-5 rounded-2xl border-2 transition-all cursor-pointer hover:shadow-md ${cat.bgBadge} ${cat.borderBadge}`}
                     >
-                      <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-start justify-between gap-3 mb-2">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-black text-sm px-2.5 py-0.5 rounded-lg bg-white border border-neutral-300 text-neutral-900">
-                            {d.dayNumber} {monthNames[9]}
+                          <span className={`w-3 h-3 rounded-full ${cat.dotColor}`} />
+                          <span className={`text-xs font-black uppercase tracking-wider ${cat.textBadge}`}>
+                            {cat.label}
                           </span>
-                          {d.isToday && (
-                            <span className="text-xs font-black uppercase text-blue-700 bg-blue-100 px-2 py-0.5 rounded-md border border-blue-200">
-                              Hoy
-                            </span>
-                          )}
                         </div>
-
-                        <button
-                          onClick={() => handleOpenCreateModal(d.dateStr)}
-                          className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Añadir</span>
-                        </button>
+                        <span className="font-mono font-bold text-xs bg-white px-2.5 py-1 rounded-lg border border-neutral-300">
+                          {evt.allDay ? 'Todo el día' : `${evt.startTime} - ${evt.endTime}`}
+                        </span>
                       </div>
 
-                      {dayEvents.length === 0 ? (
-                        <p className="text-xs text-neutral-400 italic">No hay eventos ni citas agendadas.</p>
-                      ) : (
-                        <div className="space-y-2">
-                          {dayEvents.map((evt) => {
-                            const cat = CALENDAR_CATEGORIES.find((c) => c.id === evt.category) || CALENDAR_CATEGORIES[0];
-                            return (
-                              <div
-                                key={evt.id}
-                                onClick={() => handleOpenEditModal(evt)}
-                                className={`p-3 rounded-xl border flex items-center justify-between gap-3 cursor-pointer hover:shadow-xs transition-all ${cat.bgBadge} ${cat.borderBadge}`}
-                              >
-                                <div className="flex items-center gap-2.5">
-                                  <span className={`w-3 h-3 rounded-full shrink-0 ${cat.dotColor}`} />
-                                  <div>
-                                    <span className="text-xs font-mono font-bold text-neutral-600 mr-2">
-                                      {evt.allDay ? 'Todo el día' : `${evt.startTime} - ${evt.endTime}`}
-                                    </span>
-                                    <span className="text-xs sm:text-sm font-black text-neutral-950">
-                                      {evt.title}
-                                    </span>
-                                  </div>
-                                </div>
+                      <h4 className="text-base font-black text-neutral-950 mb-2">
+                        {evt.title}
+                      </h4>
 
-                                <div className="flex items-center gap-2 shrink-0 text-xs">
-                                  {evt.locationType === 'videollamada' && (
-                                    <span className="flex items-center gap-1 font-bold text-blue-700">
-                                      <Video className="w-3.5 h-3.5" />
-                                      <span>Meet</span>
-                                    </span>
-                                  )}
-                                  {evt.hasAttachments && (
-                                    <Paperclip className="w-3.5 h-3.5 text-neutral-500" />
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-neutral-700 pt-2 border-t border-black/5">
+                        <div className="flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                          <span>
+                            {evt.locationDetails ? `${evt.locationDetails} · ` : ''}
+                            {evt.schoolName.split('(')[0]}
+                          </span>
                         </div>
+                        <div className="flex items-center gap-1.5">
+                          <Users className="w-3.5 h-3.5 text-purple-600 shrink-0" />
+                          <span>Convocados: {evt.interviewers.length > 0 ? evt.interviewers.join(', ') : 'Sin asignar'}</span>
+                        </div>
+                      </div>
+
+                      {externalLink && (
+                        <div className="mt-2.5">
+                          <a
+                            href={externalLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:text-blue-900 bg-white/90 px-3 py-1.5 rounded-xl border border-blue-200"
+                          >
+                            <Link2 className="w-3.5 h-3.5" />
+                            <span>Abrir enlace del evento</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </div>
+                      )}
+
+                      {evt.notes && (
+                        <p className="text-xs text-neutral-600 mt-2.5 bg-white/70 p-2.5 rounded-xl border border-neutral-200">
+                          {evt.notes}
+                        </p>
                       )}
                     </div>
                   );
-                })}
-              </div>
+                })
+              )}
             </div>
-          )}
+          </div>
+        )}
 
-          {/* VISTA DÍA */}
-          {viewMode === 'dia' && (
-            <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-sm p-6 space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-neutral-200">
-                <div>
-                  <span className="text-xs font-black uppercase text-blue-700 tracking-wider">
-                    Vista Diaria Detallada
-                  </span>
-                  <h3 className="text-xl font-black text-neutral-950">
-                    {selectedDay === 1 ? 'Jueves, 1 de Octubre de 2026 (Hoy)' : `Día ${selectedDay} de Octubre de 2026`}
-                  </h3>
-                </div>
+        {/* VISTA AGENDA / LISTA */}
+        {viewMode === 'agenda' && (
+          <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-sm p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-neutral-200">
+              <span className="text-xs font-black uppercase text-neutral-500">
+                Agenda Cronológica de Hitos y Entrevistas ({MONTH_NAMES[currentMonth]} {currentYear})
+              </span>
+              <span className="text-xs font-bold text-neutral-700">
+                {sortedFilteredEvents.length} Citas Registradas
+              </span>
+            </div>
 
-                <button
-                  onClick={() => handleOpenCreateModal(`2026-10-${selectedDay.toString().padStart(2, '0')}`)}
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Añadir Evento</span>
-                </button>
+            {sortedFilteredEvents.length === 0 ? (
+              <div className="py-12 text-center text-neutral-500">
+                <CalendarIcon className="w-10 h-10 text-neutral-300 mx-auto mb-2" />
+                <p className="font-bold text-base text-neutral-800">No hay eventos registrados</p>
+                <p className="text-xs">Haz clic en «Nuevo Evento» para programar una entrevista o recordatorio.</p>
               </div>
-
-              {/* Day Events Cards */}
-              <div className="space-y-3.5">
-                {(eventsByDate[`2026-10-${selectedDay.toString().padStart(2, '0')}`] || []).length === 0 ? (
-                  <div className="py-12 text-center text-neutral-500">
-                    <CalendarIcon className="w-10 h-10 text-neutral-300 mx-auto mb-2" />
-                    <p className="font-bold text-base text-neutral-800">No hay citas en este día</p>
-                    <p className="text-xs">Usa el botón superior para programar una reunión o entrevista.</p>
-                  </div>
-                ) : (
-                  (eventsByDate[`2026-10-${selectedDay.toString().padStart(2, '0')}`] || []).map((evt) => {
-                    const cat = CALENDAR_CATEGORIES.find((c) => c.id === evt.category) || CALENDAR_CATEGORIES[0];
-                    return (
-                      <div
-                        key={evt.id}
-                        onClick={() => handleOpenEditModal(evt)}
-                        className={`p-5 rounded-2xl border-2 transition-all cursor-pointer hover:shadow-md ${cat.bgBadge} ${cat.borderBadge}`}
-                      >
-                        <div className="flex items-start justify-between gap-3 mb-2">
-                          <div className="flex items-center gap-2">
-                            <span className={`w-3 h-3 rounded-full ${cat.dotColor}`} />
-                            <span className={`text-xs font-black uppercase tracking-wider ${cat.textBadge}`}>
-                              {cat.label}
-                            </span>
-                          </div>
-                          <span className="font-mono font-bold text-xs bg-white px-2.5 py-1 rounded-lg border border-neutral-300">
-                            {evt.allDay ? 'Todo el día' : `${evt.startTime} - ${evt.endTime}`}
+            ) : (
+              <div className="space-y-3">
+                {sortedFilteredEvents.map((evt) => {
+                  const cat = CALENDAR_CATEGORIES.find((c) => c.id === evt.category) || CALENDAR_CATEGORIES[0];
+                  const externalLink = normalizeExternalUrl(evt.meetUrl);
+                  return (
+                    <div
+                      key={evt.id}
+                      onClick={() => handleOpenEditModal(evt)}
+                      className={`p-4 rounded-2xl border-2 transition-all cursor-pointer hover:shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${cat.bgBadge} ${cat.borderBadge}`}
+                    >
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-12 h-12 rounded-xl bg-white border border-neutral-200 flex flex-col items-center justify-center shrink-0">
+                          <span className="text-[10px] font-bold text-neutral-500 uppercase">
+                            {MONTH_NAMES[parseInt(evt.date.split('-')[1], 10) - 1]?.slice(0, 3)}
+                          </span>
+                          <span className="text-base font-black text-neutral-900 leading-none">
+                            {parseInt(evt.date.split('-')[2], 10)}
                           </span>
                         </div>
 
-                        <h4 className="text-base font-black text-neutral-950 mb-2">
-                          {evt.title}
-                        </h4>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-neutral-700 pt-2 border-t border-black/5">
-                          <div className="flex items-center gap-1.5">
-                            <MapPin className="w-3.5 h-3.5 text-blue-600" />
-                            <span>{evt.locationDetails} ({evt.schoolName.split('(')[0]})</span>
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className={`w-2 h-2 rounded-full ${cat.dotColor}`} />
+                            <span className={`text-[10px] font-black uppercase ${cat.textBadge}`}>
+                              {cat.label}
+                            </span>
+                            <span className="text-xs font-mono font-bold text-neutral-600">
+                              · {evt.allDay ? 'Todo el día' : `${evt.startTime} - ${evt.endTime}`}
+                            </span>
                           </div>
-                          <div className="flex items-center gap-1.5">
-                            <Users className="w-3.5 h-3.5 text-purple-600" />
-                            <span>Convocados: {evt.interviewers.join(', ')}</span>
-                          </div>
-                        </div>
-
-                        {evt.notes && (
-                          <p className="text-xs text-neutral-600 mt-2.5 bg-white/70 p-2.5 rounded-xl border border-neutral-200">
-                            {evt.notes}
+                          <h4 className="font-black text-sm sm:text-base text-neutral-950 mt-0.5">
+                            {evt.title}
+                          </h4>
+                          <p className="text-xs text-neutral-600 mt-0.5">
+                            {evt.locationDetails ? `${evt.locationDetails} · ` : ''}{evt.schoolName}
                           </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 text-xs">
+                        {externalLink && (
+                          <a
+                            href={externalLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold flex items-center gap-1"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>Enlace</span>
+                          </a>
+                        )}
+                        {evt.hasAttachments && (
+                          <span className="p-1.5 rounded-lg bg-white border border-neutral-200 text-neutral-600">
+                            <Paperclip className="w-3.5 h-3.5" />
+                          </span>
                         )}
                       </div>
-                    );
-                  })
-                )}
+                    </div>
+                  );
+                })}
               </div>
-            </div>
-          )}
-
-          {/* VISTA AGENDA / LISTA */}
-          {viewMode === 'agenda' && (
-            <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-sm p-6 space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-neutral-200">
-                <span className="text-xs font-black uppercase text-neutral-500">
-                  Agenda Cronológica de Hitos y Entrevistas (Octubre 2026)
-                </span>
-                <span className="text-xs font-bold text-neutral-700">
-                  {filteredEvents.length} Citas Registradas
-                </span>
-              </div>
-
-              <div className="space-y-3">
-                {filteredEvents
-                  .sort((a, b) => a.date.localeCompare(b.date))
-                  .map((evt) => {
-                    const cat = CALENDAR_CATEGORIES.find((c) => c.id === evt.category) || CALENDAR_CATEGORIES[0];
-                    return (
-                      <div
-                        key={evt.id}
-                        onClick={() => handleOpenEditModal(evt)}
-                        className={`p-4 rounded-2xl border-2 transition-all cursor-pointer hover:shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${cat.bgBadge} ${cat.borderBadge}`}
-                      >
-                        <div className="flex items-center gap-3.5">
-                          <div className="w-12 h-12 rounded-xl bg-white border border-neutral-200 flex flex-col items-center justify-center shrink-0">
-                            <span className="text-[10px] font-bold text-neutral-500 uppercase">
-                              {monthNames[parseInt(evt.date.split('-')[1], 10) - 1]?.slice(0, 3)}
-                            </span>
-                            <span className="text-base font-black text-neutral-900 leading-none">
-                              {parseInt(evt.date.split('-')[2], 10)}
-                            </span>
-                          </div>
-
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className={`w-2 h-2 rounded-full ${cat.dotColor}`} />
-                              <span className={`text-[10px] font-black uppercase ${cat.textBadge}`}>
-                                {cat.label}
-                              </span>
-                              <span className="text-xs font-mono font-bold text-neutral-600">
-                                · {evt.allDay ? 'Todo el día' : `${evt.startTime} - ${evt.endTime}`}
-                              </span>
-                            </div>
-                            <h4 className="font-black text-sm sm:text-base text-neutral-950 mt-0.5">
-                              {evt.title}
-                            </h4>
-                            <p className="text-xs text-neutral-600 mt-0.5">
-                              {evt.locationDetails} · {evt.schoolName}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 text-xs">
-                          {evt.locationType === 'videollamada' && (
-                            <span className="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold flex items-center gap-1">
-                              <Video className="w-3.5 h-3.5" />
-                              <span>Meet</span>
-                            </span>
-                          )}
-                          {evt.hasAttachments && (
-                            <span className="p-1.5 rounded-lg bg-white border border-neutral-200 text-neutral-600">
-                              <Paperclip className="w-3.5 h-3.5" />
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* =========================================================================
           2. SECCIÓN INFERIOR: CATEGORÍAS, EVENTOS DEL DÍA / MÉTRICAS Y NOTIFICACIONES
          ========================================================================= */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 items-start pt-2">
-        {/* =========================================================================
-            A. FILTROS POR CATEGORÍA DE EVENTO (Con código de colores)
-           ========================================================================= */}
+        {/* A. FILTROS POR CATEGORÍA DE EVENTO */}
         <div className="space-y-5">
           <div className="bg-white p-5 sm:p-6 rounded-3xl border-2 border-neutral-200/90 shadow-sm space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
@@ -856,39 +1071,41 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           </div>
         </div>
 
-        {/* =========================================================================
-            B. EVENTOS DEL DÍA SELECCIONADO Y MÉTRICAS DEL MES
-           ========================================================================= */}
+        {/* B. EVENTOS DEL DÍA SELECCIONADO Y MÉTRICAS DEL MES */}
         <div className="space-y-5">
           {/* Tarjeta de Eventos del Día Seleccionado */}
           <div className="bg-white p-5 sm:p-6 rounded-3xl border-2 border-neutral-200/90 shadow-sm space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
-              <div className="flex items-center gap-2">
-                <CalendarDays className="w-4 h-4 text-blue-600" />
-                <h3 className="font-black text-sm uppercase tracking-wider text-neutral-900">
-                  Eventos del Día {selectedDay} de {monthNames[currentMonth]}
+              <div className="flex items-center gap-2 min-w-0">
+                <CalendarDays className="w-4 h-4 text-blue-600 shrink-0" />
+                <h3 className="font-black text-sm uppercase tracking-wider text-neutral-900 truncate">
+                  Día {selectedParts.day} de {MONTH_NAMES[selectedParts.month]}
+                  {selectedDateIso === todayIso ? ' (Hoy)' : ''}
                 </h3>
               </div>
               <button
-                onClick={() => handleOpenCreateModal(`2026-10-${selectedDay.toString().padStart(2, '0')}`)}
-                className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer"
+                onClick={() => handleOpenCreateModal(selectedDateIso)}
+                className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>+ Añadir</span>
+                <span>Añadir</span>
               </button>
             </div>
 
-            {/* List of events on selectedDay */}
+            {/* List of events on selectedDateIso */}
             {(() => {
-              const dayStr = `2026-10-${selectedDay.toString().padStart(2, '0')}`;
-              const dayEvts = eventsByDate[dayStr] || [];
+              const dayEvts = eventsByDate[selectedDateIso] || [];
 
               if (dayEvts.length === 0) {
                 return (
                   <div className="py-6 text-center text-neutral-500 bg-neutral-50/60 rounded-2xl border border-neutral-200/70 p-4">
                     <CalendarCheck className="w-8 h-8 text-neutral-300 mx-auto mb-1.5" />
-                    <p className="font-bold text-xs text-neutral-800">Sin eventos para el día {selectedDay}</p>
-                    <p className="text-[11px] text-neutral-500 mt-0.5">Haz clic en el botón superior para crear una cita o entrevista.</p>
+                    <p className="font-bold text-xs text-neutral-800">
+                      Sin eventos para el {selectedParts.day} de {MONTH_NAMES[selectedParts.month]}
+                    </p>
+                    <p className="text-[11px] text-neutral-500 mt-0.5">
+                      Haz clic en «Añadir» para crear una cita o entrevista.
+                    </p>
                   </div>
                 );
               }
@@ -897,6 +1114,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 <div className="space-y-2.5 max-h-[260px] overflow-y-auto pr-1">
                   {dayEvts.map((evt) => {
                     const cat = CALENDAR_CATEGORIES.find((c) => c.id === evt.category) || CALENDAR_CATEGORIES[0];
+                    const externalLink = normalizeExternalUrl(evt.meetUrl);
                     return (
                       <div
                         key={evt.id}
@@ -914,9 +1132,23 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         <h4 className="font-black text-xs sm:text-sm text-neutral-950 truncate">
                           {evt.title}
                         </h4>
-                        <div className="flex items-center gap-1 text-[11px] text-neutral-600 mt-1 truncate">
-                          <MapPin className="w-3 h-3 text-neutral-400 shrink-0" />
-                          <span className="truncate">{evt.schoolName.split('(')[0]}</span>
+                        <div className="flex items-center justify-between gap-2 mt-1">
+                          <div className="flex items-center gap-1 text-[11px] text-neutral-600 truncate min-w-0">
+                            <MapPin className="w-3 h-3 text-neutral-400 shrink-0" />
+                            <span className="truncate">{evt.schoolName.split('(')[0]}</span>
+                          </div>
+                          {externalLink && (
+                            <a
+                              href={externalLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 hover:underline shrink-0"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              <span>Link</span>
+                            </a>
+                          )}
                         </div>
                       </div>
                     );
@@ -929,30 +1161,30 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {/* Tarjeta de Métricas del Mes */}
           <div className="bg-white p-5 sm:p-6 rounded-3xl border-2 border-neutral-200/90 shadow-sm space-y-3">
             <h4 className="font-black text-xs uppercase tracking-wider text-neutral-500">
-              Métricas del Mes ({monthNames[currentMonth]} {currentYear})
+              Métricas del Mes ({MONTH_NAMES[currentMonth]} {currentYear})
             </h4>
             <div className="grid grid-cols-2 gap-3 text-center">
               <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200">
                 <span className="text-2xl font-black text-blue-900 block font-sans">
-                  {events.filter((e) => e.category === 'entrevistas').length}
+                  {monthlyEvents.filter((e) => e.category === 'entrevistas').length}
                 </span>
                 <span className="text-[11px] font-bold text-blue-800">Entrevistas</span>
               </div>
               <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200">
                 <span className="text-2xl font-black text-rose-900 block font-sans">
-                  {events.filter((e) => e.category === 'contratos').length}
+                  {monthlyEvents.filter((e) => e.category === 'contratos').length}
                 </span>
                 <span className="text-[11px] font-bold text-rose-800">Vencimientos</span>
               </div>
               <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
                 <span className="text-2xl font-black text-emerald-900 block font-sans">
-                  {events.filter((e) => e.category === 'vacantes').length}
+                  {monthlyEvents.filter((e) => e.category === 'vacantes').length}
                 </span>
                 <span className="text-[11px] font-bold text-emerald-800">Hitos Vacantes</span>
               </div>
               <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200">
                 <span className="text-2xl font-black text-amber-900 block font-sans">
-                  {events.filter((e) => e.category === 'prueba').length}
+                  {monthlyEvents.filter((e) => e.category === 'prueba').length}
                 </span>
                 <span className="text-[11px] font-bold text-amber-800">Per. Prueba</span>
               </div>
@@ -960,9 +1192,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           </div>
         </div>
 
-        {/* =========================================================================
-            C. NOTIFICACIONES Y ALERTAS
-           ========================================================================= */}
+        {/* C. NOTIFICACIONES Y ALERTAS */}
         <div className="space-y-4">
           <div className="bg-white p-5 sm:p-6 rounded-3xl border-2 border-neutral-200/90 shadow-sm space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
@@ -972,7 +1202,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   Notificaciones y Alertas
                 </h3>
               </div>
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
+              {filteredAlerts.length > 0 && (
+                <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
+              )}
             </div>
 
             {/* Urgency Tabs: "Hoy" | "Esta Semana" | "Próximos 15 días" */}
@@ -1053,7 +1285,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
                         <button
                           type="button"
-                          onClick={() => handleResolveAlert(alt.id)}
+                          onClick={() => handleResolveAlert(alt.id, alt.eventId)}
                           className="text-[11px] font-bold text-neutral-400 hover:text-emerald-700 cursor-pointer"
                           title="Marcar como atendida"
                         >
@@ -1066,9 +1298,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               )}
             </div>
 
-            {/* Bottom info link */}
+            {/* Bottom info */}
             <div className="pt-2 border-t border-neutral-100 flex items-center justify-between text-[11px] text-neutral-500">
-              <span>Sincronización periódica activa</span>
+              <span>Eventos guardados en Supabase</span>
               <span className="font-bold text-emerald-700">En línea</span>
             </div>
           </div>
@@ -1098,3 +1330,4 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     </div>
   );
 };
+

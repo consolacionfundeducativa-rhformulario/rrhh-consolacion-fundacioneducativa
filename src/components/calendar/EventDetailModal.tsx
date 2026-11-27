@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   X,
   Calendar,
@@ -7,20 +7,18 @@ import {
   Video,
   Users,
   Bell,
-  FileText,
   Trash2,
   Save,
   CheckCircle,
   ExternalLink,
-  Briefcase,
-  UserCheck,
   Building,
   Paperclip,
-  Share2,
   CalendarPlus,
-  Sparkles
+  Link2,
+  Search,
+  AlertCircle
 } from 'lucide-react';
-import { CalendarEvent, CalendarEventType, ThemeConfig, Candidate, VacancyItem } from '../../types';
+import { CalendarEvent, ThemeConfig, Candidate, VacancyItem } from '../../types';
 import { CALENDAR_CATEGORIES } from '../../data/calendarMock';
 import { SchoolRecord } from '../../data/settingsMock';
 import {
@@ -41,17 +39,98 @@ interface EventDetailModalProps {
   vacancies: VacancyItem[];
 }
 
+function getMadridTodayIso(): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Madrid',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+const TIME_SLOTS_08_20: string[] = (() => {
+  const slots: string[] = [];
+  for (let hour = 8; hour <= 20; hour++) {
+    for (let min = 0; min < 60; min += 15) {
+      if (hour === 20 && min > 0) break;
+      slots.push(`${hour.toString().padStart(2, '0')}:${min.toString().padStart(2, '0')}`);
+    }
+  }
+  return slots;
+})();
+
+const START_TIME_SLOTS = TIME_SLOTS_08_20.filter((t) => t < '20:00');
+
+function timeToMinutes(t?: string): number {
+  if (!t || !/^\d{2}:\d{2}$/.test(t)) return -1;
+  const [h, m] = t.split(':').map((n) => parseInt(n, 10));
+  return h * 60 + m;
+}
+
+function normalizeStartEndTimes(start?: string, end?: string): { startTime: string; endTime: string } {
+  const minMin = 8 * 60;
+  const maxMin = 20 * 60;
+  let sMin = timeToMinutes(start);
+  if (sMin < minMin || sMin >= maxMin) {
+    sMin = 9 * 60;
+  }
+  const sStr = `${Math.floor(sMin / 60).toString().padStart(2, '0')}:${(sMin % 60).toString().padStart(2, '0')}`;
+
+  let eMin = timeToMinutes(end);
+  if (eMin <= sMin || eMin > maxMin) {
+    eMin = Math.min(maxMin, sMin + 60);
+    if (eMin <= sMin) eMin = maxMin;
+  }
+  const eStr = `${Math.floor(eMin / 60).toString().padStart(2, '0')}:${(eMin % 60).toString().padStart(2, '0')}`;
+  return { startTime: sStr, endTime: eStr };
+}
+
+function normalizeExternalUrl(rawUrl?: string): string | null {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(trimmed)) return `https://${trimmed}`;
+  return null;
+}
+
+function buildGoogleCalendarUrl(evt: CalendarEvent): string {
+  const title = encodeURIComponent(evt.title.trim() || 'Evento Colegios Consolación');
+  const detailsParts: string[] = [];
+  if (evt.notes?.trim()) detailsParts.push(evt.notes.trim());
+  if (evt.meetUrl?.trim()) detailsParts.push(`Enlace: ${evt.meetUrl.trim()}`);
+  if (evt.interviewers?.length) detailsParts.push(`Entrevistadores: ${evt.interviewers.join(', ')}`);
+  const details = encodeURIComponent(detailsParts.join('\n'));
+  const location = encodeURIComponent(
+    [evt.schoolName, evt.locationDetails].filter(Boolean).join(' - ')
+  );
+
+  const dateCompact = (evt.date || getMadridTodayIso()).replace(/-/g, '');
+  let datesParam = `${dateCompact}/${dateCompact}`;
+  if (!evt.allDay && evt.startTime && evt.endTime) {
+    const startCompact = `${dateCompact}T${evt.startTime.replace(':', '')}00`;
+    const endCompact = `${dateCompact}T${evt.endTime.replace(':', '')}00`;
+    datesParam = `${startCompact}/${endCompact}`;
+  }
+
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${datesParam}&details=${details}&location=${location}`;
+}
+
 export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   isOpen,
   onClose,
   onSave,
   onDelete,
   eventToEdit,
-  defaultDate = '2026-10-01',
-  theme,
+  defaultDate,
   candidates,
   vacancies,
 }) => {
+  const resolvedDefaultDate = defaultDate || getMadridTodayIso();
+
   const [schools, setSchools] = useState<SchoolRecord[]>(() =>
     [...getSchoolsSettings()].sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true }))
   );
@@ -59,6 +138,16 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   const [configuredExaminers, setConfiguredExaminers] = useState<string[]>(() =>
     getConfiguredExaminadores()
   );
+
+  const [candidateSearch, setCandidateSearch] = useState('');
+  const [vacancySearch, setVacancySearch] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  const candidatesRef = useRef(candidates);
+  const vacanciesRef = useRef(vacancies);
+  candidatesRef.current = candidates;
+  vacanciesRef.current = vacancies;
 
   useEffect(() => {
     const syncSchools = () => {
@@ -90,16 +179,16 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
     id: '',
     title: '',
     category: 'entrevistas',
-    date: defaultDate,
-    startTime: '10:00',
-    endTime: '11:00',
+    date: resolvedDefaultDate,
+    startTime: '09:00',
+    endTime: '10:00',
     allDay: false,
-    schoolCode: initialDefaultSchool?.codigo || '09',
+    schoolCode: initialDefaultSchool?.codigo || 'ALL',
     schoolName: initialDefaultSchool
       ? `${initialDefaultSchool.nombre} (${initialDefaultSchool.ciudad})`
-      : 'Colegio Ntra. Sra. Consolación-Madrid (Madrid)',
+      : 'Todos los Centros (Corporativo / Red)',
     locationType: 'presencial',
-    locationDetails: 'Despacho Dirección Pedagógica',
+    locationDetails: '',
     meetUrl: '',
     linkedType: 'ninguno',
     linkedId: '',
@@ -112,14 +201,19 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
     status: 'pendiente'
   });
 
-  const [notificationSent, setNotificationSent] = useState(false);
-
   useEffect(() => {
+    if (!isOpen) return;
+
     const currentSchools = [...getSchoolsSettings()].sort((a, b) =>
       (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true })
     );
     const currentExaminers = getConfiguredExaminadores();
     const fallbackSchool = resolveSchoolRecord('09', 'Madrid', currentSchools) || currentSchools[0];
+
+    setFormError(null);
+    setConfirmingDelete(false);
+    setCandidateSearch('');
+    setVacancySearch('');
 
     if (eventToEdit) {
       const matched =
@@ -128,28 +222,44 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
           : resolveSchoolRecord(eventToEdit.schoolCode, eventToEdit.schoolName, currentSchools);
       setFormData({
         ...eventToEdit,
-        schoolCode: matched ? matched.codigo : eventToEdit.schoolCode,
-        schoolName: matched ? `${matched.nombre} (${matched.ciudad})` : eventToEdit.schoolName,
+        date: eventToEdit.date || resolvedDefaultDate,
+        startTime: eventToEdit.startTime || '09:00',
+        endTime: eventToEdit.endTime || '10:00',
+        schoolCode: matched ? matched.codigo : eventToEdit.schoolCode || 'ALL',
+        schoolName: matched
+          ? `${matched.nombre} (${matched.ciudad})`
+          : eventToEdit.schoolName || 'Todos los Centros (Corporativo / Red)',
+        locationDetails: eventToEdit.locationDetails || '',
+        meetUrl: eventToEdit.meetUrl || '',
+        linkedType: eventToEdit.linkedType || 'ninguno',
+        linkedId: eventToEdit.linkedId || '',
+        linkedName: eventToEdit.linkedName || '',
+        interviewers: Array.isArray(eventToEdit.interviewers) ? eventToEdit.interviewers : [],
+        reminder: eventToEdit.reminder || '15m',
+        hasAttachments: Boolean(eventToEdit.hasAttachments || eventToEdit.attachmentName?.trim()),
+        attachmentName: eventToEdit.attachmentName || '',
+        notes: eventToEdit.notes || '',
+        status: eventToEdit.status || 'pendiente',
       });
     } else {
       setFormData({
         id: `evt-${Date.now()}`,
         title: '',
         category: 'entrevistas',
-        date: defaultDate,
-        startTime: '10:00',
-        endTime: '11:00',
+        date: resolvedDefaultDate,
+        startTime: '09:00',
+        endTime: '10:00',
         allDay: false,
-        schoolCode: fallbackSchool?.codigo || '09',
+        schoolCode: fallbackSchool?.codigo || 'ALL',
         schoolName: fallbackSchool
           ? `${fallbackSchool.nombre} (${fallbackSchool.ciudad})`
-          : 'Colegio Ntra. Sra. Consolación-Madrid (Madrid)',
+          : 'Todos los Centros (Corporativo / Red)',
         locationType: 'presencial',
-        locationDetails: 'Despacho Dirección Pedagógica',
+        locationDetails: '',
         meetUrl: '',
-        linkedType: 'candidato',
-        linkedId: candidates[0]?.id || '',
-        linkedName: candidates[0]?.name || '',
+        linkedType: 'ninguno',
+        linkedId: '',
+        linkedName: '',
         interviewers: currentExaminers.length > 0 ? [currentExaminers[0]] : [],
         reminder: '15m',
         hasAttachments: false,
@@ -158,13 +268,81 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
         status: 'pendiente'
       });
     }
-  }, [eventToEdit, defaultDate, isOpen, candidates]);
+  }, [eventToEdit, resolvedDefaultDate, isOpen]);
+
+  const filteredCandidates = useMemo(() => {
+    const q = candidateSearch.trim().toLowerCase();
+    const list = q
+      ? candidates.filter(
+          (c) =>
+            c.name.toLowerCase().includes(q) ||
+            (c.detailedData?.personal?.dni || '').toLowerCase().includes(q) ||
+            (c.email || '').toLowerCase().includes(q) ||
+            (c.specialty || '').toLowerCase().includes(q)
+        )
+      : candidates;
+
+    const sliced = list.slice(0, 100);
+    if (formData.linkedType === 'candidato' && formData.linkedId) {
+      const selected = candidates.find((c) => c.id === formData.linkedId);
+      if (selected && !sliced.some((c) => c.id === selected.id)) {
+        return [selected, ...sliced];
+      }
+    }
+    return sliced;
+  }, [candidates, candidateSearch, formData.linkedType, formData.linkedId]);
+
+  const filteredVacancies = useMemo(() => {
+    const q = vacancySearch.trim().toLowerCase();
+    const list = q
+      ? vacancies.filter(
+          (v) =>
+            v.numRegistro.toLowerCase().includes(q) ||
+            v.puestoVacante.toLowerCase().includes(q) ||
+            v.nombreColegio.toLowerCase().includes(q)
+        )
+      : vacancies;
+
+    if (formData.linkedType === 'vacante' && formData.linkedId) {
+      const selected = vacancies.find((v) => v.id === formData.linkedId);
+      if (selected && !list.some((v) => v.id === selected.id)) {
+        return [selected, ...list];
+      }
+    }
+    return list;
+  }, [vacancies, vacancySearch, formData.linkedType, formData.linkedId]);
 
   if (!isOpen) return null;
 
   const currentCategory = CALENDAR_CATEGORIES.find((c) => c.id === formData.category) || CALENDAR_CATEGORIES[0];
 
+  const startOptions = useMemo(() => {
+    const current = formData.startTime || '09:00';
+    if (START_TIME_SLOTS.includes(current)) return START_TIME_SLOTS;
+    return [current, ...START_TIME_SLOTS];
+  }, [formData.startTime]);
+
+  const endOptions = useMemo(() => {
+    const sMin = timeToMinutes(formData.startTime || '09:00');
+    const validSlots = TIME_SLOTS_08_20.filter((t) => timeToMinutes(t) > sMin);
+    const currentEnd = formData.endTime || '10:00';
+    if (!validSlots.includes(currentEnd) && currentEnd) {
+      return [currentEnd, ...validSlots];
+    }
+    return validSlots;
+  }, [formData.startTime, formData.endTime]);
+
+  const validMeetUrl = normalizeExternalUrl(formData.meetUrl);
+
   const handleSchoolChange = (code: string) => {
+    if (code === 'ALL') {
+      setFormData({
+        ...formData,
+        schoolCode: 'ALL',
+        schoolName: 'Todos los Centros (Corporativo / Red)'
+      });
+      return;
+    }
     const found = schools.find((c) => c.codigo === code);
     setFormData({
       ...formData,
@@ -173,9 +351,20 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
     });
   };
 
+  const handleStartTimeChange = (newStart: string) => {
+    const { startTime, endTime } = normalizeStartEndTimes(newStart, formData.endTime);
+    const endMinutes = timeToMinutes(formData.endTime);
+    const startMinutes = timeToMinutes(newStart);
+    setFormData({
+      ...formData,
+      startTime,
+      endTime: endMinutes > startMinutes && endMinutes <= 20 * 60 ? formData.endTime : endTime,
+    });
+  };
+
   const handleLinkTypeChange = (type: 'candidato' | 'vacante' | 'empleado' | 'ninguno') => {
     if (type === 'candidato') {
-      const cand = candidates[0];
+      const cand = candidatesRef.current[0];
       setFormData({
         ...formData,
         linkedType: 'candidato',
@@ -183,7 +372,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
         linkedName: cand ? cand.name : ''
       });
     } else if (type === 'vacante') {
-      const vac = vacancies[0];
+      const vac = vacanciesRef.current[0];
       setFormData({
         ...formData,
         linkedType: 'vacante',
@@ -217,29 +406,50 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.title.trim()) {
-      alert('Por favor, introduce el Título del Evento o Asunto.');
+      setFormError('Introduce el Título del Evento o Asunto antes de guardar.');
       return;
     }
-    onSave(formData);
-    onClose();
-  };
+    if (!formData.date) {
+      setFormError('Selecciona la fecha del evento.');
+      return;
+    }
+    if (!formData.allDay) {
+      const sMin = timeToMinutes(formData.startTime);
+      const eMin = timeToMinutes(formData.endTime);
+      if (sMin < 8 * 60 || eMin > 20 * 60) {
+        setFormError('El horario del evento debe estar comprendido entre las 08:00 y las 20:00 h.');
+        return;
+      }
+      if (eMin <= sMin) {
+        setFormError('La hora de fin debe ser posterior a la hora de inicio.');
+        return;
+      }
+    }
 
-  const handleSyncToGoogle = () => {
-    setNotificationSent(true);
-    setTimeout(() => setNotificationSent(false), 3000);
+    setFormError(null);
+    onSave({
+      ...formData,
+      title: formData.title.trim(),
+      locationDetails: formData.locationDetails.trim(),
+      meetUrl: (formData.meetUrl || '').trim(),
+      attachmentName: (formData.attachmentName || '').trim(),
+      hasAttachments: Boolean((formData.attachmentName || '').trim()),
+      notes: (formData.notes || '').trim(),
+    });
+    onClose();
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
       <div className="bg-white rounded-3xl max-w-3xl w-full my-6 shadow-2xl border-2 border-neutral-200 animate-in fade-in zoom-in-95 duration-200 max-h-[92vh] flex flex-col overflow-hidden">
         {/* Header with Category Color bar */}
-        <div className={`px-6 py-5 border-b flex items-center justify-between shrink-0 bg-neutral-50`}>
+        <div className="px-6 py-5 border-b flex items-center justify-between shrink-0 bg-neutral-50">
           <div className="flex items-center gap-3.5">
             <div className={`w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-lg shadow-xs ${currentCategory.iconBg}`}>
               <Calendar className="w-6 h-6" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className={`text-xs font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${currentCategory.bgBadge} ${currentCategory.textBadge} ${currentCategory.borderBadge}`}>
                   {currentCategory.label}
                 </span>
@@ -254,16 +464,18 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleSyncToGoogle}
+            <a
+              href={buildGoogleCalendarUrl(formData)}
+              target="_blank"
+              rel="noopener noreferrer"
               className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-300 hover:bg-neutral-100 text-neutral-700 text-xs font-bold transition-colors cursor-pointer"
-              title="Sincronizar con Google Calendar / Outlook"
+              title="Abrir borrador en Google Calendar"
             >
               <CalendarPlus className="w-4 h-4 text-blue-600" />
-              <span>Sincronizar</span>
-            </button>
+              <span>Google Calendar</span>
+            </a>
             <button
+              type="button"
               onClick={onClose}
               className="p-2 text-neutral-400 hover:text-neutral-900 rounded-xl hover:bg-neutral-100 transition-colors cursor-pointer"
             >
@@ -272,18 +484,10 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
           </div>
         </div>
 
-        {notificationSent && (
-          <div className="bg-blue-100 text-blue-900 px-6 py-2.5 text-xs font-bold flex items-center justify-between border-b border-blue-200">
-            <span className="flex items-center gap-1.5">
-              <CheckCircle className="w-4 h-4 text-blue-600" />
-              Evento programado para sincronización con Google Calendar y Outlook de los convocados.
-            </span>
-          </div>
-        )}
-
         {/* Scrollable Form Body */}
         <form
           id="event-form"
+          autoComplete="off"
           onSubmit={handleSubmit}
           className="p-6 sm:p-8 overflow-y-auto space-y-6 flex-1 text-sm bg-neutral-50/30"
         >
@@ -295,9 +499,13 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
             <input
               type="text"
               required
+              autoComplete="off"
               value={formData.title}
-              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-              placeholder="Ej. Entrevista didáctica - Dra. Elena Ramos (Matemáticas Bachillerato)"
+              onChange={(e) => {
+                setFormData({ ...formData, title: e.target.value });
+                if (formError) setFormError(null);
+              }}
+              placeholder="Ej. Entrevista personal / Reunión de selección"
               className="w-full px-4 py-3.5 text-base font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs placeholder:text-neutral-400"
             />
           </div>
@@ -333,12 +541,12 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
             </div>
           </div>
 
-          {/* Fecha, Horas y Todo el día */}
+          {/* Fecha, Horas (08:00 - 20:00 h) y Todo el día */}
           <div className="p-5 rounded-2xl bg-white border-2 border-neutral-200/90 space-y-4 shadow-2xs">
-            <div className="flex items-center justify-between pb-2 border-b border-neutral-100">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-neutral-100">
               <span className="text-xs font-black text-neutral-800 uppercase tracking-wider flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-blue-600" />
-                <span>Horario y Programación</span>
+                <span>Horario y Programación (08:00 – 20:00 h)</span>
               </span>
               <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-neutral-700">
                 <input
@@ -351,8 +559,8 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
               </label>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+              <div className={formData.allDay ? 'sm:col-span-2' : 'sm:col-span-2'}>
                 <label className="block text-xs font-bold text-neutral-700 mb-1.5">
                   Fecha *
                 </label>
@@ -371,31 +579,41 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                     <label className="block text-xs font-bold text-neutral-700 mb-1.5">
                       Hora Inicio
                     </label>
-                    <input
-                      type="time"
-                      value={formData.startTime || '10:00'}
-                      onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
-                      className="w-full px-3 py-2.5 text-sm font-mono font-bold rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950"
-                    />
+                    <select
+                      value={formData.startTime || '09:00'}
+                      onChange={(e) => handleStartTimeChange(e.target.value)}
+                      className="w-full px-3 py-2.5 text-sm font-mono font-bold rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 cursor-pointer"
+                    >
+                      {startOptions.map((slot) => (
+                        <option key={slot} value={slot}>
+                          {slot} h
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-neutral-700 mb-1.5">
                       Hora Fin
                     </label>
-                    <input
-                      type="time"
-                      value={formData.endTime || '11:00'}
+                    <select
+                      value={formData.endTime || '10:00'}
                       onChange={(e) => setFormData({ ...formData, endTime: e.target.value })}
-                      className="w-full px-3 py-2.5 text-sm font-mono font-bold rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950"
-                    />
+                      className="w-full px-3 py-2.5 text-sm font-mono font-bold rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 cursor-pointer"
+                    >
+                      {endOptions.map((slot) => (
+                        <option key={slot} value={slot}>
+                          {slot} h
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </>
               )}
             </div>
           </div>
 
-          {/* Colegio de adscripción */}
+          {/* Colegio de adscripción y Ubicación */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
@@ -434,35 +652,85 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                 </select>
                 <input
                   type="text"
+                  autoComplete="off"
                   value={formData.locationDetails}
                   onChange={(e) => setFormData({ ...formData, locationDetails: e.target.value })}
-                  placeholder="Aula 104 / Despacho Dirección"
-                  className="w-1/2 px-3 py-3 text-xs font-semibold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs"
+                  placeholder="Ej. Despacho Dirección / Aula"
+                  className="w-1/2 px-3 py-3 text-xs font-semibold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs placeholder:text-neutral-400"
                 />
               </div>
             </div>
           </div>
 
-          {/* Enlace Meet si es videollamada */}
-          {formData.locationType === 'videollamada' && (
-            <div className="p-4 rounded-2xl bg-blue-50/70 border-2 border-blue-200 flex items-center gap-3">
-              <Video className="w-5 h-5 text-blue-600 shrink-0" />
-              <input
-                type="url"
-                value={formData.meetUrl || ''}
-                onChange={(e) => setFormData({ ...formData, meetUrl: e.target.value })}
-                placeholder="https://meet.google.com/abc-defg-hij o enlace de Teams"
-                className="w-full px-3 py-2 text-xs font-mono font-semibold rounded-xl border border-blue-300 focus:outline-none focus:border-blue-600 bg-white text-neutral-950"
-              />
+          {/* Enlace del Evento / Videollamada (siempre limpio y sin autocompletado) */}
+          <div className={`p-4 rounded-2xl border-2 space-y-2 ${
+            formData.locationType === 'videollamada'
+              ? 'bg-blue-50/70 border-blue-200'
+              : 'bg-white border-neutral-200/90'
+          }`}>
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="calendar-event-link-input"
+                className="text-xs font-black text-neutral-800 uppercase tracking-wider flex items-center gap-1.5"
+              >
+                {formData.locationType === 'videollamada' ? (
+                  <Video className="w-4 h-4 text-blue-600 shrink-0" />
+                ) : (
+                  <Link2 className="w-4 h-4 text-blue-600 shrink-0" />
+                )}
+                <span>
+                  {formData.locationType === 'videollamada'
+                    ? 'Enlace de Videollamada / Reunión'
+                    : 'Enlace del Evento (Opcional)'}
+                </span>
+              </label>
+
+              <div className="flex items-center gap-2">
+                {validMeetUrl && (
+                  <a
+                    href={validMeetUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 hover:text-blue-900 bg-blue-100/80 px-2.5 py-1 rounded-lg border border-blue-200"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    <span>Abrir enlace</span>
+                  </a>
+                )}
+                {(formData.meetUrl || '').length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, meetUrl: '' })}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-neutral-500 hover:text-rose-600 px-2 py-1 rounded-lg hover:bg-neutral-100 cursor-pointer"
+                    title="Vaciar enlace"
+                  >
+                    <X className="w-3 h-3" />
+                    <span>Limpiar</span>
+                  </button>
+                )}
+              </div>
             </div>
-          )}
+
+            <input
+              id="calendar-event-link-input"
+              name="calendar_event_link"
+              type="text"
+              inputMode="url"
+              autoComplete="off"
+              data-lpignore="true"
+              value={formData.meetUrl || ''}
+              onChange={(e) => setFormData({ ...formData, meetUrl: e.target.value })}
+              placeholder="Pega aquí el enlace del evento o reunión..."
+              className="w-full px-3.5 py-2.5 text-xs font-mono font-semibold rounded-xl border border-neutral-300 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 placeholder:text-neutral-400"
+            />
+          </div>
 
           {/* Vinculación opcional: Candidato, Vacante, Empleado */}
           <div className="p-5 rounded-2xl bg-white border-2 border-neutral-200/90 space-y-3.5 shadow-2xs">
             <span className="text-xs font-black text-neutral-800 uppercase tracking-wider block">
               Vinculación Opcional del Evento
             </span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {(['ninguno', 'candidato', 'vacante', 'empleado'] as const).map((t) => (
                 <button
                   key={t}
@@ -480,12 +748,23 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
             </div>
 
             {formData.linkedType === 'candidato' && (
-              <div>
-                <label className="block text-xs font-bold text-neutral-700 mb-1">
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-neutral-700">
                   Seleccionar Candidato Postulante:
                 </label>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    autoComplete="off"
+                    value={candidateSearch}
+                    onChange={(e) => setCandidateSearch(e.target.value)}
+                    placeholder="Buscar candidato por nombre, DNI o especialidad..."
+                    className="w-full pl-8 pr-3 py-2 text-xs font-semibold rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white focus:outline-none focus:border-blue-500 text-neutral-900"
+                  />
+                </div>
                 <select
-                  value={formData.linkedId}
+                  value={formData.linkedId || ''}
                   onChange={(e) => {
                     const cand = candidates.find((c) => c.id === e.target.value);
                     setFormData({
@@ -496,22 +775,39 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                   }}
                   className="w-full px-3.5 py-2.5 text-xs font-bold rounded-xl border-2 border-neutral-200 bg-white text-neutral-900"
                 >
-                  {candidates.map((cand) => (
-                    <option key={cand.id} value={cand.id}>
-                      {cand.name} — {cand.specialty} ({cand.education})
-                    </option>
-                  ))}
+                  {filteredCandidates.length === 0 ? (
+                    <option value="">Sin coincidencias</option>
+                  ) : (
+                    filteredCandidates.map((cand) => (
+                      <option key={cand.id} value={cand.id}>
+                        {cand.name} — {cand.specialty} ({cand.education})
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
             )}
 
             {formData.linkedType === 'vacante' && (
-              <div>
-                <label className="block text-xs font-bold text-neutral-700 mb-1">
+              <div className="space-y-2">
+                <label className="block text-xs font-bold text-neutral-700">
                   Seleccionar Vacante Oficial:
                 </label>
+                {vacancies.length > 8 && (
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      autoComplete="off"
+                      value={vacancySearch}
+                      onChange={(e) => setVacancySearch(e.target.value)}
+                      placeholder="Filtrar vacante por registro, puesto o colegio..."
+                      className="w-full pl-8 pr-3 py-2 text-xs font-semibold rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white focus:outline-none focus:border-blue-500 text-neutral-900"
+                    />
+                  </div>
+                )}
                 <select
-                  value={formData.linkedId}
+                  value={formData.linkedId || ''}
                   onChange={(e) => {
                     const vac = vacancies.find((v) => v.id === e.target.value);
                     setFormData({
@@ -522,11 +818,15 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                   }}
                   className="w-full px-3.5 py-2.5 text-xs font-bold rounded-xl border-2 border-neutral-200 bg-white text-neutral-900"
                 >
-                  {vacancies.map((vac) => (
-                    <option key={vac.id} value={vac.id}>
-                      {vac.numRegistro} · {vac.puestoVacante} ({vac.nombreColegio.split('(')[1]?.replace(')', '') || vac.codigoColegio})
-                    </option>
-                  ))}
+                  {filteredVacancies.length === 0 ? (
+                    <option value="">No hay vacantes disponibles</option>
+                  ) : (
+                    filteredVacancies.map((vac) => (
+                      <option key={vac.id} value={vac.id}>
+                        {vac.numRegistro} · {vac.puestoVacante} ({vac.nombreColegio.split('(')[1]?.replace(')', '') || vac.codigoColegio})
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
             )}
@@ -538,9 +838,10 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                 </label>
                 <input
                   type="text"
+                  autoComplete="off"
                   value={formData.linkedName || ''}
                   onChange={(e) => setFormData({ ...formData, linkedName: e.target.value })}
-                  placeholder="Ej. Dña. Patricia Soler (Dpto. Primaria)"
+                  placeholder="Nombre y departamento del empleado"
                   className="w-full px-3 py-2 text-xs font-bold rounded-xl border-2 border-neutral-200 bg-white text-neutral-900"
                 />
               </div>
@@ -587,22 +888,38 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
             </div>
           </div>
 
-          {/* Recordatorio / Notificación automática */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Estado, Recordatorio y Documentación Adjunta */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <CheckCircle className="w-3.5 h-3.5 text-blue-600" />
+                <span>Estado del Evento</span>
+              </label>
+              <select
+                value={formData.status}
+                onChange={(e) => setFormData({ ...formData, status: e.target.value as CalendarEvent['status'] })}
+                className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs"
+              >
+                <option value="pendiente">Pendiente</option>
+                <option value="completado">Completado</option>
+                <option value="cancelado">Cancelado</option>
+              </select>
+            </div>
+
             <div>
               <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                 <Bell className="w-3.5 h-3.5 text-blue-600" />
-                <span>Recordatorio / Notificación Automática</span>
+                <span>Recordatorio</span>
               </label>
               <select
                 value={formData.reminder}
                 onChange={(e) => setFormData({ ...formData, reminder: e.target.value as any })}
                 className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs"
               >
-                <option value="15m">15 minutos antes (Email + Notificación app)</option>
+                <option value="15m">15 minutos antes</option>
                 <option value="1h">1 hora antes</option>
-                <option value="24h">24 horas antes (1 día previo)</option>
-                <option value="48h">48 horas antes (2 días previos)</option>
+                <option value="24h">24 horas antes (1 día)</option>
+                <option value="48h">48 horas antes (2 días)</option>
                 <option value="none">Sin recordatorio</option>
               </select>
             </div>
@@ -611,17 +928,22 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
             <div>
               <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                 <Paperclip className="w-3.5 h-3.5 text-blue-600" />
-                <span>Documentación Adjunta (PDF / Baremo)</span>
+                <span>Documentación Adjunta</span>
               </label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={formData.attachmentName || ''}
-                  onChange={(e) => setFormData({ ...formData, attachmentName: e.target.value, hasAttachments: !!e.target.value })}
-                  placeholder="Ej. Baremo_Fisica_EvAU.pdf"
-                  className="w-full px-3 py-3 text-xs font-semibold rounded-2xl border-2 border-neutral-200 bg-white text-neutral-900 shadow-2xs"
-                />
-              </div>
+              <input
+                type="text"
+                autoComplete="off"
+                value={formData.attachmentName || ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    attachmentName: e.target.value,
+                    hasAttachments: !!e.target.value.trim(),
+                  })
+                }
+                placeholder="Nombre o referencia del documento"
+                className="w-full px-3.5 py-3 text-xs font-semibold rounded-2xl border-2 border-neutral-200 bg-white text-neutral-900 shadow-2xs placeholder:text-neutral-400"
+              />
             </div>
           </div>
 
@@ -632,31 +954,57 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
             </label>
             <textarea
               rows={3}
+              autoComplete="off"
               value={formData.notes || ''}
               onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-              placeholder="Instrucciones para los miembros del tribunal, temas pedagógicos a evaluar, enlace de presentación..."
+              placeholder="Instrucciones para el tribunal, aspectos a evaluar u observaciones del evento..."
               className="w-full px-4 py-3 text-xs sm:text-sm font-medium rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs placeholder:text-neutral-400"
             />
           </div>
+
+          {formError && (
+            <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+              <span>{formError}</span>
+            </div>
+          )}
         </form>
 
         {/* Footer */}
         <div className="px-6 py-4.5 bg-neutral-100 border-t-2 border-neutral-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
           <div>
             {eventToEdit && onDelete && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (window.confirm('¿Seguro que deseas eliminar este evento del calendario?')) {
-                    onDelete(eventToEdit.id);
-                    onClose();
-                  }
-                }}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-bold transition-colors cursor-pointer"
-              >
-                <Trash2 className="w-4 h-4" />
-                <span>Eliminar Evento</span>
-              </button>
+              confirmingDelete ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-rose-700">¿Eliminar evento?</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onDelete(eventToEdit.id);
+                      onClose();
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    Sí, eliminar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingDelete(false)}
+                    className="px-3 py-1.5 rounded-xl bg-white border border-neutral-300 text-neutral-700 hover:bg-neutral-50 text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    No
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmingDelete(true)}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>Eliminar Evento</span>
+                </button>
+              )
             )}
           </div>
 
@@ -670,8 +1018,8 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
             </button>
 
             <button
-              type="button"
-              onClick={(e) => handleSubmit(e as any)}
+              type="submit"
+              form="event-form"
               className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black transition-all shadow-md shadow-blue-600/30 active:scale-98 cursor-pointer"
             >
               <Save className="w-4 h-4" />
