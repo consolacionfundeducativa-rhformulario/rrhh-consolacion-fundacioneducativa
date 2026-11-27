@@ -41,15 +41,21 @@ interface EventDetailModalProps {
 
 function getMadridTodayIso(): string {
   try {
-    return new Intl.DateTimeFormat('en-CA', {
+    const parts = new Intl.DateTimeFormat('es-ES', {
       timeZone: 'Europe/Madrid',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
-    }).format(new Date());
+    }).formatToParts(new Date());
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const d = parts.find((p) => p.type === 'day')?.value;
+    if (y && m && d) return `${y}-${m}-${d}`;
   } catch {
-    return new Date().toISOString().slice(0, 10);
+    // fallback below
   }
+  const now = new Date();
+  return `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}-${now.getDate().toString().padStart(2, '0')}`;
 }
 
 const TIME_SLOTS_08_20: string[] = (() => {

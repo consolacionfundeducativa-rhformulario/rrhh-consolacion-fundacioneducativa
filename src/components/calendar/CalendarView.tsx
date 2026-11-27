@@ -54,14 +54,17 @@ const WEEKDAY_NAMES = [
 
 function getMadridTodayParts(): { year: number; month: number; day: number; iso: string } {
   try {
-    const iso = new Intl.DateTimeFormat('en-CA', {
+    const parts = new Intl.DateTimeFormat('es-ES', {
       timeZone: 'Europe/Madrid',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
-    }).format(new Date());
-    const [y, m, d] = iso.split('-').map((n) => parseInt(n, 10));
+    }).formatToParts(new Date());
+    const y = parseInt(parts.find((p) => p.type === 'year')?.value || '', 10);
+    const m = parseInt(parts.find((p) => p.type === 'month')?.value || '', 10);
+    const d = parseInt(parts.find((p) => p.type === 'day')?.value || '', 10);
     if (y && m && d) {
+      const iso = `${y}-${m.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
       return { year: y, month: m - 1, day: d, iso };
     }
   } catch {
@@ -121,8 +124,21 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   vacancies,
   onSaveEvent,
 }) => {
-  const todayParts = useMemo(() => getMadridTodayParts(), []);
+  const [todayParts, setTodayParts] = useState(() => getMadridTodayParts());
   const todayIso = todayParts.iso;
+
+  React.useEffect(() => {
+    const syncToday = () => {
+      const next = getMadridTodayParts();
+      setTodayParts((prev) => (prev.iso === next.iso ? prev : next));
+    };
+    window.addEventListener('focus', syncToday);
+    document.addEventListener('visibilitychange', syncToday);
+    return () => {
+      window.removeEventListener('focus', syncToday);
+      document.removeEventListener('visibilitychange', syncToday);
+    };
+  }, []);
 
   // Navigation & View Mode
   const [viewMode, setViewMode] = useState<CalendarViewMode>('mes');
