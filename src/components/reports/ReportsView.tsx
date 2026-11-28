@@ -68,6 +68,7 @@ import { matchesTargetSchoolDirectly } from '../../utils/vacancyMatching';
 import { getCandidateDetails } from '../../data/candidateDetailsMock';
 import { autoHealCandidate } from '../../services/canonicalCandidates';
 import { isCandidateVisibleInCourse } from '../../utils/candidateCourseFilter';
+import { matchesMultilingualQuery } from '../../utils/multilingualMatch';
 import { CandidatePrintModal } from '../candidates/CandidatePrintModal';
 import { PrintPreviewModal } from './PrintPreviewModal';
 import { ScheduledReportModal } from './ScheduledReportModal';
@@ -123,12 +124,6 @@ const FILTER_DISPLAY_LABELS: Record<string, string> = {
 };
 
 const getFilterLabel = (id: string, fallback: string) => FILTER_DISPLAY_LABELS[id] || fallback;
-
-const normSearch = (s: string) =>
-  (s || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
 
 export const ReportsView: React.FC<ReportsViewProps> = ({
   theme,
@@ -378,23 +373,26 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   // Filter Candidates (and prioritize displaying campuses matching the active zone filter)
   const filteredCandidates = useMemo(() => {
-    const q = normSearch(searchQuery.trim());
+    const qRaw = searchQuery.trim();
     const zoneOnlyIds = selectedZonas.filter((z) => z !== 'zona-sin-sede');
 
     return candidatesData
       .filter((cand) => {
-        const matchesSearch =
-          !q ||
-          normSearch(cand.nombre).includes(q) ||
-          normSearch(cand.dni).includes(q) ||
-          normSearch(cand.refId).includes(q) ||
-          normSearch(cand.asignatura).includes(q) ||
-          normSearch(cand.titulacionPrincipal).includes(q) ||
-          normSearch(cand.perfilesDisplay.join(' ')).includes(q) ||
-          normSearch(cand.colegioPreferente).includes(q) ||
-          normSearch(cand.colegiosTodos.join(' ')).includes(q) ||
-          normSearch(cand.etapaLabel).includes(q) ||
-          normSearch(cand.email).includes(q);
+        const candidateSearchBlob = [
+          cand.nombre,
+          cand.dni,
+          cand.refId,
+          cand.asignatura,
+          cand.titulacionPrincipal,
+          cand.perfilesDisplay.join(' '),
+          cand.colegioPreferente,
+          cand.colegiosTodos.join(' '),
+          cand.etapaLabel,
+          cand.email,
+        ]
+          .filter(Boolean)
+          .join(' ');
+        const matchesSearch = !qRaw || matchesMultilingualQuery(candidateSearchBlob, qRaw);
 
         const matchesZona =
           selectedZonas.length === 0 || cand.zonaIds.some((z) => selectedZonas.includes(z));
@@ -482,19 +480,22 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   // Filter Vacancies
   const filteredVacancies = useMemo(() => {
-    const q = normSearch(searchQuery.trim());
+    const qRaw = searchQuery.trim();
     return vacanciesData.filter((vac) => {
-      const matchesSearch =
-        !q ||
-        normSearch(vac.puesto).includes(q) ||
-        normSearch(vac.codigo).includes(q) ||
-        normSearch(vac.colegio).includes(q) ||
-        normSearch(vac.asignatura).includes(q) ||
-        normSearch(vac.subcategoriaPas || '').includes(q) ||
-        normSearch(vac.perfilesDisplay.join(' ')).includes(q) ||
-        normSearch(vac.etapa).includes(q) ||
-        normSearch(vac.motivoCobertura).includes(q) ||
-        (vac.candidatoFinalista ? normSearch(vac.candidatoFinalista).includes(q) : false);
+      const vacancySearchBlob = [
+        vac.puesto,
+        vac.codigo,
+        vac.colegio,
+        vac.asignatura,
+        vac.subcategoriaPas || '',
+        vac.perfilesDisplay.join(' '),
+        vac.etapa,
+        vac.motivoCobertura,
+        vac.candidatoFinalista || '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      const matchesSearch = !qRaw || matchesMultilingualQuery(vacancySearchBlob, qRaw);
 
       const matchesZona =
         selectedZonas.length === 0 || vac.zonaIds.some((z) => selectedZonas.includes(z));

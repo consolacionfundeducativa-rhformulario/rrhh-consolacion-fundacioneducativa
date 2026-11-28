@@ -442,7 +442,9 @@ export const INITIAL_DROPDOWNS_DATA: Record<string, DropdownItem[]> = {
     { id: 'pas-4', name: 'Mantenimiento, Obras e Instalaciones', category: 'pasSubcategorias', order: 4, active: true },
     { id: 'pas-5', name: 'Limpieza y Desinfección', category: 'pasSubcategorias', order: 5, active: true },
     { id: 'pas-6', name: 'Cocina, Comedor y Hostelería', category: 'pasSubcategorias', order: 6, active: true },
-    { id: 'pas-7', name: 'Monitores de Apoyo y Guardería Matinal', category: 'pasSubcategorias', order: 7, active: true }
+    { id: 'pas-7', name: 'Monitores de Apoyo y Guardería Matinal', category: 'pasSubcategorias', order: 7, active: true },
+    { id: 'pas-8', name: 'Vetllador', category: 'pasSubcategorias', order: 8, active: true },
+    { id: 'pas-9', name: 'Educador Social', category: 'pasSubcategorias', order: 9, active: true }
   ],
   motivosVacante: [
     { id: 'mot-1', name: 'Jubilación ordinaria / Anticipada', category: 'motivosVacante', order: 1, active: true },

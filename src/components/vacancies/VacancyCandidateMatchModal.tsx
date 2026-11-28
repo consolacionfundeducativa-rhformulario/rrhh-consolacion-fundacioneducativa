@@ -29,7 +29,8 @@ import {
   matchesCribaOptions,
   resolveEffectiveCribaFlags,
 } from '../../utils/vacancyMatching';
-import { getCandidateMatchedPerfiles, normalizeSearchText } from '../../utils/candidateKeywordSearch';
+import { getCandidateMatchedPerfiles } from '../../utils/candidateKeywordSearch';
+import { matchesMultilingualQuery } from '../../utils/multilingualMatch';
 import { CandidateColegiosInteresBadge } from './CandidateColegiosInteresBadge';
 import {
   VacancyCribaPrintModal,
@@ -181,25 +182,22 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     if (!matchesCribaOptions(ev, cribaOptions, schools)) return false;
 
     if (searchQuery.trim()) {
-      const q = normalizeSearchText(searchQuery);
-      const matchedPerfiles = getCandidateMatchedPerfiles(
-        ev.candidate,
-        candidateDetailedMap?.[ev.candidate.id] || ev.detailed
-      );
-      const searchable = normalizeSearchText(
-        [
-          ev.candidate.name,
-          ev.candidate.specialty,
-          ev.candidate.department,
-          ev.candidateTitulacion,
-          ev.masterLabel,
-          ev.candidateResidence,
-          ev.candidateEtapas.join(' '),
-          ev.candidateInterestSchools.join(' '),
-          ...matchedPerfiles,
-        ].join(' ')
-      );
-      if (!searchable.includes(q)) return false;
+      const candDet = candidateDetailedMap?.[ev.candidate.id] || ev.detailed;
+      const matchedPerfiles = getCandidateMatchedPerfiles(ev.candidate, candDet);
+      const searchable = [
+        ev.candidate.name,
+        ev.candidate.specialty,
+        ev.candidate.department,
+        ev.candidateTitulacion,
+        ev.masterLabel,
+        ev.candidateResidence,
+        ev.candidateEtapas.join(' '),
+        ev.candidateInterestSchools.join(' '),
+        candDet?.personal?.cvTextoExtraido || '',
+        candDet?.postulaA?.cvTextoExtraido || '',
+        ...matchedPerfiles,
+      ].join(' ');
+      if (!matchesMultilingualQuery(searchable, searchQuery)) return false;
     }
 
     if (ev.afinidad < minAfinidad) return false;

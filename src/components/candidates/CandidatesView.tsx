@@ -76,6 +76,7 @@ import { resolveZonaIdsFromStrings } from '../../data/reportsMock';
 import { SUBCATEGORIAS_PAS } from '../../data/vacanciesMock';
 import { getActiveDropdownOptions } from '../../utils/fundacionStorage';
 import { getCandidateMatchedPerfiles } from '../../utils/candidateKeywordSearch';
+import { matchesMultilingualQuery, normalizeMultilingualText } from '../../utils/multilingualMatch';
 import { isCandidateVisibleInCourse, normalizeAcademicYearLabel } from '../../utils/candidateCourseFilter';
 
 interface CandidatesViewProps {
@@ -627,37 +628,43 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   };
 
   const filteredCandidates = candidatesList.filter((c) => {
-    const normStr = (s?: string) =>
-      (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const queryNorm = normStr(searchQuery.trim());
+    const normStr = (s?: string) => normalizeMultilingualText(s);
+    const trimmedQuery = searchQuery.trim();
     const candDetailed = detailedStore[c.id] || getCandidateDetails(c);
     const cleanSchools = getCleanSchools(candDetailed?.postulaA?.colegiosInteres);
-    const schoolsText = normStr(cleanSchools.join(' '));
-    const dniText = (candDetailed?.personal?.dni || '').toLowerCase();
+    const schoolsText = cleanSchools.join(' ');
+    const dniText = candDetailed?.personal?.dni || '';
     const matchedPerfiles = getCandidateMatchedPerfiles(c, candDetailed);
-    const extraProfileText = normStr(
-      [
-        c.education,
-        ...(c.tags || []),
-        candDetailed?.titulacion?.primeraTitulacion?.estudios,
-        candDetailed?.titulacion?.segundaTitulacion?.estudios,
-        candDetailed?.titulacion?.master?.estudios,
-        candDetailed?.postulaA?.vacanteEspecifica,
-        candDetailed?.postulaA?.comentarios,
-        ...matchedPerfiles,
-      ].join(' ')
-    );
+    const extraProfileParts = [
+      c.education,
+      ...(c.tags || []),
+      candDetailed?.titulacion?.primeraTitulacion?.estudios,
+      candDetailed?.titulacion?.segundaTitulacion?.estudios,
+      candDetailed?.titulacion?.master?.estudios,
+      candDetailed?.postulaA?.vacanteEspecifica,
+      candDetailed?.postulaA?.comentarios,
+      candDetailed?.personal?.cvTextoExtraido,
+      candDetailed?.postulaA?.cvTextoExtraido,
+      ...matchedPerfiles,
+    ];
+    const extraProfileText = normStr(extraProfileParts.filter(Boolean).join(' '));
+
+    const combinedSearchable = [
+      c.name,
+      c.specialty,
+      c.department,
+      c.email,
+      dniText,
+      schoolsText,
+      c.city,
+      c.province,
+      ...extraProfileParts,
+    ]
+      .filter(Boolean)
+      .join(' ');
 
     const matchesSearch =
-      !queryNorm ||
-      normStr(c.name).includes(queryNorm) ||
-      normStr(c.specialty).includes(queryNorm) ||
-      normStr(c.department).includes(queryNorm) ||
-      c.email.toLowerCase().includes(queryNorm) ||
-      dniText.includes(queryNorm) ||
-      schoolsText.includes(queryNorm) ||
-      normStr(c.city).includes(queryNorm) ||
-      extraProfileText.includes(queryNorm);
+      !trimmedQuery || matchesMultilingualQuery(combinedSearchable, trimmedQuery);
 
     const matchesZone = (() => {
       if (selectedZone === 'todas') return true;
@@ -671,12 +678,12 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     const matchesDept = (() => {
       if (selectedDepartment === 'todos') return true;
       if (selectedDepartment.startsWith('perfil:')) {
-        const targetPerfilNorm = normStr(selectedDepartment.slice(7));
+        const rawPerfil = selectedDepartment.slice(7);
+        const targetPerfilNorm = normStr(rawPerfil);
         if (matchedPerfiles.some((p) => normStr(p) === targetPerfilNorm)) return true;
-        return (
-          normStr(c.specialty).includes(targetPerfilNorm) ||
-          normStr(c.department).includes(targetPerfilNorm) ||
-          extraProfileText.includes(targetPerfilNorm)
+        return matchesMultilingualQuery(
+          `${c.specialty} ${c.department} ${extraProfileText}`,
+          rawPerfil
         );
       }
       const selNorm = normStr(selectedDepartment);
@@ -684,11 +691,11 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       if (candDeptNorm === selNorm) return true;
       if (selNorm.includes('infantil') && candDeptNorm.includes('infantil')) return true;
       if (selNorm.includes('primaria') && candDeptNorm.includes('primaria')) return true;
-      if (selNorm.includes('secundaria') && (candDeptNorm.includes('secundaria') || candDeptNorm.includes('bachillerato'))) return true;
-      if (selNorm.includes('orientacion') && candDeptNorm.includes('orientacion')) return true;
+      if (selNorm.includes('secundaria') && (candDeptNorm.includes('secundaria') || candDeptNorm.includes('bachillerato') || candDeptNorm.includes('batxillerat'))) return true;
+      if ((selNorm.includes('orientacion') || selNorm.includes('orientacio')) && (candDeptNorm.includes('orientacion') || candDeptNorm.includes('orientacio'))) return true;
       if (selNorm.includes('pas') && candDeptNorm.includes('pas')) return true;
-      if (selNorm.includes('stem') && (candDeptNorm.includes('stem') || candDeptNorm.includes('tecnologia') || candDeptNorm.includes('ciencias'))) return true;
-      if (selNorm.includes('idiomas') && (candDeptNorm.includes('idiomas') || candDeptNorm.includes('ingles') || candDeptNorm.includes('frances'))) return true;
+      if (selNorm.includes('stem') && (candDeptNorm.includes('stem') || candDeptNorm.includes('tecnologia') || candDeptNorm.includes('ciencias') || candDeptNorm.includes('ciencies'))) return true;
+      if ((selNorm.includes('idiomas') || selNorm.includes('idiomes')) && (candDeptNorm.includes('idiomas') || candDeptNorm.includes('idiomes') || candDeptNorm.includes('ingles') || candDeptNorm.includes('angles') || candDeptNorm.includes('frances'))) return true;
       return candDeptNorm.includes(selNorm) || selNorm.includes(candDeptNorm);
     })();
 

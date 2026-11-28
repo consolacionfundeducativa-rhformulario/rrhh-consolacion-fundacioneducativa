@@ -1,6 +1,14 @@
 import { Candidate, CandidateDetailed, DocumentUpload } from '../types';
 import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
 import { resolvePerfilMatchesFromTexts } from '../data/reportsMock';
+import {
+  buildMultilingualHighlightRegex,
+  buildMultilingualTokenPattern,
+  matchesMultilingualQuery,
+  multilingualTokenMatchesText,
+  normalizeMultilingualText,
+  tokenizeMultilingualQuery,
+} from './multilingualMatch';
 
 export type MatchSourceType =
   | 'personal'
@@ -51,51 +59,19 @@ export interface DriveKeywordCandidateHit {
 }
 
 export function normalizeSearchText(value: unknown): string {
-  return String(value ?? '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return normalizeMultilingualText(value);
 }
 
 export function tokenizeSearchQuery(query: string): string[] {
-  const norm = normalizeSearchText(query);
-  if (!norm) return [];
-  const rawTokens = norm.split(/\s+/).filter(Boolean);
-  return Array.from(new Set(rawTokens));
-}
-
-function escapeRegExp(str: string): string {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return tokenizeMultilingualQuery(query);
 }
 
 export function buildAccentInsensitivePattern(token: string): string {
-  const normalized = normalizeSearchText(token);
-  const accentGroups: Record<string, string> = {
-    a: '[aáàäâ]',
-    e: '[eéèëê]',
-    i: '[iíìïî]',
-    o: '[oóòöô]',
-    u: '[uúùüû]',
-    n: '[nñ]',
-    c: '[cç]',
-  };
-  return Array.from(normalized)
-    .map((ch) => accentGroups[ch] || escapeRegExp(ch))
-    .join('');
+  return buildMultilingualTokenPattern(token);
 }
 
 export function buildHighlightRegex(query: string): RegExp | null {
-  const tokens = tokenizeSearchQuery(query);
-  if (tokens.length === 0) return null;
-  const sorted = [...tokens].sort((a, b) => b.length - a.length);
-  const pattern = sorted.map(buildAccentInsensitivePattern).join('|');
-  try {
-    return new RegExp(`(${pattern})`, 'gi');
-  } catch {
-    return null;
-  }
+  return buildMultilingualHighlightRegex(query);
 }
 
 function appendDocSection(
@@ -399,7 +375,7 @@ export function extractBestSnippet(text: string, matchedTerms: string[], radius 
   let firstMatchIdx = -1;
   for (const term of matchedTerms) {
     try {
-      const rx = new RegExp(buildAccentInsensitivePattern(term), 'i');
+      const rx = new RegExp(buildMultilingualTokenPattern(term), 'i');
       const m = rx.exec(clean);
       if (m && (firstMatchIdx === -1 || m.index < firstMatchIdx)) {
         firstMatchIdx = m.index;
@@ -531,9 +507,9 @@ export function searchCandidatesByKeywords(
       }
     }
 
-    // Phase 1 fast check: all tokens must appear across the candidate's record/documents
+    // Phase 1 fast check: all tokens (or ES/VAL/CAT equivalents) must appear across candidate's record/documents
     const fullNormalizedBlob = normalizeSearchText(sections.map((s) => s.text).join(' '));
-    const allTokensFoundLocally = tokens.every((tok) => fullNormalizedBlob.includes(tok));
+    const allTokensFoundLocally = matchesMultilingualQuery(fullNormalizedBlob, query, true);
     const hasLiveDriveHit = sections.some((s) => s.source === 'drive' && Boolean(s.docName));
 
     if (!allTokensFoundLocally && !hasLiveDriveHit) {
@@ -549,13 +525,13 @@ export function searchCandidatesByKeywords(
     }
 
     const nameNorm = normalizeSearchText(cand.name);
-    if (tokens.every((t) => nameNorm.includes(t))) {
+    if (tokens.every((t) => multilingualTokenMatchesText(nameNorm, t, true))) {
       score += 35;
     }
 
     for (const section of sections) {
       const secNorm = normalizeSearchText(section.text);
-      const matchedTerms = tokens.filter((t) => secNorm.includes(t));
+      const matchedTerms = tokens.filter((t) => multilingualTokenMatchesText(secNorm, t, true));
       const isDriveMatch = section.source === 'drive' && Boolean(section.docName);
 
       if (matchedTerms.length > 0 || isDriveMatch) {

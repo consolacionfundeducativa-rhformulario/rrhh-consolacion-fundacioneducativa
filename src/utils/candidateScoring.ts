@@ -35,11 +35,11 @@ export const PRIORITY_LABELS: Record<PrioridadCriterio, { label: string; badge: 
 
 function normalizeLangRank(raw?: string): number {
   const s = (raw || '').trim().toUpperCase();
-  if (!s || /^(NO|NINGUNO|NO ESPECIFICADO|SIN ACREDITAR|-|—)$/.test(s)) return 0;
-  if (s.includes('C2') || s.includes('NATIV') || s.includes('BILING')) return 4;
-  if (s.includes('C1')) return 3;
-  if (s.includes('B2')) return 2;
-  if (s.includes('B1') || s.includes('A2') || s.includes('A1') || s.includes('CAPACIT') || s.includes('SÍ') || s.includes('SI')) return 1;
+  if (!s || /^(NO|NINGUNO|NINGUNA|CAP|NO ESPECIFICADO|SIN ACREDITAR|-|—)$/.test(s)) return 0;
+  if (s.includes('C2') || s.includes('NATIV') || s.includes('NATIU') || s.includes('BILING') || s.includes('SUPERIOR')) return 4;
+  if (s.includes('C1') || s.includes('SUFICI') || s.includes('CAPACIT')) return 3;
+  if (s.includes('B2') || s.includes('MITJ')) return 2;
+  if (s.includes('B1') || s.includes('A2') || s.includes('A1') || s.includes('ELEMENTAL') || s.includes('SÍ') || s.includes('SI')) return 1;
   return 1;
 }
 
@@ -267,13 +267,13 @@ export function calculateAutomaticValuation(
   const puntosFuertes: string[] = [];
   const aspectosMejora: string[] = [];
 
-  // Analyze comments for differentiator criteria
+  // Analyze comments for differentiator criteria (ES / VAL / CAT)
   if (comentarios) {
     const com = comentarios.toLowerCase();
     if (com.includes('doctor') || com.includes('phd')) {
       puntosFuertes.push('Perfil Investigador: Posee doctorado o perfil investigador.');
     }
-    if (com.includes('cap') || com.includes('máster profesorado')) {
+    if (com.includes('cap') || com.includes('máster profesorado') || com.includes('master professorat') || com.includes('màster professorat')) {
       puntosFuertes.push('Habilitación Pedagógica: Dispone de CAP o Máster.');
     }
     if (com.includes('especialista')) {

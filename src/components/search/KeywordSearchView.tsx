@@ -22,6 +22,7 @@ import {
   normalizeSearchText,
   searchCandidatesByKeywords,
 } from '../../utils/candidateKeywordSearch';
+import { matchesMultilingualQuery } from '../../utils/multilingualMatch';
 import {
   authenticateGoogleDrive,
   getConfiguredDriveRootFolderId,
@@ -139,10 +140,8 @@ export const KeywordSearchView: React.FC<KeywordSearchViewProps> = ({
       if (perfilFilter !== 'todos') {
         const targetNorm = normalizeSearchText(perfilFilter);
         const matchedPerfiles = getCandidateMatchedPerfiles(r.candidate, r.detailed).map(normalizeSearchText);
-        const rawSpec = normalizeSearchText(
-          `${r.candidate.specialty} ${r.candidate.department} ${r.detailed.postulaA?.vacanteEspecifica || ''}`
-        );
-        if (!matchedPerfiles.includes(targetNorm) && !rawSpec.includes(targetNorm)) {
+        const rawSpec = `${r.candidate.specialty} ${r.candidate.department} ${r.detailed.postulaA?.vacanteEspecifica || ''} ${r.detailed.personal?.cvTextoExtraido || ''} ${r.detailed.postulaA?.cvTextoExtraido || ''}`;
+        if (!matchedPerfiles.includes(targetNorm) && !matchesMultilingualQuery(rawSpec, perfilFilter)) {
           return false;
         }
       }

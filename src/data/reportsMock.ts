@@ -2,6 +2,7 @@ import { CandidateStatus, VacancyEtapa, Candidate, VacancyItem, CandidateDetaile
 import { getCandidateDetails } from './candidateDetailsMock';
 import { autoHealCandidate } from '../services/canonicalCandidates';
 import { resolveSchoolRecord, getDropdownsSettings } from '../utils/fundacionStorage';
+import { matchesMultilingualQuery, normalizeMultilingualText } from '../utils/multilingualMatch';
 
 export interface TaxonomyTag {
   id: string;
@@ -231,10 +232,7 @@ export const VACANCY_MOTIVES_PIE = [
 // TAXONOMY RESOLUTION HELPERS
 // ==============================================================================
 function normText(s: string): string {
-  return (s || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
+  return normalizeMultilingualText(s);
 }
 
 export function schoolBelongsToZona(schoolName: string, zonaId: string): boolean {
@@ -299,6 +297,9 @@ export function resolveZonaIdsFromStrings(texts: string[], fallbackLocation = ''
   return Array.from(zones);
 }
 
+const PAS_EXPLICIT_ROLE_REGEX =
+  /\b(pas|administracion y servicios|administracio i serveis|servicios generales|serveis generals|secretaria|recepcion|recepcio|porteria|porter[oa]|conserje|conserge|conserjeria|consergeria|mantenimiento|manteniment|limpieza|limpienza|neteja|netejador[ae]?|cocina|cocinero|cocinera|cuina|cuiner[a]?|comedor|menjador|hosteleria|hostaleria|guarderia|escoleta|escola matinera|matinera|matutina|vetllador[ae]?s?|vetlador[ae]?s?|vetllara|velador[ae]?s?|lleure|acollida|auxiliar administrativo|auxiliar administratiu|auxiliar de cocina|auxiliar de comedor|monitor[ae]? de comedor|monitora|educador[ae]? social|integrador[ae]? social|trabajador[ae]? social)\b/;
+
 export function resolveEtapasForCandidate(
   cand: Candidate,
   detailed?: CandidateDetailed
@@ -310,38 +311,61 @@ export function resolveEtapasForCandidate(
   ];
   const combined = normText(sources.join(' | '));
 
-  if (/0-3|aula infantil/.test(combined)) etapas.add('AULA_03');
-  if (/infantil/.test(combined)) etapas.add('INF');
+  if (/0-3|aula infantil|bressol|llar d infants/.test(combined)) etapas.add('AULA_03');
+  if (/infantil|parvulari/.test(combined)) etapas.add('INF');
   if (/primaria/.test(combined)) etapas.add('PRIM');
   if (/secundaria|\beso\b/.test(combined)) etapas.add('SEC');
-  if (/bachillerato/.test(combined)) etapas.add('BACH');
-  if (/cfgm|grado medio/.test(combined)) etapas.add('CFGM');
-  if (/\bfp\b|formacion profesional|ciclo/.test(combined)) etapas.add('FP');
-  if (
-    /\bpas\b|administracion y servicios|servicios generales|secretaria|recepcion|porteria|porter[oa]|conserj|mantenimiento|limpieza|cocin|comedor|hosteleria|guarderia|monitor/.test(
-      combined
-    )
-  ) {
+  if (/bachillerato|batxillerat/.test(combined)) etapas.add('BACH');
+  if (/cfgm|grado medio|grau mitja/.test(combined)) etapas.add('CFGM');
+  if (/\bfp\b|formacion profesional|formacio professional|ciclo|cicle/.test(combined)) etapas.add('FP');
+  if (PAS_EXPLICIT_ROLE_REGEX.test(combined)) {
+    etapas.add('PAS');
+  }
+
+  // Always check explicit PAS role indicators in vacanteEspecifica, comentarios, specialty, education, and titles
+  // so candidates who apply for Vetlladora / Comedor / Limpieza / Mantenimiento / PAS also match Personal PAS
+  const pasExtraNorm = normText(
+    [
+      cand.specialty,
+      cand.education,
+      detailed?.titulacion?.primeraTitulacion?.estudios || '',
+      detailed?.titulacion?.segundaTitulacion?.estudios || '',
+      detailed?.titulacion?.master?.estudios || '',
+      detailed?.postulaA?.vacanteEspecifica || '',
+      detailed?.postulaA?.comentarios || '',
+    ]
+      .filter(Boolean)
+      .join(' | ')
+  );
+  if (pasExtraNorm && PAS_EXPLICIT_ROLE_REGEX.test(pasExtraNorm)) {
     etapas.add('PAS');
   }
 
   // If department is Orientación and no specific levels came in, cover Infantil/Primaria/Secundaria
-  if (etapas.size === 0 && /orientacion/.test(combined)) {
+  if (etapas.size === 0 && /orientacion|orientacio/.test(combined)) {
     etapas.add('INF');
     etapas.add('PRIM');
     etapas.add('SEC');
   }
 
-  // Fallback check on specialty/education
+  // Fallback check on specialty/education and extracted CV text
   if (etapas.size === 0) {
-    const eduNorm = normText(`${cand.specialty} ${cand.education}`);
-    if (/infantil/.test(eduNorm)) etapas.add('INF');
-    if (/primaria/.test(eduNorm)) etapas.add('PRIM');
-    if (
-      /\bpas\b|administracion|secretaria|recepcion|porteria|porter[oa]|conserj|mantenimiento|limpieza|cocin|comedor|hosteleria|guarderia|monitor/.test(
-        eduNorm
-      )
-    ) {
+    const eduNorm = normText(
+      [
+        cand.specialty,
+        cand.education,
+        detailed?.titulacion?.primeraTitulacion?.estudios || '',
+        detailed?.titulacion?.segundaTitulacion?.estudios || '',
+        detailed?.postulaA?.vacanteEspecifica || '',
+        detailed?.postulaA?.comentarios || '',
+        detailed?.personal?.cvTextoExtraido || '',
+        detailed?.postulaA?.cvTextoExtraido || '',
+      ].join(' ')
+    );
+    if (/infantil|parvulari|educacio infantil/.test(eduNorm)) etapas.add('INF');
+    if (/primaria|educacio primaria/.test(eduNorm)) etapas.add('PRIM');
+    if (/secundaria|batxillerat|bachillerato|\beso\b/.test(eduNorm)) etapas.add('SEC');
+    if (PAS_EXPLICIT_ROLE_REGEX.test(eduNorm)) {
       etapas.add('PAS');
     }
   }
@@ -356,90 +380,90 @@ export function resolveEtapasForCandidate(
 function matchBuiltInMateriaKeys(combined: string): Set<string> {
   const keys = new Set<string>();
 
-  if (/maestro|magisterio|educacion infantil|educacion primaria|\binfantil\b|\bprimaria\b|aula 0-3|tutoria/.test(combined)) {
+  if (/maestr|mestr|magisteri|educacion infantil|educacio infantil|educacion primaria|educacio primaria|\binfantil\b|\bprimaria\b|aula 0-3|parvulari|bressol|tutoria/.test(combined)) {
     keys.add('asig-infantil-primaria');
   }
 
-  if (/matematic|estadistic|algebra|calculo/.test(combined)) {
+  if (/matematic|matematiques|estadistic|algebra|calculo|calcul/.test(combined)) {
     keys.add('asig-matematicas');
   }
 
-  if (/lengua castellana|filologia hisp|literatura|lengua y literatura|estudios hispanicos|lengua espanola|\bcastellano\b/.test(combined)) {
+  if (/lengua castellana|llengua castellana|filologia hisp|literatura|lengua y literatura|llengua i literatura|estudios hispanicos|estudis hispanics|lengua espanola|llengua espanyola|\bcastellano\b|\bcastella\b/.test(combined)) {
     keys.add('asig-lengua');
   }
 
-  const withoutEdFisica = combined.replace(/educacion fisica|actividad fisica|psicomotricidad/g, ' ');
-  if (/quimic|fisica y quimic|ciencias fisic|grado en fisic|lic.*fisic|\bfisic[ao]s?\b/.test(withoutEdFisica)) {
+  const withoutEdFisica = combined.replace(/educacion fisica|educacio fisica|actividad fisica|activitat fisica|psicomotricidad|psicomotricitat/g, ' ');
+  if (/quimic|fisica y quimic|fisica i quimic|ciencias fisic|ciencies fisic|grado en fisic|grau en fisic|lic.*fisic|llic.*fisic|\bfisic[ao]s?\b|\bfisiques\b/.test(withoutEdFisica)) {
     keys.add('asig-fisica-quimica');
   }
 
-  if (/biolog|geolog|ambient|ciencias naturales|\bnaturales\b|anatomia|bioquim|veterinar|enfermer|farmac|nutricion/.test(combined)) {
+  if (/biolog|geolog|ambient|ciencias naturales|ciencies naturals|ciencies de la naturalesa|\bnaturales\b|\bnaturals\b|anatomia|bioquim|veterinar|enfermer|infermer|farmac|nutricion|nutricio/.test(combined)) {
     keys.add('asig-biologia-geologia');
   }
 
-  if (/\bingles\b|\benglish\b|estudios ingleses|filologia inglesa|mencion ingles|bilingu|\bclil\b/.test(combined)) {
+  if (/\bingles\b|\bangles\b|\banglesa\b|\benglish\b|estudios ingleses|estudis anglesos|filologia inglesa|filologia anglesa|mencion ingles|mencio angles|bilingu|\bclil\b/.test(combined)) {
     keys.add('asig-ingles');
   }
 
-  if (/\bfrances\b|\bfrancais\b|estudios franceses|filologia francesa/.test(combined)) {
+  if (/\bfrances\b|\bfrancesa\b|\bfrancais\b|estudios franceses|estudis francesos|filologia francesa/.test(combined)) {
     keys.add('asig-frances');
   }
 
-  if (/\bvalenciano\b|\bcatalan\b|\bcatala\b|filologia catalana|lengua valenciana|lengua catalana/.test(combined)) {
+  if (/\bvalenciano\b|\bvalenciana\b|\bvalencia\b|\bcatalan\b|\bcatalana\b|\bcatala\b|filologia catalana|lengua valenciana|llengua valenciana|lengua catalana|llengua catalana|capacitacio|suficiencia|jqcv|cieacova/.test(combined)) {
     keys.add('asig-valenciano-catalan');
   }
 
-  if (/geografia|historia|ciencias sociales|\bsociales\b|patrimonio|arqueolog/.test(combined)) {
+  if (/geografia|historia|ciencias sociales|ciencies socials|\bsociales\b|\bsocials\b|patrimoni|arqueolog/.test(combined)) {
     keys.add('asig-geografia-historia');
   }
 
-  if (/filosofia|valores eticos|\betica\b|ciudadania|humanidades/.test(combined)) {
+  if (/filosofia|valores eticos|valors etics|\betica\b|ciudadania|ciutadania|humanidades|humanitats/.test(combined)) {
     keys.add('asig-filosofia');
   }
 
-  if (/religion|teologia|ciencias religiosas|moral catolica/.test(combined)) {
+  if (/religion|religio|teologia|ciencias religiosas|ciencies religioses|moral catolica/.test(combined)) {
     keys.add('asig-religion');
   }
 
-  if (/educacion fisica|actividad fisica|\bcafyd\b|\binef\b|deporte|psicomotricidad/.test(combined)) {
+  if (/educacion fisica|educacio fisica|actividad fisica|activitat fisica|\bcafyd\b|\bcafd\b|\binef\b|deporte|esport|psicomotricidad|psicomotricitat/.test(combined)) {
     keys.add('asig-ed-fisica');
   }
 
-  const withoutHistoriaArte = combined.replace(/historia del arte|artes escenicas/g, ' ');
-  if (/plastica|dibujo|bellas artes|expresion plastica|visual y audiovisual|diseno grafico|\barte\b|\bartes\b/.test(withoutHistoriaArte)) {
+  const withoutHistoriaArte = combined.replace(/historia del arte|historia de l art|artes escenicas|arts esceniques/g, ' ');
+  if (/plastica|dibujo|dibuix|bellas artes|belles arts|expresion plastica|expressio plastica|visual y audiovisual|visual i audiovisual|diseno grafico|disseny grafic|\barte\b|\bartes\b|\barts\b/.test(withoutHistoriaArte)) {
     keys.add('asig-plastica');
   }
 
-  if (/musica|conservatorio|lenguaje musical|artes escenicas|canto|instrumento/.test(combined)) {
+  if (/musica|conservatori|lenguaje musical|llenguatge musical|artes escenicas|arts esceniques|canto|cant|instrument/.test(combined)) {
     keys.add('asig-musica');
   }
 
-  if (/tecnolog|informatic|programacion|robotic|ingenier|telecomunicacion|industrial|sistemas|\btic\b|digital/.test(combined)) {
+  if (/tecnolog|informatic|programacion|programacio|robotic|ingenier|enginyer|telecomunicacion|telecomunicacio|industrial|sistemas|sistemes|\btic\b|digital/.test(combined)) {
     keys.add('asig-tecnologia');
   }
 
-  if (/economia|\bade\b|direccion de empresas|finanzas|comercio|marketing|\bempresa\b/.test(combined)) {
+  if (/economia|\bade\b|direccion de empresas|direccio d empreses|finanzas|finances|comercio|comerc|marketing|\bempresa\b/.test(combined)) {
     keys.add('asig-economia');
   }
 
   if (
-    /orientacion|psicolog|psicopedagog|pedagogia terapeutica|\bpedagogia\b|audicion y lenguaje|logoped|trabajo social|educacion social|\bpt\b|\bal\b|integracion social|diversidad/.test(
+    /orientacion|orientacio|psicolog|psicopedagog|pedagogia terapeutica|\bpedagogia\b|audicion y lenguaje|audicio i llenguatge|logoped|trabajo social|treball social|educacion social|educacio social|\bpt\b|\bal\b|integracion social|integracio social|diversidad|diversitat|necessitats educatives/.test(
       combined
     )
   ) {
     keys.add('asig-orientacion');
   }
 
-  if (/\blatin\b|\bgriego\b|cultura clasica|filologia clasica/.test(combined)) {
+  if (/\blatin\b|\bllati\b|\bgriego\b|\bgrec\b|cultura clasica|cultura classica|filologia clasica|filologia classica/.test(combined)) {
     keys.add('asig-clasicas');
   }
 
-  if (/formacion profesional|\bcfgm\b|\bcfgs\b|ciclo formativo|grado medio|grado superior|sanitaria|sanitario|cuidados auxiliares/.test(combined)) {
+  if (/formacion profesional|formacio professional|\bcfgm\b|\bcfgs\b|ciclo formativo|cicle formatiu|grado medio|grau mitja|grado superior|grau superior|sanitaria|sanitari|cuidados auxiliares|cures auxiliars/.test(combined)) {
     keys.add('asig-fp');
   }
 
   if (
-    /\bpas\b|administracion y servicios|secretaria|recepcion|porteria|conserjeria|mantenimiento|limpieza|comedor|cocina|hosteleria|auxiliar administrativo|recursos humanos|contabilidad|gestion escolar/.test(
+    /\bpas\b|administracion y servicios|administracio i serveis|secretaria|recepcion|recepcio|porteria|conserjeria|consergeria|mantenimiento|manteniment|limpieza|limpienza|neteja|netejador|comedor|menjador|cocina|cuina|hosteleria|hostaleria|auxiliar administrativo|auxiliar administratiu|recursos humanos|recursos humans|contabilidad|comptabilitat|gestion escolar|gestio escolar|vetllador|vetlador|vetllara|velador|lleure|matinera/.test(
       combined
     )
   ) {
@@ -521,10 +545,10 @@ function textMatchesPerfilName(combinedNorm: string, perfilNameNorm: string): bo
   if (!combinedNorm || !perfilNameNorm) return false;
   if (combinedNorm.includes(perfilNameNorm)) return true;
 
-  // Domain rules for built-in Perfiles y PAS items
-  if (/administrac|contabilidad/.test(perfilNameNorm)) {
+  // Domain rules for built-in Perfiles y PAS items across Castellano / Valenciano / Catalán
+  if (/administrac|contabilidad|comptabilitat/.test(perfilNameNorm)) {
     if (
-      /\b(administrativ[oa]|administracion y servicios|administracion escolar|contabilidad|contable|gestion escolar|auxiliar administrativo)\b/.test(
+      /\b(administrativ[oa]|administratiu|administracio|administracion y servicios|administracion escolar|contabilidad|comptabilitat|contable|comptable|gestion escolar|gestio escolar|auxiliar administrativo|auxiliar administratiu)\b/.test(
         combinedNorm
       )
     ) {
@@ -532,46 +556,48 @@ function textMatchesPerfilName(combinedNorm: string, perfilNameNorm: string): bo
     }
   }
   if (/secretaria/.test(perfilNameNorm)) {
-    if (/\b(secretari[ao]|secretaria academica|gestion documental|administracion escolar)\b/.test(combinedNorm)) {
+    if (/\b(secretari[ao]?|secretaria academica|gestion documental|gestio documental|administracion escolar)\b/.test(combinedNorm)) {
       return true;
     }
   }
-  if (/recepcion|porteria|informacion/.test(perfilNameNorm)) {
-    if (/\b(recepcion|porteria|conserje|conserjeria|atencion al publico|telefonista)\b/.test(combinedNorm)) {
+  if (/recepcion|recepcio|porteria|informacion|informacio/.test(perfilNameNorm)) {
+    if (/\b(recepcion|recepcio|porteria|conserje|conserge|conserjeria|consergeria|atencion al publico|atencio al public|telefonista)\b/.test(combinedNorm)) {
       return true;
     }
   }
-  if (/mantenimiento|instalaciones/.test(perfilNameNorm)) {
-    if (/\b(mantenimiento|oficial de mantenimiento|electricista|fontaner|instalaciones|climatizacion|obras)\b/.test(combinedNorm)) {
+  if (/mantenimiento|manteniment|instalaciones|installacions/.test(perfilNameNorm)) {
+    if (/\b(mantenimiento|manteniment|oficial de mantenimiento|electricista|fontaner|lampista|instalaciones|installacions|climatizacion|climatitzacio|obras|obres)\b/.test(combinedNorm)) {
       return true;
     }
   }
-  if (/limpieza|desinfeccion/.test(perfilNameNorm)) {
-    if (/\b(limpieza|limpiador|limpiadora|desinfeccion|servicios generales)\b/.test(combinedNorm)) {
+  if (/limpieza|neteja|desinfeccion|desinfeccio/.test(perfilNameNorm)) {
+    if (/\b(limpieza|limpienza|limpiador|limpiadora|neteja|netejador|netejadora|desinfeccion|desinfeccio|servicios generales|serveis generals)\b/.test(combinedNorm)) {
       return true;
     }
   }
-  if (/cocina|comedor|hosteleria/.test(perfilNameNorm)) {
-    if (/\b(cocina|cociner[oa]|comedor|hosteleria|pinche|restauracion)\b/.test(combinedNorm)) {
+  if (/cocina|cuina|comedor|menjador|hosteleria|hostaleria/.test(perfilNameNorm)) {
+    if (/\b(cocina|cociner[oa]|cuina|cuiner[a]?|comedor|menjador|hosteleria|hostaleria|pinche|restauracion|restauracio)\b/.test(combinedNorm)) {
       return true;
     }
   }
-  if (/monitor|guarderia|matinal/.test(perfilNameNorm)) {
-    if (/\b(monitor|monitores|guarderia|matinal|patio|ludoteca|tiempo libre|comedor escolar)\b/.test(combinedNorm)) {
+  if (/vetllador|vetlador|velador/.test(perfilNameNorm)) {
+    return /\b(vetllador[ae]?s?|vetlador[ae]?s?|vetllara|velador[ae]?s?|teei|tee|cuidador[ae]?s?)\b/.test(
+      combinedNorm
+    );
+  }
+  if (/monitor|guarderia|matinal|matinera|lleure/.test(perfilNameNorm)) {
+    if (/\b(monitor[ae]?s?|monitors|guarderia|escoleta|escola matinera|matinal|matinera|matutina|patio|pati|ludoteca|tiempo libre|lleure|vetllador[ae]?s?|vetlador[ae]?s?|vetllara|acollida|acogida|comedor escolar|menjador escolar)\b/.test(combinedNorm)) {
       return true;
     }
   }
 
-  // Generic token overlap for any custom Perfil added in Table 4 (e.g. "Educador Social", "Integrador Social")
+  // Multilingual token overlap for any custom Perfil added in Table 4
   const tokens = perfilNameNorm
     .split(/[\s,()/-]+/)
     .filter((w) => w.length > 3 && !PERFIL_STOP_WORDS.has(w));
 
-  if (tokens.length === 1) {
-    return combinedNorm.includes(tokens[0]);
-  }
-  if (tokens.length >= 2) {
-    return tokens.every((w) => combinedNorm.includes(w));
+  if (tokens.length > 0 && matchesMultilingualQuery(combinedNorm, tokens.join(' '), true)) {
+    return true;
   }
   return false;
 }
@@ -604,7 +630,7 @@ export function resolveMateriaKeysFromTexts(texts: string[], etapas: VacancyEtap
 
   for (const customTag of getCustomAsignaturaTags()) {
     const customNorm = normText(customTag.name);
-    if (customNorm && combined.includes(customNorm)) {
+    if (customNorm && matchesMultilingualQuery(combined, customNorm, true)) {
       keys.add(customTag.id);
     }
   }
@@ -659,13 +685,18 @@ export const mapCandidateToReportRow = (
     /^(B2|C1|C2)$/.test(catNivel) ? 'Catalán' : '',
   ];
 
-  const materiaKeys = resolveMateriaKeysFromTexts(specialtySourceTexts, etapas);
+  const cvExtractedAll = [
+    healedDetailed.personal?.cvTextoExtraido || '',
+    healedDetailed.postulaA?.cvTextoExtraido || '',
+  ].filter(Boolean);
+
+  const directMateriaKeys = resolveMateriaKeysFromTexts(specialtySourceTexts, []);
+  const materiaKeys =
+    directMateriaKeys.length > 0
+      ? resolveMateriaKeysFromTexts(specialtySourceTexts, etapas)
+      : resolveMateriaKeysFromTexts([...specialtySourceTexts, ...cvExtractedAll], etapas);
   const perfilMatches = resolvePerfilMatchesFromTexts(
-    [
-      ...specialtySourceTexts,
-      healedDetailed.personal?.cvTextoExtraido || '',
-      healedDetailed.postulaA?.cvTextoExtraido || '',
-    ],
+    [...specialtySourceTexts, ...cvExtractedAll],
     etapas
   );
 

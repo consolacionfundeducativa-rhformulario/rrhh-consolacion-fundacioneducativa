@@ -296,29 +296,34 @@ export function mapEtapaAndNiveles(rawEtapa: string, vacanteEspecifica = ''): {
   const clean = cleanAccentedText(rawEtapa);
   const norm = clean
     .toLowerCase()
+    .replace(/l[·•.]l/g, 'll')
+    .replace(/['’´`]/g, ' ')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 
   const vacNorm = cleanAccentedText(vacanteEspecifica)
     .toLowerCase()
+    .replace(/l[·•.]l/g, 'll')
+    .replace(/['’´`]/g, ' ')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 
   const niveles: string[] = [];
 
-  if (norm.includes('0-3') || norm.includes('aula infantil')) niveles.push('Aula 0-3');
-  if (norm.includes('infantil')) niveles.push('Infantil');
+  if (norm.includes('0-3') || norm.includes('aula infantil') || norm.includes('bressol') || norm.includes('llar d infants')) niveles.push('Aula 0-3');
+  if (norm.includes('infantil') || norm.includes('parvulario') || norm.includes('parvulari')) niveles.push('Infantil');
   if (norm.includes('primaria')) niveles.push('Primaria');
-  if (norm.includes('secundaria') || norm.includes('eso')) niveles.push('Secundaria');
-  if (norm.includes('bachillerato')) niveles.push('Bachillerato');
-  if (norm.includes('fp') || norm.includes('ciclo') || norm.includes('formacion profesional')) niveles.push('FP');
+  if (norm.includes('secundaria') || /\beso\b/.test(norm)) niveles.push('Secundaria');
+  if (norm.includes('bachillerato') || norm.includes('batxillerat')) niveles.push('Bachillerato');
+  if (norm.includes('fp') || norm.includes('ciclo') || norm.includes('cicle') || norm.includes('formacion profesional') || norm.includes('formacio professional')) niveles.push('FP');
 
   const isPasEtapa =
     norm.includes('administracion') ||
+    norm.includes('administracio') ||
     /\bpas\b/.test(norm) ||
-    /porter|conserj|recepcion|mantenimiento|limpiez|cocin|comedor|servicios generales|guarderia/.test(norm) ||
-    ((!norm || norm === 'otros' || norm === 'otra') &&
-      /porter|conserj|recepcion|mantenimiento|limpiez|cocin|comedor|administrativ|secretari|auxiliar|enfermer|monitor[ae]?|monitores|vetlladora|escuela matutina|matinera|servicios generales|prevencion de riesgos|recursos humanos|relaciones laborales/.test(
+    /porter|conserj|conserg|recepc|mantenim|limpiez|limpienz|neteja|netejador|cocin|cuin|comedor|menjador|servicios generales|serveis generals|guarderia|escoleta|vetllad|vetlad|vetllara/.test(norm) ||
+    ((!norm || norm === 'otros' || norm === 'otra' || norm === 'altres') &&
+      /porter|conserj|conserg|recepc|mantenim|limpiez|limpienz|neteja|netejador|cocin|cuin|comedor|menjador|administrativ|administratiu|secretari|auxiliar|enfermer|infermer|monitor[ae]?s?|monitors|vetllador[ae]?s?|vetlador[ae]?s?|vetllara|velador[ae]?s?|cuidador[ae]?s?|lleure|acollida|acogida|escuela matutina|matinera|servicios generales|serveis generals|prevencion de riesgos|prevencio de riscos|recursos humanos|recursos humans|relaciones laborales|relacions laborals/.test(
         vacNorm
       ));
 
@@ -331,23 +336,23 @@ export function mapEtapaAndNiveles(rawEtapa: string, vacanteEspecifica = ''): {
     if (niveles.length === 0) {
       niveles.push('PAS');
     }
-  } else if (norm.includes('infantil') && norm.includes('primaria')) {
+  } else if ((norm.includes('infantil') || norm.includes('parvulari')) && norm.includes('primaria')) {
     department = 'Educación Infantil y Primaria';
     stageCode = 'INF_PRIM';
-  } else if (norm.includes('infantil')) {
+  } else if (norm.includes('infantil') || norm.includes('parvulari') || norm.includes('bressol')) {
     department = 'Educación Infantil';
     stageCode = 'INF';
   } else if (norm.includes('primaria')) {
     department = 'Educación Primaria';
     stageCode = 'PRIM';
-  } else if (norm.includes('secundaria') || norm.includes('bachillerato')) {
+  } else if (norm.includes('secundaria') || norm.includes('bachillerato') || norm.includes('batxillerat')) {
     department = 'Secundaria y Bachillerato';
     stageCode = 'SEC';
-  } else if (norm.includes('orientacion')) {
+  } else if (norm.includes('orientacion') || norm.includes('orientacio')) {
     department = 'Departamento de Orientación';
     stageCode = 'ORIENTACION';
     if (niveles.length === 0) niveles.push('Orientación');
-  } else if (norm === 'otros' || norm === 'otra') {
+  } else if (norm === 'otros' || norm === 'otra' || norm === 'altres') {
     department = 'Otros';
     stageCode = 'OTROS';
     if (niveles.length === 0) niveles.push('Otros');
@@ -457,38 +462,38 @@ export function mapFormFieldsToCandidate(
   };
 
   const regNum = getField('nregistro', 'noregistro', 'numeroderegistro');
-  const timestamp = getField('fechaderegistro', 'fecharegistro', 'marcatemporal');
+  const timestamp = getField('fechaderegistro', 'fecharegistro', 'marcatemporal', 'marcatemporala');
   const dni = getField('dninie', 'dni', 'nie', 'nif', 'documento');
-  const apellidos = getField('apellidos', 'apellido', 'col2');
-  const nombre = getField('nombre');
-  const fechaNac = getField('fechadenacimiento', 'fechanacimiento', 'fechanac');
-  const telefono = getField('telefono', 'telefonodecontacto', 'movil');
-  const email = getField('emaildecontacto', 'correoelectronico', 'correo', 'email', 'direcciondecorreoelectronico') || (respondentEmail || '').trim();
-  const ciudad = getField('localidad', 'ciudadderesidencia', 'ciudad', 'municipio');
+  const apellidos = getField('apellidos', 'apellido', 'cognoms', 'col2');
+  const nombre = getField('nombre', 'nom');
+  const fechaNac = getField('fechadenacimiento', 'fechanacimiento', 'fechanac', 'datadenaixement');
+  const telefono = getField('telefono', 'telefonodecontacto', 'movil', 'telefon', 'telefondecontacte');
+  const email = getField('emaildecontacto', 'correoelectronico', 'correo', 'email', 'direcciondecorreoelectronico', 'correu', 'correuelectronic', 'adrecadecorreu') || (respondentEmail || '').trim();
+  const ciudad = getField('localidad', 'ciudadderesidencia', 'ciudad', 'municipio', 'ciutat', 'localitat', 'municipi');
   const provincia = getField('provincia');
 
-  const tit1 = getField('titulacion1', '1titulacionestudiosdegradolicenciatura', '1titulacion', 'titulacion');
-  const univ1 = getField('universidad1', 'universidad1titulacion');
-  const anio1 = getField('ano1', 'anodefinalizacion1titulacion');
+  const tit1 = getField('titulacion1', '1titulacionestudiosdegradolicenciatura', '1titulacion', 'titulacion', 'titulacio1', '1atitulacio', 'titulacio');
+  const univ1 = getField('universidad1', 'universidad1titulacion', 'universitat1');
+  const anio1 = getField('ano1', 'anodefinalizacion1titulacion', 'any1');
 
-  const tit2 = getField('titulacion2', '2titulacionopcionalestudiosdegradolicenciatura', '2titulacion');
-  const univ2 = getField('universidad2', 'universidad2titulacion');
-  const anio2 = getField('ano2', 'anodefinalizacion2titulacion');
+  const tit2 = getField('titulacion2', '2titulacionopcionalestudiosdegradolicenciatura', '2titulacion', 'titulacio2', '2atitulacio');
+  const univ2 = getField('universidad2', 'universidad2titulacion', 'universitat2');
+  const anio2 = getField('ano2', 'anodefinalizacion2titulacion', 'any2');
 
-  const espInfantil = getField('colp', 'especialidadmaestroaeneducacioninfantil');
-  const espPrimaria = getField('colq', 'especialidadmaestroaeneducacionprimaria');
+  const espInfantil = getField('colp', 'especialidadmaestroaeneducacioninfantil', 'especialitatmestreeneducacioinfantil');
+  const espPrimaria = getField('colq', 'especialidadmaestroaeneducacionprimaria', 'especialitatmestreeneducacioprimaria');
 
-  const master = getField('masterformacioncomplementaria', 'estudiosdemaster', 'master');
-  const univMaster = getField('centrodelmasterformacion', 'universidaddelmaster');
-  const anioMaster = getField('anomasterformacion', 'anodefinalizaciondelmaster');
+  const master = getField('masterformacioncomplementaria', 'estudiosdemaster', 'master', 'estudisdemaster');
+  const univMaster = getField('centrodelmasterformacion', 'universidaddelmaster', 'universitatdelmaster');
+  const anioMaster = getField('anomasterformacion', 'anodefinalizaciondelmaster', 'anydelmaster');
 
   const decaStr = getField('colu', 'deca');
   const deca = /s[ií]/i.test(decaStr);
 
-  const nivelIngles = getField('colv', 'niveldeidiomasacreditadosingles', 'ingles');
+  const nivelIngles = getField('colv', 'niveldeidiomasacreditadosingles', 'ingles', 'angles');
   const nivelFrances = getField('colw', 'niveldeidiomasacreditadosfrances', 'frances');
-  const nivelCatalan = getField('colx', 'niveldeidiomasacreditadoscatalan', 'catalan');
-  const nivelValenciano = getField('coly', 'niveldeidiomasacreditadosvalenciano', 'valenciano');
+  const nivelCatalan = getField('colx', 'niveldeidiomasacreditadoscatalan', 'catalan', 'catala');
+  const nivelValenciano = getField('coly', 'niveldeidiomasacreditadosvalenciano', 'valenciano', 'valencia');
 
   const certIngles = getField(
     'acreditacioncentrodeidiomas',
@@ -498,20 +503,21 @@ export function mapFormFieldsToCandidate(
   const capacitacion = getField(
     'otrosidiomas',
     'certificadodecapacitacionparalaensenanzadeidiomas',
-    'capacitacion'
+    'capacitacion',
+    'capacitacio'
   );
 
   const practicas = getField('colab', 'hasrealizadopracticascurricularesenalgunodenuestroscentros');
   const centroPracticas = getField('colac', 'encasoafirmativoenlapreguntaanteriorporfavorindicaelcentro');
-  const vinculacion = getField('vinculacionconlainstitucion', 'vinculacionconlafamiliaconsolacion');
+  const vinculacion = getField('vinculacionconlainstitucion', 'vinculacionconlafamiliaconsolacion', 'vinculacio');
 
   const etapa = getField('etapaeducativadeinteres', 'etapa');
-  const colegiosInteres = getField('localidadesdeinteres', 'colegiosdeinteres', 'colegiosinteres');
+  const colegiosInteres = getField('localidadesdeinteres', 'colegiosdeinteres', 'colegiosinteres', 'collegisdinteres', 'centresdinteres');
   const vacanteEspecifica = getField('colag', 'nombredelavacantesiaplica', 'nombrevacante');
   const comoConocio = getField('colah', 'comohasconocidalaoferta');
-  const observacionesExtra = getField('columna36', 'observaciones', 'comentarios', 'col35');
+  const observacionesExtra = getField('columna36', 'observaciones', 'comentarios', 'observacions', 'comentaris', 'col35');
 
-  let cvUrl = getField('enlacecv', 'micv', 'cv', 'curriculum');
+  let cvUrl = getField('enlacecv', 'micv', 'cv', 'curriculum', 'elmeucv');
   if (!cvUrl) {
     const driveVal = Object.values(rawFields).find(
       (v) => typeof v === 'string' && (v.includes('drive.google.com') || v.startsWith('http'))
@@ -623,8 +629,8 @@ export function mapFormFieldsToCandidate(
           }
         : undefined,
       especialidades: {
-        infantil: /infantil|religi[oó]n|audici[oó]n|pedagog[ií]a|ingl[eé]s|m[uú]sica|f[ií]sica/i.test(espInfantil) || /infantil/i.test(espPrimaria) || /^\s*s[ií]\b/i.test(espInfantil),
-        primaria: /primaria|audici[oó]n|pedagog[ií]a|ingl[eé]s|m[uú]sica|f[ií]sica|religi[oó]n|franc[eé]s/i.test(espPrimaria) || /^\s*s[ií]\b/i.test(espPrimaria),
+        infantil: /infantil|parvulari|religi[oó]n?|audici[oó]n?|pedagog[ií]a|ingl[eé]s|angl[eè]s|m[uú]sica|f[ií]sica/i.test(espInfantil) || /infantil|parvulari/i.test(espPrimaria) || /^\s*s[ií]\b/i.test(espInfantil),
+        primaria: /prim[aà]ria|audici[oó]n?|pedagog[ií]a|ingl[eé]s|angl[eè]s|m[uú]sica|f[ií]sica|religi[oó]n?|franc[eèé]s/i.test(espPrimaria) || /^\s*s[ií]\b/i.test(espPrimaria),
       },
       master: {
         estudios: cleanAccentedText(master),
@@ -638,7 +644,7 @@ export function mapFormFieldsToCandidate(
         catalan: nivelCatalan,
         valenciano: nivelValenciano,
         certificacionIngles: cleanAccentedText(certIngles),
-        certificadoCapacitacion: /s[ií]|valencian|catal[aá]n|ingl[eé]s|capacitaci/i.test(capacitacion),
+        certificadoCapacitacion: /s[ií]|valenci[aà]n?|catal[aà]n?|ingl[eé]s|angl[eè]s|capacitaci/i.test(capacitacion),
       },
     },
     postulaA: {

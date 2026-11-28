@@ -5,7 +5,13 @@
 
 import { Candidate, CandidateDetailed } from '../types';
 import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
-import { cleanAccentedText, formatPersonNameText, mapColegiosInteres, mapEtapaAndNiveles } from '../utils/csvParser';
+import {
+  cleanAccentedText,
+  formatPersonNameText,
+  mapColegiosInteres,
+  mapEtapaAndNiveles,
+  normHeader,
+} from '../utils/csvParser';
 
 /**
  * Heals broken Spanish accented characters, replacement symbols (Mojibake / \uFFFD)
@@ -272,6 +278,39 @@ export function autoHealCandidate(
       },
     };
 
+    const pasVacHint = cleanAccentedText(
+      [
+        canonical.detailed.postulaA?.vacanteEspecifica || detailed?.postulaA?.vacanteEspecifica || '',
+        canonical.detailed.postulaA?.comentarios || detailed?.postulaA?.comentarios || '',
+        canonical.detailed.titulacion?.master?.estudios || detailed?.titulacion?.master?.estudios || '',
+      ]
+        .filter(Boolean)
+        .join(' ')
+    )
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+
+    const titPrimaryNorm = cleanAccentedText(canonical.detailed.titulacion?.primeraTitulacion?.estudios || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+
+    const isExplicitPasRole =
+      /\b(vetllador[ae]?s?|vetlador[ae]?s?|vetllara|velador[ae]?s?|limpieza|limpienza|neteja|netejador[ae]?|mantenimiento|manteniment|conserje|conserge|porteria|recepcion|recepcio|cocin[ae]r[oa]?|cuin[ae]r?[a]?|auxiliar de cocina|auxiliar de comedor|comedor escolar|menjador|escola matinera|guarderia|monitor[ae]? de comedor)\b/.test(
+        pasVacHint
+      );
+
+    const hasNoSecondaryDegree =
+      (!titPrimaryNorm || titPrimaryNorm === 'otro' || titPrimaryNorm === 'otra') &&
+      canonical.summary.department === 'Secundaria y Bachillerato' &&
+      !/secundaria|\beso\b|bachillerato|batxillerat|docente|profesor|professor/.test(pasVacHint);
+
+    if (isExplicitPasRole && hasNoSecondaryDegree) {
+      healedSummary.department = 'Personal de Administración y Servicios (PAS)';
+      healedDetailed.postulaA.nivelesEducativos = ['PAS'];
+    }
+
     return { healedSummary, healedDetailed };
   }
 
@@ -290,23 +329,78 @@ export function autoHealCandidate(
   const healedProvince = cand.province ? healBrokenSpanishText(formatPersonNameText(cand.province)) : cand.province;
   const healedEmail = (cand.email || '').trim().toLowerCase();
 
-  const vacanteRaw = healBrokenSpanishText(baseDetailed.postulaA?.vacanteEspecifica || '');
-  const etapaMapped = mapEtapaAndNiveles(cand.department || '', vacanteRaw);
-  const resolvedDepartment =
-    cand.department && cand.department.trim()
+  const rawNormMap: Record<string, string> = {};
+  if (rawData && typeof rawData === 'object') {
+    Object.entries(rawData).forEach(([k, v]) => {
+      const nk = normHeader(k);
+      if (nk && rawNormMap[nk] === undefined && v !== undefined && v !== null) {
+        rawNormMap[nk] = String(v).trim();
+      }
+    });
+  }
+  const getRawField = (...aliases: string[]): string => {
+    for (const a of aliases) {
+      const nk = normHeader(a);
+      if (rawNormMap[nk]) return rawNormMap[nk];
+    }
+    return '';
+  };
+
+  const recoveredVacante = healBrokenSpanishText(
+    getRawField('colag', 'nombredelavacantesiaplica', 'nombrevacante', 'col33', 'col32')
+  );
+  const recoveredComentarios = healBrokenSpanishText(
+    getRawField('columna36', 'observaciones', 'comentarios', 'observacions', 'comentaris', 'col35')
+  );
+  const recoveredMaster = healBrokenSpanishText(
+    getRawField('masterformacioncomplementaria', 'estudiosdemaster', 'master', 'estudisdemaster')
+  );
+  const recoveredEtapa = getRawField('etapaeducativadeinteres', 'etapa');
+
+  const vacanteRaw =
+    healBrokenSpanishText(baseDetailed.postulaA?.vacanteEspecifica || '') || recoveredVacante;
+  const comentariosRaw =
+    healBrokenSpanishText(baseDetailed.postulaA?.comentarios || '') || recoveredComentarios;
+  const masterRaw =
+    healBrokenSpanishText(baseDetailed.titulacion?.master?.estudios || '') || recoveredMaster;
+  const tit1Raw = healBrokenSpanishText(baseDetailed.titulacion?.primeraTitulacion?.estudios || '');
+  const pasFallbackHint = [vacanteRaw, comentariosRaw, masterRaw]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const tit1FallbackNorm = tit1Raw
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  const etapaMapped = mapEtapaAndNiveles(cand.department || recoveredEtapa || '', vacanteRaw);
+  const isFallbackExplicitPas =
+    (!tit1FallbackNorm || tit1FallbackNorm === 'otro' || tit1FallbackNorm === 'otra') &&
+    etapaMapped.department === 'Secundaria y Bachillerato' &&
+    /\b(vetllador[ae]?s?|vetlador[ae]?s?|vetllara|velador[ae]?s?|limpieza|limpienza|neteja|netejador[ae]?|mantenimiento|manteniment|conserje|conserge|porteria|recepcion|recepcio|cocin[ae]r[oa]?|cuin[ae]r?[a]?|auxiliar de cocina|auxiliar de comedor|comedor escolar|menjador|escola matinera|guarderia|monitor[ae]? de comedor)\b/.test(
+      pasFallbackHint
+    ) &&
+    !/secundaria|\beso\b|bachillerato|batxillerat|docente|profesor|professor/.test(pasFallbackHint);
+
+  const resolvedDepartment = isFallbackExplicitPas
+    ? 'Personal de Administración y Servicios (PAS)'
+    : cand.department && cand.department.trim()
       ? etapaMapped.department
       : healBrokenSpanishText(cand.department || '');
 
   const rawNiveles = baseDetailed.postulaA?.nivelesEducativos || [];
   let normalizedNiveles = rawNiveles.map(healBrokenSpanishText).filter(Boolean);
   const needsNivelesNormalization =
+    isFallbackExplicitPas ||
     normalizedNiveles.length === 0 ||
     etapaMapped.stageCode === 'PAS' ||
     normalizedNiveles.some((n) =>
-      /educaci[oó]n|administraci[oó]n|secundaria y bachillerato|por clasificar|otros|\//i.test(n)
+      /educaci[oó]n?|administraci[oó]n?|secund[aà]ria [iy] (bachillerato|batxillerat)|por clasificar|otros|altres|\//i.test(n)
     );
   if (needsNivelesNormalization) {
-    normalizedNiveles = etapaMapped.niveles;
+    normalizedNiveles = isFallbackExplicitPas ? ['PAS'] : etapaMapped.niveles;
   }
 
   const normalizedColegios: string[] = [];
@@ -341,11 +435,17 @@ export function autoHealCandidate(
   const resolvedRenovado = cand.renovadoDesdeCurso || baseDetailed.renovadoDesdeCurso;
   const resolvedHistorial = cand.historialCursos || baseDetailed.historialCursos;
 
+  const healedSpecialty = healBrokenSpanishText(cand.specialty);
+  const resolvedSpecialty =
+    (!healedSpecialty || /^otr[oa]$/i.test(healedSpecialty)) && vacanteRaw
+      ? vacanteRaw
+      : healedSpecialty;
+
   const healedSummaryWithCourse: Candidate = {
     ...cand,
     name: healedName,
     email: healedEmail,
-    specialty: healBrokenSpanishText(cand.specialty),
+    specialty: resolvedSpecialty,
     department: resolvedDepartment,
     city: healedCity,
     province: healedProvince,
@@ -384,7 +484,7 @@ export function autoHealCandidate(
       },
       master: {
         ...baseDetailed.titulacion?.master,
-        estudios: healBrokenSpanishText(baseDetailed.titulacion?.master?.estudios || ''),
+        estudios: masterRaw,
         universidad: healBrokenSpanishText(baseDetailed.titulacion?.master?.universidad || ''),
       },
       idiomas: {
@@ -399,6 +499,7 @@ export function autoHealCandidate(
       nivelesEducativos: normalizedNiveles,
       colegiosInteres: normalizedColegios,
       vacanteEspecifica: vacanteRaw,
+      comentarios: comentariosRaw || baseDetailed.postulaA?.comentarios || '',
       vinculacionConsolacion: healBrokenSpanishText(baseDetailed.postulaA?.vinculacionConsolacion || ''),
     },
   };

@@ -48,6 +48,7 @@ import {
 } from '../../utils/vacancyCode';
 import { resolvePerfilMatchesFromTexts } from '../../data/reportsMock';
 import { normalizeSearchText } from '../../utils/candidateKeywordSearch';
+import { matchesMultilingualQuery } from '../../utils/multilingualMatch';
 import { isPerfilesYPasVacancy } from '../../utils/vacancyMatching';
 
 interface VacanciesViewProps {
@@ -288,23 +289,20 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
       v.etapa ? [v.etapa] : []
     );
 
-    const qNorm = normalizeSearchText(searchQuery);
-    const searchable = normalizeSearchText(
-      [
-        v.puestoVacante,
-        v.numRegistro,
-        v.nombreAsignatura,
-        v.subcategoriaPas || '',
-        v.etapa,
-        v.observaciones || '',
-        effectiveName,
-        effectiveCode,
-        v.responsableSeleccion,
-        ...matchedPerfiles.labels,
-      ].join(' ')
-    );
+    const searchable = [
+      v.puestoVacante,
+      v.numRegistro,
+      v.nombreAsignatura,
+      v.subcategoriaPas || '',
+      v.etapa,
+      v.observaciones || '',
+      effectiveName,
+      effectiveCode,
+      v.responsableSeleccion,
+      ...matchedPerfiles.labels,
+    ].join(' ');
 
-    const matchesSearch = !qNorm || searchable.includes(qNorm);
+    const matchesSearch = !searchQuery.trim() || matchesMultilingualQuery(searchable, searchQuery);
 
     const matchesStatus = statusFilter === 'all' || v.estadoProceso === statusFilter;
     const matchesColegio = colegioFilter === 'all' || effectiveCode === colegioFilter;
@@ -313,9 +311,10 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
       if (perfilFilter === 'all') return true;
       const targetNorm = normalizeSearchText(perfilFilter);
       if (matchedPerfiles.labels.some((p) => normalizeSearchText(p) === targetNorm)) return true;
-      return normalizeSearchText(
-        `${v.subcategoriaPas || ''} ${v.nombreAsignatura} ${v.puestoVacante}`
-      ).includes(targetNorm);
+      return matchesMultilingualQuery(
+        `${v.subcategoriaPas || ''} ${v.nombreAsignatura} ${v.puestoVacante}`,
+        perfilFilter
+      );
     })();
     const matchesPriority = priorityFilter === 'all' || v.prioridad === priorityFilter;
 

@@ -1292,15 +1292,20 @@ export async function searchDriveFilesForKeywords(
     throw new Error('Conecta tu cuenta de Google Workspace para buscar dentro de los PDFs y documentos en Drive.');
   }
 
-  const tokens = tokenizeSearchQuery(query).slice(0, 6);
+  const tokens = tokenizeSearchQuery(query).slice(0, 5);
   if (tokens.length === 0) return [];
 
   const rootId = extractGoogleDriveFolderId(parentFolderId) || getConfiguredDriveRootFolderId();
 
-  // Build Drive v3 fullText query across all searched words
+  // Build Drive v3 fullText query across all searched words + ES/VAL/CAT variants
+  const { getDriveQueryVariants } = await import('../utils/multilingualMatch');
   const tokenClauses = tokens.map((tok) => {
-    const escaped = escapeDriveQueryLiteral(tok);
-    return `(fullText contains '${escaped}' or name contains '${escaped}')`;
+    const variants = getDriveQueryVariants(tok, 4);
+    const orTerms = variants.flatMap((v) => {
+      const escaped = escapeDriveQueryLiteral(v);
+      return [`fullText contains '${escaped}'`, `name contains '${escaped}'`];
+    });
+    return `(${orTerms.join(' or ')})`;
   });
 
   const q = `mimeType != 'application/vnd.google-apps.folder' and trashed = false and ${tokenClauses.join(' and ')}`;

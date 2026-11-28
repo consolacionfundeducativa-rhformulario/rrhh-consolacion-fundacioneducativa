@@ -51,7 +51,7 @@ import {
 import { ComparePrintModal } from './ComparePrintModal';
 import { ShareCommitteeModal } from './ShareCommitteeModal';
 import { resolvePerfilMatchesFromTexts } from '../../data/reportsMock';
-import { normalizeSearchText } from '../../utils/candidateKeywordSearch';
+import { matchesMultilingualQuery } from '../../utils/multilingualMatch';
 
 interface CompareViewProps {
   theme: ThemeConfig;
@@ -414,31 +414,29 @@ export const CompareView: React.FC<CompareViewProps> = ({
   }, [selectedCandidates, matchScores]);
 
   const filteredPoolToAdd = useMemo(() => {
-    const q = normalizeSearchText(pickerSearch);
+    const qRaw = pickerSearch.trim();
 
     return candidatesPool
       .filter((c) => !selectedCandidateIds.includes(c.id))
       .filter((c) => {
-        if (!q) return true;
+        if (!qRaw) return true;
         const matchedPerfiles = resolvePerfilMatchesFromTexts(
           [c.specialty, c.titulacionPrincipal, c.segundaTitulacion || '', c.masterDocente],
           c.etapasOpta
         );
-        const text = normalizeSearchText(
-          [
-            c.name,
-            c.specialty,
-            c.titulacionPrincipal,
-            c.segundaTitulacion,
-            c.masterDocente,
-            c.etapasOpta.join(' '),
-            c.zonasInteres.join(' '),
-            c.colegioPreferente,
-            c.refId,
-            ...matchedPerfiles.labels,
-          ].join(' ')
-        );
-        return text.includes(q);
+        const text = [
+          c.name,
+          c.specialty,
+          c.titulacionPrincipal,
+          c.segundaTitulacion,
+          c.masterDocente,
+          c.etapasOpta.join(' '),
+          c.zonasInteres.join(' '),
+          c.colegioPreferente,
+          c.refId,
+          ...matchedPerfiles.labels,
+        ].join(' ');
+        return matchesMultilingualQuery(text, qRaw);
       })
       .slice(0, 30);
   }, [candidatesPool, selectedCandidateIds, pickerSearch]);

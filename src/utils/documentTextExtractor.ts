@@ -30,19 +30,35 @@ function decodeHtmlAndXmlEntities(input: string): string {
     '&ndash;': '–',
     '&mdash;': '—',
     '&aacute;': 'á',
+    '&agrave;': 'à',
     '&eacute;': 'é',
+    '&egrave;': 'è',
     '&iacute;': 'í',
+    '&igrave;': 'ì',
+    '&iuml;': 'ï',
     '&oacute;': 'ó',
+    '&ograve;': 'ò',
     '&uacute;': 'ú',
+    '&ugrave;': 'ù',
     '&ntilde;': 'ñ',
+    '&ccedil;': 'ç',
     '&uuml;': 'ü',
     '&Aacute;': 'Á',
+    '&Agrave;': 'À',
     '&Eacute;': 'É',
+    '&Egrave;': 'È',
     '&Iacute;': 'Í',
+    '&Igrave;': 'Ì',
+    '&Iuml;': 'Ï',
     '&Oacute;': 'Ó',
+    '&Ograve;': 'Ò',
     '&Uacute;': 'Ú',
+    '&Ugrave;': 'Ù',
     '&Ntilde;': 'Ñ',
+    '&Ccedil;': 'Ç',
     '&Uuml;': 'Ü',
+    '&laquo;': '«',
+    '&raquo;': '»',
     '&euro;': '€',
   };
 
@@ -118,7 +134,7 @@ function extractReadableRunsFromBinaryDoc(bytes: Uint8Array): string {
       if ((b >= 32 && b <= 126) || (b >= 192 && b <= 255) || b === 10 || b === 13) {
         currentAscii += String.fromCharCode(b);
       } else {
-        if (currentAscii.trim().length >= 6 && /[a-zA-ZáéíóúÁÉÍÓÚñÑ]{3,}/.test(currentAscii)) {
+        if (currentAscii.trim().length >= 6 && /[a-zA-ZáéíóúÁÉÍÓÚàèìòùÀÈÌÒÙçÇïÏüÜñÑ]{3,}/.test(currentAscii)) {
           parts.push(currentAscii.trim());
         }
         currentAscii = '';
@@ -148,7 +164,7 @@ function fallbackExtractTextFromPdfBytes(bytes: Uint8Array): string {
       .replace(/\\\)/g, ')')
       .replace(/\\\\/g, '\\');
 
-    if (candidate.trim().length >= 2 && /[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ]/.test(candidate)) {
+    if (candidate.trim().length >= 2 && /[a-zA-Z0-9áéíóúÁÉÍÓÚàèìòùÀÈÌÒÙçÇïÏüÜñÑ]/.test(candidate)) {
       chunks.push(candidate);
     }
     if (chunks.length > 15_000) break;

@@ -4,13 +4,16 @@ import { SchoolRecord, INITIAL_SCHOOLS } from '../data/settingsMock';
 import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
 import { autoHealCandidate } from './canonicalCandidates';
 import {
+  decodeCsvBuffer,
   hasMonthFirstDatesInRawRows,
   mapFormFieldsToCandidate,
   normalizeUnmappedRawData,
+  parseDelimitedText,
 } from '../utils/csvParser';
 
-const LEGACY_CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v3';
-const CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v4';
+const LEGACY_CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v4';
+const CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v5';
+const COL_AG_BACKFILL_FLAG = 'claustro_col_ag_backfill_v2';
 const CANDIDATES_CACHE_TTL = 5 * 60 * 1000;
 const persistedHealedCandidateIds = new Set<string>();
 
@@ -18,6 +21,7 @@ export function invalidateCandidatesCache(): void {
   if (typeof window !== 'undefined') {
     localStorage.removeItem('claustro_supabase_candidates_v1');
     localStorage.removeItem('claustro_supabase_candidates_v2');
+    localStorage.removeItem('claustro_supabase_candidates_v3');
     localStorage.removeItem(LEGACY_CANDIDATES_CACHE_KEY);
     localStorage.removeItem(CANDIDATES_CACHE_KEY);
   }
@@ -257,6 +261,76 @@ export async function fetchCandidatesFromSupabase(): Promise<{
 
   const legacyBatchMonthFirst = hasMonthFirstDatesInRawRows(legacyRawObjectsForDateScan);
 
+  if (typeof window !== 'undefined' && !localStorage.getItem(COL_AG_BACKFILL_FLAG)) {
+    const needsColAgBackfill = allRows.some((r: any) => {
+      const vac = (r.detailed?.postulaA?.vacanteEspecifica || '').trim();
+      const rawAg = (r.raw_data?.['Col. AG'] || r.raw_data?.['Nombre de la vacante (si aplica)'] || '').trim();
+      return !vac && !rawAg;
+    });
+
+    if (needsColAgBackfill) {
+      try {
+        const res = await fetch('/assets/aistudio/2026_Portal_de_empleo_revisado_9945c064.csv');
+        if (res.ok) {
+          const buf = await res.arrayBuffer();
+          const csvText = decodeCsvBuffer(buf);
+          const csvRows = parseDelimitedText(csvText);
+          if (csvRows.length > 1) {
+            const hdrs = csvRows[0];
+            const idxDni = hdrs.indexOf('DNI/NIE');
+            const idxEmail = hdrs.indexOf('Email');
+            const idxAg = hdrs.indexOf('Col. AG');
+            const idxComm = hdrs.indexOf('Comentarios');
+            const idxMaster = hdrs.indexOf('Máster / formación complementaria');
+            const idxEtapa = hdrs.indexOf('Etapa educativa de interés');
+
+            const byDni = new Map<string, Record<string, string>>();
+            const byEmail = new Map<string, Record<string, string>>();
+
+            for (let i = 1; i < csvRows.length; i++) {
+              const r = csvRows[i];
+              const colAg = idxAg >= 0 ? (r[idxAg] || '').trim() : '';
+              const comm = idxComm >= 0 ? (r[idxComm] || '').trim() : '';
+              const master = idxMaster >= 0 ? (r[idxMaster] || '').trim() : '';
+              const etapa = idxEtapa >= 0 ? (r[idxEtapa] || '').trim() : '';
+              if (!colAg && !comm && !master) continue;
+
+              const patch: Record<string, string> = {};
+              if (colAg) patch['Col. AG'] = colAg;
+              if (comm) patch['Comentarios'] = comm;
+              if (master) patch['Máster / formación complementaria'] = master;
+              if (etapa) patch['Etapa educativa de interés'] = etapa;
+
+              const dni = idxDni >= 0 ? (r[idxDni] || '').toUpperCase().replace(/\s+/g, '').trim() : '';
+              const email = idxEmail >= 0 ? (r[idxEmail] || '').toLowerCase().trim() : '';
+              if (dni) byDni.set(dni, patch);
+              if (email) byEmail.set(email, patch);
+            }
+
+            allRows.forEach((row: any) => {
+              const dniKey = (row.detailed?.personal?.dni || row.detailed?.administracion?.nif || '')
+                .toUpperCase()
+                .replace(/\s+/g, '')
+                .trim();
+              const emailKey = (row.email || row.detailed?.personal?.email || '').toLowerCase().trim();
+              const patch = (dniKey && byDni.get(dniKey)) || (emailKey && byEmail.get(emailKey));
+              if (patch) {
+                row.raw_data = { ...(patch), ...(row.raw_data || {}) };
+              }
+            });
+          }
+        }
+      } catch {
+        // Master CSV backfill is optional
+      }
+      try {
+        localStorage.setItem(COL_AG_BACKFILL_FLAG, '1');
+      } catch {
+        // ignore storage quota
+      }
+    }
+  }
+
   const candidates: Candidate[] = [];
   const detailedMap: Record<string, CandidateDetailed> = {};
   const rowsToPersistInDb: Array<Record<string, any>> = [];
@@ -410,6 +484,9 @@ export async function fetchCandidatesFromSupabase(): Promise<{
       healedSummary.appliedDate !== (row.applied_date || '') ||
       JSON.stringify(healedSummary.tags || []) !== JSON.stringify(Array.isArray(row.tags) ? row.tags : []) ||
       (healedDetailed.personal?.dni || '') !== (row.detailed?.personal?.dni || '') ||
+      (healedDetailed.postulaA?.vacanteEspecifica || '') !== (row.detailed?.postulaA?.vacanteEspecifica || '') ||
+      (healedDetailed.postulaA?.comentarios || '') !== (row.detailed?.postulaA?.comentarios || '') ||
+      (healedDetailed.titulacion?.master?.estudios || '') !== (row.detailed?.titulacion?.master?.estudios || '') ||
       JSON.stringify(healedDetailed.postulaA?.nivelesEducativos || []) !==
         JSON.stringify(row.detailed?.postulaA?.nivelesEducativos || []) ||
       JSON.stringify(healedDetailed.postulaA?.colegiosInteres || []) !==
@@ -473,7 +550,7 @@ export async function saveCandidateToSupabase(
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase no está configurado. Define VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.');
 
-  const payload = {
+  const payload: Record<string, any> = {
     id: candidate.id,
     name: candidate.name,
     email: candidate.email,
@@ -490,9 +567,11 @@ export async function saveCandidateToSupabase(
     applied_date: candidate.appliedDate,
     tags: candidate.tags || [],
     detailed: detailed || {},
-    raw_data: rawData || {},
     updated_at: new Date().toISOString(),
   };
+  if (rawData !== undefined) {
+    payload.raw_data = rawData;
+  }
 
   const { error } = await client.from('candidates').upsert(payload, { onConflict: 'id' });
   invalidateCandidatesCache();

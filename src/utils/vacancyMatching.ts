@@ -18,6 +18,7 @@ import {
 } from '../data/reportsMock';
 import { SUBCATEGORIAS_PAS } from '../data/vacanciesMock';
 import { buildValoracionAutomatica } from './candidateScoring';
+import { matchesMultilingualQuery, normalizeMultilingualText } from './multilingualMatch';
 
 export type VacancyMatchTarget = Omit<VacancyItem, 'etapa' | 'prioridad'> & {
   etapa: VacancyEtapa | string;
@@ -181,11 +182,7 @@ export function resolveEffectiveCribaFlags(options: CribaFilterOptions, isPasVac
 }
 
 function norm(s?: string): string {
-  return (s || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim();
+  return normalizeMultilingualText(s);
 }
 
 export function isPerfilesYPasText(text?: string): boolean {
@@ -200,7 +197,7 @@ export function isPerfilesYPasText(text?: string): boolean {
     return true;
   }
 
-  return /\b(porteria|porter[oa]|conserjeria|conserje|recepcion|mantenimiento|limpieza|desinfeccion|cocina|comedor|hosteleria|secretaria academica|administracion y contabilidad|guarderia matinal|monitor de comedor|monitores de apoyo|servicios generales|personal de administracion y servicios|personal pas|bedel|ordenanza)\b/.test(
+  return /\b(porteria|porter[oa]?|conserjeria|consergeria|conserje|conserge|recepcion|recepcio|mantenimiento|manteniment|limpieza|neteja|netejadora?|desinfeccion|desinfeccio|cocina|cuina|comedor|menjador|hosteleria|hostaleria|secretaria academica|administracion y contabilidad|administracio i comptabilitat|guarderia matinal|matinera|escoleta|monitor de comedor|monitores de apoyo|monitors|vetlladora|lleure|servicios generales|serveis generals|personal de administracion y servicios|personal de administracio i serveis|personal pas|bedel|ordenanza|ordenanca)\b/.test(
     n
   );
 }
@@ -217,7 +214,7 @@ export function isPerfilesYPasVacancy(
   const titleNorm = norm(vacancy.puestoVacante);
   if (
     titleNorm &&
-    !/\b(profesor|profesora|maestro|maestra|docente|tutoria)\b/.test(titleNorm) &&
+    !/\b(profesor|profesora|professor|professora|maestro|maestra|mestre|mestra|docente|docent|tutoria)\b/.test(titleNorm) &&
     isPerfilesYPasText(vacancy.puestoVacante)
   ) {
     return true;
@@ -259,7 +256,7 @@ function classifyCandidateRoleProfile(
   );
 
   const explicitTeachingNiveles =
-    /0-3|aula infantil|infantil|primaria|secundaria|\beso\b|bachillerato|orientacion|\bfp\b|formacion profesional|cfgm|cfgs/.test(
+    /0-3|aula infantil|bressol|infantil|parvulari|primaria|secundaria|\beso\b|bachillerato|batxillerat|orientacion|orientacio|\bfp\b|formacion profesional|formacio professional|cfgm|cfgs/.test(
       nivelesNorm
     );
 
@@ -269,7 +266,7 @@ function classifyCandidateRoleProfile(
   }
 
   const explicitPasNiveles =
-    /\bpas\b|administracion y servicios|personal de administracion|servicios generales|porteria|porter[oa]|conserj|recepcion|mantenimiento|limpiez|cocin|comedor|hosteleria|secretaria|guarderia/.test(
+    /\bpas\b|administracion y servicios|administracio i serveis|personal de administracion|servicios generales|serveis generals|porteria|porter[oa]?|conserj|conserg|recepcion|recepcio|mantenimiento|manteniment|limpiez|neteja|netejador|cocin|cuin|comedor|menjador|hosteleria|hostaleria|secretaria|guarderia|escoleta/.test(
       nivelesNorm
     );
 
@@ -278,13 +275,14 @@ function classifyCandidateRoleProfile(
   const masterStr = detailed.titulacion?.master?.estudios || '';
   const vacanteEsp = detailed.postulaA?.vacanteEspecifica || '';
   const comentarios = detailed.postulaA?.comentarios || '';
+  const cvTexto = [detailed.personal?.cvTextoExtraido || '', detailed.postulaA?.cvTextoExtraido || ''].filter(Boolean).join(' | ');
 
   const vacanteEspClean = norm(vacanteEsp).replace(
-    /\b(personal\s+no\s+docente|no\s+docente|apoyo\s+docente|auxiliar\s+del?\s+profesor(?:ado)?|ayudante\s+del?\s+profesor(?:ado)?)\b/g,
+    /\b(personal\s+no\s+docente|personal\s+no\s+docent|no\s+docente|no\s+docent|apoyo\s+docente|auxiliar\s+del?\s+profesor(?:ado|at)?|ayudante\s+del?\s+profesor(?:ado|at)?)\b/g,
     ' '
   );
   const comentariosClean = norm(comentarios).replace(
-    /\b(personal\s+no\s+docente|no\s+docente|apoyo\s+docente|auxiliar\s+del?\s+profesor(?:ado)?|ayudante\s+del?\s+profesor(?:ado)?)\b/g,
+    /\b(personal\s+no\s+docente|personal\s+no\s+docent|no\s+docente|no\s+docent|apoyo\s+docente|auxiliar\s+del?\s+profesor(?:ado|at)?|ayudante\s+del?\s+profesor(?:ado|at)?)\b/g,
     ' '
   );
 
@@ -298,12 +296,13 @@ function classifyCandidateRoleProfile(
       tit1,
       tit2,
       masterStr,
+      cvTexto,
       ...(cand.tags || []),
     ].join(' | ')
   );
 
   const pasSpecificKeywords =
-    /\b(pas|porteria|porter[oa]|conserje|conserjeria|recepcion|recepcionista|telefonista|mantenimiento|electricista|fontaner|instalaciones|limpieza|limpiador|limpiadora|desinfeccion|netejadora?|cocina|cociner[oa]|cuina|pinche|comedor|menjador|hosteleria|secretario|secretaria|administrativ[oa]|auxiliar administrativo|contabilidad|contable|guarderia matinal|escuela matutina|matinera|monitor|monitora|monitores|vetlladora|lleure|servicios generales|bedel|ordenanza|prevencion de riesgos|recursos humanos|relaciones laborales|auxiliar de cocina|trabajo social|integracion social|educacion social|enfermer[oa]?|tecnico it|soporte tecnico)\b/.test(
+    /\b(pas|porteria|porter[oa]?|conserje|conserge|conserjeria|consergeria|recepcion|recepcio|recepcionista|telefonista|mantenimiento|manteniment|electricista|fontaner|lampista|instalaciones|installacions|limpieza|limpiador|limpiadora|desinfeccion|desinfeccio|neteja|netejador|netejadora|cocina|cociner[oa]|cuina|cuiner[a]?|pinche|comedor|menjador|hosteleria|hostaleria|secretario|secretaria|secretari|administrativ[oa]|administratiu|auxiliar administrativo|auxiliar administratiu|contabilidad|comptabilitat|contable|comptable|guarderia matinal|escuela matutina|escoleta|matinera|monitor|monitora|monitores|monitors|vetllador|vetlladora|lleure|servicios generales|serveis generals|bedel|ordenanza|ordenanca|prevencion de riesgos|prevencio de riscos|recursos humanos|recursos humans|relaciones laborales|relacions laborals|auxiliar de cocina|auxiliar de cuina|trabajo social|treball social|integracion social|integracio social|educacion social|educacio social|enfermer[oa]?|infermer[a]?|tecnico it|tecnic it|soporte tecnico|suport tecnic)\b/.test(
       allCandidateTextNorm
     );
 
@@ -316,6 +315,7 @@ function classifyCandidateRoleProfile(
       cand.education,
       tit1,
       tit2,
+      cvTexto,
     ],
     []
   );
@@ -341,12 +341,12 @@ function classifyCandidateRoleProfile(
   );
 
   const explicitTeacherComment =
-    /\b(master.*profesorado|master.*formacion.*profesor|master.*secundaria|habilitacion docente|docente de\b|profesor[ae]? de\b|profesora?\s+fp|maestr[oa]\s+de\b|tutoria)\b/.test(
+    /\b(master.*profesorado|master.*professorat|master.*formacion.*profesor|master.*formacio.*professor|master.*secundaria|habilitacion docente|habilitacio docent|docente de\b|docent de\b|profesor[ae]? de\b|professor[a]? de\b|profesora?\s+fp|maestr[oa]\s+de\b|mestr[ea]\s+de\b|tutoria)\b/.test(
       comentariosClean
     );
 
   const teachingCreds =
-    /\b(magisterio|maestr[oa]|profesor|profesora|docente|pedagogia terapeutica|audicion y lenguaje|educacion infantil|educacion primaria|educacion secundaria|master.*profesorado|master.*formacion.*profesor|master.*secundaria|\bmupes\b|\bmaes\b|\bcap\b|\bdeca\b|tutoria|language assistant|auxiliar de conversacion)\b/.test(
+    /\b(magisterio|magisteri|maestr[oa]|mestr[ea]|profesor|profesora|professor|professora|docente|docent|pedagogia terapeutica|audicion y lenguaje|audicio i llenguatge|educacion infantil|educacio infantil|educacion primaria|educacio primaria|educacion secundaria|educacio secundaria|master.*profesorado|master.*professorat|master.*formacion.*profesor|master.*formacio.*professor|master.*secundaria|\bmupes\b|\bmaes\b|\bcap\b|\bdeca\b|tutoria|language assistant|auxiliar de conversacion)\b/.test(
       structuredAcademicNorm
     ) ||
     explicitTeacherComment ||
@@ -426,10 +426,11 @@ function hasValidCatalanValencianoCredential(
   const hasCapacitacion =
     Boolean(certificadoCapacitacion) ||
     tags.some((t) => /capacitaci[oó]|cap_val/i.test(t));
-  const hasTag = tags.some((t) => /catal[aá]n|valencian[oa]|mitj[aà]|sufici[eè]ncia/i.test(t));
+  const hasTag = tags.some((t) => /catal[aá]n?|valencian[oa]?|mitj[aà]|sufici[eè]ncia/i.test(t));
 
-  const validCat = catRaw && !/^(A1|A2)$/i.test(catRaw.trim()) ? catRaw : '';
-  const validVal = valRaw && !/^(A1|A2)$/i.test(valRaw.trim()) ? valRaw : '';
+  const isInsufficient = (v: string) => /^(A1|A2|ELEMENTAL)$/i.test(norm(v));
+  const validCat = catRaw && !isInsufficient(catRaw) ? catRaw : '';
+  const validVal = valRaw && !isInsufficient(valRaw) ? valRaw : '';
 
   const parts: string[] = [];
   if (validCat) parts.push(`Cat. ${validCat}`);
@@ -1040,52 +1041,52 @@ function evaluateSpecialtyMatch(
   // 1. Specific domain rules for canonical school subjects (solo cuando NO es Perfiles y PAS)
   if (!isPasVacancy) {
     if (/matematic/.test(subjNorm)) {
-      return /matematic|estadistic|fisic|ingenier|arquitect|\bstem\b|actuar|econom/.test(allEduTextNorm);
+      return /matematic|estadistic|fisic|ingenier|enginyer|arquitect|\bstem\b|actuar|econom/.test(allEduTextNorm);
     }
-    if (/fisica y quimica|fisic|quimic/.test(subjNorm)) {
-      return /fisic|quimic|ingenier|bioquim|farmac|materiales|ciencias/.test(allEduTextNorm);
+    if (/fisica y quimica|fisica i quimica|fisic|quimic/.test(subjNorm)) {
+      return /fisic|quimic|ingenier|enginyer|bioquim|farmac|materiales|materials|ciencias|ciencies/.test(allEduTextNorm);
     }
-    if (/biologia|geologia|ciencias naturales|naturales|anatomia/.test(subjNorm)) {
-      return /biolog|geolog|ambient|bioquim|sanidad|enfermer|farmac|veterin|nutricion|naturales|ciencias/.test(
+    if (/biologia|geologia|ciencias naturales|ciencies naturals|naturales|naturals|anatomia/.test(subjNorm)) {
+      return /biolog|geolog|ambient|bioquim|sanidad|sanitat|enfermer|infermer|farmac|veterin|nutricion|nutricio|naturales|naturals|ciencias|ciencies/.test(
         allEduTextNorm
       );
     }
-    if (/tecnologia|digitalizacion|robotica|\bia\b|inteligencia artificial|programacion/.test(subjNorm)) {
-      return /tecnolog|ingenier|informatic|industrial|telecom|arquitect|robotic|electron|programacion/.test(
+    if (/tecnologia|digitalizacion|digitalitzacio|robotica|\bia\b|inteligencia artificial|programacion|programacio/.test(subjNorm)) {
+      return /tecnolog|ingenier|enginyer|informatic|industrial|telecom|arquitect|robotic|electron|programacion|programacio/.test(
         allEduTextNorm
       );
     }
-    if (/informatica|computacion|sistemas microinformaticos|redes/.test(subjNorm)) {
-      return /informatic|computac|software|sistemas|telecom|ingenier|datos|\btic\b/.test(allEduTextNorm);
+    if (/informatica|computacion|computacio|sistemas|sistemes|redes|xarxes/.test(subjNorm)) {
+      return /informatic|computac|software|sistemas|sistemes|telecom|ingenier|enginyer|datos|dades|\btic\b/.test(allEduTextNorm);
     }
-    if (/lengua castellana|literatura/.test(subjNorm)) {
-      return /filologia hisp|hispanica|lengua|literatura|humanidades|periodismo|comunicacion|espanol/.test(
+    if (/lengua castellana|llengua castellana|literatura/.test(subjNorm)) {
+      return /filologia hisp|hispanica|lengua|llengua|literatura|humanidades|humanitats|periodismo|periodisme|comunicacion|comunicacio|espanol|espanyol|castellano|castella/.test(
         allEduTextNorm
       );
     }
-    if (/lengua catalana|valenciano|catalan/.test(subjNorm)) {
+    if (/lengua catalana|llengua catalana|llengua valenciana|valenciano|valencia|catalan|catala/.test(subjNorm)) {
       return (
-        /catalan|valenciano|filologia catalana|capacitacio/.test(allEduTextNorm) ||
+        /catalan|catala|valenciano|valencia|filologia catalana|capacitacio|suficiencia|mitja|jqcv|cieacova/.test(allEduTextNorm) ||
         langFlags.hasCatalan
       );
     }
-    if (/latin|griego|cultura clasica/.test(subjNorm)) {
-      return /latin|griego|clasic|filologia clasica|humanidades/.test(allEduTextNorm);
+    if (/latin|llati|griego|grec|cultura clasica|cultura classica/.test(subjNorm)) {
+      return /latin|llati|griego|grec|clasic|classic|filologia clasica|filologia classica|humanidades|humanitats/.test(allEduTextNorm);
     }
-    if (/geografia e historia|historia|ciencias sociales/.test(subjNorm)) {
-      return /historia|geografia|humanidades|arte|sociolog|politica|arqueolog|clasic/.test(allEduTextNorm);
+    if (/geografia e historia|geografia i historia|historia|ciencias sociales|ciencies socials/.test(subjNorm)) {
+      return /historia|geografia|humanidades|humanitats|arte|art\b|sociolog|politica|arqueolog|clasic|classic/.test(allEduTextNorm);
     }
-    if (/filosofia|valores eticos|ciudadania/.test(subjNorm)) {
-      return /filosof|humanidades|etica|teolog|politica|sociolog/.test(allEduTextNorm);
+    if (/filosofia|valores eticos|valors etics|ciudadania|ciutadania/.test(subjNorm)) {
+      return /filosof|humanidades|humanitats|etica|teolog|politica|sociolog/.test(allEduTextNorm);
     }
-    if (/economia|empresa|fol|iniciativa emprendedora/.test(subjNorm)) {
-      return /econom|\bade\b|administracion y direccion|finanz|empresarial|comercio|contab|derecho|relaciones laborales/.test(
+    if (/economia|empresa|fol|iniciativa emprendedora|emprenedoria/.test(subjNorm)) {
+      return /econom|\bade\b|administracion y direccion|administracio i direccio|finanz|financ|empresarial|comercio|comerc|contab|comptab|derecho|dret|relaciones laborales|relacions laborals/.test(
         allEduTextNorm
       );
     }
-    if (/ingles|english/.test(subjNorm)) {
+    if (/ingles|angles|english/.test(subjNorm)) {
       return (
-        /ingles|english|filologia inglesa|estudios ingleses|traduccion|mencion ingles|lenguas modernas|bilingu/.test(
+        /ingles|angles|english|filologia inglesa|filologia anglesa|estudios ingleses|estudis anglesos|traduccion|traduccio|mencion ingles|mencio angles|lenguas modernas|llengues modernes|bilingu/.test(
           allEduTextNorm
         ) ||
         (langFlags.hasIngles &&
@@ -1094,101 +1095,104 @@ function evaluateSpecialtyMatch(
     }
     if (/frances/.test(subjNorm)) {
       return (
-        /frances|francais|filologia francesa|traduccion|lenguas modernas|mencion frances/.test(
+        /frances|francais|filologia francesa|estudis francesos|traduccion|traduccio|lenguas modernas|llengues modernes|mencion frances|mencio frances/.test(
           allEduTextNorm
         ) ||
         (langFlags.hasFrances &&
           (vacancy.etapa === 'INF' || vacancy.etapa === 'PRIM' || vacancy.etapa === 'AULA_03'))
       );
     }
-    if (/educacion fisica/.test(subjNorm)) {
-      return /educacion fisica|cafyd|ccafd|inef|actividad fisica|deporte|mencion.*fisica/.test(
+    if (/educacion fisica|educacio fisica/.test(subjNorm)) {
+      return /educacion fisica|educacio fisica|cafyd|ccafd|cafd|inef|actividad fisica|activitat fisica|deporte|esport|mencion.*fisica|mencio.*fisica/.test(
         allEduTextNorm
       );
     }
     if (/musica/.test(subjNorm)) {
-      return /music|conservatorio|magisterio.*music/.test(allEduTextNorm);
+      return /music|conservatorio|conservatori|magisterio.*music|magisteri.*music/.test(allEduTextNorm);
     }
-    if (/dibujo|artes plasticas|plastica|visual/.test(subjNorm)) {
-      return /bellas artes|dibujo|diseno|arquitect|audiovisual|plastica|artes/.test(allEduTextNorm);
+    if (/dibujo|dibuix|artes plasticas|arts plastiques|plastica|visual/.test(subjNorm)) {
+      return /bellas artes|belles arts|dibujo|dibuix|diseno|disseny|arquitect|audiovisual|plastica|artes|arts/.test(allEduTextNorm);
     }
-    if (/religion/.test(subjNorm)) {
+    if (/religion|religio/.test(subjNorm)) {
       return (
         langFlags.hasDeca ||
-        /religion|teologia|ciencias religiosas|\bdeca\b/.test(allEduTextNorm)
+        /religion|religio|teologia|ciencias religiosas|ciencies religioses|\bdeca\b/.test(allEduTextNorm)
       );
     }
-    if (/pedagogia terapeutica|\bpt\b|audicion y lenguaje|\bal\b|educacion especial/.test(subjNorm)) {
-      return /pedagogia terapeutica|\bpt\b|audicion y lenguaje|\bal\b|logoped|educacion especial|psicopedagog|pedagog/.test(
+    if (/pedagogia terapeutica|\bpt\b|audicion y lenguaje|audicio i llenguatge|\bal\b|educacion especial|educacio especial/.test(subjNorm)) {
+      return /pedagogia terapeutica|\bpt\b|audicion y lenguaje|audicio i llenguatge|\bal\b|logoped|educacion especial|educacio especial|psicopedagog|pedagog/.test(
         allEduTextNorm
       );
     }
-    if (/orientacion|psicopedagog/.test(subjNorm)) {
-      return /orientacion|psicolog|psicopedagog|pedagog/.test(allEduTextNorm);
+    if (/orientacion|orientacio|psicopedagog/.test(subjNorm)) {
+      return /orientacion|orientacio|psicolog|psicopedagog|pedagog/.test(allEduTextNorm);
     }
-    if (/tutoria|generalista|educacion infantil|educacion primaria/.test(subjNorm)) {
-      return /infantil|primaria|magisterio|maestro|pedagog/.test(allEduTextNorm);
+    if (/tutoria|generalista|educacion infantil|educacio infantil|educacion primaria|educacio primaria/.test(subjNorm)) {
+      return /infantil|parvulari|primaria|magisterio|magisteri|maestr|mestr|pedagog/.test(allEduTextNorm);
     }
 
     // FP / Ciclos formativos
-    if (/cuidados auxiliares|tcae|enfermeria|farmacia|parafarmacia|sanitaria/.test(subjNorm)) {
-      return /enfermer|farmac|medicina|biolog|sanidad|sanitari|tcae|auxiliar|nutricion|fisioterap/.test(
+    if (/cuidados auxiliares|cures auxiliars|tcae|enfermeria|infermeria|farmacia|parafarmacia|sanitaria|sanitari/.test(subjNorm)) {
+      return /enfermer|infermer|farmac|medicina|biolog|sanidad|sanitat|sanitari|tcae|auxiliar|nutricion|nutricio|fisioterap/.test(
         allEduTextNorm
       );
     }
-    if (/dependencia|sociocultural|integracion social|atencion a personas/.test(subjNorm)) {
-      return /trabajo social|educacion social|integracion social|psicolog|pedagog|enfermer|dependencia/.test(
+    if (/dependencia|sociocultural|integracion social|integracio social|atencion a personas|atencio a persones/.test(subjNorm)) {
+      return /trabajo social|treball social|educacion social|educacio social|integracion social|integracio social|psicolog|pedagog|enfermer|infermer|dependencia/.test(
         allEduTextNorm
       );
     }
-    if (/gestion administrativa|administracion y finanzas/.test(subjNorm)) {
-      return /econom|\bade\b|administrac|finanz|contab|gestion|derecho|empresarial/.test(allEduTextNorm);
+    if (/gestion administrativa|gestio administrativa|administracion y finanzas|administracio i finances/.test(subjNorm)) {
+      return /econom|\bade\b|administrac|finanz|financ|contab|comptab|gestion|gestio|derecho|dret|empresarial/.test(allEduTextNorm);
     }
   }
 
   // PAS subcategories y Perfiles y PAS (evaluado sin la etiqueta genérica del departamento PAS)
-  if (/secretaria|administracion|contabilidad/.test(subjNorm)) {
-    return /administrativ[oa]|auxiliar administrativo|administracion\b|administracion escolar|secretar|contab|finanz|\bade\b|empresarial|gestion|oficina|econom|recursos humanos|relaciones laborales/.test(
+  if (/secretaria|administracion|administracio|contabilidad|comptabilitat/.test(subjNorm)) {
+    return /administrativ[oa]|administratiu|auxiliar administrativo|auxiliar administratiu|administracion\b|administracio\b|administracion escolar|secretar|contab|comptab|finanz|financ|\bade\b|empresarial|gestion|gestio|oficina|econom|recursos humanos|recursos humans|relaciones laborales|relacions laborals/.test(
       allEduTextNorm
     );
   }
-  if (/recepcion|porteria|porter[oa]|conserjeria|conserje|informacion/.test(subjNorm)) {
-    return /porteria|porter[oa]|recepc|conserj|atencion al publico|telefon|ordenanza|bedel|control de acceso|servicios generales/.test(
+  if (/recepcion|recepcio|porteria|porter[oa]?|conserjeria|consergeria|conserje|conserge|informacion|informacio/.test(subjNorm)) {
+    return /porteria|porter[oa]?|recepc|conserj|conserg|atencion al publico|atencio al public|telefon|ordenanza|ordenanca|bedel|control de acceso|control d acces|servicios generales|serveis generals/.test(
       allEduTextNorm
     );
   }
-  if (/mantenimiento|instalaciones/.test(subjNorm)) {
-    return /mantenim|oficial|electric|fontan|carpinter|pintor|climatiz|jardin|instalaciones|obras|servicios generales|prevencion de riesgos/.test(
+  if (/mantenimiento|manteniment|instalaciones|installacions/.test(subjNorm)) {
+    return /mantenim|oficial|electric|fontan|lampist|carpinter|fuster|pintor|climatiz|jardin|instalaciones|installacions|obras|obres|servicios generales|serveis generals|prevencion de riesgos|prevencio de riscos/.test(
       allEduTextNorm
     );
   }
-  if (/limpieza|desinfeccion/.test(subjNorm)) {
-    return /limp|desinfecc|netejadora?|servicios generales|camarera de pisos/.test(allEduTextNorm);
+  if (/limpieza|neteja|desinfeccion|desinfeccio/.test(subjNorm)) {
+    return /limp|desinfecc|neteja|netejador|netejadora|servicios generales|serveis generals|camarera de pisos/.test(allEduTextNorm);
   }
-  if (/cocina|comedor|hosteleria/.test(subjNorm)) {
-    return /cocin|cuina|pinche|comedor|menjador|hosteler|restaurac|catering|manipulador de alimentos|alimentacion/.test(
+  if (/cocina|cuina|comedor|menjador|hosteleria|hostaleria/.test(subjNorm)) {
+    return /cocin|cuin|pinche|comedor|menjador|hosteler|hostaler|restaurac|catering|manipulador de alimentos|manipulador d aliments|alimentacion|alimentacio/.test(
       allEduTextNorm
     );
   }
-  if (/apoyo educativo|servicios auxiliares|monitores|guarderia|matinal/.test(subjNorm)) {
-    return /apoyo|auxiliar|guarderia|matinal|escuela matutina|matinera|monitor|vetlladora|lleure|comedor|patio|ludoteca|tiempo libre|servicios generales|integracion social|educacion social/.test(
+  if (/apoyo educativo|suport educatiu|servicios auxiliares|serveis auxiliars|monitores|monitors|guarderia|matinal|matinera|vetllador|lleure/.test(subjNorm)) {
+    return /apoyo|suport|auxiliar|guarderia|escoleta|matinal|escuela matutina|matinera|monitor|vetlladora|lleure|comedor|menjador|patio|pati|ludoteca|tiempo libre|servicios generales|serveis generals|integracion social|integracio social|educacion social|educacio social/.test(
       allEduTextNorm
     );
   }
-  if (/tecnico it|sistemas/.test(subjNorm)) {
-    return /informatic|sistemas|tecnic|redes|soporte|teleco|programacion/.test(allEduTextNorm);
+  if (/tecnico it|tecnic it|sistemas|sistemes/.test(subjNorm)) {
+    return /informatic|sistemas|sistemes|tecnic|redes|xarxes|soporte|suport|teleco|programacion|programacio/.test(allEduTextNorm);
   }
-  if (/educador social|integrador social|trabajo social/.test(subjNorm)) {
-    return /educacion social|educador social|trabajo social|integracion social|servicios a la comunidad/.test(
+  if (/educador social|educadora social|integrador social|integradora social|trabajo social|treball social/.test(subjNorm)) {
+    return /educacion social|educacio social|educador social|trabajo social|treball social|integracion social|integracio social|servicios a la comunidad|serveis a la comunitat/.test(
       allEduTextNorm
     );
   }
-  if (/enfermer|sanidad|sanitario|primeros auxilios/.test(subjNorm)) {
-    return /enfermer|\btcae\b|auxiliar de enfermeria|primeros auxilios|sanitari/.test(allEduTextNorm);
+  if (/enfermer|infermer|sanidad|sanitat|sanitario|sanitaria|primeros auxilios|primers auxilis/.test(subjNorm)) {
+    return /enfermer|infermer|\btcae\b|auxiliar de enfermeria|auxiliar d infermeria|primeros auxilios|primers auxilis|sanitari/.test(allEduTextNorm);
   }
 
-  // 2. Fallback: direct text / keyword or canonical materia cluster overlap (including custom asignaturas)
-  if (allEduTextNorm.includes(subjNorm) || degreeTextNorm.includes(subjNorm)) {
+  // 2. Fallback: direct text / multilingual keyword or canonical materia cluster overlap
+  if (
+    matchesMultilingualQuery(allEduTextNorm, subjNorm, true) ||
+    matchesMultilingualQuery(degreeTextNorm, subjNorm, true)
+  ) {
     return true;
   }
 
@@ -1199,23 +1203,40 @@ function evaluateSpecialtyMatch(
     'general',
     'profesor',
     'profesora',
+    'professor',
+    'professora',
     'maestro',
     'maestra',
+    'mestre',
+    'mestra',
     'docente',
+    'docent',
     'puesto',
+    'lloc',
     'educacion',
+    'educacio',
     'etapa',
     'curso',
+    'curs',
     'escolar',
     'sustitucion',
+    'substitucio',
     'baja',
+    'baixa',
     'vacante',
+    'vacant',
   ]);
   const tokens = subjNorm
     .split(/[\s,()/-]+/)
     .filter((w) => w.length > 3 && !stopWords.has(w));
 
-  if (tokens.some((w) => allEduTextNorm.includes(w) || degreeTextNorm.includes(w))) {
+  if (
+    tokens.some(
+      (w) =>
+        matchesMultilingualQuery(allEduTextNorm, w, true) ||
+        matchesMultilingualQuery(degreeTextNorm, w, true)
+    )
+  ) {
     return true;
   }
 
@@ -1393,6 +1414,12 @@ export function evaluateCandidateForVacancy(
   const tit2 = (healedDetailed.titulacion?.segundaTitulacion?.estudios || '').trim();
   const masterStr = (healedDetailed.titulacion?.master?.estudios || '').trim();
   const vacanteEsp = (healedDetailed.postulaA?.vacanteEspecifica || '').trim();
+  const cvTexto = [
+    healedDetailed.personal?.cvTextoExtraido || '',
+    healedDetailed.postulaA?.cvTextoExtraido || '',
+  ]
+    .filter(Boolean)
+    .join(' | ');
 
   const candEtapas = resolveEtapasForCandidate(healedSummary, healedDetailed);
   const declaredNivelesNorm = norm(
@@ -1401,7 +1428,9 @@ export function evaluateCandidateForVacancy(
       healedSummary.department || '',
     ].join(' | ')
   );
-  const degreeTextNorm = norm([tit1, tit2, healedSummary.education, healedSummary.specialty].join(' | '));
+  const degreeTextNorm = norm(
+    [tit1, tit2, healedSummary.education, healedSummary.specialty, cvTexto].join(' | ')
+  );
   const academicCredentialsNorm = norm(
     [
       tit1,
@@ -1409,6 +1438,7 @@ export function evaluateCandidateForVacancy(
       masterStr,
       healedSummary.education,
       healedSummary.specialty,
+      cvTexto,
       ...(healedSummary.tags || []),
     ].join(' | ')
   );
@@ -1450,37 +1480,37 @@ export function evaluateCandidateForVacancy(
     etapaMatch = true;
   } else if (vacEtapa === 'AULA_03') {
     etapaMatch =
-      /0-3|aula infantil|infantil/.test(declaredNivelesNorm) ||
+      /0-3|aula infantil|infantil|bressol|parvulari/.test(declaredNivelesNorm) ||
       Boolean(healedDetailed.titulacion?.especialidades?.infantil) ||
-      /infantil|0-3|0-6|puericult|tecnico superior en educacion infantil|\btei\b/.test(
+      /infantil|parvulari|bressol|0-3|0-6|puericult|tecnico superior en educacion infantil|tecnic superior en educacio infantil|\btei\b/.test(
         degreeTextNorm
       );
   } else if (vacEtapa === 'INF') {
     etapaMatch =
-      /infantil/.test(declaredNivelesNorm) ||
+      /infantil|parvulari/.test(declaredNivelesNorm) ||
       Boolean(healedDetailed.titulacion?.especialidades?.infantil) ||
-      /infantil|magisterio.*infantil|maestro.*infantil/.test(degreeTextNorm) ||
-      (/(ingles|musica|educacion fisica|religion|audicion|pedagogia terapeutica|orientacion|psicopedagog)/.test(
+      /infantil|parvulari|magisterio.*infantil|magisteri.*infantil|maestr[oa].*infantil|mestr[ea].*infantil/.test(degreeTextNorm) ||
+      (/(ingles|angles|musica|educacion fisica|educacio fisica|religion|religio|audicion|audicio|pedagogia terapeutica|orientacion|orientacio|psicopedagog)/.test(
         degreeTextNorm
       ) &&
-        /infantil|primaria/.test(declaredNivelesNorm));
+        /infantil|primaria|parvulari/.test(declaredNivelesNorm));
   } else if (vacEtapa === 'PRIM') {
     etapaMatch =
       /primaria/.test(declaredNivelesNorm) ||
       Boolean(healedDetailed.titulacion?.especialidades?.primaria) ||
-      /primaria|magisterio|maestro|audicion|pedagogia terapeutica|educacion fisica|musica/.test(
+      /primaria|magisterio|magisteri|maestr[oa]|mestr[ea]|audicion|audicio|pedagogia terapeutica|educacion fisica|educacio fisica|musica/.test(
         degreeTextNorm
       );
   } else if (vacEtapa === 'SEC' || vacEtapa === 'BACH') {
-    const hasDeclaredSecBach = /secundaria|bachillerato|\beso\b|orientacion/.test(
+    const hasDeclaredSecBach = /secundaria|bachillerato|batxillerat|\beso\b|orientacion|orientacio/.test(
       declaredNivelesNorm
     );
     const hasSecondarySpecificDegree =
-      /filolog|matematic|fisic|quimic|biolog|geolog|historia|geograf|filosof|econom|\bade\b|psicolog|cafyd|ccafd|inef|informatic|ingenier|arquitect|bellas artes|traduccion|estudios ingleses|estudios hispanicos|ciencias ambientales|derecho|periodismo|master.*profesorado|master.*secundaria|\bmupes\b|\bmaes\b|\bcap\b/.test(
+      /filolog|matematic|fisic|quimic|biolog|geolog|historia|geograf|filosof|econom|\bade\b|psicolog|cafyd|ccafd|cafd|inef|informatic|ingenier|enginyer|arquitect|bellas artes|belles arts|traduccion|traduccio|estudios ingleses|estudis anglesos|estudios hispanicos|estudis hispanics|ciencias ambientales|ciencies ambientals|derecho|dret|periodismo|periodisme|master.*profesorado|master.*professorat|master.*secundaria|\bmupes\b|\bmaes\b|\bcap\b/.test(
         academicCredentialsNorm
       );
     const isExplicitMagisterioOnly =
-      /\b(magisterio|maestr[oa]|educacion infantil|educacion primaria|puericult)\b/.test(
+      /\b(magisterio|magisteri|maestr[oa]|mestr[ea]|educacion infantil|educacio infantil|educacion primaria|educacio primaria|puericult|parvulari)\b/.test(
         degreeTextNorm
       ) &&
       !hasSecondarySpecificDegree &&
@@ -1490,19 +1520,19 @@ export function evaluateCandidateForVacancy(
       !isExplicitMagisterioOnly &&
       (hasDeclaredSecBach ||
         hasSecondarySpecificDegree ||
-        /\blicenciad/.test(degreeTextNorm));
+        /\b(licenciad|llicenciat|llicenciada)/.test(degreeTextNorm));
   } else if (vacEtapa === 'CFGM' || vacEtapa === 'FP') {
-    const hasDeclaredFp = /\bfp\b|formacion profesional|cfgm|cfgs|ciclo|secundaria|bachillerato/.test(
+    const hasDeclaredFp = /\bfp\b|formacion profesional|formacio professional|cfgm|cfgs|ciclo|cicle|secundaria|bachillerato|batxillerat/.test(
       declaredNivelesNorm
     );
     const hasFpSpecificDegree =
-      /\bfp\b|ciclo|tecnico superior|\btcae\b|sanidad|enfermer|farmac|auxiliar|administrac|informatic|ingenier|econom|\bade\b|biolog|quimic|matematic|hosteleria|integracion social|dependencia|habilitacion docente|master.*profesorado|\bmupes\b|\bcap\b/.test(
+      /\bfp\b|ciclo|cicle|tecnico superior|tecnic superior|\btcae\b|sanidad|sanitat|enfermer|infermer|farmac|auxiliar|administrac|informatic|ingenier|enginyer|econom|\bade\b|biolog|quimic|matematic|hosteleria|hostaleria|integracion social|integracio social|dependencia|habilitacion docente|habilitacio docent|master.*profesorado|master.*professorat|\bmupes\b|\bcap\b/.test(
         academicCredentialsNorm
       );
     const isMagisterioOnlyForFp =
-      /\b(magisterio|maestr[oa]|educacion primaria)\b/.test(degreeTextNorm) &&
+      /\b(magisterio|magisteri|maestr[oa]|mestr[ea]|educacion primaria|educacio primaria)\b/.test(degreeTextNorm) &&
       !hasFpSpecificDegree &&
-      !/\bfp\b|formacion profesional|cfgm|cfgs|ciclo/.test(declaredNivelesNorm);
+      !/\bfp\b|formacion profesional|formacio professional|cfgm|cfgs|ciclo|cicle/.test(declaredNivelesNorm);
 
     etapaMatch = !isMagisterioOnlyForFp && (hasDeclaredFp || hasFpSpecificDegree);
   }
@@ -1513,6 +1543,7 @@ export function evaluateCandidateForVacancy(
       tit2,
       masterStr,
       vacanteEsp,
+      cvTexto,
       healedDetailed.postulaA?.comentarios || '',
       healedSummary.education,
       healedSummary.specialty,
@@ -1530,6 +1561,7 @@ export function evaluateCandidateForVacancy(
       tit1,
       tit2,
       masterStr,
+      cvTexto,
       etapaMatch ? vacanteEsp : '',
       isPasVacancy ? '' : healedSummary.department,
     ],
@@ -1577,7 +1609,7 @@ export function evaluateCandidateForVacancy(
   // --------------------------------------------------------------------------
   const hasMaster =
     (!isNegativeOrEmpty(masterStr) && masterStr.length > 2) ||
-    /master.*profesorado|master.*formacion.*profesor|master.*secundaria|master.*educacion secundaria|\bmupes\b|\bmaes\b|\bcap\b|certificado de aptitud pedagogica|habilitacion docente/.test(
+    /master.*profesorado|master.*professorat|master.*formacion.*profesor|master.*formacio.*professor|master.*secundaria|master.*educacion secundaria|master.*educacio secundaria|\bmupes\b|\bmaes\b|\bcap\b|certificado de aptitud pedagogica|certificat d aptitud pedagogica|habilitacion docente|habilitacio docent/.test(
       academicCredentialsNorm
     );
   const masterLabel = !isNegativeOrEmpty(masterStr)
