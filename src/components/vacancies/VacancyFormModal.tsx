@@ -35,7 +35,8 @@ import {
   ShieldCheck,
   AlertTriangle,
   Printer,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Navigation
 } from 'lucide-react';
 import { VacancyItem, VacancyStatus, VacancyEtapa, VacancyPriority, ThemeConfig, Candidate, CandidateDetailed, CribaReturnContext } from '../../types';
 import {
@@ -421,9 +422,20 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     const list = candidatePool.map((cand) =>
       evaluateCandidateForVacancy(cand, candidateDetailedMap?.[cand.id], effectiveVacancyForEval, schools)
     );
-    list.sort(compareCandidateEvaluations);
+    list.sort((a, b) =>
+      compareCandidateEvaluations(a, b, {
+        sortByResidenceProximity: Boolean(cribaOptions.sortByResidenceProximity),
+      })
+    );
     return list;
-  }, [isOpen, candidatePool, candidateDetailedMap, effectiveVacancyForEval, schools]);
+  }, [
+    isOpen,
+    candidatePool,
+    candidateDetailedMap,
+    effectiveVacancyForEval,
+    schools,
+    cribaOptions.sortByResidenceProximity,
+  ]);
 
   const evaluationById = useMemo(() => {
     const map = new Map<string, (typeof candidateEvaluations)[number]>();
@@ -578,19 +590,25 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
       | 'enforceEtapa'
       | 'enforceEspecialidad'
       | 'enforceMaster'
-      | 'enforceDeca'
       | 'enforceIdiomas'
       | 'enforceExperiencia'
       | 'excludeDocentesInPas'
+      | 'sortByResidenceProximity'
   ) => {
     setCribaOptions((prev) => {
+      if (key === 'sortByResidenceProximity') {
+        return {
+          ...prev,
+          sortByResidenceProximity: !prev.sortByResidenceProximity,
+        };
+      }
       const resolved = resolveEffectiveCribaFlags(prev, isPasVacancy);
       const next: CribaFilterOptions = {
         ...prev,
         enforceEtapa: resolved.enforceEtapa,
         enforceEspecialidad: resolved.enforceEspecialidad,
         enforceMaster: resolved.enforceMaster,
-        enforceDeca: resolved.enforceDeca,
+        enforceDeca: false,
         enforceIdiomas: resolved.enforceIdiomas,
         excludeDocentesInPas: resolved.excludeDocentesInPas,
         [key]: !resolved[key],
@@ -600,7 +618,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         : Boolean(next.enforceEtapa && next.enforceEspecialidad);
       next.enforceRequisitos = isPasVacancy
         ? false
-        : Boolean(next.enforceMaster && next.enforceDeca && next.enforceIdiomas);
+        : Boolean(next.enforceMaster && next.enforceIdiomas);
       return next;
     });
   };
@@ -740,8 +758,9 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     minAfinidad: 0,
     cribaOptions: {
       ...cribaOptions,
+      enforceDeca: false,
       enforceTitulacion: Boolean(effectiveCribaFlags.enforceEtapa && effectiveCribaFlags.enforceEspecialidad),
-      enforceRequisitos: Boolean(effectiveCribaFlags.enforceMaster && effectiveCribaFlags.enforceDeca && effectiveCribaFlags.enforceIdiomas),
+      enforceRequisitos: Boolean(effectiveCribaFlags.enforceMaster && effectiveCribaFlags.enforceIdiomas),
     },
     candidateTabFilter,
     isCatalogExpanded: isCandidateCatalogExpanded,
@@ -762,6 +781,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
           effectiveCribaFlags.excludeDocentesInPas ? '2. Solo PAS / No docente' : null,
           effectiveCribaFlags.enforceEspecialidad ? '3. Perfil PAS concreto' : null,
           effectiveCribaFlags.enforceExperiencia ? `Exp. ${formData.experienciaMinima || 0}+ años` : null,
+          cribaOptions.sortByResidenceProximity ? 'Orden: Proximidad geográfica de residencia' : null,
           candidateTabFilter === 'assigned'
             ? 'Vista: Solo asignados'
             : candidateTabFilter === 'all'
@@ -781,9 +801,9 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
           effectiveCribaFlags.enforceEtapa ? '2. Etapa' : null,
           effectiveCribaFlags.enforceEspecialidad ? '3. Especialidad' : null,
           effectiveCribaFlags.enforceMaster ? '4. Máster' : null,
-          effectiveCribaFlags.enforceDeca ? '5. DECA' : null,
-          effectiveCribaFlags.enforceIdiomas ? '6. Idiomas' : null,
+          effectiveCribaFlags.enforceIdiomas ? '5. Idiomas' : null,
           effectiveCribaFlags.enforceExperiencia ? `Exp. ${formData.experienciaMinima || 0}+ años` : null,
+          cribaOptions.sortByResidenceProximity ? 'Orden: Proximidad geográfica de residencia' : null,
           candidateTabFilter === 'assigned'
             ? 'Vista: Solo asignados'
             : candidateTabFilter === 'all'
@@ -2115,10 +2135,28 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="text-[11px] font-semibold text-neutral-600">
                           {isPasVacancy
-                            ? 'Criba Perfiles y PAS (1. Colegio / Zona · Sin Idiomas, DECA, Máster ni Etapas docentes):'
-                            : 'Criba ordenada (1. Colegio/Zona → 2. Etapa → 3. Especialidad → 4. Máster → 5. DECA → 6. Idiomas):'}
+                            ? 'Criba Perfiles y PAS (1. Colegio / Zona · Sin Idiomas, Máster ni Etapas docentes):'
+                            : 'Criba ordenada (1. Colegio/Zona → 2. Etapa → 3. Especialidad → 4. Máster → 5. Idiomas):'}
                         </span>
                         <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleCribaStep('sortByResidenceProximity')}
+                            aria-pressed={Boolean(cribaOptions.sortByResidenceProximity)}
+                            title="Ordenar los candidatos de más cercano a más lejano según su localidad/provincia de residencia respecto al colegio de la vacante"
+                            className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
+                              cribaOptions.sortByResidenceProximity
+                                ? 'bg-teal-600 text-white border-teal-700 shadow-2xs hover:bg-teal-700'
+                                : 'bg-white text-neutral-700 border-neutral-300 hover:border-teal-400 hover:text-teal-800'
+                            }`}
+                          >
+                            <Navigation className="w-3 h-3" />
+                            <span>
+                              {cribaOptions.sortByResidenceProximity
+                                ? 'Proximidad residencia ✓'
+                                : 'Ordenar por proximidad de residencia'}
+                            </span>
+                          </button>
                           {(formData.experienciaMinima || 0) > 0 && (
                             <button
                               type="button"
@@ -2234,13 +2272,6 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                               },
                               {
                                 num: 5,
-                                key: 'enforceDeca' as const,
-                                label: 'DECA',
-                                active: effectiveCribaFlags.enforceDeca,
-                                count: funnelStats.step5Deca,
-                              },
-                              {
-                                num: 6,
                                 key: 'enforceIdiomas' as const,
                                 label: 'Idiomas',
                                 active: effectiveCribaFlags.enforceIdiomas,
@@ -2253,7 +2284,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                             className={`grid gap-2 text-[11px] ${
                               isPasVacancy
                                 ? 'grid-cols-1 sm:grid-cols-3'
-                                : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
+                                : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
                             }`}
                           >
                             {stepList.map((step) => (
@@ -2341,7 +2372,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                     <span className="font-bold text-sm text-neutral-950">{cand.name}</span>
                                     {ev.passesCore6Criba && ev.passesExperiencia ? (
                                       <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                                        {isPasVacancy ? `Apto PAS · ${ev.afinidad}%` : `Apto 6/6 · ${ev.afinidad}%`}
+                                        {isPasVacancy ? `Apto PAS · ${ev.afinidad}%` : `Apto 5/5 · ${ev.afinidad}%`}
                                       </span>
                                     ) : (
                                       <span
@@ -2397,12 +2428,8 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                         {ev.passesMaster ? (ev.hasMaster ? '✓' : '–') : '✕'} 4.Máster
                                       </span>
                                       <span className="text-neutral-300">·</span>
-                                      <span className={ev.passesDeca ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
-                                        {ev.passesDeca ? (ev.hasDeca ? '✓' : '–') : '✕'} 5.DECA
-                                      </span>
-                                      <span className="text-neutral-300">·</span>
                                       <span className={ev.passesIdiomas ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
-                                        {ev.passesIdiomas ? (ev.languagesCount > 0 ? '✓' : '–') : '✕'} 6.Idiomas
+                                        {ev.passesIdiomas ? (ev.languagesCount > 0 ? '✓' : '–') : '✕'} 5.Idiomas
                                       </span>
                                     </div>
                                   )}
@@ -2412,6 +2439,11 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 shrink-0">
                                       <MapPin className="w-3 h-3 text-slate-500" />
                                       <span>Residencia: {ev.candidateResidence || 'No especificada'}</span>
+                                      {ev.residenceProximityTier > 0 && (
+                                        <span className="ml-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                                          {ev.residenceProximityLabel}
+                                        </span>
+                                      )}
                                     </span>
                                   </div>
 

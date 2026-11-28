@@ -134,7 +134,44 @@ export function cleanAccentedText(str: string): string {
     .replace(/Â¿/g, '¿')
     .replace(/Â¡/g, '¡')
     .replace(/Â/g, '')
+    .replace(/\bJO[´']SE\b/g, 'JOSÉ')
+    .replace(/\bJo[´']se\b/g, 'José')
+    .replace(/\bjo[´']se\b/g, 'josé')
+    .replace(/a´/g, 'á')
+    .replace(/e´/g, 'é')
+    .replace(/i´/g, 'í')
+    .replace(/o´/g, 'ó')
+    .replace(/u´/g, 'ú')
+    .replace(/A´/g, 'Á')
+    .replace(/E´/g, 'É')
+    .replace(/I´/g, 'Í')
+    .replace(/O´/g, 'Ó')
+    .replace(/U´/g, 'Ú')
+    .replace(/´\s*/g, '')
+    .replace(/\s+/g, ' ')
     .trim();
+}
+
+const LOWERCASE_NAME_PARTICLES = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'i', 'e', 'van', 'von', 'da', 'do', 'dos']);
+
+export function formatPersonNameText(str: string): string {
+  const cleaned = cleanAccentedText(str);
+  if (!cleaned) return '';
+  const hasLetters = /[a-zA-ZáéíóúÁÉÍÓÚñÑüÜàèòÀÈÒçÇ]/.test(cleaned);
+  const hasUppercase = /[A-ZÁÉÍÓÚÑÜÀÈÒÇ]/.test(cleaned);
+  if (!hasLetters || hasUppercase) {
+    return cleaned;
+  }
+  return cleaned
+    .split(/\s+/)
+    .map((word, idx) => {
+      const lower = word.toLowerCase();
+      if (idx > 0 && LOWERCASE_NAME_PARTICLES.has(lower)) {
+        return lower;
+      }
+      return lower.replace(/^([a-záéíóúñüàèòç])/, (m) => m.toUpperCase());
+    })
+    .join(' ');
 }
 
 export function normHeader(h: string): string {
@@ -332,7 +369,7 @@ function formatAppliedDateEs(rawTimestamp?: string, isoFallback?: string, monthF
   if (trimmed && !isLiteralHeader) {
     const datePart = trimmed.split(/[\sT]/)[0];
     const parts = datePart.split(/[\/-]/);
-    if (parts.length === 3) {
+    if (parts.length === 3 && /^\d+$/.test(parts[0]) && /^\d+$/.test(parts[1]) && /^\d+$/.test(parts[2])) {
       if (parts[0].length === 4) {
         // YYYY-MM-DD -> DD/MM/YYYY
         return `${parts[2].padStart(2, '0')}/${parts[1].padStart(2, '0')}/${parts[0]}`;
@@ -358,6 +395,9 @@ function formatAppliedDateEs(rawTimestamp?: string, isoFallback?: string, monthF
         year: 'numeric',
       });
     }
+  }
+  if (isLiteralHeader || !trimmed) {
+    return '';
   }
   return new Date().toLocaleDateString('es-ES', {
     day: '2-digit',
@@ -454,7 +494,7 @@ export function mapFormFieldsToCandidate(
     'acreditacioncentrodeidiomas',
     'certificaciondelinglesentidadinstitutoorganizacionqueacreditaeltitulo',
     'certificaciondelingles'
-  );
+  ).replace(/^[:\-–\s]+/, '').trim();
   const capacitacion = getField(
     'otrosidiomas',
     'certificadodecapacitacionparalaensenanzadeidiomas',
@@ -479,9 +519,12 @@ export function mapFormFieldsToCandidate(
     if (driveVal) cvUrl = driveVal.trim();
   }
 
-  const cleanNombre = cleanAccentedText(nombre || 'Aspirante');
-  const cleanApellidos = cleanAccentedText(apellidos || '');
+  const cleanNombre = formatPersonNameText(nombre || 'Aspirante');
+  const cleanApellidos = formatPersonNameText(apellidos || '');
   const fullName = cleanApellidos ? `${cleanNombre} ${cleanApellidos}` : cleanNombre;
+  const cleanCiudad = formatPersonNameText(ciudad);
+  const cleanProvincia = formatPersonNameText(provincia);
+  const cleanEmail = email.trim().toLowerCase();
 
   const cleanDni = dni.toUpperCase().replace(/\s/g, '');
   let candId = cleanDni
@@ -507,13 +550,24 @@ export function mapFormFieldsToCandidate(
   if (nivelCatalan) tags.push(`Catalán ${nivelCatalan}`);
   if (/s[ií]/i.test(practicas)) tags.push('Prácticas Consolación');
 
+  const pushSpecialtyTag = (rawVal: string) => {
+    const cleanedEsp = cleanAccentedText(rawVal);
+    if (!cleanedEsp || /^(s[ií]|no|ninguna?|no aplica)$/i.test(cleanedEsp)) return;
+    const tag = `Esp. ${cleanedEsp}`;
+    if (!tags.some((t) => t.toLowerCase() === tag.toLowerCase())) {
+      tags.push(tag);
+    }
+  };
+  pushSpecialtyTag(espInfantil);
+  pushSpecialtyTag(espPrimaria);
+
   const etapaInfo = mapEtapaAndNiveles(etapa, vacanteEspecifica);
   const anioParsed = parseInt(anio1, 10);
 
   const summary: Candidate = {
     id: candId,
     name: fullName,
-    email: email || `${cleanDni.toLowerCase() || 'aspirante'}@consolacion.edu`,
+    email: cleanEmail || `${cleanDni.toLowerCase() || 'aspirante'}@consolacion.edu`,
     phone: telefono || '600000000',
     department: etapaInfo.department,
     specialty:
@@ -531,8 +585,8 @@ export function mapFormFieldsToCandidate(
     rating: 4.8,
     appliedDate: formatAppliedDateEs(timestamp, submittedAtIso, monthFirstTimestamps),
     tags,
-    city: cleanAccentedText(ciudad),
-    province: cleanAccentedText(provincia),
+    city: cleanCiudad,
+    province: cleanProvincia,
   };
 
   const empty = getEmptyCandidateDetails(summary);
@@ -550,8 +604,8 @@ export function mapFormFieldsToCandidate(
       fechaNacimiento: cleanAccentedText(fechaNac),
       telefono,
       email: summary.email,
-      ciudad: cleanAccentedText(ciudad),
-      provincia: cleanAccentedText(provincia),
+      ciudad: cleanCiudad,
+      provincia: cleanProvincia,
       cvArchivo: cvUrl ? `CV_${cleanNombre}_${cleanApellidos.replace(/\s+/g, '_')}.pdf` : '',
       cvTamano: 'Enlace Google Drive',
     },
@@ -789,7 +843,7 @@ function isLikelyCandidateDataRow(row: string[]): boolean {
   const hasEmail = row.slice(0, 12).some((c) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((c || '').trim()));
   const hasDni = row
     .slice(0, 5)
-    .some((c) => /^([0-9]{7,8}[A-Za-z]|[XYZxyz][0-9]{6,8}[A-Za-z]?)$/.test((c || '').trim()));
+    .some((c) => /^([0-9]{7,8}[A-Za-z]?|[XYZxyz][0-9]{6,8}[A-Za-z]?)$/.test((c || '').trim()));
   const hasDriveUrl = row.some((c) => /drive\.google\.com/i.test(c || ''));
   return hasEmail || hasDni || hasDriveUrl;
 }

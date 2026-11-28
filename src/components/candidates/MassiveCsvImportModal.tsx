@@ -158,6 +158,23 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
     }
   };
 
+  const handleLoadPortal8Csv = async () => {
+    setIsParsing(true);
+    setParseErrors([]);
+    setFileName('wwwPortal de empleo (8).csv');
+    try {
+      const resp = await fetch('/assets/aistudio/wwwPortal_de_empleo__8__c515773b.csv');
+      const buffer = await resp.arrayBuffer();
+      const text = decodeCsvBuffer(buffer);
+      setRawText(text);
+      handleProcessText(text, 'wwwPortal de empleo (8).csv (18 registros)');
+    } catch (err: any) {
+      console.error(err);
+      setParseErrors([`Error al cargar Portal de empleo (8): ${err?.message || String(err)}`]);
+      setIsParsing(false);
+    }
+  };
+
   const handleLoadSample = () => {
     setFileName('ejemplo_formulario_consolacion.csv');
     setRawText(SAMPLE_CSV_CONTENT);
@@ -275,7 +292,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-neutral-600 font-medium mt-0.5">
-                'Importación directa a Supabase PostgreSQL, procesada por lotes.'
+                Importación directa a Supabase PostgreSQL, procesada por lotes.
               </p>
             </div>
           </div>
@@ -323,6 +340,15 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={handleLoadPortal8Csv}
+                    className="flex items-center gap-1.5 text-xs font-black text-indigo-800 hover:text-indigo-950 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg border border-indigo-300 transition-all cursor-pointer shadow-xs active:scale-98"
+                    title="Carga directamente la hoja de cálculo adjunta (wwwPortal de empleo (8).csv)"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>Cargar Portal de empleo (8) (18 filas)</span>
+                  </button>
                   <button
                     type="button"
                     onClick={handleLoadOfficialCsv}
@@ -441,7 +467,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                     Con Idiomas B2/C1
                   </span>
                   <span className="text-2xl font-black text-blue-900 font-mono mt-0.5 block">
-                    {parsedCandidates.filter((c) => c.summary.bilingualLevel && c.summary.bilingualLevel !== 'B1').length.toLocaleString()}
+                    {parsedCandidates.filter((c) => c.summary.bilingualLevel && !['B1', 'No especificado'].includes(c.summary.bilingualLevel)).length.toLocaleString()}
                   </span>
                 </div>
 

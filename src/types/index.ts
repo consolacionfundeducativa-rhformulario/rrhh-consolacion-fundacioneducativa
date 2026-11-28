@@ -533,6 +533,7 @@ export interface CribaReturnContext {
     enforceExperiencia: boolean;
     enforceRequisitos: boolean;
     excludeDocentesInPas?: boolean;
+    sortByResidenceProximity?: boolean;
   };
   candidateTabFilter?: 'all' | 'assigned' | 'recommended';
   isCatalogExpanded?: boolean;

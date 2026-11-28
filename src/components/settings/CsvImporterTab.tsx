@@ -89,7 +89,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
     setTimeout(() => {
       try {
         const rows = parseDelimitedText(text);
-        const { candidates, errors } = convertCsvRowsToCandidates(rows);
+        const { candidates, errors } = convertCsvRowsToCandidates(rows, existingCandidates.length + 1);
         setParsedCandidates(candidates);
         setParseErrors(errors);
         if (candidates.length > 0) {

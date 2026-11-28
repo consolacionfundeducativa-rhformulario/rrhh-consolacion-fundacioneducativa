@@ -828,7 +828,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                               title={
                                 isPerfilesYPasVacancy(vac)
                                   ? 'Buscar candidatos afines (Perfiles y PAS: 1. Colegio/Zona sin requisitos docentes)'
-                                  : 'Buscar candidatos afines (Criba: 1. Colegio/Zona · 2. Etapa · 3. Especialidad · 4. Máster · 5. DECA · 6. Idiomas)'
+                                  : 'Buscar candidatos afines (Criba: 1. Colegio/Zona · 2. Etapa · 3. Especialidad · 4. Máster · 5. Idiomas)'
                               }
                             >
                               <Sparkles className="w-4 h-4" />

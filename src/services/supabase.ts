@@ -9,14 +9,15 @@ import {
   normalizeUnmappedRawData,
 } from '../utils/csvParser';
 
-const LEGACY_CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v2';
-const CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v3';
+const LEGACY_CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v3';
+const CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v4';
 const CANDIDATES_CACHE_TTL = 5 * 60 * 1000;
 const persistedHealedCandidateIds = new Set<string>();
 
 export function invalidateCandidatesCache(): void {
   if (typeof window !== 'undefined') {
     localStorage.removeItem('claustro_supabase_candidates_v1');
+    localStorage.removeItem('claustro_supabase_candidates_v2');
     localStorage.removeItem(LEGACY_CANDIDATES_CACHE_KEY);
     localStorage.removeItem(CANDIDATES_CACHE_KEY);
   }
@@ -398,13 +399,26 @@ export async function fetchCandidatesFromSupabase(): Promise<{
           : getEmptyCandidateDetails(rawSummary);
     }
 
-    // Auto-heal accents, shifted columns (specialty, department, stages), and school preferences
-    const { healedSummary, healedDetailed } = autoHealCandidate(rawSummary, rawDetailed);
+    // Auto-heal accents, shifted columns (specialty, department, stages), dates, and school preferences
+    const { healedSummary, healedDetailed } = autoHealCandidate(rawSummary, rawDetailed, row.raw_data);
+
+    const hasNormalizedChange =
+      healedSummary.name !== (row.name || '') ||
+      healedSummary.email !== (row.email || '') ||
+      healedSummary.department !== (row.department || '') ||
+      healedSummary.specialty !== (row.specialty || '') ||
+      healedSummary.appliedDate !== (row.applied_date || '') ||
+      JSON.stringify(healedSummary.tags || []) !== JSON.stringify(Array.isArray(row.tags) ? row.tags : []) ||
+      (healedDetailed.personal?.dni || '') !== (row.detailed?.personal?.dni || '') ||
+      JSON.stringify(healedDetailed.postulaA?.nivelesEducativos || []) !==
+        JSON.stringify(row.detailed?.postulaA?.nivelesEducativos || []) ||
+      JSON.stringify(healedDetailed.postulaA?.colegiosInteres || []) !==
+        JSON.stringify(row.detailed?.postulaA?.colegiosInteres || []);
 
     candidates.push(healedSummary);
     detailedMap[row.id] = healedDetailed;
 
-    if (healedFromRaw && normRes && !persistedHealedCandidateIds.has(row.id)) {
+    if (((healedFromRaw && normRes) || hasNormalizedChange) && !persistedHealedCandidateIds.has(row.id)) {
       persistedHealedCandidateIds.add(row.id);
       rowsToPersistInDb.push({
         id: row.id,
@@ -423,7 +437,7 @@ export async function fetchCandidatesFromSupabase(): Promise<{
         applied_date: healedSummary.appliedDate || '',
         tags: healedSummary.tags || [],
         detailed: healedDetailed,
-        raw_data: normRes.normalized,
+        raw_data: normRes ? normRes.normalized : row.raw_data || {},
         updated_at: new Date().toISOString(),
       });
     }
@@ -1095,14 +1109,34 @@ function onFormSubmitRealtime(e) {
     var nombre = getF("Nombre") || "Aspirante";
     var apellidos = getF("Apellidos", "Apellido");
     fullName = apellidos ? (nombre + " " + apellidos) : nombre;
-    email = getF("Email de contacto", "Email", "Correo electrónico", "Dirección de correo electrónico");
+    email = getF("Email de contacto", "Email", "Correo electrónico", "Dirección de correo electrónico").toLowerCase();
     var phone = getF("Teléfono de contacto", "Teléfono", "Móvil");
     var fechaNac = getF("Fecha de nacimiento");
     var ciudad = getF("Ciudad de residencia", "Localidad", "Ciudad", "Municipio");
     var provincia = getF("Provincia");
 
-    var etapa = getF("Etapa educativa de interés", "Etapa", "Etapa educativa", "Perfil / Etapa") || "Por clasificar";
-    var isPasEtapa = /pas|administraci[oó]n|servicios|mantenimiento|limpieza|conserj|cocin|comedor|recepci/i.test(etapa);
+    var etapaRaw = getF("Etapa educativa de interés", "Etapa", "Etapa educativa", "Perfil / Etapa") || "Por clasificar";
+    var vacante = getF("Nombre de la vacante (si aplica)", "Vacante específica");
+    var etapaNorm = (etapaRaw + " " + vacante).toLowerCase();
+    var isPasEtapa = /pas|administraci[oó]n|servicios|mantenimiento|limpiez|conserj|porter|cocin|comedor|recepci|monitor|vetlladora/i.test(etapaNorm);
+    var department = "Secundaria y Bachillerato";
+    var nivelesEducativos = ["Secundaria", "Bachillerato"];
+    if (isPasEtapa) {
+      department = "Personal de Administración y Servicios (PAS)";
+      nivelesEducativos = ["PAS"];
+    } else if (/infantil/i.test(etapaRaw) && /primaria/i.test(etapaRaw)) {
+      department = "Educación Infantil y Primaria";
+      nivelesEducativos = ["Infantil", "Primaria"];
+    } else if (/infantil/i.test(etapaRaw)) {
+      department = "Educación Infantil";
+      nivelesEducativos = ["Infantil"];
+    } else if (/primaria/i.test(etapaRaw)) {
+      department = "Educación Primaria";
+      nivelesEducativos = ["Primaria"];
+    } else if (/orientaci/i.test(etapaRaw)) {
+      department = "Departamento de Orientación";
+      nivelesEducativos = ["Orientación"];
+    }
 
     var tit1 = getF("1ª Titulación: Estudios de Grado/Licenciatura", "1ª Titulación", "Titulación 1", "Titulación") || (isPasEtapa ? "Personal PAS" : "Docencia Colegiada");
     var univ1 = getF("Universidad 1ª Titulación", "Universidad 1");
@@ -1122,23 +1156,51 @@ function onFormSubmitRealtime(e) {
     var frances = getF("Nivel de Idiomas (acreditados) [Francés]", "Francés");
     var catalan = getF("Nivel de Idiomas (acreditados) [Catalán]", "Catalán");
     var valenciano = getF("Nivel de Idiomas (acreditados) [Valenciano]", "Valenciano");
-    var certIngles = getF("Certificación del Inglés (entidad/instituto/organización que acredita el título)", "Certificación del Inglés");
+    var certIngles = getF("Certificación del Inglés (entidad/instituto/organización que acredita el título)", "Certificación del Inglés").replace(/^[:\\-–\\s]+/, "");
     var capacitacion = getF("Certificado de capacitación para la enseñanza de idiomas", "Capacitación");
 
     var practicas = getF("¿Has realizado prácticas curriculares en alguno de nuestros centros?");
     var centroPracticas = getF("En caso afirmativo en la pregunta anterior, por favor indica el centro");
     var vinculacion = getF("Vinculación con la familia Consolación", "Vinculación con la institución");
     var colegiosRaw = getF("Colegio(s) de interés ", "Colegio(s) de interés", "Colegios de interés", "Localidades de interés", "Centro(s) de interés");
-    var vacante = getF("Nombre de la vacante (si aplica)", "Vacante específica");
     var comoConocio = getF("¿Cómo has conocido la oferta?");
     var cvUrl = getF("Mi CV", "Enlace CV", "CV", "Currículum", "Adjunta tu CV");
     if (cvUrl && cvUrl.indexOf("http") !== 0) {
       cvUrl = "https://drive.google.com/open?id=" + cvUrl.split(",")[0].trim();
     }
 
+    var SCHOOL_MAP = {
+      "alcora": "Colegio \\"Puértolas Pardo\\" (L'Alcora - Castellón)",
+      "benicarlo": "Colegio Consolación (Benicarló - Castellón)",
+      "burriana": "Colegio Consolación (Burriana - Castellón)",
+      "castellon": "Colegio Consolación (Castellón de la Plana)",
+      "castellondelaplana": "Colegio Consolación (Castellón de la Plana)",
+      "nules": "Colegio Consolación (Nules - Castellón)",
+      "onda": "Colegio Consolación (Onda - Castellón)",
+      "vilareal": "Colegio Consolación (Vila-real - Castellón)",
+      "villarreal": "Colegio Consolación (Vila-real - Castellón)",
+      "vinaros": "Colegio Consolación (Vinaròs - Castellón)",
+      "vinaroz": "Colegio Consolación (Vinaròs - Castellón)",
+      "caravaca": "Colegio Consolación (Caravaca de la Cruz - Murcia)",
+      "espinardo": "Colegio Consolación (Murcia - Espinardo)",
+      "murcia": "Colegio Consolación (Murcia - Espinardo)",
+      "madrid": "Colegio Ntra. Sra. de la Consolación (Madrid - Chamartín)",
+      "quintanar": "Colegio Consolación (Quintanar de la Orden - Toledo)",
+      "quintanardelaorden": "Colegio Consolación (Quintanar de la Orden - Toledo)",
+      "villacanas": "Colegio Consolación (Villacañas - Toledo)",
+      "zaragoza": "Colegio Consolación (Zaragoza)",
+      "ciutadella": "Colegio Consolación (Ciutadella - Menorca)",
+      "ciudadela": "Colegio Consolación (Ciutadella - Menorca)",
+      "reus": "Colegio Consolación (Reus - Tarragona)",
+      "tortosa": "Colegio Consolación (Tortosa - Tarragona)"
+    };
     candId = dni ? ("cand-" + dni.toLowerCase().replace(/[^a-z0-9]/g, "")) : ("cand-gf-" + responseId);
     var appliedDate = Utilities.formatDate(new Date(submittedIso), "Europe/Madrid", "dd/MM/yyyy");
-    var colegiosList = colegiosRaw ? colegiosRaw.split(/[,;\\n]/).map(function(s){ return s.trim(); }).filter(Boolean) : [];
+    var colegiosList = colegiosRaw ? colegiosRaw.split(/[,;\\n]/).map(function(s){
+      var clean = s.trim();
+      var key = clean.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+      return SCHOOL_MAP[key] || clean;
+    }).filter(Boolean) : [];
     var tags = ["Google Forms", "Push Instantáneo"];
     if (deca) tags.push("DECA");
     if (ingles) tags.push("Inglés " + ingles);
@@ -1183,7 +1245,7 @@ function onFormSubmitRealtime(e) {
         practicasCurriculares: /s[ií]/i.test(practicas),
         centroPracticas: centroPracticas,
         vinculacionConsolacion: vinculacion,
-        nivelesEducativos: [etapa],
+        nivelesEducativos: nivelesEducativos,
         colegiosInteres: colegiosList,
         vacanteEspecifica: vacante,
         comoConocioOferta: comoConocio,
@@ -1198,7 +1260,7 @@ function onFormSubmitRealtime(e) {
       email: email || (candId + "@consolacion.edu"),
       phone: phone,
       specialty: tit1,
-      department: etapa,
+      department: department,
       stage: "revision",
       stage_label: "Revisión Curricular",
       source: "Portal Claustro",

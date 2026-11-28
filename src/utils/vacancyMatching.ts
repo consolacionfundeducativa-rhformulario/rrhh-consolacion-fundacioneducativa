@@ -48,6 +48,10 @@ export interface CandidateVacancyEvaluation {
   candidateDeclaredZonaIds: string[];
   vacancyZonaIds: string[];
   candidateResidence: string;
+  // Proximidad geográfica de residencia respecto al centro de la vacante
+  residenceProximityTier: number; // 4 = misma localidad, 3 = <=35 km / misma provincia cercana, 2 = <=110 km / misma provincia, 1 = otra ubicación en mapa, 0 = sin especificar
+  residenceDistanceKm: number | null;
+  residenceProximityLabel: string;
   // Criterio 2 y 3: Etapa y Especialidad / Asignatura
   passesTitulacion: boolean;
   etapaMatch: boolean;
@@ -59,10 +63,10 @@ export interface CandidateVacancyEvaluation {
   passesMaster: boolean;
   hasMaster: boolean;
   masterLabel: string;
-  // Criterio 5: DECA
+  // Información DECA (solo informativa si aplica especialidad Religión)
   passesDeca: boolean;
   hasDeca: boolean;
-  // Criterio 6: Idiomas (Catalán/Valenciano + Capacitació, Inglés, Francés)
+  // Criterio 5: Idiomas (Catalán/Valenciano + Capacitació, Inglés, Francés)
   passesCatalan: boolean;
   hasCatalan: boolean;
   catalanLevel: string;
@@ -104,9 +108,10 @@ export interface CribaFilterOptions {
   enforceEtapa?: boolean; // 2. Etapa
   enforceEspecialidad?: boolean; // 3. Especialidad - asignatura
   enforceMaster?: boolean; // 4. Requiere Máster
-  enforceDeca?: boolean; // 5. DECA
-  enforceIdiomas?: boolean; // 6. Idiomas
+  enforceDeca?: boolean; // Eliminado de la pantalla de criba (conservado por compatibilidad)
+  enforceIdiomas?: boolean; // 5. Idiomas
   excludeDocentesInPas?: boolean; // En vacantes Perfiles y PAS, excluir personal exclusivamente docente
+  sortByResidenceProximity?: boolean; // Ordenar resultados por proximidad geográfica de residencia
   // Legacy / agregados compatibles
   enforceTitulacion: boolean;
   enforceExperiencia: boolean;
@@ -121,9 +126,10 @@ export const DEFAULT_CRIBA_OPTIONS: CribaFilterOptions = {
   enforceEtapa: true,
   enforceEspecialidad: true,
   enforceMaster: true,
-  enforceDeca: true,
+  enforceDeca: false,
   enforceIdiomas: true,
   excludeDocentesInPas: true,
+  sortByResidenceProximity: false,
   enforceTitulacion: true,
   enforceExperiencia: true,
   enforceRequisitos: true,
@@ -152,13 +158,13 @@ export function resolveEffectiveCribaFlags(options: CribaFilterOptions, isPasVac
       enforceIdiomas: false,
       enforceExperiencia: options.enforceExperiencia,
       excludeDocentesInPas: options.excludeDocentesInPas ?? true,
+      sortByResidenceProximity: Boolean(options.sortByResidenceProximity),
     };
   }
 
   const enforceEtapa = options.enforceEtapa ?? options.enforceTitulacion;
   const enforceEspecialidad = options.enforceEspecialidad ?? options.enforceTitulacion;
   const enforceMaster = options.enforceMaster ?? options.enforceRequisitos;
-  const enforceDeca = options.enforceDeca ?? options.enforceRequisitos;
   const enforceIdiomas = options.enforceIdiomas ?? options.enforceRequisitos;
 
   return {
@@ -166,10 +172,11 @@ export function resolveEffectiveCribaFlags(options: CribaFilterOptions, isPasVac
     enforceEtapa,
     enforceEspecialidad,
     enforceMaster,
-    enforceDeca,
+    enforceDeca: false,
     enforceIdiomas,
     enforceExperiencia: options.enforceExperiencia,
     excludeDocentesInPas: options.excludeDocentesInPas ?? true,
+    sortByResidenceProximity: Boolean(options.sortByResidenceProximity),
   };
 }
 
@@ -234,6 +241,7 @@ export function getDefaultCribaOptionsForVacancy(
       enforceDeca: false,
       enforceIdiomas: false,
       excludeDocentesInPas: true,
+      sortByResidenceProximity: false,
       enforceTitulacion: false,
       enforceExperiencia: (Number(vacancy?.experienciaMinima) || 0) > 0,
       enforceRequisitos: false,
@@ -473,21 +481,321 @@ export function getZonePriority(status: ZoneMatchStatus): number {
   }
 }
 
+type GeoPoint = { lat: number; lng: number };
+
+const SPAIN_CITY_AND_PROVINCE_COORDS: Record<string, GeoPoint> = {
+  // Centros Consolación y entorno directo
+  'alcora': { lat: 40.0746, lng: -0.2138 },
+  "l'alcora": { lat: 40.0746, lng: -0.2138 },
+  'benicarlo': { lat: 40.4165, lng: 0.4271 },
+  'burriana': { lat: 39.8891, lng: -0.0836 },
+  'borriana': { lat: 39.8891, lng: -0.0836 },
+  'caravaca de la cruz': { lat: 38.1073, lng: -1.8635 },
+  'caravaca': { lat: 38.1073, lng: -1.8635 },
+  'castellon de la plana': { lat: 39.9864, lng: -0.0513 },
+  'castello de la plana': { lat: 39.9864, lng: -0.0513 },
+  'castellon': { lat: 39.9864, lng: -0.0513 },
+  'castello': { lat: 39.9864, lng: -0.0513 },
+  'ciutadella de menorca': { lat: 40.0011, lng: 3.8414 },
+  'ciutadella': { lat: 40.0011, lng: 3.8414 },
+  'ciudadela': { lat: 40.0011, lng: 3.8414 },
+  'menorca': { lat: 39.95, lng: 4.05 },
+  'espinardo': { lat: 38.0156, lng: -1.1539 },
+  'madrid': { lat: 40.4168, lng: -3.7038 },
+  'nules': { lat: 39.8531, lng: -0.1553 },
+  'onda': { lat: 39.9647, lng: -0.2647 },
+  'quintanar de la orden': { lat: 39.5955, lng: -3.0472 },
+  'reus': { lat: 41.1561, lng: 1.1069 },
+  'tortosa': { lat: 40.8125, lng: 0.5216 },
+  'villacanas': { lat: 39.6272, lng: -3.3375 },
+  'vila-real': { lat: 39.9369, lng: -0.1008 },
+  'vilareal': { lat: 39.9369, lng: -0.1008 },
+  'villarreal': { lat: 39.9369, lng: -0.1008 },
+  'vinaros': { lat: 40.4706, lng: 0.4744 },
+  'vinaroz': { lat: 40.4706, lng: 0.4744 },
+  'zaragoza': { lat: 41.6488, lng: -0.8891 },
+  // Municipios cercanos a los centros (Tarragona, Castellón, Murcia, Toledo, Madrid, Menorca, Aragón)
+  'tarragona': { lat: 41.1189, lng: 1.2445 },
+  'salou': { lat: 41.0772, lng: 1.1395 },
+  'cambrils': { lat: 41.0667, lng: 1.0597 },
+  'vila-seca': { lat: 41.1108, lng: 1.1453 },
+  'vilaseca': { lat: 41.1108, lng: 1.1453 },
+  'valls': { lat: 41.2856, lng: 1.2489 },
+  'riudoms': { lat: 41.1394, lng: 1.0519 },
+  'mont-roig del camp': { lat: 41.0875, lng: 0.9578 },
+  'el vendrell': { lat: 41.2206, lng: 1.5356 },
+  'vendrell': { lat: 41.2206, lng: 1.5356 },
+  'calafell': { lat: 41.2014, lng: 1.5683 },
+  'amposta': { lat: 40.7089, lng: 0.5794 },
+  'deltebre': { lat: 40.7192, lng: 0.7136 },
+  'alcanar': { lat: 40.5436, lng: 0.4811 },
+  'roquetes': { lat: 40.8211, lng: 0.5019 },
+  'sant carles de la rapita': { lat: 40.6186, lng: 0.5919 },
+  'la rapita': { lat: 40.6186, lng: 0.5919 },
+  'mora d ebre': { lat: 41.0919, lng: 0.6408 },
+  'almassora': { lat: 39.9447, lng: -0.0625 },
+  'almazora': { lat: 39.9447, lng: -0.0625 },
+  'benicassim': { lat: 40.0558, lng: 0.0642 },
+  'benicasim': { lat: 40.0558, lng: 0.0642 },
+  'moncofa': { lat: 39.8072, lng: -0.1453 },
+  'moncofar': { lat: 39.8072, lng: -0.1453 },
+  'peniscola': { lat: 40.3592, lng: 0.4067 },
+  'oropesa': { lat: 40.0925, lng: 0.1372 },
+  'la vall d uixo': { lat: 39.8233, lng: -0.2339 },
+  'vall d uixo': { lat: 39.8233, lng: -0.2339 },
+  'betxi': { lat: 39.9286, lng: -0.1972 },
+  'borriol': { lat: 40.0431, lng: -0.0725 },
+  'segorbe': { lat: 39.8522, lng: -0.4889 },
+  'sagunto': { lat: 39.6797, lng: -0.2781 },
+  'sagunt': { lat: 39.6797, lng: -0.2781 },
+  'calig': { lat: 40.4619, lng: 0.3547 },
+  'alcala de xivert': { lat: 40.3044, lng: 0.2256 },
+  'torreblanca': { lat: 40.2206, lng: 0.195 },
+  'murcia': { lat: 37.9922, lng: -1.1307 },
+  'molina de segura': { lat: 38.0539, lng: -1.2133 },
+  'alcantarilla': { lat: 37.9692, lng: -1.2133 },
+  'las torres de cotillas': { lat: 38.0272, lng: -1.2428 },
+  'cehegin': { lat: 38.0933, lng: -1.7975 },
+  'bullas': { lat: 38.0469, lng: -1.6711 },
+  'mula': { lat: 38.0419, lng: -1.4919 },
+  'calasparra': { lat: 38.2314, lng: -1.6989 },
+  'moratalla': { lat: 38.1872, lng: -1.8906 },
+  'lorca': { lat: 37.6712, lng: -1.7017 },
+  'cartagena': { lat: 37.6257, lng: -0.9966 },
+  'toledo': { lat: 39.8628, lng: -4.0273 },
+  'alcazar de san juan': { lat: 39.3894, lng: -3.2089 },
+  'madridejos': { lat: 39.4689, lng: -3.5289 },
+  'consuegra': { lat: 39.4611, lng: -3.6064 },
+  'mora': { lat: 39.685, lng: -3.7764 },
+  'mota del cuervo': { lat: 39.5019, lng: -2.8689 },
+  'miguel esteban': { lat: 39.5275, lng: -3.0792 },
+  'el toboso': { lat: 39.515, lng: -2.9972 },
+  'alcobendas': { lat: 40.5475, lng: -3.642 },
+  'san sebastian de los reyes': { lat: 40.547, lng: -3.6261 },
+  'pozuelo de alarcon': { lat: 40.435, lng: -3.8136 },
+  'getafe': { lat: 40.3057, lng: -3.7324 },
+  'leganes': { lat: 40.3272, lng: -3.7635 },
+  'alcala de henares': { lat: 40.4819, lng: -3.3635 },
+  'mostoles': { lat: 40.3223, lng: -3.865 },
+  'las rozas': { lat: 40.4929, lng: -3.8737 },
+  'majadahonda': { lat: 40.473, lng: -3.8722 },
+  'mao': { lat: 39.8885, lng: 4.2658 },
+  'mahon': { lat: 39.8885, lng: 4.2658 },
+  'ferreries': { lat: 39.9831, lng: 4.0014 },
+  'es mercadal': { lat: 39.9875, lng: 4.0933 },
+  'alaior': { lat: 39.9342, lng: 4.1403 },
+  'es castell': { lat: 39.8806, lng: 4.2903 },
+  'sant lluis': { lat: 39.8492, lng: 4.2583 },
+  // Capitales y provincias españolas principales
+  'barcelona': { lat: 41.3874, lng: 2.1686 },
+  'lleida': { lat: 41.6176, lng: 0.62 },
+  'lerida': { lat: 41.6176, lng: 0.62 },
+  'girona': { lat: 41.9794, lng: 2.8214 },
+  'gerona': { lat: 41.9794, lng: 2.8214 },
+  'valencia': { lat: 39.4699, lng: -0.3763 },
+  'alicante': { lat: 38.3452, lng: -0.481 },
+  'alacant': { lat: 38.3452, lng: -0.481 },
+  'teruel': { lat: 40.3456, lng: -1.1065 },
+  'huesca': { lat: 42.1401, lng: -0.4089 },
+  'cuenca': { lat: 40.0704, lng: -2.1374 },
+  'ciudad real': { lat: 38.9848, lng: -3.9274 },
+  'albacete': { lat: 38.9943, lng: -1.8585 },
+  'guadalajara': { lat: 40.6337, lng: -3.1674 },
+  'palma': { lat: 39.5696, lng: 2.6502 },
+  'palma de mallorca': { lat: 39.5696, lng: 2.6502 },
+  'illes balears': { lat: 39.6953, lng: 3.0176 },
+  'baleares': { lat: 39.6953, lng: 3.0176 },
+  'sevilla': { lat: 37.3891, lng: -5.9845 },
+  'malaga': { lat: 36.7213, lng: -4.4214 },
+  'granada': { lat: 37.1773, lng: -3.5986 },
+  'cordoba': { lat: 37.8882, lng: -4.7794 },
+  'bilbao': { lat: 43.263, lng: -2.935 },
+  'vizcaya': { lat: 43.263, lng: -2.935 },
+  'bizkaia': { lat: 43.263, lng: -2.935 },
+  'san sebastian': { lat: 43.3183, lng: -1.9812 },
+  'donostia': { lat: 43.3183, lng: -1.9812 },
+  'gipuzkoa': { lat: 43.3183, lng: -1.9812 },
+  'vitoria': { lat: 42.8467, lng: -2.6716 },
+  'alava': { lat: 42.8467, lng: -2.6716 },
+  'pamplona': { lat: 42.8125, lng: -1.6458 },
+  'navarra': { lat: 42.8125, lng: -1.6458 },
+  'logrono': { lat: 42.4627, lng: -2.445 },
+  'la rioja': { lat: 42.4627, lng: -2.445 },
+  'santander': { lat: 43.4623, lng: -3.8099 },
+  'cantabria': { lat: 43.4623, lng: -3.8099 },
+  'oviedo': { lat: 43.3619, lng: -5.8494 },
+  'asturias': { lat: 43.3619, lng: -5.8494 },
+  'a coruna': { lat: 43.3623, lng: -8.4115 },
+  'la coruna': { lat: 43.3623, lng: -8.4115 },
+  'vigo': { lat: 42.2406, lng: -8.7207 },
+  'pontevedra': { lat: 42.431, lng: -8.6444 },
+  'santiago de compostela': { lat: 42.8782, lng: -8.5448 },
+  'valladolid': { lat: 41.6523, lng: -4.7245 },
+  'salamanca': { lat: 40.9701, lng: -5.6635 },
+  'burgos': { lat: 42.3439, lng: -3.6969 },
+  'leon': { lat: 42.5987, lng: -5.5671 },
+  'segovia': { lat: 40.9429, lng: -4.1088 },
+  'avila': { lat: 40.6566, lng: -4.6812 },
+  'soria': { lat: 41.7666, lng: -2.479 },
+  'palencia': { lat: 42.0095, lng: -4.5288 },
+  'zamora': { lat: 41.5035, lng: -5.7468 },
+  'badajoz': { lat: 38.8794, lng: -6.9707 },
+  'caceres': { lat: 39.4753, lng: -6.3724 },
+  'jaen': { lat: 37.7796, lng: -3.7849 },
+  'almeria': { lat: 36.834, lng: -2.4637 },
+  'cadiz': { lat: 36.5271, lng: -6.2886 },
+  'huelva': { lat: 37.2614, lng: -6.9447 },
+  'las palmas': { lat: 28.1235, lng: -15.4363 },
+  'santa cruz de tenerife': { lat: 28.4636, lng: -16.2518 },
+};
+
+function findGeoPoint(text?: string): GeoPoint | null {
+  const n = norm(text).replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!n) return null;
+  if (SPAIN_CITY_AND_PROVINCE_COORDS[n]) return SPAIN_CITY_AND_PROVINCE_COORDS[n];
+
+  // Try matching longest key contained in normalized text
+  let bestKey = '';
+  for (const key of Object.keys(SPAIN_CITY_AND_PROVINCE_COORDS)) {
+    if (key.length > bestKey.length && n.includes(key)) {
+      bestKey = key;
+    }
+  }
+  return bestKey ? SPAIN_CITY_AND_PROVINCE_COORDS[bestKey] : null;
+}
+
+function haversineDistanceKm(a: GeoPoint, b: GeoPoint): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const sinLat = Math.sin(dLat / 2);
+  const sinLng = Math.sin(dLng / 2);
+  const h =
+    sinLat * sinLat +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * sinLng * sinLng;
+  return Math.round(2 * R * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h)));
+}
+
+function computeResidenceProximity(
+  candCity: string,
+  candProvince: string,
+  targetSchool?: SchoolRecord,
+  vacancyLocation?: string
+): { tier: number; distanceKm: number | null; label: string } {
+  const hasCandLocation = Boolean(candCity || candProvince);
+  if (!hasCandLocation) {
+    return { tier: 0, distanceKm: null, label: 'Sin residencia' };
+  }
+
+  const targetCity = norm(targetSchool?.ciudad || vacancyLocation);
+  const targetProv = norm(targetSchool?.provincia || '');
+  const candCityNorm = norm(candCity);
+  const candProvNorm = norm(candProvince);
+
+  const sameCity =
+    Boolean(targetCity && candCityNorm) &&
+    (candCityNorm === targetCity ||
+      (candCityNorm.length >= 4 && targetCity.includes(candCityNorm)) ||
+      (targetCity.length >= 4 && candCityNorm.includes(targetCity)));
+
+  const sameProvince =
+    Boolean(targetProv && candProvNorm) &&
+    (candProvNorm === targetProv ||
+      candProvNorm.includes(targetProv) ||
+      targetProv.includes(candProvNorm));
+
+  const targetCoords =
+    findGeoPoint(targetSchool?.ciudad) ||
+    findGeoPoint(targetSchool?.provincia) ||
+    findGeoPoint(vacancyLocation);
+  const candCoords = findGeoPoint(candCity) || findGeoPoint(candProvince);
+
+  let distanceKm: number | null = null;
+  if (sameCity) {
+    distanceKm = 0;
+  } else if (targetCoords && candCoords) {
+    distanceKm = haversineDistanceKm(candCoords, targetCoords);
+  }
+
+  if (sameCity || (distanceKm !== null && distanceKm <= 10)) {
+    return {
+      tier: 4,
+      distanceKm: distanceKm ?? 0,
+      label: distanceKm && distanceKm > 0 ? `~${distanceKm} km · Muy cerca` : 'Misma localidad',
+    };
+  }
+
+  if ((distanceKm !== null && distanceKm <= 40) || (sameProvince && distanceKm === null)) {
+    return {
+      tier: 3,
+      distanceKm,
+      label: distanceKm !== null ? `~${distanceKm} km` : 'Misma provincia',
+    };
+  }
+
+  if ((distanceKm !== null && distanceKm <= 120) || sameProvince) {
+    return {
+      tier: 2,
+      distanceKm,
+      label:
+        distanceKm !== null
+          ? sameProvince
+            ? `~${distanceKm} km · Misma prov.`
+            : `~${distanceKm} km`
+          : 'Misma provincia',
+    };
+  }
+
+  return {
+    tier: 1,
+    distanceKm,
+    label: distanceKm !== null ? `~${distanceKm} km` : candProvince || candCity,
+  };
+}
+
 /**
- * Comparador estricto en orden jerárquico para la criba de vacantes:
+ * Comparador estricto en orden jerárquico para la criba de vacantes (1 → 5):
  * 1. Colegio elegido (zona) -> passesZona (y al desempatar, exact_school > zone_match > residence_match)
  * 2. Etapa -> etapaMatch
  * 3. Especialidad - asignatura -> specialtyMatch
  * 4. Requiere Máster -> passesMaster
- * 5. DECA -> passesDeca
- * 6. Idiomas -> passesIdiomas
- * Desempates posteriores siguiendo el mismo orden (colegio exacto, méritos Máster/DECA/Idiomas, experiencia y baremo).
+ * 5. Idiomas -> passesIdiomas
+ * Cuando `sortByResidenceProximity` está activo, prioriza primero la cercanía geográfica
+ * de la residencia del candidato respecto al colegio de la vacante (en km / localidad / provincia).
  */
 export function compareCandidateEvaluations(
   a: CandidateVacancyEvaluation,
-  b: CandidateVacancyEvaluation
+  b: CandidateVacancyEvaluation,
+  options?: { sortByResidenceProximity?: boolean }
 ): number {
-  // Flujo específico para vacantes de Perfiles y PAS (sin Etapa, Máster ni DECA)
+  if (options?.sortByResidenceProximity) {
+    const aHas = a.residenceProximityTier > 0;
+    const bHas = b.residenceProximityTier > 0;
+    if (aHas !== bHas) {
+      return aHas ? -1 : 1;
+    }
+    const aScoreDist =
+      a.residenceDistanceKm !== null
+        ? a.residenceDistanceKm
+        : a.residenceProximityTier > 0
+        ? 5000 - a.residenceProximityTier * 800
+        : 99999;
+    const bScoreDist =
+      b.residenceDistanceKm !== null
+        ? b.residenceDistanceKm
+        : b.residenceProximityTier > 0
+        ? 5000 - b.residenceProximityTier * 800
+        : 99999;
+    if (aScoreDist !== bScoreDist) {
+      return aScoreDist - bScoreDist;
+    }
+    if (b.residenceProximityTier !== a.residenceProximityTier) {
+      return b.residenceProximityTier - a.residenceProximityTier;
+    }
+  }
+
+  // Flujo específico para vacantes de Perfiles y PAS (sin Etapa, Máster ni Idiomas)
   if (a.isPasVacancy || b.isPasVacancy) {
     // 1. Colegio elegido / Zona
     if (a.passesZona !== b.passesZona) {
@@ -537,11 +845,7 @@ export function compareCandidateEvaluations(
   if (a.passesMaster !== b.passesMaster) {
     return a.passesMaster ? -1 : 1;
   }
-  // 5. DECA
-  if (a.passesDeca !== b.passesDeca) {
-    return a.passesDeca ? -1 : 1;
-  }
-  // 6. Idiomas
+  // 5. Idiomas
   if (a.passesIdiomas !== b.passesIdiomas) {
     return a.passesIdiomas ? -1 : 1;
   }
@@ -556,12 +860,9 @@ export function compareCandidateEvaluations(
     return a.passesExperiencia ? -1 : 1;
   }
 
-  // Méritos positivos siguiendo el mismo orden (4. Máster -> 5. DECA -> 6. Idiomas)
+  // Méritos positivos siguiendo el mismo orden (4. Máster -> 5. Idiomas)
   if (a.hasMaster !== b.hasMaster) {
     return a.hasMaster ? -1 : 1;
-  }
-  if (a.hasDeca !== b.hasDeca) {
-    return a.hasDeca ? -1 : 1;
   }
   if (b.languagesCount !== a.languagesCount) {
     return b.languagesCount - a.languagesCount;
@@ -1009,6 +1310,12 @@ export function evaluateCandidateForVacancy(
     [candCity, candProvince].filter(Boolean),
     ''
   );
+  const residenceProximity = computeResidenceProximity(
+    candCity,
+    candProvince,
+    targetSchool,
+    vacancyLocation
+  );
 
   let zoneStatus: ZoneMatchStatus = 'unspecified';
   let passesZona = false;
@@ -1281,13 +1588,10 @@ export function evaluateCandidateForVacancy(
 
   const passesMaster = isPasVacancy || !vacancy.requiereMasterHabilitacion || hasMaster;
 
-  // --------------------------------------------------------------------------
-  // CRITERIO 5: DECA (No aplica en Perfiles y PAS)
-  // --------------------------------------------------------------------------
-  const passesDeca = isPasVacancy || !vacancy.requiereDeca || hasDeca;
+  const passesDeca = true;
 
   // --------------------------------------------------------------------------
-  // CRITERIO 6: IDIOMAS (No aplica en Perfiles y PAS)
+  // CRITERIO 5: IDIOMAS (No aplica en Perfiles y PAS)
   // --------------------------------------------------------------------------
   const passesCatalan = isPasVacancy || !vacancy.requiereCatalan || catCheck.hasCatalan;
   const passesIngles = isPasVacancy || !vacancy.requiereIngles || engCheck.hasIngles;
@@ -1302,7 +1606,7 @@ export function evaluateCandidateForVacancy(
 
   const passesRequisitos = isPasVacancy
     ? true
-    : passesMaster && passesDeca && passesIdiomas;
+    : passesMaster && passesIdiomas;
 
   // --------------------------------------------------------------------------
   // EXPERIENCIA MÍNIMA (Complementario)
@@ -1337,10 +1641,9 @@ export function evaluateCandidateForVacancy(
       );
     }
     if (!passesMaster) failedReasons.push('4. Falta Máster / Habilitación docente');
-    if (!passesDeca) failedReasons.push('5. Falta DECA requerida');
-    if (!passesCatalan) failedReasons.push('6. Falta Catalán / Valenciano requerido');
-    if (!passesIngles) failedReasons.push('6. Falta Inglés requerido');
-    if (!passesFrances) failedReasons.push('6. Falta Francés requerido');
+    if (!passesCatalan) failedReasons.push('5. Falta Catalán / Valenciano requerido');
+    if (!passesIngles) failedReasons.push('5. Falta Inglés requerido');
+    if (!passesFrances) failedReasons.push('5. Falta Francés requerido');
   }
   if (!passesExperiencia) {
     failedReasons.push(`Exp.: ${candidateExperienceYears}a < ${requiredExperienceYears}a req.`);
@@ -1348,7 +1651,7 @@ export function evaluateCandidateForVacancy(
 
   const passesCore6Criba = isPasVacancy
     ? passesZona && passesPasRole
-    : passesZona && etapaMatch && specialtyMatch && passesMaster && passesDeca && passesIdiomas;
+    : passesZona && etapaMatch && specialtyMatch && passesMaster && passesIdiomas;
   const passesAllCriba = passesCore6Criba && passesExperiencia;
 
   const tipoPuesto = isPasVacancy ? 'pas' : 'docente';
@@ -1372,31 +1675,26 @@ export function evaluateCandidateForVacancy(
     }
     weightedPoints += (baremoScore / 10) * 0.6;
   } else {
-    // 1. Colegio elegido (zona) -> max 3.0
-    if (zoneStatus === 'exact_school') weightedPoints += 3.0;
-    else if (zoneStatus === 'zone_match') weightedPoints += 2.4;
-    else if (zoneStatus === 'residence_match' || zoneStatus === 'no_vacancy_school') weightedPoints += 1.7;
+    // 1. Colegio elegido (zona) -> max 3.2
+    if (zoneStatus === 'exact_school') weightedPoints += 3.2;
+    else if (zoneStatus === 'zone_match') weightedPoints += 2.5;
+    else if (zoneStatus === 'residence_match' || zoneStatus === 'no_vacancy_school') weightedPoints += 1.8;
     else weightedPoints += 0.0;
 
-    // 2. Etapa -> max 2.2
-    if (etapaMatch) weightedPoints += 2.2;
+    // 2. Etapa -> max 2.3
+    if (etapaMatch) weightedPoints += 2.3;
 
-    // 3. Especialidad - asignatura -> max 2.0
-    if (specialtyMatch) weightedPoints += 2.0;
+    // 3. Especialidad - asignatura -> max 2.2
+    if (specialtyMatch) weightedPoints += 2.2;
 
     // 4. Requiere Máster -> max 1.0
     if (passesMaster) {
       weightedPoints += hasMaster ? 1.0 : 0.75;
     }
 
-    // 5. DECA -> max 0.7
-    if (passesDeca) {
-      weightedPoints += hasDeca ? 0.7 : 0.5;
-    }
-
-    // 6. Idiomas -> max 0.6
+    // 5. Idiomas -> max 0.8
     if (passesIdiomas) {
-      weightedPoints += 0.35 + Math.min(0.25, languagesCount * 0.08);
+      weightedPoints += 0.45 + Math.min(0.35, languagesCount * 0.1);
     }
 
     // Desempate Baremo & Experiencia -> max 0.5
@@ -1423,6 +1721,9 @@ export function evaluateCandidateForVacancy(
     candidateDeclaredZonaIds: declaredZonaIds,
     vacancyZonaIds,
     candidateResidence: candResidence,
+    residenceProximityTier: residenceProximity.tier,
+    residenceDistanceKm: residenceProximity.distanceKm,
+    residenceProximityLabel: residenceProximity.label,
     passesTitulacion,
     etapaMatch,
     specialtyMatch,
@@ -1528,8 +1829,8 @@ export function matchesCribaOptions(
 
 /**
  * Calcula los contadores acumulados del embudo secuencial de criba.
- * En vacantes docentes: 1 → 2 → 3 → 4 → 5 → 6.
- * En vacantes de Perfiles y PAS: 1. Zona → Perfil PAS / No docente → (opcional) Perfil PAS concreto → Idiomas.
+ * En vacantes docentes: 1 → 2 → 3 → 4 → 5 (Idiomas).
+ * En vacantes de Perfiles y PAS: 1. Zona → Perfil PAS / No docente → (opcional) Perfil PAS concreto.
  */
 export function computeCribaFunnelStats(
   evaluations: CandidateVacancyEvaluation[],
@@ -1565,9 +1866,6 @@ export function computeCribaFunnelStats(
       step3Especialidad++;
       step4Master++;
       step5Deca++;
-
-      const okIdiomas = !flags.enforceIdiomas || ev.passesIdiomas;
-      if (!okIdiomas) continue;
       step6Idiomas++;
 
       const okExp = !flags.enforceExperiencia || ev.passesExperiencia;
@@ -1586,9 +1884,6 @@ export function computeCribaFunnelStats(
     const ok4 = !flags.enforceMaster || ev.passesMaster;
     if (!ok4) continue;
     step4Master++;
-
-    const ok5 = !flags.enforceDeca || ev.passesDeca;
-    if (!ok5) continue;
     step5Deca++;
 
     const ok6 = !flags.enforceIdiomas || ev.passesIdiomas;

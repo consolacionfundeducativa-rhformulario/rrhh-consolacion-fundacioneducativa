@@ -5,7 +5,7 @@
 
 import { Candidate, CandidateDetailed } from '../types';
 import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
-import { mapColegiosInteres, mapEtapaAndNiveles } from '../utils/csvParser';
+import { cleanAccentedText, formatPersonNameText, mapColegiosInteres, mapEtapaAndNiveles } from '../utils/csvParser';
 
 /**
  * Heals broken Spanish accented characters, replacement symbols (Mojibake / \uFFFD)
@@ -13,7 +13,7 @@ import { mapColegiosInteres, mapEtapaAndNiveles } from '../utils/csvParser';
  */
 export function healBrokenSpanishText(str: string): string {
   if (!str) return '';
-  return str
+  return cleanAccentedText(str)
     // Replacement chars & mojibake
     .replace(/[\uFFFD]/g, '')
     // Common first names
@@ -122,6 +122,13 @@ export function healBrokenSpanishText(str: string): string {
     .replace(/\bVinaros\b/gi, 'Vinaròs')
     .replace(/\bAutonoma\b/gi, 'Autónoma')
     .replace(/\bPolitecnica\b/gi, 'Politécnica')
+    .replace(/\bPsicopedagogia\b/gi, 'Psicopedagogía')
+    .replace(/\bFormacion\b/gi, 'Formación')
+    .replace(/\bTerapeutica\b/gi, 'Terapéutica')
+    .replace(/\bTerapeútica\b/gi, 'Terapéutica')
+    .replace(/\bPeniscola\b/gi, 'Peñíscola')
+    .replace(/\bVall d['’]Uixo\b/gi, "Vall d'Uixó")
+    .replace(/\bCastello\b/gi, 'Castellón')
     .replace(/\bAlcala\b/gi, 'Alcalá')
     .replace(/\bLeon\b/gi, 'León')
     .replace(/\bCadiz\b/gi, 'Cádiz')
@@ -134,7 +141,9 @@ export function healBrokenSpanishText(str: string): string {
     .replace(/\bA Coruna\b/gi, 'A Coruña')
     .replace(/\bSi\b/g, 'Sí')
     .replace(/Purtolas/gi, 'Puértolas')
-    .replace(/Puertolas/gi, 'Puértolas');
+    .replace(/Puertolas/gi, 'Puértolas')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
@@ -152,7 +161,8 @@ export function findCanonicalCandidate(
  */
 export function autoHealCandidate(
   cand: Candidate,
-  detailed?: CandidateDetailed
+  detailed?: CandidateDetailed,
+  rawData?: Record<string, any>
 ): { healedSummary: Candidate; healedDetailed: CandidateDetailed } {
   const canonical = findCanonicalCandidate(cand, detailed);
 
@@ -265,39 +275,38 @@ export function autoHealCandidate(
     return { healedSummary, healedDetailed };
   }
 
-  // Fallback: heuristic text repair for corrupted strings
-  const healedSummary: Candidate = {
-    ...cand,
-    name: healBrokenSpanishText(cand.name),
-    specialty: healBrokenSpanishText(cand.specialty),
-    department: healBrokenSpanishText(cand.department),
-    city: cand.city ? healBrokenSpanishText(cand.city) : cand.city,
-    province: cand.province ? healBrokenSpanishText(cand.province) : cand.province,
-  };
+  // Fallback: heuristic text & canonical field repair
+  const baseDetailed = detailed || getEmptyCandidateDetails(cand);
 
-  const empty = getEmptyCandidateDetails(healedSummary);
-  const baseDetailed = detailed || empty;
-  const resolvedCurso = cand.cursoEscolar || baseDetailed.cursoEscolar;
-  const resolvedRenovado = cand.renovadoDesdeCurso || baseDetailed.renovadoDesdeCurso;
-  const resolvedHistorial = cand.historialCursos || baseDetailed.historialCursos;
+  const hasBogusHeaderTimestamp =
+    Boolean(
+      rawData &&
+        /^(marca temporal|fecha de registro|fecha registro)$/i.test(String(rawData['Marca temporal'] || '').trim()) &&
+        !rawData.submittedAtIso
+    ) || /^(marca temporal|fecha de registro|fecha registro)$/i.test((cand.appliedDate || '').trim());
 
-  const healedSummaryWithCourse: Candidate = {
-    ...healedSummary,
-    cursoEscolar: resolvedCurso,
-    renovadoDesdeCurso: resolvedRenovado,
-    historialCursos: resolvedHistorial,
-  };
+  const healedName = healBrokenSpanishText(formatPersonNameText(cand.name));
+  const healedCity = cand.city ? healBrokenSpanishText(formatPersonNameText(cand.city)) : cand.city;
+  const healedProvince = cand.province ? healBrokenSpanishText(formatPersonNameText(cand.province)) : cand.province;
+  const healedEmail = (cand.email || '').trim().toLowerCase();
+
+  const vacanteRaw = healBrokenSpanishText(baseDetailed.postulaA?.vacanteEspecifica || '');
+  const etapaMapped = mapEtapaAndNiveles(cand.department || '', vacanteRaw);
+  const resolvedDepartment =
+    cand.department && cand.department.trim()
+      ? etapaMapped.department
+      : healBrokenSpanishText(cand.department || '');
 
   const rawNiveles = baseDetailed.postulaA?.nivelesEducativos || [];
-  let normalizedNiveles = rawNiveles.map(healBrokenSpanishText);
-  if (
-    normalizedNiveles.length === 1 &&
-    /educaci[oó]n|administraci[oó]n|secundaria y bachillerato|\//i.test(normalizedNiveles[0] || '')
-  ) {
-    normalizedNiveles = mapEtapaAndNiveles(
-      normalizedNiveles[0],
-      baseDetailed.postulaA?.vacanteEspecifica || ''
-    ).niveles;
+  let normalizedNiveles = rawNiveles.map(healBrokenSpanishText).filter(Boolean);
+  const needsNivelesNormalization =
+    normalizedNiveles.length === 0 ||
+    etapaMapped.stageCode === 'PAS' ||
+    normalizedNiveles.some((n) =>
+      /educaci[oó]n|administraci[oó]n|secundaria y bachillerato|por clasificar|otros|\//i.test(n)
+    );
+  if (needsNivelesNormalization) {
+    normalizedNiveles = etapaMapped.niveles;
   }
 
   const normalizedColegios: string[] = [];
@@ -314,6 +323,44 @@ export function autoHealCandidate(
     });
   });
 
+  const healedTags = [...(cand.tags || [])];
+  if (rawData && typeof rawData === 'object') {
+    const rawEspInf = String(rawData['Especialidad Maestro/a en Educación Infantil'] || rawData['Col_15'] || '').trim();
+    const rawEspPri = String(rawData['Especialidad Maestro/a en Educación Primaria'] || rawData['Col_16'] || '').trim();
+    [rawEspInf, rawEspPri].forEach((val) => {
+      const cleaned = healBrokenSpanishText(val);
+      if (!cleaned || /^(s[ií]|no|ninguna?|no aplica)$/i.test(cleaned)) return;
+      const tag = `Esp. ${cleaned}`;
+      if (!healedTags.some((t) => t.toLowerCase() === tag.toLowerCase())) {
+        healedTags.push(tag);
+      }
+    });
+  }
+
+  const resolvedCurso = cand.cursoEscolar || baseDetailed.cursoEscolar;
+  const resolvedRenovado = cand.renovadoDesdeCurso || baseDetailed.renovadoDesdeCurso;
+  const resolvedHistorial = cand.historialCursos || baseDetailed.historialCursos;
+
+  const healedSummaryWithCourse: Candidate = {
+    ...cand,
+    name: healedName,
+    email: healedEmail,
+    specialty: healBrokenSpanishText(cand.specialty),
+    department: resolvedDepartment,
+    city: healedCity,
+    province: healedProvince,
+    appliedDate: hasBogusHeaderTimestamp ? '' : cand.appliedDate,
+    tags: healedTags,
+    cursoEscolar: resolvedCurso,
+    renovadoDesdeCurso: resolvedRenovado,
+    historialCursos: resolvedHistorial,
+  };
+
+  const cleanDni = (baseDetailed.personal?.dni || baseDetailed.administracion?.nif || '')
+    .toUpperCase()
+    .replace(/\s+/g, '')
+    .trim();
+
   const healedDetailed: CandidateDetailed = {
     ...baseDetailed,
     cursoEscolar: resolvedCurso,
@@ -321,15 +368,37 @@ export function autoHealCandidate(
     historialCursos: resolvedHistorial,
     personal: {
       ...baseDetailed.personal,
-      nombre: healBrokenSpanishText(baseDetailed.personal?.nombre || ''),
-      apellidos: healBrokenSpanishText(baseDetailed.personal?.apellidos || ''),
-      ciudad: healBrokenSpanishText(baseDetailed.personal?.ciudad || ''),
-      provincia: healBrokenSpanishText(baseDetailed.personal?.provincia || ''),
+      dni: cleanDni || baseDetailed.personal?.dni || '',
+      nombre: healBrokenSpanishText(formatPersonNameText(baseDetailed.personal?.nombre || '')),
+      apellidos: healBrokenSpanishText(formatPersonNameText(baseDetailed.personal?.apellidos || '')),
+      email: (baseDetailed.personal?.email || healedEmail).trim().toLowerCase(),
+      ciudad: healBrokenSpanishText(formatPersonNameText(baseDetailed.personal?.ciudad || '')),
+      provincia: healBrokenSpanishText(formatPersonNameText(baseDetailed.personal?.provincia || '')),
+    },
+    titulacion: {
+      ...baseDetailed.titulacion,
+      primeraTitulacion: {
+        ...baseDetailed.titulacion?.primeraTitulacion,
+        estudios: healBrokenSpanishText(baseDetailed.titulacion?.primeraTitulacion?.estudios || ''),
+        universidad: healBrokenSpanishText(baseDetailed.titulacion?.primeraTitulacion?.universidad || ''),
+      },
+      master: {
+        ...baseDetailed.titulacion?.master,
+        estudios: healBrokenSpanishText(baseDetailed.titulacion?.master?.estudios || ''),
+        universidad: healBrokenSpanishText(baseDetailed.titulacion?.master?.universidad || ''),
+      },
+      idiomas: {
+        ...baseDetailed.titulacion?.idiomas,
+        certificacionIngles: healBrokenSpanishText(
+          (baseDetailed.titulacion?.idiomas?.certificacionIngles || '').replace(/^[:\-–\s]+/, '').trim()
+        ),
+      },
     },
     postulaA: {
       ...baseDetailed.postulaA,
       nivelesEducativos: normalizedNiveles,
       colegiosInteres: normalizedColegios,
+      vacanteEspecifica: vacanteRaw,
       vinculacionConsolacion: healBrokenSpanishText(baseDetailed.postulaA?.vinculacionConsolacion || ''),
     },
   };

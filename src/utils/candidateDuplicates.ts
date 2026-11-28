@@ -11,6 +11,7 @@ import {
   VacancyItem,
 } from '../types';
 import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
+import { cleanAccentedText, formatPersonNameText, mapColegiosInteres } from './csvParser';
 
 const INVALID_DNI_TOKENS = new Set([
   '',
@@ -241,6 +242,56 @@ export function computeCandidateCompletenessScore(
   return score;
 }
 
+function extractDniNumericBase(dni?: string): string {
+  const norm = normalizeDni(dni);
+  if (!norm) return '';
+  const m = /^(\d{7,8})[A-Z]?$/.exec(norm);
+  return m ? m[1] : '';
+}
+
+function haveCommonNameTokens(nameA?: string, nameB?: string): boolean {
+  const normA = normalizePersonName(nameA);
+  const normB = normalizePersonName(nameB);
+  if (!normA || !normB) return false;
+  if (normA === normB) return true;
+  const setA = new Set(normA.split(' '));
+  const tokensB = normB.split(' ');
+  let shared = 0;
+  for (const t of tokensB) {
+    if (setA.has(t)) shared += 1;
+  }
+  return shared >= 2;
+}
+
+function parseEsDateToMs(dateStr?: string): number {
+  const trimmed = (dateStr || '').trim();
+  if (!trimmed || /^(marca temporal|fecha de registro|fecha registro)$/i.test(trimmed)) return -1;
+  const parts = trimmed.split(/[\/-]/);
+  if (parts.length !== 3) return -1;
+  if (parts[0].length === 4) {
+    const ms = Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    return Number.isNaN(ms) ? -1 : ms;
+  }
+  const d = Number(parts[0]);
+  const m = Number(parts[1]);
+  const y = Number(parts[2]);
+  if (!d || !m || !y || m > 12 || d > 31) return -1;
+  const ms = Date.UTC(y, m - 1, d);
+  return Number.isNaN(ms) ? -1 : ms;
+}
+
+function pickLatestAppliedDate(masterDate?: string, incomingDate?: string, preferIncoming = false): string {
+  const mMs = parseEsDateToMs(masterDate);
+  const iMs = parseEsDateToMs(incomingDate);
+  if (mMs >= 0 && iMs >= 0) {
+    if (preferIncoming && iMs > mMs) return incomingDate!.trim();
+    return masterDate!.trim();
+  }
+  if (iMs >= 0) return incomingDate!.trim();
+  if (mMs >= 0) return masterDate!.trim();
+  return '';
+}
+
 function extractDriveFileKey(url?: string): string {
   if (!url) return '';
   const trimmed = url.trim();
@@ -270,7 +321,9 @@ export interface CandidateLookupEntry {
 
 export interface CandidateLookupIndex {
   byDni: Map<string, CandidateLookupEntry>;
+  byDniBase: Map<string, CandidateLookupEntry[]>;
   byEmail: Map<string, CandidateLookupEntry>;
+  byNamePhone: Map<string, CandidateLookupEntry>;
   byId: Map<string, CandidateLookupEntry>;
   byBrokenDriveKey: Map<string, CandidateLookupEntry>;
 }
@@ -281,7 +334,9 @@ export function buildCandidateLookupIndex(
   archivedCandidates: ArchiveRecordCandidate[] = []
 ): CandidateLookupIndex {
   const byDni = new Map<string, CandidateLookupEntry>();
+  const byDniBase = new Map<string, CandidateLookupEntry[]>();
   const byEmail = new Map<string, CandidateLookupEntry>();
+  const byNamePhone = new Map<string, CandidateLookupEntry>();
   const byId = new Map<string, CandidateLookupEntry>();
   const byBrokenDriveKey = new Map<string, CandidateLookupEntry>();
 
@@ -296,12 +351,29 @@ export function buildCandidateLookupIndex(
       if (!prev || (prev.source === 'archived' && entry.source === 'active')) {
         byDni.set(dni, entry);
       }
+      const dniBase = extractDniNumericBase(dni);
+      if (dniBase) {
+        const list = byDniBase.get(dniBase) || [];
+        if (!list.some((e) => e.candidate.id === entry.candidate.id)) {
+          list.push(entry);
+          byDniBase.set(dniBase, list);
+        }
+      }
     }
     const email = extractCandidateEmail(entry.candidate, entry.detailed);
     if (email) {
       const prev = byEmail.get(email);
       if (!prev || (prev.source === 'archived' && entry.source === 'active')) {
         byEmail.set(email, entry);
+      }
+    }
+    const phone = extractCandidatePhone(entry.candidate, entry.detailed);
+    const normName = normalizePersonName(entry.candidate.name);
+    if (normName && phone) {
+      const npKey = `${normName}::${phone}`;
+      const prev = byNamePhone.get(npKey);
+      if (!prev || (prev.source === 'archived' && entry.source === 'active')) {
+        byNamePhone.set(npKey, entry);
       }
     }
     const isBrokenPlaceholder =
@@ -350,7 +422,7 @@ export function buildCandidateLookupIndex(
     });
   });
 
-  return { byDni, byEmail, byId, byBrokenDriveKey };
+  return { byDni, byDniBase, byEmail, byNamePhone, byId, byBrokenDriveKey };
 }
 
 export function registerCandidateInLookupIndex(
@@ -364,10 +436,26 @@ export function registerCandidateInLookupIndex(
   const dni = extractCandidateDni(candidate, detailed);
   if (dni) {
     index.byDni.set(dni, entry);
+    const dniBase = extractDniNumericBase(dni);
+    if (dniBase) {
+      const list = index.byDniBase.get(dniBase) || [];
+      const existingIdx = list.findIndex((e) => e.candidate.id === candidate.id);
+      if (existingIdx >= 0) {
+        list[existingIdx] = entry;
+      } else {
+        list.push(entry);
+      }
+      index.byDniBase.set(dniBase, list);
+    }
   }
   const email = extractCandidateEmail(candidate, detailed);
   if (email) {
     index.byEmail.set(email, entry);
+  }
+  const phone = extractCandidatePhone(candidate, detailed);
+  const normName = normalizePersonName(candidate.name);
+  if (normName && phone) {
+    index.byNamePhone.set(`${normName}::${phone}`, entry);
   }
 }
 
@@ -414,15 +502,59 @@ export function findDuplicateMatch(
   detailed: CandidateDetailed | undefined,
   index: CandidateLookupIndex
 ): CandidateDuplicateMatch | null {
+  const rawDni = detailed?.personal?.dni || detailed?.administracion?.nif;
   const direct = findDuplicateMatchByFields(
     {
-      dni: detailed?.personal?.dni || detailed?.administracion?.nif,
+      dni: rawDni,
       email: detailed?.personal?.email || cand.email,
     },
     index,
     undefined
   );
   if (direct) return direct;
+
+  // Fallback 1: 8-digit DNI missing letter vs full DNI (confirmed by name tokens or phone)
+  const normDni = normalizeDni(rawDni);
+  const dniBase = extractDniNumericBase(normDni);
+  const candPhone = extractCandidatePhone(cand, detailed);
+  if (dniBase) {
+    const candidatesByBase = index.byDniBase.get(dniBase) || [];
+    for (const entry of candidatesByBase) {
+      const entryDni = extractCandidateDni(entry.candidate, entry.detailed);
+      const eitherMissingLetter = /^\d{7,8}$/.test(normDni) || /^\d{7,8}$/.test(entryDni);
+      if (!eitherMissingLetter) continue;
+      const entryPhone = extractCandidatePhone(entry.candidate, entry.detailed);
+      if (
+        haveCommonNameTokens(cand.name, entry.candidate.name) ||
+        (candPhone && entryPhone && candPhone === entryPhone)
+      ) {
+        return {
+          matchType: 'dni',
+          matchedValue: normDni,
+          source: entry.source,
+          existingCandidate: entry.candidate,
+          existingDetailed: entry.detailed,
+          archiveRecord: entry.archiveRecord,
+        };
+      }
+    }
+  }
+
+  // Fallback 2: Same normalized name + phone (when email/DNI changed or missing)
+  const normName = normalizePersonName(cand.name);
+  if (normName && candPhone) {
+    const npMatch = index.byNamePhone.get(`${normName}::${candPhone}`);
+    if (npMatch) {
+      return {
+        matchType: 'email',
+        matchedValue: candPhone,
+        source: npMatch.source,
+        existingCandidate: npMatch.candidate,
+        existingDetailed: npMatch.detailed,
+        archiveRecord: npMatch.archiveRecord,
+      };
+    }
+  }
 
   const driveKey = extractDriveFileKey(detailed?.driveFolderUrl);
   if (driveKey) {
@@ -470,16 +602,22 @@ export function mergeCandidateRecords(
   const incomingStageRank = STAGE_PRIORITY[incomingCand.stage] ?? 0;
   const keepMasterStage = masterStageRank >= incomingStageRank;
 
+  const masterDniNorm = normalizeDni(masterDet.personal?.dni || masterDet.administracion?.nif);
+  const incomingDniNorm = normalizeDni(incomingDet.personal?.dni || incomingDet.administracion?.nif);
+  const isFullNif = (val: string) => /^([0-9]{7,8}[A-Z]|[XYZ][0-9]{6,8}[A-Z])$/.test(val);
   const mergedDni =
-    normalizeDni(masterDet.personal?.dni || masterDet.administracion?.nif) ||
-    normalizeDni(incomingDet.personal?.dni || incomingDet.administracion?.nif) ||
+    (isFullNif(masterDniNorm)
+      ? masterDniNorm
+      : isFullNif(incomingDniNorm)
+        ? incomingDniNorm
+        : masterDniNorm || incomingDniNorm) ||
     (masterDet.personal?.dni || incomingDet.personal?.dni || '').trim();
 
   const masterEmail = extractCandidateEmail(masterCand, masterDet);
   const incomingEmail = extractCandidateEmail(incomingCand, incomingDet);
   const mergedEmail = preferIncoming && incomingEmail
     ? incomingEmail
-    : masterEmail || incomingEmail || masterCand.email || incomingCand.email;
+    : masterEmail || incomingEmail || (masterCand.email || incomingCand.email || '').trim().toLowerCase();
 
   const masterPhone = normalizePhone(masterCand.phone || masterDet.personal?.telefono);
   const incomingPhone = normalizePhone(incomingCand.phone || incomingDet.personal?.telefono);
@@ -488,10 +626,10 @@ export function mergeCandidateRecords(
     : (masterPhone ? (masterDet.personal?.telefono || masterCand.phone) : (incomingDet.personal?.telefono || incomingCand.phone || ''));
 
   const masterNameClean = isMeaningfulText(masterCand.name, ['Aspirante', 'Candidato Google Forms'])
-    ? masterCand.name.trim()
+    ? formatPersonNameText(cleanAccentedText(masterCand.name))
     : '';
   const incomingNameClean = isMeaningfulText(incomingCand.name, ['Aspirante', 'Candidato Google Forms'])
-    ? incomingCand.name.trim()
+    ? formatPersonNameText(cleanAccentedText(incomingCand.name))
     : '';
   const mergedName =
     masterNameClean.length >= incomingNameClean.length
@@ -513,9 +651,11 @@ export function mergeCandidateRecords(
   const mergedBilingual = pickHigherLangLevel(masterCand.bilingualLevel, incomingCand.bilingualLevel) || mergedIngles;
 
   const isMasterUnmappedPlaceholder = !masterNameClean && Boolean(incomingNameClean);
+  const normalizeSchoolsList = (list: string[] = []): string[] =>
+    list.flatMap((item) => mapColegiosInteres(item || ''));
   const mergedColegios = mergeUniqueStrings(
-    masterDet.postulaA?.colegiosInteres,
-    incomingDet.postulaA?.colegiosInteres
+    normalizeSchoolsList(masterDet.postulaA?.colegiosInteres),
+    normalizeSchoolsList(incomingDet.postulaA?.colegiosInteres)
   );
   const mergedNiveles = isMasterUnmappedPlaceholder
     ? (incomingDet.postulaA?.nivelesEducativos || [])
@@ -626,7 +766,7 @@ export function mergeCandidateRecords(
     rating: Math.max(masterCand.rating || 0, incomingCand.rating || 0),
     appliedDate: isMasterUnmappedPlaceholder
       ? (incomingCand.appliedDate || masterCand.appliedDate)
-      : pickBestText(masterCand.appliedDate, incomingCand.appliedDate),
+      : pickLatestAppliedDate(masterCand.appliedDate, incomingCand.appliedDate, preferIncoming),
     tags: mergedTags,
     city: mergedCity,
     province: mergedProvince,
@@ -642,10 +782,15 @@ export function mergeCandidateRecords(
       ? masterVal.entrevista.resultado
       : incomingVal?.entrevista?.resultado || 'En Proceso';
 
+  const mergedRefId =
+    masterDet.refId && /^Ref:\s*GF\//i.test(masterDet.refId) && incomingDet.refId && /^Ref:\s*\d+\//i.test(incomingDet.refId)
+      ? incomingDet.refId
+      : pickBestText(masterDet.refId, incomingDet.refId);
+
   const mergedDetailed: CandidateDetailed = {
     ...masterDet,
     id: canonicalId,
-    refId: pickBestText(masterDet.refId, incomingDet.refId),
+    refId: mergedRefId,
     fotoUrl: masterDet.fotoUrl || incomingDet.fotoUrl,
     driveFolderUrl: mergedDriveUrl,
     estadoGeneral:
@@ -1109,6 +1254,7 @@ export function detectDuplicateClusters(
   };
 
   const dniGroups = new Map<string, number[]>();
+  const dniBaseGroups = new Map<string, number[]>();
   const emailGroups = new Map<string, number[]>();
   const namePhoneGroups = new Map<string, number[]>();
 
@@ -1124,6 +1270,12 @@ export function detectDuplicateClusters(
       const list = dniGroups.get(dni) || [];
       list.push(idx);
       dniGroups.set(dni, list);
+      const base = extractDniNumericBase(dni);
+      if (base) {
+        const bList = dniBaseGroups.get(base) || [];
+        bList.push(idx);
+        dniBaseGroups.set(base, bList);
+      }
     }
     if (email) {
       const list = emailGroups.get(email) || [];
@@ -1163,6 +1315,23 @@ export function detectDuplicateClusters(
 
   linkGroupIndices(dniGroups);
   linkGroupIndices(emailGroups);
+  dniBaseGroups.forEach((indices) => {
+    if (indices.length < 2) return;
+    for (let a = 0; a < indices.length; a++) {
+      for (let b = a + 1; b < indices.length; b++) {
+        const ma = membersMeta[indices[a]];
+        const mb = membersMeta[indices[b]];
+        const eitherMissingLetter = /^\d{7,8}$/.test(ma.dni) || /^\d{7,8}$/.test(mb.dni);
+        if (
+          eitherMissingLetter &&
+          (haveCommonNameTokens(ma.candidate.name, mb.candidate.name) ||
+            (ma.phone && mb.phone && ma.phone === mb.phone))
+        ) {
+          union(indices[a], indices[b]);
+        }
+      }
+    }
+  });
   if (includeHeuristic) {
     linkGroupIndices(namePhoneGroups);
   }
