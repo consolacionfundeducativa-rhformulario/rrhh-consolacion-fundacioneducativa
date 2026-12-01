@@ -62,6 +62,17 @@ export const PlaceholderView: React.FC<PlaceholderViewProps> = ({
         'Seguimiento de fechas límite y previsión de inicio de curso',
       ],
     },
+    'vacantes-no-docentes': {
+      title: 'Vacantes No Docentes',
+      subtitle: 'Convocatorias de personal no docente con búsqueda por palabras clave en el CV (PDF)',
+      icon: <Briefcase className="w-8 h-8 text-teal-600" />,
+      specs: [
+        'Apertura de plazas no docentes sin etapas, asignaturas, idiomas acreditados ni DECA',
+        'Lectura de texto completo de currículums en PDF desde Google Drive',
+        'Cribado automático de candidatos afines por palabras clave en el CV',
+        'Asignación directa de candidatos y exportación de listados en PDF y CSV',
+      ],
+    },
     calendario: {
       title: 'Calendario',
       subtitle: 'Agenda de entrevistas, pruebas didácticas y tribunales de selección',

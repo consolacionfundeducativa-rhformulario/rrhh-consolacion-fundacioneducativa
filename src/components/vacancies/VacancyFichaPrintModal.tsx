@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { X, Printer, Download, Loader2, CheckCircle } from 'lucide-react';
 import { VacancyItem, Candidate, ThemeConfig } from '../../types';
 import { getFundacionSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
-import { isPerfilesYPasVacancy } from '../../utils/vacancyMatching';
+import { isNonTeachingVacancy } from '../../utils/vacancyMatching';
 import { exportElementToPdf, printElementCleanly, safeTriggerPrint } from '../../utils/pdfExport';
 import { ConsolacionEmblem } from '../ConsolacionEmblem';
 
@@ -38,7 +38,7 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
   if (!isOpen) return null;
 
   const fundacion = getFundacionSettings();
-  const isPasVacancy = isPerfilesYPasVacancy(vacancy);
+  const isPasVacancy = isNonTeachingVacancy(vacancy);
   const school = resolveSchoolRecord(vacancy.codigoColegio, vacancy.nombreColegio);
   const schoolCode = school?.codigo || vacancy.codigoColegio || '—';
   const schoolName = school?.nombre || vacancy.nombreColegio || '—';
@@ -231,71 +231,82 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
               </div>
             </section>
 
-            {/* Bloque 2: Etapa, Especialidad y Requisitos */}
+            {/* Bloque 2: Etapa, Especialidad y Requisitos (o Palabras CV para No Docentes) */}
             <section className="space-y-2.5">
               <h2 className="text-xs font-bold uppercase tracking-wider text-blue-900 border-b border-slate-200 pb-1">
-                {isPasVacancy ? '2. Área PAS, Perfil y Requisitos' : '2. Etapa, Especialidad y Requisitos'}
+                {isPasVacancy ? '2. Área No Docente, Búsqueda en CV (PDF) y Experiencia' : '2. Etapa, Especialidad y Requisitos'}
               </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                <div className="p-2.5 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">
-                    {isPasVacancy ? 'Categoría' : 'Etapa Educativa'}
-                  </span>
-                  <span className="font-bold text-slate-900">
-                    {isPasVacancy ? ETAPA_FULL_LABEL.PAS : (ETAPA_FULL_LABEL[vacancy.etapa] || vacancy.etapa || '—')}
-                  </span>
+              {isPasVacancy ? (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="p-2.5 rounded-lg border border-slate-200">
+                    <span className="text-slate-500 block text-[11px]">Categoría</span>
+                    <span className="font-bold text-slate-900">Vacante No Docente</span>
+                  </div>
+                  <div className="p-2.5 rounded-lg border border-slate-200">
+                    <span className="text-slate-500 block text-[11px]">Experiencia y Plazas</span>
+                    <span className="font-bold text-slate-900 tabular-nums">
+                      {vacancy.experienciaMinima ?? 0} años · {vacancy.plazas || 1} {(vacancy.plazas || 1) > 1 ? 'plazas' : 'plaza'}
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-lg border border-slate-200 sm:col-span-3 bg-slate-50">
+                    <span className="text-slate-500 block text-[11px]">Palabras clave a buscar en el CV (PDF)</span>
+                    <span className="font-bold text-slate-900">
+                      {vacancy.keywordsCv || vacancy.subcategoriaPas || 'Sin palabras clave especificadas'}
+                    </span>
+                  </div>
                 </div>
-                <div className="p-2.5 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">
-                    {isPasVacancy ? 'Perfil / Subcategoría PAS' : 'Especialidad / Asignatura'}
-                  </span>
-                  <span className="font-bold text-slate-900">
-                    {isPasVacancy
-                      ? (vacancy.subcategoriaPas || vacancy.nombreAsignatura || '—')
-                      : (vacancy.nombreAsignatura || '—')}
-                  </span>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="p-2.5 rounded-lg border border-slate-200">
+                    <span className="text-slate-500 block text-[11px]">Etapa Educativa</span>
+                    <span className="font-bold text-slate-900">
+                      {ETAPA_FULL_LABEL[vacancy.etapa] || vacancy.etapa || '—'}
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-lg border border-slate-200">
+                    <span className="text-slate-500 block text-[11px]">Especialidad / Asignatura</span>
+                    <span className="font-bold text-slate-900">
+                      {vacancy.nombreAsignatura || '—'}
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-lg border border-slate-200">
+                    <span className="text-slate-500 block text-[11px]">Experiencia y Plazas</span>
+                    <span className="font-bold text-slate-900 tabular-nums">
+                      {vacancy.experienciaMinima ?? 0} años · {vacancy.plazas || 1} {(vacancy.plazas || 1) > 1 ? 'plazas' : 'plaza'}
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-lg border border-slate-200">
+                    <span className="text-slate-500 block text-[11px]">Máster / Habilitación</span>
+                    <span className="font-bold text-slate-900">
+                      {vacancy.requiereMasterHabilitacion ? 'Sí requerido' : 'No requerido'}
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-lg border border-slate-200">
+                    <span className="text-slate-500 block text-[11px]">DECA</span>
+                    <span className="font-bold text-slate-900">
+                      {vacancy.requiereDeca ? 'Sí requerido' : 'No requerido'}
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-lg border border-slate-200">
+                    <span className="text-slate-500 block text-[11px]">Catalán / Valenciano</span>
+                    <span className="font-bold text-slate-900">
+                      {vacancy.requiereCatalan ? 'Sí requerido' : 'No requerido'}
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-lg border border-slate-200">
+                    <span className="text-slate-500 block text-[11px]">Inglés</span>
+                    <span className="font-bold text-slate-900">
+                      {vacancy.requiereIngles ? 'Sí requerido' : 'No requerido'}
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-lg border border-slate-200">
+                    <span className="text-slate-500 block text-[11px]">Francés</span>
+                    <span className="font-bold text-slate-900">
+                      {vacancy.requiereFrances ? 'Sí requerido' : 'No requerido'}
+                    </span>
+                  </div>
                 </div>
-                <div className="p-2.5 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">Experiencia y Plazas</span>
-                  <span className="font-bold text-slate-900 tabular-nums">
-                    {vacancy.experienciaMinima ?? 0} años · {vacancy.plazas || 1} {(vacancy.plazas || 1) > 1 ? 'plazas' : 'plaza'}
-                  </span>
-                </div>
-                {!isPasVacancy && (
-                  <>
-                    <div className="p-2.5 rounded-lg border border-slate-200">
-                      <span className="text-slate-500 block text-[11px]">Máster / Habilitación</span>
-                      <span className="font-bold text-slate-900">
-                        {vacancy.requiereMasterHabilitacion ? 'Sí requerido' : 'No requerido'}
-                      </span>
-                    </div>
-                    <div className="p-2.5 rounded-lg border border-slate-200">
-                      <span className="text-slate-500 block text-[11px]">DECA</span>
-                      <span className="font-bold text-slate-900">
-                        {vacancy.requiereDeca ? 'Sí requerido' : 'No requerido'}
-                      </span>
-                    </div>
-                  </>
-                )}
-                <div className="p-2.5 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">Catalán / Valenciano</span>
-                  <span className="font-bold text-slate-900">
-                    {vacancy.requiereCatalan ? 'Sí requerido' : 'No requerido'}
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">Inglés</span>
-                  <span className="font-bold text-slate-900">
-                    {vacancy.requiereIngles ? 'Sí requerido' : 'No requerido'}
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">Francés</span>
-                  <span className="font-bold text-slate-900">
-                    {vacancy.requiereFrances ? 'Sí requerido' : 'No requerido'}
-                  </span>
-                </div>
-              </div>
+              )}
             </section>
 
             {/* Bloque 3: Gestión, Prioridad, Estado y Responsable */}

@@ -52,6 +52,7 @@ import { ComparePrintModal } from './ComparePrintModal';
 import { ShareCommitteeModal } from './ShareCommitteeModal';
 import { resolvePerfilMatchesFromTexts } from '../../data/reportsMock';
 import { matchesMultilingualQuery } from '../../utils/multilingualMatch';
+import { sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
 
 interface CompareViewProps {
   theme: ThemeConfig;
@@ -310,7 +311,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
   // Candidate records come from Supabase.
   const candidatesPool = useMemo<CandidateCompareData[]>(() => {
     if (liveCandidates && liveCandidates.length > 0) {
-      return liveCandidates.map((cand) =>
+      return sortCandidatesByRegistrationDateDesc(liveCandidates).map((cand) =>
         buildCompareDataFromCandidate(cand, candidateDetailedMap?.[cand.id])
       );
     }

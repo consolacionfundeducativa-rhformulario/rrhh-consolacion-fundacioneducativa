@@ -44,6 +44,8 @@ import {
 } from './utils/fundacionStorage';
 import { buildVacancyRegistrationNumber } from './utils/vacancyCode';
 import { isCandidateVisibleInCourse, normalizeAcademicYearLabel } from './utils/candidateCourseFilter';
+import { sortCandidatesByRegistrationDateDesc } from './utils/candidateDateSort';
+import { isNonTeachingVacancy } from './utils/vacancyMatching';
 import { DEFAULT_SYSTEM_LOGO_URL } from './components/ConsolacionLogo';
 import { Sidebar } from './components/Sidebar';
 import { DashboardHeader } from './components/DashboardHeader';
@@ -211,8 +213,10 @@ export default function App() {
 
   const activeCandidatesForCourse = React.useMemo(
     () =>
-      candidates.filter((c) =>
-        isCandidateVisibleInCourse(c, candidateDetailedMap[c.id], academicYear, archivedCandidates)
+      sortCandidatesByRegistrationDateDesc(
+        candidates.filter((c) =>
+          isCandidateVisibleInCourse(c, candidateDetailedMap[c.id], academicYear, archivedCandidates)
+        )
       ),
     [candidates, candidateDetailedMap, academicYear, archivedCandidates]
   );
@@ -232,7 +236,7 @@ export default function App() {
           fetchAppRecords<ArchiveRecordCandidate>('archived_candidates'),
           fetchAppRecords<ArchiveRecordVacancy>('archived_vacancies'),
         ]);
-        setCandidates(candRes.candidates);
+        setCandidates(sortCandidatesByRegistrationDateDesc(candRes.candidates));
         setCandidateDetailedMap(candRes.detailedMap);
         setVacancies(vacRes);
         setArchivedCandidates(archivedCand);
@@ -253,7 +257,7 @@ export default function App() {
         }
       });
       unsubCandidates = subscribeCandidates((liveCandidates, detailedMap) => {
-        setCandidates(liveCandidates);
+        setCandidates(sortCandidatesByRegistrationDateDesc(liveCandidates));
         setCandidateDetailedMap(detailedMap);
       });
       unsubVacancies = subscribeVacancies(setVacancies);
@@ -273,7 +277,7 @@ export default function App() {
       try {
         invalidateCandidatesCache();
         const candRes = await fetchCandidatesFromSupabase();
-        setCandidates(candRes.candidates);
+        setCandidates(sortCandidatesByRegistrationDateDesc(candRes.candidates));
         setCandidateDetailedMap(candRes.detailedMap);
       } catch (e) {
         console.error('[Supabase reload error]', e);
@@ -343,6 +347,20 @@ export default function App() {
         showToast('Asignados localmente (error al guardar en Supabase).');
       }
     }
+  };
+
+  const handleCandidateDetailedUpdated = async (
+    updatedCand: Candidate,
+    updatedDet: CandidateDetailed
+  ) => {
+    setCandidates((prev) =>
+      prev.map((c) => (c.id === updatedCand.id ? updatedCand : c))
+    );
+    setCandidateDetailedMap((prev) => ({
+      ...prev,
+      [updatedCand.id]: updatedDet,
+    }));
+    await saveCandidate(updatedCand, updatedDet);
   };
 
   const handleArchiveCandidatesList = async (
@@ -584,9 +602,11 @@ export default function App() {
 
     setArchivedCandidates((prev) => prev.filter((r) => r.id !== record.id));
     setCandidates((prev) =>
-      prev.some((c) => c.id === restoredCand.id)
-        ? prev.map((c) => (c.id === restoredCand.id ? restoredCand : c))
-        : [restoredCand, ...prev]
+      sortCandidatesByRegistrationDateDesc(
+        prev.some((c) => c.id === restoredCand.id)
+          ? prev.map((c) => (c.id === restoredCand.id ? restoredCand : c))
+          : [restoredCand, ...prev]
+      )
     );
     setCandidateDetailedMap((prev) => ({
       ...prev,
@@ -625,7 +645,7 @@ export default function App() {
       const newlyAdded = restoredList
         .map((item) => item.restoredCand)
         .filter((c) => !existingIds.has(c.id));
-      return [...newlyAdded, ...updatedExisting];
+      return sortCandidatesByRegistrationDateDesc([...newlyAdded, ...updatedExisting]);
     });
     setCandidateDetailedMap((prev) => {
       const next = { ...prev };
@@ -978,9 +998,11 @@ export default function App() {
     const finalUpdatedVacMap = new Map(finalUpdatedVacancies.map((v) => [v.id, v]));
 
     setCandidates((prev) =>
-      prev
-        .filter((c) => !redundantToMaster.has(c.id))
-        .map((c) => mergedById.get(c.id)?.cand || c)
+      sortCandidatesByRegistrationDateDesc(
+        prev
+          .filter((c) => !redundantToMaster.has(c.id))
+          .map((c) => mergedById.get(c.id)?.cand || c)
+      )
     );
     setCandidateDetailedMap((prev) => {
       const next = { ...prev };
@@ -1015,7 +1037,7 @@ export default function App() {
   const handleRefreshAllCandidatesScan = async () => {
     invalidateCandidatesCache();
     const candRes = await fetchCandidatesFromSupabase();
-    setCandidates(candRes.candidates);
+    setCandidates(sortCandidatesByRegistrationDateDesc(candRes.candidates));
     setCandidateDetailedMap(candRes.detailedMap);
   };
 
@@ -1058,7 +1080,8 @@ export default function App() {
         onCloseMobile={() => setIsMobileMenuOpen(false)}
         onLogoutClick={() => setIsLogoutOpen(true)}
         candidatesCount={activeCandidatesForCourse.length}
-        vacanciesCount={vacancies.length}
+        vacanciesCount={vacancies.filter((v) => !isNonTeachingVacancy(v)).length}
+        noDocenteVacanciesCount={vacancies.filter((v) => isNonTeachingVacancy(v)).length}
         calendarEventsCount={0}
         keywordSearchQuery={keywordSearchQuery}
         onKeywordSearchChange={(nextQuery) => {
@@ -1253,9 +1276,10 @@ export default function App() {
               cribaReturnContext={pendingCribaReturn}
               onReturnToCriba={() => {
                 if (!pendingCribaReturn) return;
+                const returnTarget = pendingCribaReturn.returnNav || 'vacantes';
                 setResumeCribaContext(pendingCribaReturn);
                 setPendingCribaReturn(null);
-                setCurrentNav('vacantes');
+                setCurrentNav(returnTarget);
               }}
               onDeleteCandidates={async (idsToRemove) => {
                 setCandidates((prev) => prev.filter((c) => !idsToRemove.includes(c.id)));
@@ -1275,11 +1299,38 @@ export default function App() {
               onAssignCandidatesToVacancy={handleAssignCandidatesToVacancy}
             />
           ) : currentNav === 'vacantes' ? (
-            /* Componente Completo para el Menú VACANTES (Listado y Formulario) */
+            /* Componente Completo para el Menú VACANTES DOCENTES */
             <VacanciesView
               theme={currentTheme}
+              mode="docente"
               candidates={activeCandidatesForCourse}
               candidateDetailedMap={candidateDetailedMap}
+              onCandidateDetailedUpdated={handleCandidateDetailedUpdated}
+              vacancies={vacancies}
+              academicYear={academicYear}
+              onUpdateVacancies={setVacancies}
+              onBackToPanel={() => setCurrentNav('panel')}
+              onNavigateToCandidatesWithFilter={(vacancyTitle) => {
+                setPendingCribaReturn(null);
+                setCurrentNav('candidatos');
+                showToast(`Filtrando aspirantes para: ${vacancyTitle}`);
+              }}
+              onOpenCandidateProfile={(candidateId, cribaContext) => {
+                setPendingCribaReturn(cribaContext || null);
+                setSelectedCandidateIdForProfile(candidateId);
+                setCurrentNav('candidatos');
+              }}
+              resumeCribaContext={resumeCribaContext}
+              onConsumeResumeCriba={() => setResumeCribaContext(null)}
+            />
+          ) : currentNav === 'vacantes-no-docentes' ? (
+            /* Componente Completo para el Menú VACANTES NO DOCENTES (búsqueda por CV/PDF) */
+            <VacanciesView
+              theme={currentTheme}
+              mode="no_docente"
+              candidates={activeCandidatesForCourse}
+              candidateDetailedMap={candidateDetailedMap}
+              onCandidateDetailedUpdated={handleCandidateDetailedUpdated}
               vacancies={vacancies}
               academicYear={academicYear}
               onUpdateVacancies={setVacancies}

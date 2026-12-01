@@ -9,6 +9,7 @@ import {
   normalizeMultilingualText,
   tokenizeMultilingualQuery,
 } from './multilingualMatch';
+import { compareCandidateRegistrationDateDesc } from './candidateDateSort';
 
 export type MatchSourceType =
   | 'personal'
@@ -573,6 +574,8 @@ export function searchCandidatesByKeywords(
   }
 
   results.sort((a, b) => {
+    const dateCmp = compareCandidateRegistrationDateDesc(a.candidate, b.candidate);
+    if (dateCmp !== 0) return dateCmp;
     if (b.score !== a.score) return b.score - a.score;
     return a.candidate.name.localeCompare(b.candidate.name, 'es');
   });

@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { CandidateDetailed, CandidateStatus, ThemeConfig, Candidate, CribaReturnContext } from '../../types';
 import { healBrokenSpanishText } from '../../services/canonicalCandidates';
+import { sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
 
 interface CandidateProfileHeaderProps {
   detailedData: CandidateDetailed;
@@ -69,9 +70,14 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
   const [candidateSearchQuery, setCandidateSearchQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const currentIndex = allCandidates.findIndex((c) => c.id === detailedData.id);
-  const prevCandidate = currentIndex > 0 ? allCandidates[currentIndex - 1] : null;
-  const nextCandidate = currentIndex < allCandidates.length - 1 ? allCandidates[currentIndex + 1] : null;
+  const orderedCandidates = React.useMemo(
+    () => sortCandidatesByRegistrationDateDesc(allCandidates),
+    [allCandidates]
+  );
+
+  const currentIndex = orderedCandidates.findIndex((c) => c.id === detailedData.id);
+  const prevCandidate = currentIndex > 0 ? orderedCandidates[currentIndex - 1] : null;
+  const nextCandidate = currentIndex < orderedCandidates.length - 1 ? orderedCandidates[currentIndex + 1] : null;
 
   useEffect(() => {
     if (isSearchOpen && searchInputRef.current) {
@@ -79,7 +85,7 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
     }
   }, [isSearchOpen]);
 
-  const filteredCandidates = allCandidates.filter((cand) => {
+  const filteredCandidates = orderedCandidates.filter((cand) => {
     const q = candidateSearchQuery.toLowerCase().trim();
     if (!q) return true;
     return (
@@ -278,7 +284,7 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
             <span className="text-xs font-mono font-semibold text-neutral-700 px-2 tabular-nums whitespace-nowrap">
-              {currentIndex + 1} / {allCandidates.length}
+              {currentIndex + 1} / {orderedCandidates.length}
             </span>
             <button
               type="button"

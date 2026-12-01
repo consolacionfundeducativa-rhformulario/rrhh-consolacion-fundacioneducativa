@@ -79,15 +79,18 @@ export function buildVacancyRegistrationNumber(params: {
   codigoColegio?: string;
   cursoOrDate?: string;
   etapa?: VacancyEtapa | string;
+  vacancyCategory?: 'docente' | 'no_docente';
   existingVacancies?: VacancyItem[];
   excludeVacancyId?: string;
 }): string {
+  const isNoDocente = params.vacancyCategory === 'no_docente';
+  const effectiveEtapa = isNoDocente ? 'ND' : params.etapa;
   const hasSchool = Boolean((params.codigoColegio || '').trim());
-  const hasEtapa = Boolean((params.etapa || '').trim());
+  const hasEtapa = Boolean((effectiveEtapa || '').trim());
 
   const schoolPart = hasSchool ? formatVacancySchoolPrefix(params.codigoColegio) : 'colXX';
   const coursePart = formatVacancyCourseCode(params.cursoOrDate);
-  const etapaPart = hasEtapa ? formatVacancyEtapaCode(params.etapa) : 'ETAPA';
+  const etapaPart = hasEtapa ? formatVacancyEtapaCode(effectiveEtapa) : 'ETAPA';
   const prefix = `${schoolPart}-${coursePart}-${etapaPart}-`;
 
   if (!hasSchool || !hasEtapa) {

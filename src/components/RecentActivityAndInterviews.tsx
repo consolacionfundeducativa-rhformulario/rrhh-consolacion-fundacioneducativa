@@ -11,6 +11,7 @@ import {
   Star
 } from 'lucide-react';
 import { ThemeConfig, Candidate, InterviewEvent } from '../types';
+import { sortCandidatesByRegistrationDateDesc } from '../utils/candidateDateSort';
 
 interface RecentActivityAndInterviewsProps {
   theme: ThemeConfig;
@@ -179,7 +180,7 @@ export const RecentActivityAndInterviews: React.FC<RecentActivityAndInterviewsPr
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {candidates.slice(0, 3).map((candidate) => (
+              {sortCandidatesByRegistrationDateDesc(candidates).slice(0, 3).map((candidate) => (
                 <div
                   key={candidate.id}
                   onClick={() => onOpenCandidateDetail(candidate)}

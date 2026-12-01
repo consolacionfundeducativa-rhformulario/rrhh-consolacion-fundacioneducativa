@@ -3,6 +3,7 @@ import { Search, X, Users, Briefcase, ChevronRight, FileText, ArrowRight } from 
 import { Candidate, CandidateDetailed, VacancyEtapa, VacancyItem } from '../types';
 import { normalizeSearchText, searchCandidatesByKeywords } from '../utils/candidateKeywordSearch';
 import { resolvePerfilMatchesFromTexts } from '../data/reportsMock';
+import { sortCandidatesByRegistrationDateDesc } from '../utils/candidateDateSort';
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -27,7 +28,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 
   const candidateMatches = useMemo(() => {
     if (!query.trim()) {
-      return candidates.slice(0, 12).map((c) => ({
+      return sortCandidatesByRegistrationDateDesc(candidates).slice(0, 12).map((c) => ({
         candidate: c,
         matchedSections: [] as { label: string; snippet: string; tabId: 1 | 2 | 3 | 4 | 5; source: string }[],
       }));

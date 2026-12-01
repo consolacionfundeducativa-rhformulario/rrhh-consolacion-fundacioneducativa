@@ -5,6 +5,7 @@ import {
   MotivoArchivoVacante,
   MotivoArchivoCandidato
 } from '../types';
+import { getCandidateRegistrationMs, parseCandidateRegistrationMs } from '../utils/candidateDateSort';
 
 export const CURSOS_ESCOLARES = [
   '2028/29',
@@ -158,11 +159,29 @@ export function toGenericArchiveItems(
   }));
 
   return [...vacItems, ...candItems].sort((a, b) => {
-    // Sort descending by school year and date
+    // Sort descending by school year, natural year, and registration/archive date
     if (a.cursoEscolar !== b.cursoEscolar) {
       return b.cursoEscolar.localeCompare(a.cursoEscolar);
     }
-    return b.anioNatural - a.anioNatural;
+    if (b.anioNatural !== a.anioNatural) {
+      return b.anioNatural - a.anioNatural;
+    }
+    const getSortMs = (item: GenericArchiveItem): number => {
+      if (item.type === 'candidato') {
+        const rec = item.rawRecord as ArchiveRecordCandidate;
+        if (rec.originalCandidate) {
+          const regMs = getCandidateRegistrationMs(rec.originalCandidate, rec.originalDetailed);
+          if (regMs !== -1) return regMs;
+        }
+      }
+      return parseCandidateRegistrationMs(item.fechaArchivo);
+    };
+    const aMs = getSortMs(a);
+    const bMs = getSortMs(b);
+    if (aMs === -1 && bMs === -1) return 0;
+    if (aMs === -1) return 1;
+    if (bMs === -1) return -1;
+    return bMs - aMs;
   });
 }
 

@@ -44,6 +44,7 @@ import { SchoolRecord } from '../../data/settingsMock';
 import { getSchoolsSettings } from '../../utils/fundacionStorage';
 import { resolvePerfilMatchesFromTexts } from '../../data/reportsMock';
 import { normalizeSearchText } from '../../utils/candidateKeywordSearch';
+import { sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
 
 interface ArchiveViewProps {
   theme: ThemeConfig;
@@ -1273,7 +1274,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                     onChange={(e) => setSelectedTargetId(e.target.value)}
                     className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900"
                   >
-                    {activeCandidates.map((c) => (
+                    {sortCandidatesByRegistrationDateDesc(activeCandidates).map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name} — {c.specialty} ({c.stageLabel})
                       </option>

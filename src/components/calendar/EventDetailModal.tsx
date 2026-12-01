@@ -26,6 +26,7 @@ import {
   getSchoolsSettings,
   resolveSchoolRecord,
 } from '../../utils/fundacionStorage';
+import { sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
 
 interface EventDetailModalProps {
   isOpen: boolean;
@@ -278,15 +279,16 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
 
   const filteredCandidates = useMemo(() => {
     const q = candidateSearch.trim().toLowerCase();
+    const sorted = sortCandidatesByRegistrationDateDesc(candidates);
     const list = q
-      ? candidates.filter(
+      ? sorted.filter(
           (c) =>
             c.name.toLowerCase().includes(q) ||
             (c.detailedData?.personal?.dni || '').toLowerCase().includes(q) ||
             (c.email || '').toLowerCase().includes(q) ||
             (c.specialty || '').toLowerCase().includes(q)
         )
-      : candidates;
+      : sorted;
 
     const sliced = list.slice(0, 100);
     if (formData.linkedType === 'candidato' && formData.linkedId) {

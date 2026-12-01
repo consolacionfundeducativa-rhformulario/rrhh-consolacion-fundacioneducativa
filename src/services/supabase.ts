@@ -4,6 +4,10 @@ import { SchoolRecord, INITIAL_SCHOOLS } from '../data/settingsMock';
 import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
 import { autoHealCandidate } from './canonicalCandidates';
 import {
+  resolveCandidateRegisteredAt,
+  sortCandidatesByRegistrationDateDesc,
+} from '../utils/candidateDateSort';
+import {
   decodeCsvBuffer,
   hasMonthFirstDatesInRawRows,
   mapFormFieldsToCandidate,
@@ -12,7 +16,7 @@ import {
 } from '../utils/csvParser';
 
 const LEGACY_CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v4';
-const CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v5';
+const CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v6';
 const COL_AG_BACKFILL_FLAG = 'claustro_col_ag_backfill_v2';
 const CANDIDATES_CACHE_TTL = 5 * 60 * 1000;
 const persistedHealedCandidateIds = new Set<string>();
@@ -23,6 +27,7 @@ export function invalidateCandidatesCache(): void {
     localStorage.removeItem('claustro_supabase_candidates_v2');
     localStorage.removeItem('claustro_supabase_candidates_v3');
     localStorage.removeItem(LEGACY_CANDIDATES_CACHE_KEY);
+    localStorage.removeItem('claustro_supabase_candidates_v5');
     localStorage.removeItem(CANDIDATES_CACHE_KEY);
   }
 }
@@ -184,9 +189,15 @@ export async function fetchCandidatesFromSupabase(): Promise<{
   if (!client) throw new Error('Supabase no está configurado. Define VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.');
   if (typeof window !== 'undefined') {
     localStorage.removeItem(LEGACY_CANDIDATES_CACHE_KEY);
+    localStorage.removeItem('claustro_supabase_candidates_v5');
     try {
       const cached = JSON.parse(localStorage.getItem(CANDIDATES_CACHE_KEY) || 'null');
-      if (cached && Date.now() - cached.savedAt < CANDIDATES_CACHE_TTL) return cached.value;
+      if (cached && Date.now() - cached.savedAt < CANDIDATES_CACHE_TTL) {
+        return {
+          candidates: sortCandidatesByRegistrationDateDesc(cached.value?.candidates || []),
+          detailedMap: cached.value?.detailedMap || {},
+        };
+      }
     } catch { localStorage.removeItem(CANDIDATES_CACHE_KEY); }
   }
 
@@ -200,7 +211,7 @@ export async function fetchCandidatesFromSupabase(): Promise<{
     const { data, error } = await client
       .from('candidates')
       .select('*')
-      .order('updated_at', { ascending: false })
+      .order('created_at', { ascending: false })
       .range(from, to);
 
     if (error) {
@@ -492,7 +503,16 @@ export async function fetchCandidatesFromSupabase(): Promise<{
       JSON.stringify(healedDetailed.postulaA?.colegiosInteres || []) !==
         JSON.stringify(row.detailed?.postulaA?.colegiosInteres || []);
 
-    candidates.push(healedSummary);
+    const resolvedRegAt = resolveCandidateRegisteredAt(
+      healedSummary.appliedDate,
+      row.raw_data,
+      row.created_at
+    );
+    const summaryWithRegAt: Candidate = resolvedRegAt
+      ? { ...healedSummary, registeredAt: resolvedRegAt }
+      : healedSummary;
+
+    candidates.push(summaryWithRegAt);
     detailedMap[row.id] = healedDetailed;
 
     if (((healedFromRaw && normRes) || hasNormalizedChange) && !persistedHealedCandidateIds.has(row.id)) {
@@ -535,7 +555,8 @@ export async function fetchCandidatesFromSupabase(): Promise<{
     })();
   }
 
-  const result = { candidates, detailedMap };
+  const sortedCandidates = sortCandidatesByRegistrationDateDesc(candidates);
+  const result = { candidates: sortedCandidates, detailedMap };
   if (typeof window !== 'undefined') {
     try { localStorage.setItem(CANDIDATES_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), value: result })); } catch { /* Cache is optional. */ }
   }
@@ -740,6 +761,9 @@ type VacancyReqMeta = {
   requiereCatalan?: boolean;
   requiereIngles?: boolean;
   requiereFrances?: boolean;
+  vacancyCategory?: 'docente' | 'no_docente';
+  keywordsCv?: string;
+  subcategoriaPas?: string;
 };
 
 async function fetchVacancyReqMetaMap(client: ReturnType<typeof getSupabaseClient>): Promise<Record<string, VacancyReqMeta>> {
@@ -789,17 +813,14 @@ export async function fetchVacanciesFromSupabase(): Promise<VacancyItem[]> {
     throw new Error(`Error al cargar vacantes desde Supabase: ${error?.message || 'respuesta vacía'}`);
   }
 
-  const needsMetaFallback = data.some(
-    (r: any) =>
-      r.requiere_deca === undefined ||
-      r.requiere_catalan === undefined ||
-      r.requiere_ingles === undefined ||
-      r.requiere_frances === undefined
-  );
-  const metaMap = needsMetaFallback ? await fetchVacancyReqMetaMap(client) : {};
+  const metaMap = await fetchVacancyReqMetaMap(client);
 
   return data.map((r: any) => {
     const fallbackMeta = metaMap[r.id] || {};
+    const inferredCategory: 'docente' | 'no_docente' =
+      fallbackMeta.vacancyCategory ||
+      r.vacancy_category ||
+      (/^col[^-]+-\d+-ND-/i.test(r.num_registro || '') || r.etapa === 'PAS' ? 'no_docente' : 'docente');
     return {
       id: r.id,
       numRegistro: r.num_registro,
@@ -807,7 +828,10 @@ export async function fetchVacanciesFromSupabase(): Promise<VacancyItem[]> {
       codigoColegio: r.codigo_colegio,
       nombreColegio: r.nombre_colegio,
       puestoVacante: r.puesto_vacante,
+      vacancyCategory: inferredCategory,
+      keywordsCv: fallbackMeta.keywordsCv ?? r.keywords_cv ?? undefined,
       etapa: r.etapa,
+      subcategoriaPas: fallbackMeta.subcategoriaPas ?? r.subcategoria_pas ?? undefined,
       nombreAsignatura: r.nombre_asignatura,
       requiereMasterHabilitacion: r.requiere_master_habilitacion,
       requiereDeca: r.requiere_deca ?? fallbackMeta.requiereDeca ?? false,
@@ -869,6 +893,16 @@ export async function saveVacancyToSupabase(vac: VacancyItem): Promise<void> {
     requiere_frances: Boolean(vac.requiereFrances),
   };
 
+  const metaToPersist: VacancyReqMeta = {
+    requiereDeca: Boolean(vac.requiereDeca),
+    requiereCatalan: Boolean(vac.requiereCatalan),
+    requiereIngles: Boolean(vac.requiereIngles),
+    requiereFrances: Boolean(vac.requiereFrances),
+    vacancyCategory: vac.vacancyCategory,
+    keywordsCv: vac.keywordsCv,
+    subcategoriaPas: vac.subcategoriaPas,
+  };
+
   const { error } = await client.from('vacancies').upsert(extendedPayload, { onConflict: 'id' });
   if (error) {
     const msg = (error.message || '').toLowerCase();
@@ -893,15 +927,14 @@ export async function saveVacancyToSupabase(vac: VacancyItem): Promise<void> {
           throw new Error(`Error en Supabase: ${baseError.message}`);
         }
       }
-      await saveVacancyReqMetaEntry(client, vac.id, {
-        requiereDeca: Boolean(vac.requiereDeca),
-        requiereCatalan: Boolean(vac.requiereCatalan),
-        requiereIngles: Boolean(vac.requiereIngles),
-        requiereFrances: Boolean(vac.requiereFrances),
-      });
+      await saveVacancyReqMetaEntry(client, vac.id, metaToPersist);
       return;
     }
     throw new Error(`Error en Supabase: ${error.message}`);
+  }
+
+  if (vac.vacancyCategory === 'no_docente' || Boolean(vac.keywordsCv?.trim()) || Boolean(vac.subcategoriaPas?.trim())) {
+    await saveVacancyReqMetaEntry(client, vac.id, metaToPersist);
   }
 }
 

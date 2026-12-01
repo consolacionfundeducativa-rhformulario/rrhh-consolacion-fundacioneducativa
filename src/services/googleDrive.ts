@@ -1391,3 +1391,147 @@ export async function searchDriveFilesForKeywords(
   return hits;
 }
 
+export function extractGoogleDriveFileId(urlOrId?: string): string {
+  const clean = (urlOrId || '').trim();
+  if (!clean || clean.includes('/folders/')) return '';
+
+  const fileDMatch = clean.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (fileDMatch && fileDMatch[1]) {
+    return fileDMatch[1];
+  }
+
+  const openIdMatch = clean.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (openIdMatch && openIdMatch[1]) {
+    return openIdMatch[1];
+  }
+
+  if (/^[a-zA-Z0-9_-]{10,}$/.test(clean)) {
+    return clean;
+  }
+
+  return '';
+}
+
+export interface DrivePdfBatchScanResult {
+  extractedByCandidateId: Record<string, { fileName: string; fileId: string; webViewLink: string; textoExtraido: string }>;
+  scannedCount: number;
+  updatedCount: number;
+  skippedCount: number;
+}
+
+/**
+ * Lee y extrae el texto completo de los CV en PDF / Word almacenados en Google Drive
+ * para aquellos candidatos que aún no tienen texto extraído localmente.
+ */
+export async function indexCandidateDriveCvPdfs(
+  candidates: Candidate[],
+  detailedMap: Record<string, CandidateDetailed>,
+  explicitToken?: string | null,
+  onProgress?: (current: number, total: number, candidateName: string) => void
+): Promise<DrivePdfBatchScanResult> {
+  const token = explicitToken || getWorkspaceAccessToken();
+  if (!token) {
+    throw new Error('Conecta tu cuenta de Google para leer los currículums en PDF desde Google Drive.');
+  }
+
+  const pending: Array<{ cand: Candidate; det: CandidateDetailed; fileId: string; folderId: string }> = [];
+  for (const cand of candidates) {
+    const det = detailedMap[cand.id] || cand.detailedData;
+    if (!det) continue;
+    const alreadyHasText =
+      (det.personal?.cvTextoExtraido || '').trim().length > 40 ||
+      (det.postulaA?.cvTextoExtraido || '').trim().length > 40 ||
+      (det.driveIndexedDocs || []).some((d) => (d.textoExtraido || '').trim().length > 40);
+    if (alreadyHasText) continue;
+
+    const url = det.driveFolderUrl || '';
+    if (!url || url.includes(DEFAULT_PARENT_DRIVE_FOLDER_ID)) continue;
+
+    const fileId = extractGoogleDriveFileId(url);
+    const folderId = !fileId ? extractGoogleDriveFolderId(url) : '';
+    if (fileId || folderId) {
+      pending.push({ cand, det, fileId, folderId });
+    }
+  }
+
+  const extractedByCandidateId: DrivePdfBatchScanResult['extractedByCandidateId'] = {};
+  let updatedCount = 0;
+  let skippedCount = 0;
+  const maxToScan = pending.slice(0, 60);
+
+  for (let i = 0; i < maxToScan.length; i++) {
+    const item = maxToScan[i];
+    onProgress?.(i + 1, maxToScan.length, item.cand.name);
+    try {
+      let targetFileId = item.fileId;
+      let targetMime = 'application/pdf';
+      let targetName = item.det.personal?.cvArchivo || `CV_${item.cand.name}.pdf`;
+      let targetLink = item.det.driveFolderUrl || '';
+
+      if (!targetFileId && item.folderId) {
+        const listUrl = `https://www.googleapis.com/drive/v3/files?q='${encodeURIComponent(
+          item.folderId
+        )}' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'&pageSize=10&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=files(id,name,mimeType,webViewLink,size)`;
+        const listRes = await fetch(listUrl, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (listRes.ok) {
+          const listJson = await listRes.json();
+          const files: DriveItem[] = Array.isArray(listJson.files) ? listJson.files : [];
+          const bestFile =
+            files.find((f) => /cv|curriculum|curricul/i.test(f.name || '')) ||
+            files.find((f) => /pdf/i.test(f.mimeType || '') || /\.pdf$/i.test(f.name || '')) ||
+            files[0];
+          if (bestFile) {
+            targetFileId = bestFile.id;
+            targetMime = bestFile.mimeType || targetMime;
+            targetName = bestFile.name || targetName;
+            targetLink = bestFile.webViewLink || targetLink;
+          }
+        }
+      } else if (targetFileId) {
+        const metaRes = await fetch(
+          `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(
+            targetFileId
+          )}?supportsAllDrives=true&fields=id,name,mimeType,webViewLink`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (metaRes.ok) {
+          const meta = await metaRes.json();
+          targetMime = meta.mimeType || targetMime;
+          targetName = meta.name || targetName;
+          targetLink = meta.webViewLink || targetLink;
+        }
+      }
+
+      if (!targetFileId) {
+        skippedCount++;
+        continue;
+      }
+
+      const text = await readDriveFileText(targetFileId, targetMime, targetName, token);
+      if (text && text.trim().length > 10) {
+        extractedByCandidateId[item.cand.id] = {
+          fileId: targetFileId,
+          fileName: targetName,
+          webViewLink: targetLink || `https://drive.google.com/file/d/${targetFileId}/view`,
+          textoExtraido: text,
+        };
+        updatedCount++;
+      } else {
+        skippedCount++;
+      }
+    } catch {
+      skippedCount++;
+    }
+  }
+
+  return {
+    extractedByCandidateId,
+    scannedCount: maxToScan.length,
+    updatedCount,
+    skippedCount,
+  };
+}
+
+

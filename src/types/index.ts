@@ -3,6 +3,7 @@ export type NavItemId =
   | 'busqueda'
   | 'candidatos'
   | 'vacantes'
+  | 'vacantes-no-docentes'
   | 'calendario'
   | 'listados'
   | 'comparar'
@@ -256,6 +257,7 @@ export interface Candidate {
   rating: number; // 1 to 5
   avatarUrl?: string;
   appliedDate: string;
+  registeredAt?: string;
   tags: string[];
   city?: string;
   province?: string;
@@ -288,6 +290,8 @@ export interface VacancyItem {
   codigoColegio: string; // ej. "08" o código configurado en Ajustes -> Ficha del centro
   nombreColegio: string;
   puestoVacante: string;
+  vacancyCategory?: 'docente' | 'no_docente';
+  keywordsCv?: string;
   etapa: VacancyEtapa;
   subcategoriaPas?: string;
   nombreAsignatura: string;
@@ -516,6 +520,7 @@ export interface CribaReturnContext {
   vacancyId: string;
   vacancyCode?: string;
   vacancyTitle?: string;
+  returnNav?: 'vacantes' | 'vacantes-no-docentes';
   source: 'match-modal' | 'form-modal';
   searchQuery: string;
   minAfinidad: number;
@@ -526,6 +531,7 @@ export interface CribaReturnContext {
     filterSchoolId?: string;
     enforceEtapa?: boolean;
     enforceEspecialidad?: boolean;
+    enforceCvKeywords?: boolean;
     enforceMaster?: boolean;
     enforceDeca?: boolean;
     enforceIdiomas?: boolean;

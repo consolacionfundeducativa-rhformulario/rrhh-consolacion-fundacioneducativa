@@ -12,7 +12,8 @@ import {
   ChevronRight,
   ShieldCheck,
   Search,
-  X
+  X,
+  UserCog
 } from 'lucide-react';
 import { NavItemId, ThemeConfig } from '../types';
 import { getFundacionSettings } from '../utils/fundacionStorage';
@@ -28,6 +29,7 @@ interface SidebarProps {
   onLogoutClick: () => void;
   candidatesCount?: number;
   vacanciesCount?: number;
+  noDocenteVacanciesCount?: number;
   calendarEventsCount?: number;
   keywordSearchQuery?: string;
   onKeywordSearchChange?: (query: string) => void;
@@ -43,6 +45,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onLogoutClick,
   candidatesCount = 0,
   vacanciesCount = 0,
+  noDocenteVacanciesCount = 0,
   calendarEventsCount = 0,
   keywordSearchQuery = '',
   onKeywordSearchChange,
@@ -80,6 +83,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: <Briefcase className="w-5 h-5" />,
       badge: vacanciesCount > 0 ? String(vacanciesCount) : undefined,
       badgeColor: 'bg-amber-400/30 text-amber-300 font-bold'
+    },
+    {
+      id: 'vacantes-no-docentes',
+      label: 'Vacantes No Docentes',
+      icon: <UserCog className="w-5 h-5" />,
+      badge: noDocenteVacanciesCount > 0 ? String(noDocenteVacanciesCount) : undefined,
+      badgeColor: 'bg-teal-400/30 text-teal-200 font-bold'
     },
     {
       id: 'calendario',

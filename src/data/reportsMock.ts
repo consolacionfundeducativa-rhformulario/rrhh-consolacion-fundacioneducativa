@@ -166,6 +166,7 @@ export interface CandidateReportRow {
   idiomas: string[];
   idiomaKeys: string[];
   fechaInscripcion: string;
+  registeredAt?: string;
   titulacionPrincipal: string;
   masterDocente: boolean;
   experienciaAnios: number;
@@ -795,7 +796,8 @@ export const mapCandidateToReportRow = (
     estado,
     idiomas: idiomasDisplay,
     idiomaKeys: Array.from(idiomaKeys),
-    fechaInscripcion: healedSummary.appliedDate || new Date().toLocaleDateString('es-ES'),
+    fechaInscripcion: healedSummary.appliedDate || '—',
+    registeredAt: healedSummary.registeredAt || healedSummary.appliedDate || '',
     titulacionPrincipal:
       healedDetailed.titulacion?.primeraTitulacion?.estudios ||
       healedSummary.education ||

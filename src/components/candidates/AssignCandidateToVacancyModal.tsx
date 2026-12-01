@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Briefcase, CheckCircle, Sparkles, Building, MapPin } from 'lucide-react';
 import { VacancyItem } from '../../types';
+import { isNonTeachingVacancy } from '../../utils/vacancyMatching';
 
 interface AssignCandidateToVacancyModalProps {
   isOpen: boolean;
@@ -24,6 +25,7 @@ export const AssignCandidateToVacancyModal: React.FC<AssignCandidateToVacancyMod
 
   const activeVacancies = vacancies.filter((v) => v.estadoProceso !== 'Cerrada');
   const targetVacancy = vacancies.find((v) => v.id === selectedVacancyId);
+  const targetIsNoDocente = targetVacancy ? isNonTeachingVacancy(targetVacancy) : false;
 
   const handleAssign = async () => {
     if (!selectedVacancyId) return;
@@ -76,7 +78,7 @@ export const AssignCandidateToVacancyModal: React.FC<AssignCandidateToVacancyMod
               ) : (
                 activeVacancies.map((vac) => (
                   <option key={vac.id} value={vac.id}>
-                    [{vac.numRegistro}] {vac.puestoVacante} — {vac.nombreColegio}
+                    [{vac.numRegistro}] {isNonTeachingVacancy(vac) ? '[No Docente] ' : ''}{vac.puestoVacante} — {vac.nombreColegio}
                   </option>
                 ))
               )}
@@ -91,7 +93,16 @@ export const AssignCandidateToVacancyModal: React.FC<AssignCandidateToVacancyMod
               </div>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-neutral-600">
                 <span>Ref: <strong className="font-mono text-neutral-900">{targetVacancy.numRegistro}</strong></span>
-                <span>Etapa: <strong className="font-neutral-900">{targetVacancy.etapa}</strong></span>
+                {targetIsNoDocente ? (
+                  <>
+                    <span>Categoría: <strong className="text-teal-800">No Docente</strong></span>
+                    {targetVacancy.keywordsCv && (
+                      <span>Palabras CV: <strong className="text-neutral-900">{targetVacancy.keywordsCv}</strong></span>
+                    )}
+                  </>
+                ) : (
+                  <span>Etapa: <strong className="font-neutral-900">{targetVacancy.etapa}</strong></span>
+                )}
                 <span>Inscritos actuales: <strong className="font-neutral-900">{targetVacancy.totalCandidatos || targetVacancy.candidateIds?.length || 0}</strong></span>
               </div>
             </div>

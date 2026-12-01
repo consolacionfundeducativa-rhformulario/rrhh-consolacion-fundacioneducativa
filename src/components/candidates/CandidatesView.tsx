@@ -79,6 +79,11 @@ import { getActiveDropdownOptions } from '../../utils/fundacionStorage';
 import { getCandidateMatchedPerfiles } from '../../utils/candidateKeywordSearch';
 import { matchesMultilingualQuery, normalizeMultilingualText } from '../../utils/multilingualMatch';
 import { isCandidateVisibleInCourse, normalizeAcademicYearLabel } from '../../utils/candidateCourseFilter';
+import {
+  getCandidateRegistrationMs,
+  parseDateOnlyDayMs,
+  sortCandidatesByRegistrationDateDesc,
+} from '../../utils/candidateDateSort';
 
 interface CandidatesViewProps {
   candidates: Candidate[];
@@ -155,8 +160,10 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   };
   const courseVisibleCandidates = React.useMemo(
     () =>
-      candidates.filter((c) =>
-        isCandidateVisibleInCourse(c, detailedMap?.[c.id], academicYear, archivedCandidates || [])
+      sortCandidatesByRegistrationDateDesc(
+        candidates.filter((c) =>
+          isCandidateVisibleInCourse(c, detailedMap?.[c.id], academicYear, archivedCandidates || [])
+        )
       ),
     [candidates, detailedMap, academicYear, archivedCandidates]
   );
@@ -600,40 +607,21 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     { value: 'sin-zona', label: 'Sin zona' },
   ];
 
-  const parseRegistrationDateMs = (raw?: string): number => {
-    if (!raw) return -1;
-    const clean = String(raw).trim().split(/[\sT]/)[0];
-    if (!clean) return -1;
-    const dmy = clean.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/);
-    if (dmy) {
-      const day = parseInt(dmy[1], 10);
-      const month = parseInt(dmy[2], 10) - 1;
-      let year = parseInt(dmy[3], 10);
-      if (year < 100) year += 2000;
-      const ms = new Date(year, month, day).getTime();
-      return Number.isNaN(ms) ? -1 : ms;
-    }
-    const ymd = clean.match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/);
-    if (ymd) {
-      const year = parseInt(ymd[1], 10);
-      const month = parseInt(ymd[2], 10) - 1;
-      const day = parseInt(ymd[3], 10);
-      const ms = new Date(year, month, day).getTime();
-      return Number.isNaN(ms) ? -1 : ms;
-    }
-    const parsed = Date.parse(raw);
-    if (Number.isNaN(parsed)) return -1;
-    const dt = new Date(parsed);
-    return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
-  };
-
   const getCandidateAppliedDate = (cand: Candidate): string => {
     if (cand.appliedDate) return cand.appliedDate;
     return autoHealCandidate(cand, detailedStore[cand.id]).healedSummary.appliedDate || '';
   };
 
-  const dateFromMs = dateFrom ? parseRegistrationDateMs(dateFrom) : -1;
-  const dateToMs = dateTo ? parseRegistrationDateMs(dateTo) : -1;
+  const getCandidateRegSortMs = (cand: Candidate): number => {
+    if (cand.registeredAt || cand.appliedDate) {
+      return getCandidateRegistrationMs(cand);
+    }
+    const healedDate = getCandidateAppliedDate(cand);
+    return healedDate ? getCandidateRegistrationMs({ ...cand, appliedDate: healedDate }) : -1;
+  };
+
+  const dateFromMs = dateFrom ? parseDateOnlyDayMs(dateFrom) : -1;
+  const dateToMs = dateTo ? parseDateOnlyDayMs(dateTo) : -1;
   const hasDateRangeFilter = dateFromMs !== -1 || dateToMs !== -1;
 
   const formatInputDateEs = (isoDate: string) => {
@@ -717,7 +705,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
     const matchesDateRange = (() => {
       if (!hasDateRangeFilter) return true;
-      const candMs = parseRegistrationDateMs(getCandidateAppliedDate(c));
+      const candMs = parseDateOnlyDayMs(getCandidateAppliedDate(c));
       if (candMs === -1) return false;
       if (dateFromMs !== -1 && candMs < dateFromMs) return false;
       if (dateToMs !== -1 && candMs > dateToMs) return false;
@@ -729,8 +717,8 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
   const sortedCandidates = React.useMemo(() => {
     return [...filteredCandidates].sort((a, b) => {
-      const aMs = parseRegistrationDateMs(getCandidateAppliedDate(a));
-      const bMs = parseRegistrationDateMs(getCandidateAppliedDate(b));
+      const aMs = getCandidateRegSortMs(a);
+      const bMs = getCandidateRegSortMs(b);
       if (aMs === -1 && bMs === -1) return 0;
       if (aMs === -1) return 1;
       if (bMs === -1) return -1;
@@ -1007,6 +995,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       bilingualLevel: sub.nivelIngles || 'B1',
       rating: 4.8,
       appliedDate: sub.timestamp ? sub.timestamp.split(' ')[0] : '02/10/2026',
+      registeredAt: sub.timestamp || new Date().toISOString(),
       tags: ['Google Forms', 'DECA', sub.nivelIngles || 'B1']
     };
 
@@ -1100,9 +1089,11 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       const targetId = merged.mergedCandidate.id;
       setCandidatesList((prev) => {
         const existsInList = prev.some((c) => c.id === targetId);
-        return existsInList
-          ? prev.map((c) => (c.id === targetId ? merged.mergedCandidate : c))
-          : [merged.mergedCandidate, ...prev];
+        return sortCandidatesByRegistrationDateDesc(
+          existsInList
+            ? prev.map((c) => (c.id === targetId ? merged.mergedCandidate : c))
+            : [merged.mergedCandidate, ...prev]
+        );
       });
       setDetailedStore((prev) => ({ ...prev, [targetId]: merged.mergedDetailed }));
       setCurrentCandidateId(targetId);
@@ -1118,7 +1109,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       return;
     }
 
-    setCandidatesList((prev) => [newCandidate, ...prev]);
+    setCandidatesList((prev) => sortCandidatesByRegistrationDateDesc([newCandidate, ...prev]));
     setDetailedStore((prev) => ({ ...prev, [newId]: newDetailed }));
     setCurrentCandidateId(newId);
     setViewMode('profile');
@@ -1150,6 +1141,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       bilingualLevel: data.bilingualLevel,
       rating: 4.9,
       appliedDate: new Date().toLocaleDateString('es-ES'),
+      registeredAt: new Date().toISOString(),
       tags: ['Alta Manual', data.deca ? 'DECA' : 'Sin DECA', data.bilingualLevel],
       city: data.ciudad,
       province: data.provincia,
@@ -1216,9 +1208,11 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
     setCandidatesList((prev) => {
       const exists = prev.some((c) => c.id === existingCandidateId);
-      return exists
-        ? prev.map((c) => (c.id === existingCandidateId ? mergedCandidate : c))
-        : [mergedCandidate, ...prev];
+      return sortCandidatesByRegistrationDateDesc(
+        exists
+          ? prev.map((c) => (c.id === existingCandidateId ? mergedCandidate : c))
+          : [mergedCandidate, ...prev]
+      );
     });
     setDetailedStore((prev) => ({ ...prev, [existingCandidateId]: mergedDetailed }));
     setCurrentCandidateId(existingCandidateId);
@@ -1249,9 +1243,11 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       const targetId = merged.mergedCandidate.id;
       setCandidatesList((prev) => {
         const exists = prev.some((c) => c.id === targetId);
-        return exists
-          ? prev.map((c) => (c.id === targetId ? merged.mergedCandidate : c))
-          : [merged.mergedCandidate, ...prev];
+        return sortCandidatesByRegistrationDateDesc(
+          exists
+            ? prev.map((c) => (c.id === targetId ? merged.mergedCandidate : c))
+            : [merged.mergedCandidate, ...prev]
+        );
       });
       setDetailedStore((prev) => ({ ...prev, [targetId]: merged.mergedDetailed }));
       setCurrentCandidateId(targetId);
@@ -1275,7 +1271,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       driveFolder.folderUrl
     );
 
-    setCandidatesList((prev) => [newCandidate, ...prev]);
+    setCandidatesList((prev) => sortCandidatesByRegistrationDateDesc([newCandidate, ...prev]));
     setDetailedStore((prev) => ({
       ...prev,
       [newId]: newDetailed,
@@ -2832,9 +2828,11 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
           onMergeDuplicateCluster ||
           (async (payload) => {
             setCandidatesList((prev) =>
-              prev
-                .filter((c) => !payload.redundantIds.includes(c.id))
-                .map((c) => (c.id === payload.masterCandidate.id ? payload.masterCandidate : c))
+              sortCandidatesByRegistrationDateDesc(
+                prev
+                  .filter((c) => !payload.redundantIds.includes(c.id))
+                  .map((c) => (c.id === payload.masterCandidate.id ? payload.masterCandidate : c))
+              )
             );
             setDetailedStore((prev) => ({
               ...prev,

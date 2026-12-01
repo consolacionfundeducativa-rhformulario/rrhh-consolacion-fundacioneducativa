@@ -14,6 +14,7 @@ import {
   Printer,
   FileSpreadsheet,
   Navigation,
+  FileText,
 } from 'lucide-react';
 import { VacancyItem, Candidate, CandidateDetailed, CribaReturnContext } from '../../types';
 import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
@@ -25,12 +26,17 @@ import {
   computeCribaFunnelStats,
   evaluateCandidateForVacancy,
   getDefaultCribaOptionsForVacancy,
-  isPerfilesYPasVacancy,
+  isNonTeachingVacancy,
   matchesCribaOptions,
   resolveEffectiveCribaFlags,
 } from '../../utils/vacancyMatching';
 import { getCandidateMatchedPerfiles } from '../../utils/candidateKeywordSearch';
 import { matchesMultilingualQuery } from '../../utils/multilingualMatch';
+import {
+  authenticateGoogleDrive,
+  indexCandidateDriveCvPdfs,
+} from '../../services/googleDrive';
+import { getWorkspaceAccessToken } from '../../services/firebaseAuth';
 import { CandidateColegiosInteresBadge } from './CandidateColegiosInteresBadge';
 import {
   VacancyCribaPrintModal,
@@ -43,6 +49,7 @@ interface VacancyCandidateMatchModalProps {
   vacancy: VacancyItem;
   allCandidates: Candidate[];
   candidateDetailedMap?: Record<string, CandidateDetailed>;
+  onCandidateDetailedUpdated?: (candidate: Candidate, updatedDetailed: CandidateDetailed) => Promise<void> | void;
   onAssignCandidate: (vacancyId: string, candidateId: string) => void;
   onAssignMultipleCandidates?: (vacancyId: string, candidateIds: string[]) => void;
   onOpenCandidateProfile?: (candidateId: string, cribaContext?: CribaReturnContext) => void;
@@ -56,13 +63,14 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
   vacancy,
   allCandidates,
   candidateDetailedMap,
+  onCandidateDetailedUpdated,
   onAssignCandidate,
   onAssignMultipleCandidates,
   onOpenCandidateProfile,
   assignedCandidateIds = [],
   initialCribaState,
 }) => {
-  const isPasVacancy = useMemo(() => isPerfilesYPasVacancy(vacancy), [vacancy]);
+  const isPasVacancy = useMemo(() => isNonTeachingVacancy(vacancy), [vacancy]);
 
   const sanitizeCribaOptions = (opts: CribaFilterOptions): CribaFilterOptions => {
     if (!isPasVacancy) return opts;
@@ -74,11 +82,13 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
       enforceIdiomas: false,
       enforceTitulacion: false,
       enforceRequisitos: false,
+      enforceCvKeywords: opts.enforceCvKeywords ?? Boolean((vacancy.keywordsCv || '').trim()),
       excludeDocentesInPas: opts.excludeDocentesInPas ?? true,
     };
   };
 
   const [searchQuery, setSearchQuery] = useState(initialCribaState?.searchQuery ?? '');
+  const [liveKeywordsCv, setLiveKeywordsCv] = useState<string>(vacancy.keywordsCv || '');
   const [minAfinidad, setMinAfinidad] = useState<number>(initialCribaState?.minAfinidad ?? 0);
   const [cribaOptions, setCribaOptions] = useState<CribaFilterOptions>(() =>
     initialCribaState?.cribaOptions
@@ -87,9 +97,12 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
   );
   const [isCribaPrintOpen, setIsCribaPrintOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isScanningPdfs, setIsScanningPdfs] = useState(false);
+  const [pdfScanProgress, setPdfScanProgress] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
+    setLiveKeywordsCv(vacancy.keywordsCv || '');
     if (initialCribaState && (!initialCribaState.vacancyId || initialCribaState.vacancyId === vacancy.id)) {
       setSearchQuery(initialCribaState.searchQuery ?? '');
       setMinAfinidad(initialCribaState.minAfinidad ?? 0);
@@ -103,7 +116,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
       setMinAfinidad(0);
       setCribaOptions(getDefaultCribaOptionsForVacancy(vacancy));
     }
-  }, [isOpen, vacancy.id, initialCribaState, isPasVacancy]);
+  }, [isOpen, vacancy.id, vacancy.keywordsCv, initialCribaState, isPasVacancy]);
 
   const schools = useMemo(() => getSchoolsSettings(), [isOpen, vacancy.codigoColegio]);
   const targetSchool = useMemo(
@@ -130,15 +143,17 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
   const effectiveTargetSchool = selectedFilterSchool || targetSchool;
 
   const effectiveVacancyForEval = useMemo(
-    () =>
-      selectedFilterSchool
+    () => ({
+      ...vacancy,
+      ...(isPasVacancy ? { keywordsCv: liveKeywordsCv } : {}),
+      ...(selectedFilterSchool
         ? {
-            ...vacancy,
             codigoColegio: selectedFilterSchool.codigo,
             nombreColegio: `${selectedFilterSchool.nombre} (${selectedFilterSchool.ciudad})`,
           }
-        : vacancy,
-    [vacancy, selectedFilterSchool]
+        : {}),
+    }),
+    [vacancy, selectedFilterSchool, isPasVacancy, liveKeywordsCv]
   );
 
   const evaluations = useMemo(() => {
@@ -173,7 +188,69 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3200);
+    setTimeout(() => setToastMessage(null), 3600);
+  };
+
+  const handleScanDriveCvPdfs = async () => {
+    if (isScanningPdfs) return;
+    setIsScanningPdfs(true);
+    setPdfScanProgress('Conectando con Google Drive...');
+    try {
+      let token = getWorkspaceAccessToken();
+      if (!token) {
+        token = await authenticateGoogleDrive();
+      }
+      const res = await indexCandidateDriveCvPdfs(
+        allCandidates,
+        candidateDetailedMap || {},
+        token,
+        (current, total, candidateName) => {
+          setPdfScanProgress(`Leyendo PDF ${current}/${total}: ${candidateName}`);
+        }
+      );
+
+      const entries = Object.entries(res.extractedByCandidateId);
+      if (onCandidateDetailedUpdated && entries.length > 0) {
+        for (const [candId, info] of entries) {
+          const cand = allCandidates.find((c) => c.id === candId);
+          const det = candidateDetailedMap?.[candId] || cand?.detailedData;
+          if (!cand || !det) continue;
+          const prevDocs = det.driveIndexedDocs || [];
+          const nextDocs = [
+            ...prevDocs.filter((d) => d.fileId !== info.fileId),
+            {
+              fileId: info.fileId,
+              name: info.fileName,
+              mimeType: 'application/pdf',
+              webViewLink: info.webViewLink,
+              textoExtraido: info.textoExtraido,
+              indexedAt: new Date().toISOString(),
+            },
+          ];
+          const updatedDet: CandidateDetailed = {
+            ...det,
+            personal: {
+              ...det.personal,
+              cvArchivo: det.personal?.cvArchivo || info.fileName,
+              cvTextoExtraido: det.personal?.cvTextoExtraido || info.textoExtraido,
+            },
+            driveIndexedDocs: nextDocs,
+          };
+          await onCandidateDetailedUpdated(cand, updatedDet);
+        }
+      }
+
+      showToast(
+        res.scannedCount === 0
+          ? 'Todos los candidatos con enlace PDF ya tienen su currículum leído.'
+          : `PDFs escaneados: ${res.scannedCount} · Currículums leídos y guardados: ${res.updatedCount}.`
+      );
+    } catch (err: any) {
+      showToast(err?.message || 'No se pudieron leer los PDFs desde Google Drive.');
+    } finally {
+      setIsScanningPdfs(false);
+      setPdfScanProgress(null);
+    }
   };
 
   const flags = resolveEffectiveCribaFlags(cribaOptions, isPasVacancy);
@@ -184,6 +261,9 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     if (searchQuery.trim()) {
       const candDet = candidateDetailedMap?.[ev.candidate.id] || ev.detailed;
       const matchedPerfiles = getCandidateMatchedPerfiles(ev.candidate, candDet);
+      const indexedDocsText = (candDet?.driveIndexedDocs || [])
+        .map((d) => `${d.name || ''} ${d.textoExtraido || ''}`)
+        .join(' ');
       const searchable = [
         ev.candidate.name,
         ev.candidate.specialty,
@@ -195,6 +275,8 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
         ev.candidateInterestSchools.join(' '),
         candDet?.personal?.cvTextoExtraido || '',
         candDet?.postulaA?.cvTextoExtraido || '',
+        indexedDocsText,
+        ...ev.matchedCvKeywords,
         ...matchedPerfiles,
       ].join(' ');
       if (!matchesMultilingualQuery(searchable, searchQuery)) return false;
@@ -269,6 +351,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
       | 'enforceZona'
       | 'enforceEtapa'
       | 'enforceEspecialidad'
+      | 'enforceCvKeywords'
       | 'enforceMaster'
       | 'enforceIdiomas'
       | 'enforceExperiencia'
@@ -287,6 +370,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
         ...prev,
         enforceEtapa: resolved.enforceEtapa,
         enforceEspecialidad: resolved.enforceEspecialidad,
+        enforceCvKeywords: resolved.enforceCvKeywords,
         enforceMaster: resolved.enforceMaster,
         enforceDeca: false,
         enforceIdiomas: resolved.enforceIdiomas,
@@ -318,6 +402,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
   const handleResetFilters = () => {
     setCribaOptions(defaultOptionsForVacancy);
     setSearchQuery('');
+    setLiveKeywordsCv(vacancy.keywordsCv || '');
     setMinAfinidad(0);
   };
 
@@ -331,7 +416,8 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     ? locationDropdownValue !== 'zona_or_school' ||
       !flags.enforceZona ||
       !flags.excludeDocentesInPas ||
-      flags.enforceEspecialidad !== Boolean(defaultOptionsForVacancy.enforceEspecialidad) ||
+      flags.enforceCvKeywords !== Boolean(defaultOptionsForVacancy.enforceCvKeywords) ||
+      liveKeywordsCv.trim() !== (vacancy.keywordsCv || '').trim() ||
       flags.enforceExperiencia !== Boolean(defaultOptionsForVacancy.enforceExperiencia) ||
       Boolean(cribaOptions.sortByResidenceProximity) ||
       searchQuery.trim() !== '' ||
@@ -348,7 +434,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
       minAfinidad > 0;
 
   const subjectDisplay = isPasVacancy
-    ? vacancy.subcategoriaPas || vacancy.nombreAsignatura || 'Sin especificar'
+    ? liveKeywordsCv.trim() || vacancy.subcategoriaPas || vacancy.nombreAsignatura || 'Lectura CV PDF'
     : vacancy.nombreAsignatura || 'Sin especificar';
 
   const cribaSteps = isPasVacancy
@@ -364,18 +450,18 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
         {
           num: 2,
           key: 'excludeDocentesInPas' as const,
-          label: 'Solo PAS / No doc.',
-          detail: 'Excluye personal docente',
+          label: 'Solo No Docentes',
+          detail: 'Excluye perfil exclusivamente docente',
           active: flags.excludeDocentesInPas,
           count: funnelStats.stepPasRole,
         },
         {
           num: 3,
-          key: 'enforceEspecialidad' as const,
-          label: 'Perfil PAS concreto',
-          detail: subjectDisplay,
-          active: flags.enforceEspecialidad,
-          count: funnelStats.step3Especialidad,
+          key: 'enforceCvKeywords' as const,
+          label: 'Palabras CV (PDF)',
+          detail: liveKeywordsCv.trim() || 'Todas / Sin palabras clave',
+          active: flags.enforceCvKeywords,
+          count: funnelStats.stepCvKeywords,
         },
       ]
     : [
@@ -434,7 +520,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
 
   const handleExportCribaCsv = () => {
     exportCribaToSpreadsheet({
-      vacancy,
+      vacancy: effectiveVacancyForEval,
       evaluations: filteredEvaluations,
       assignedCandidateIds,
       schoolLabel: targetSchool?.nombre || vacancy.nombreColegio,
@@ -448,6 +534,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     vacancyCode: vacancy.numRegistro,
     vacancyTitle: vacancy.puestoVacante,
     source: 'match-modal',
+    returnNav: isPasVacancy ? 'vacantes-no-docentes' : 'vacantes',
     searchQuery,
     minAfinidad,
     cribaOptions,
@@ -481,17 +568,29 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
             </div>
             <h3 className="text-xl font-black text-neutral-950">
               {isPasVacancy
-                ? 'Buscar candidatos afines · Perfiles y PAS (1. Zona · Sin requisitos docentes)'
+                ? 'Buscar candidatos afines · Vacante No Docente (Lectura CV / PDF)'
                 : 'Buscar candidatos afines · Criba ordenada (1 → 5)'}
             </h3>
             <p className="text-xs sm:text-sm text-neutral-600 truncate">
               {vacancy.puestoVacante || 'Sin denominación'}
-              {isPasVacancy ? ' · Perfiles y PAS' : vacancy.etapa ? ` · ${vacancy.etapa}` : ''}
+              {isPasVacancy ? ' · No Docente' : vacancy.etapa ? ` · ${vacancy.etapa}` : ''}
               {subjectDisplay !== 'Sin especificar' ? ` · ${subjectDisplay}` : ''}
             </p>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap shrink-0">
+            {isPasVacancy && (
+              <button
+                type="button"
+                disabled={isScanningPdfs}
+                onClick={handleScanDriveCvPdfs}
+                className="px-3 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-xs"
+                title="Leer y extraer texto de currículums PDF almacenados en Google Drive"
+              >
+                <FileText className="w-4 h-4" />
+                <span>{isScanningPdfs ? (pdfScanProgress || 'Leyendo PDFs...') : 'Leer PDFs de CV (Drive)'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleExportCribaCsv}
@@ -543,8 +642,43 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
           </div>
         )}
 
-        {/* BARRA DE FILTROS Y EMBUDO SECUENCIAL 1 -> 6 */}
+        {/* BARRA DE FILTROS Y EMBUDO SECUENCIAL */}
         <div className="px-6 py-4 bg-neutral-50 border-b border-neutral-200 space-y-3 shrink-0">
+          {isPasVacancy && (
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 p-3 rounded-2xl bg-teal-50/80 border border-teal-200">
+              <span className="text-xs font-black text-teal-950 uppercase tracking-wider shrink-0 flex items-center gap-1.5">
+                <FileText className="w-4 h-4 text-teal-700" />
+                <span>Palabras en CV (PDF):</span>
+              </span>
+              <input
+                type="text"
+                value={liveKeywordsCv}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setLiveKeywordsCv(next);
+                  setCribaOptions((prev) => ({
+                    ...prev,
+                    enforceCvKeywords: Boolean(next.trim()),
+                  }));
+                }}
+                placeholder="Ej. mantenimiento, electricidad, contabilidad, limpieza, cocina, monitor..."
+                className="flex-1 h-9 px-3 rounded-xl border border-teal-300 bg-white text-xs sm:text-sm font-bold text-neutral-950 focus:outline-none focus:border-teal-600"
+              />
+              {liveKeywordsCv.trim() && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLiveKeywordsCv('');
+                    setCribaOptions((prev) => ({ ...prev, enforceCvKeywords: false }));
+                  }}
+                  className="text-xs font-bold text-teal-800 hover:underline px-2 shrink-0 cursor-pointer"
+                >
+                  Limpiar
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Fila 1: Buscador + Zona/Colegio + Afinidad + Reset */}
           <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
             <div className="md:col-span-4 relative">
@@ -553,7 +687,11 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar por nombre, perfil, titulación o colegio..."
+                placeholder={
+                  isPasVacancy
+                    ? 'Buscar dentro de CV (PDF), nombre o colegio...'
+                    : 'Buscar por nombre, perfil, titulación o colegio...'
+                }
                 className="w-full h-10 pl-10 pr-8 text-sm rounded-xl border border-neutral-300 focus:outline-none focus:border-blue-600 bg-white text-neutral-900"
               />
               {searchQuery && (
@@ -621,7 +759,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-600">
               <span className="font-semibold">
                 {isPasVacancy
-                  ? 'Criba Perfiles y PAS (por Zona/Colegio y perfil no docente · Sin Idiomas, Máster ni Etapas):'
+                  ? 'Criba No Docente (1. Colegio/Zona → 2. Solo No Docentes → 3. Palabras en CV PDF · Sin Etapas, Asignaturas, Idiomas ni DECA):'
                   : 'Orden estricto de criba (haz clic para activar o relajar cada paso):'}
               </span>
               <div className="flex flex-wrap items-center gap-2">
@@ -836,7 +974,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
 
                         {passesFull6 && ev.passesExperiencia ? (
                           <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                            {isPasVacancy ? `Apto PAS · ${ev.afinidad}%` : `Apto 5/5 · ${ev.afinidad}%`}
+                            {isPasVacancy ? `Apto No Docente · ${ev.afinidad}%` : `Apto 5/5 · ${ev.afinidad}%`}
                           </span>
                         ) : (
                           <span
@@ -872,43 +1010,72 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
 
                       {/* Barra compacta con el desglose */}
                       {isPasVacancy ? (
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[11px]">
-                          <div
-                            className={`px-2 py-1 rounded-lg border truncate ${
-                              ev.passesZona
-                                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
-                                : 'bg-rose-50/70 border-rose-200 text-rose-800'
-                            }`}
-                            title={ev.zoneLabel}
-                          >
-                            {ev.passesZona ? '✓' : '✕'} 1. Zona
-                          </div>
-                          <div
-                            className={`px-2 py-1 rounded-lg border truncate ${
-                              ev.passesPasRole
-                                ? ev.hasPasProfileSignal
+                        <div className="space-y-1.5">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[11px]">
+                            <div
+                              className={`px-2 py-1 rounded-lg border truncate ${
+                                ev.passesZona
                                   ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
-                                  : 'bg-teal-50/70 border-teal-200 text-teal-900'
-                                : 'bg-rose-50/70 border-rose-200 text-rose-800'
-                            }`}
-                            title={ev.titulationLabel}
-                          >
-                            {ev.passesPasRole
-                              ? ev.hasPasProfileSignal
-                                ? '✓ Perfil PAS'
-                                : '✓ No docente'
-                              : '✕ Perfil docente'}
+                                  : 'bg-rose-50/70 border-rose-200 text-rose-800'
+                              }`}
+                              title={ev.zoneLabel}
+                            >
+                              {ev.passesZona ? '✓' : '✕'} 1. Zona
+                            </div>
+                            <div
+                              className={`px-2 py-1 rounded-lg border truncate ${
+                                ev.passesPasRole
+                                  ? ev.hasPasProfileSignal
+                                    ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                                    : 'bg-teal-50/70 border-teal-200 text-teal-900'
+                                  : 'bg-rose-50/70 border-rose-200 text-rose-800'
+                              }`}
+                            >
+                              {ev.passesPasRole
+                                ? ev.hasPasProfileSignal
+                                  ? '✓ Perfil No Docente'
+                                  : '✓ No docente'
+                                : '✕ Perfil docente'}
+                            </div>
+                            <div
+                              className={`px-2 py-1 rounded-lg border truncate ${
+                                ev.cvKeywordTokens.length > 0
+                                  ? ev.matchedCvInPdf
+                                    ? 'bg-emerald-50/80 border-emerald-300 text-emerald-900 font-bold'
+                                    : ev.matchedCvKeywords.length > 0
+                                    ? 'bg-teal-50 border-teal-200 text-teal-900 font-semibold'
+                                    : ev.hasCvPdfText
+                                    ? 'bg-rose-50/70 border-rose-200 text-rose-800'
+                                    : 'bg-amber-50 border-amber-200 text-amber-900'
+                                  : ev.hasCvPdfText
+                                  ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900'
+                                  : 'bg-neutral-100 border-neutral-200 text-neutral-600'
+                              }`}
+                              title={
+                                ev.matchedCvKeywords.length > 0
+                                  ? `Palabras encontradas: ${ev.matchedCvKeywords.join(', ')}`
+                                  : undefined
+                              }
+                            >
+                              {ev.cvKeywordTokens.length > 0
+                                ? ev.matchedCvInPdf
+                                  ? `✓ En PDF: ${ev.matchedCvKeywords.join(', ')}`
+                                  : ev.matchedCvKeywords.length > 0
+                                  ? `✓ En ficha: ${ev.matchedCvKeywords.join(', ')}`
+                                  : ev.hasCvPdfText
+                                  ? '✕ Sin coincidencia en PDF'
+                                  : '– PDF pendiente de leer'
+                                : ev.hasCvPdfText
+                                ? '✓ CV PDF leído'
+                                : '– PDF pendiente de leer'}
+                            </div>
                           </div>
-                          <div
-                            className={`px-2 py-1 rounded-lg border truncate ${
-                              ev.specialtyMatch
-                                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
-                                : 'bg-neutral-100 border-neutral-200 text-neutral-700'
-                            }`}
-                            title={ev.candidateTitulacion}
-                          >
-                            {ev.specialtyMatch ? '✓ Perfil puesto' : '– Otros PAS'}
-                          </div>
+
+                          {ev.cvKeywordSnippet && (
+                            <p className="text-xs text-teal-950 bg-teal-50/80 border border-teal-200 rounded-xl px-3 py-1.5 leading-relaxed">
+                              <strong className="text-teal-800">Extracto CV / PDF:</strong> {ev.cvKeywordSnippet}
+                            </p>
+                          )}
                         </div>
                       ) : (
                         <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-[11px]">
@@ -975,12 +1142,16 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                         </div>
                       )}
 
-                      {/* Titulación, residencia, experiencia e idiomas acreditados */}
+                      {/* Residencia, experiencia (y titulación/idiomas solo en docentes) */}
                       <div className="flex items-center gap-2 flex-wrap text-xs text-neutral-600">
-                        <span className="font-medium text-neutral-800">
-                          {ev.candidateTitulacion}
-                        </span>
-                        <span className="text-neutral-300">·</span>
+                        {!isPasVacancy && (
+                          <>
+                            <span className="font-medium text-neutral-800">
+                              {ev.candidateTitulacion}
+                            </span>
+                            <span className="text-neutral-300">·</span>
+                          </>
+                        )}
                         <span className="inline-flex items-center gap-1 text-neutral-800 font-medium bg-neutral-100 px-2 py-0.5 rounded-md border border-neutral-200">
                           <MapPin className="w-3 h-3 text-blue-600 shrink-0" />
                           <span>Residencia: <strong>{ev.candidateResidence || 'No especificada'}</strong></span>
@@ -992,7 +1163,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                         </span>
                         <span className="text-neutral-300">·</span>
                         <span>{ev.candidateExperienceYears} años exp.</span>
-                        {ev.hasCatalan && (
+                        {!isPasVacancy && ev.hasCatalan && (
                           <>
                             <span className="text-neutral-300">·</span>
                             <span className="text-emerald-700 font-medium">
@@ -1000,7 +1171,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                             </span>
                           </>
                         )}
-                        {ev.hasIngles && (
+                        {!isPasVacancy && ev.hasIngles && (
                           <>
                             <span className="text-neutral-300">·</span>
                             <span className="text-emerald-700 font-medium">
@@ -1008,7 +1179,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                             </span>
                           </>
                         )}
-                        {ev.hasFrances && (
+                        {!isPasVacancy && ev.hasFrances && (
                           <>
                             <span className="text-neutral-300">·</span>
                             <span className="text-emerald-700 font-medium">
@@ -1071,7 +1242,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
         <div className="px-6 py-3.5 bg-neutral-50 border-t border-neutral-200 flex items-center justify-between gap-3 text-xs text-neutral-500 shrink-0">
           <span>
             {isPasVacancy
-              ? `${strictEligibleCount} candidatos aptos por Zona y perfil PAS/No docente (sin requisitos de Idiomas, Máster ni Etapas).`
+              ? `${strictEligibleCount} candidatos aptos por Zona, perfil No Docente y lectura CV/PDF (sin Etapas, Asignaturas, Idiomas ni DECA).`
               : `${strictEligibleCount} candidatos superan los 5 criterios de la criba en el orden establecido.`}
           </span>
           <button
@@ -1088,7 +1259,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
       <VacancyCribaPrintModal
         isOpen={isCribaPrintOpen}
         onClose={() => setIsCribaPrintOpen(false)}
-        vacancy={vacancy}
+        vacancy={effectiveVacancyForEval}
         evaluations={filteredEvaluations}
         assignedCandidateIds={assignedCandidateIds}
         schoolLabel={effectiveTargetSchool?.nombre || vacancy.nombreColegio}
