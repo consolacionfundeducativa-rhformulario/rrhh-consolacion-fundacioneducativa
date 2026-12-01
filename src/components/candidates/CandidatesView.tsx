@@ -80,6 +80,7 @@ import { getCandidateMatchedPerfiles } from '../../utils/candidateKeywordSearch'
 import { matchesMultilingualQuery, normalizeMultilingualText } from '../../utils/multilingualMatch';
 import { isCandidateVisibleInCourse, normalizeAcademicYearLabel } from '../../utils/candidateCourseFilter';
 import {
+  dedupeCandidatesById,
   getCandidateRegistrationMs,
   parseDateOnlyDayMs,
   sortCandidatesByRegistrationDateDesc,
@@ -161,8 +162,10 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const courseVisibleCandidates = React.useMemo(
     () =>
       sortCandidatesByRegistrationDateDesc(
-        candidates.filter((c) =>
-          isCandidateVisibleInCourse(c, detailedMap?.[c.id], academicYear, archivedCandidates || [])
+        dedupeCandidatesById(
+          candidates.filter((c) =>
+            isCandidateVisibleInCourse(c, detailedMap?.[c.id], academicYear, archivedCandidates || [])
+          )
         )
       ),
     [candidates, detailedMap, academicYear, archivedCandidates]
@@ -1109,7 +1112,11 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       return;
     }
 
-    setCandidatesList((prev) => sortCandidatesByRegistrationDateDesc([newCandidate, ...prev]));
+    setCandidatesList((prev) =>
+      sortCandidatesByRegistrationDateDesc(
+        dedupeCandidatesById([newCandidate, ...prev])
+      )
+    );
     setDetailedStore((prev) => ({ ...prev, [newId]: newDetailed }));
     setCurrentCandidateId(newId);
     setViewMode('profile');
@@ -1271,7 +1278,11 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       driveFolder.folderUrl
     );
 
-    setCandidatesList((prev) => sortCandidatesByRegistrationDateDesc([newCandidate, ...prev]));
+    setCandidatesList((prev) =>
+      sortCandidatesByRegistrationDateDesc(
+        dedupeCandidatesById([newCandidate, ...prev])
+      )
+    );
     setDetailedStore((prev) => ({
       ...prev,
       [newId]: newDetailed,

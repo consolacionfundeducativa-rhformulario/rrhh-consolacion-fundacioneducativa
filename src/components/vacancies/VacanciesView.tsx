@@ -31,7 +31,7 @@ import {
   UserCog
 } from 'lucide-react';
 import { VacancyItem, VacancyStatus, VacancyEtapa, VacancyPriority, ThemeConfig, Candidate, CandidateDetailed, CribaReturnContext } from '../../types';
-import { sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
+import { dedupeCandidatesById, sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
 import {
   VACANCY_STATUS_CONFIG,
   PRIORIDADES_CONFIG,
@@ -89,7 +89,10 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
   onUpdateVacancies,
   academicYear,
 }) => {
-  const candidatePool = candidates || [];
+  const candidatePool = React.useMemo(
+    () => dedupeCandidatesById(candidates || []),
+    [candidates]
+  );
   const isNoDocenteMode = mode === 'no_docente';
 
   // Live schools from Ajustes -> Ficha del centro
@@ -950,7 +953,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                           <div className="flex items-center justify-center gap-1.5">
                             {vac.candidateIds && vac.candidateIds.length > 0 && (
                               <div className="flex -space-x-1.5 overflow-hidden">
-                                {vac.candidateIds.slice(0, 3).map((candId) => {
+                                {Array.from(new Set(vac.candidateIds)).slice(0, 3).map((candId) => {
                                   const cand = candidatePool.find((c) => c.id === candId);
                                   if (!cand) return null;
                                   return (
@@ -1222,7 +1225,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                     >
                       {vac.candidateIds && vac.candidateIds.length > 0 && (
                         <div className="flex -space-x-1.5 overflow-hidden">
-                          {vac.candidateIds.slice(0, 3).map((candId) => {
+                          {Array.from(new Set(vac.candidateIds)).slice(0, 3).map((candId) => {
                             const cand = candidatePool.find((c) => c.id === candId);
                             if (!cand) return null;
                             return (
@@ -1288,8 +1291,9 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
       {/* Linked Candidates Drawer / Modal */}
       {selectedVacancyForLinkedCandidates && (() => {
         const vac = selectedVacancyForLinkedCandidates;
+        const uniqueLinkedIds = Array.from(new Set(vac.candidateIds || []));
         const linkedCandidates = sortCandidatesByRegistrationDateDesc(
-          (vac.candidateIds || [])
+          uniqueLinkedIds
             .map((id) => candidatePool.find((c) => c.id === id))
             .filter(Boolean) as Candidate[]
         );

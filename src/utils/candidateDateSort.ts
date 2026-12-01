@@ -163,6 +163,23 @@ export function compareCandidateRegistrationDateDesc(
 }
 
 /**
+ * Deduplicates a list of records by `id` while preserving array order.
+ */
+export function dedupeCandidatesById<T extends { id?: string }>(list: readonly T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const item of list) {
+    const id = item?.id;
+    if (id) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+    }
+    out.push(item);
+  }
+  return out;
+}
+
+/**
  * Returns a new array of candidates sorted by registration date descending
  * (most recent first).
  */

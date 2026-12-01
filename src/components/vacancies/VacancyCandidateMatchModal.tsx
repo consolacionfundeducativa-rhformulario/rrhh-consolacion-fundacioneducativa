@@ -39,6 +39,7 @@ import {
   indexCandidateDriveCvPdfs,
 } from '../../services/googleDrive';
 import { getWorkspaceAccessToken } from '../../services/firebaseAuth';
+import { dedupeCandidatesById } from '../../utils/candidateDateSort';
 import { CandidateColegiosInteresBadge } from './CandidateColegiosInteresBadge';
 import {
   VacancyCribaPrintModal,
@@ -160,7 +161,8 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
   );
 
   const evaluations = useMemo(() => {
-    const list = allCandidates.map((cand) =>
+    const uniqueCandidates = dedupeCandidatesById(allCandidates);
+    const list = uniqueCandidates.map((cand) =>
       evaluateCandidateForVacancy(
         cand,
         candidateDetailedMap?.[cand.id],

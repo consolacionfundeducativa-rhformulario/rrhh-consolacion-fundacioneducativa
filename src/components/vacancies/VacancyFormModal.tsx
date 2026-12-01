@@ -85,6 +85,7 @@ import {
 import { getWorkspaceAccessToken } from '../../services/firebaseAuth';
 import {
   compareCandidateRegistrationDateDesc,
+  dedupeCandidatesById,
   sortCandidatesByRegistrationDateDesc,
 } from '../../utils/candidateDateSort';
 import { TAXONOMY_ZONAS } from '../../data/reportsMock';
@@ -222,7 +223,10 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   const [pdfScanNotice, setPdfScanNotice] = useState<string | null>(null);
 
   // Candidate Assignment State
-  const candidatePool: Candidate[] = availableCandidates || [];
+  const candidatePool: Candidate[] = useMemo(
+    () => dedupeCandidatesById(availableCandidates || []),
+    [availableCandidates]
+  );
   const [candidateSearchQuery, setCandidateSearchQuery] = useState(initialCribaState?.searchQuery ?? '');
   const [candidateTabFilter, setCandidateTabFilter] = useState<'all' | 'assigned' | 'recommended'>(
     initialCribaState?.candidateTabFilter ?? 'recommended'
@@ -745,7 +749,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     });
   };
 
-  const assignedCandidateIds = formData.candidateIds || [];
+  const assignedCandidateIds = Array.from(new Set(formData.candidateIds || []));
   const assignedCandidates = sortCandidatesByRegistrationDateDesc(
     candidatePool.filter((c) => assignedCandidateIds.includes(c.id))
   );

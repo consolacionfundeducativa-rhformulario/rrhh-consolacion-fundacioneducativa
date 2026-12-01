@@ -44,7 +44,7 @@ import {
 } from './utils/fundacionStorage';
 import { buildVacancyRegistrationNumber } from './utils/vacancyCode';
 import { isCandidateVisibleInCourse, normalizeAcademicYearLabel } from './utils/candidateCourseFilter';
-import { sortCandidatesByRegistrationDateDesc } from './utils/candidateDateSort';
+import { dedupeCandidatesById, sortCandidatesByRegistrationDateDesc } from './utils/candidateDateSort';
 import { isNonTeachingVacancy } from './utils/vacancyMatching';
 import { DEFAULT_SYSTEM_LOGO_URL } from './components/ConsolacionLogo';
 import { Sidebar } from './components/Sidebar';
@@ -236,7 +236,7 @@ export default function App() {
           fetchAppRecords<ArchiveRecordCandidate>('archived_candidates'),
           fetchAppRecords<ArchiveRecordVacancy>('archived_vacancies'),
         ]);
-        setCandidates(sortCandidatesByRegistrationDateDesc(candRes.candidates));
+        setCandidates(sortCandidatesByRegistrationDateDesc(dedupeCandidatesById(candRes.candidates)));
         setCandidateDetailedMap(candRes.detailedMap);
         setVacancies(vacRes);
         setArchivedCandidates(archivedCand);
@@ -257,7 +257,7 @@ export default function App() {
         }
       });
       unsubCandidates = subscribeCandidates((liveCandidates, detailedMap) => {
-        setCandidates(sortCandidatesByRegistrationDateDesc(liveCandidates));
+        setCandidates(sortCandidatesByRegistrationDateDesc(dedupeCandidatesById(liveCandidates)));
         setCandidateDetailedMap(detailedMap);
       });
       unsubVacancies = subscribeVacancies(setVacancies);
@@ -277,7 +277,7 @@ export default function App() {
       try {
         invalidateCandidatesCache();
         const candRes = await fetchCandidatesFromSupabase();
-        setCandidates(sortCandidatesByRegistrationDateDesc(candRes.candidates));
+        setCandidates(sortCandidatesByRegistrationDateDesc(dedupeCandidatesById(candRes.candidates)));
         setCandidateDetailedMap(candRes.detailedMap);
       } catch (e) {
         console.error('[Supabase reload error]', e);
@@ -1037,7 +1037,7 @@ export default function App() {
   const handleRefreshAllCandidatesScan = async () => {
     invalidateCandidatesCache();
     const candRes = await fetchCandidatesFromSupabase();
-    setCandidates(sortCandidatesByRegistrationDateDesc(candRes.candidates));
+    setCandidates(sortCandidatesByRegistrationDateDesc(dedupeCandidatesById(candRes.candidates)));
     setCandidateDetailedMap(candRes.detailedMap);
   };
 

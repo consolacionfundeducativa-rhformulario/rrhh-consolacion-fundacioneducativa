@@ -193,8 +193,14 @@ export async function fetchCandidatesFromSupabase(): Promise<{
     try {
       const cached = JSON.parse(localStorage.getItem(CANDIDATES_CACHE_KEY) || 'null');
       if (cached && Date.now() - cached.savedAt < CANDIDATES_CACHE_TTL) {
+        const seenCached = new Set<string>();
+        const uniqueCached = (cached.value?.candidates || []).filter((c: Candidate) => {
+          if (!c?.id || seenCached.has(c.id)) return false;
+          seenCached.add(c.id);
+          return true;
+        });
         return {
-          candidates: sortCandidatesByRegistrationDateDesc(cached.value?.candidates || []),
+          candidates: sortCandidatesByRegistrationDateDesc(uniqueCached),
           detailedMap: cached.value?.detailedMap || {},
         };
       }
@@ -203,6 +209,7 @@ export async function fetchCandidatesFromSupabase(): Promise<{
 
   const PAGE_SIZE = 1000;
   let allRows: any[] = [];
+  const seenRowIds = new Set<string>();
   let from = 0;
   let keepGoing = true;
 
@@ -212,6 +219,7 @@ export async function fetchCandidatesFromSupabase(): Promise<{
       .from('candidates')
       .select('*')
       .order('created_at', { ascending: false })
+      .order('id', { ascending: true })
       .range(from, to);
 
     if (error) {
@@ -222,7 +230,12 @@ export async function fetchCandidatesFromSupabase(): Promise<{
     if (!data || data.length === 0) {
       keepGoing = false;
     } else {
-      allRows = allRows.concat(data);
+      for (const row of data) {
+        if (row?.id && !seenRowIds.has(row.id)) {
+          seenRowIds.add(row.id);
+          allRows.push(row);
+        }
+      }
       if (data.length < PAGE_SIZE) {
         keepGoing = false;
       } else {
@@ -850,7 +863,7 @@ export async function fetchVacanciesFromSupabase(): Promise<VacancyItem[]> {
       publicada: r.publicada ?? true,
       fechaLimite: r.fecha_limite,
       observaciones: r.observaciones,
-      candidateIds: Array.isArray(r.candidate_ids) ? r.candidate_ids : [],
+      candidateIds: Array.isArray(r.candidate_ids) ? Array.from(new Set<string>(r.candidate_ids)) : [],
     };
   });
 }
