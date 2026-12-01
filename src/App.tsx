@@ -318,6 +318,33 @@ export default function App() {
     setCurrentNav('candidatos');
   };
 
+  const handleAssignCandidatesToVacancy = async (vacancyId: string, candidateIds: string[]) => {
+    if (candidateIds.length === 0) return;
+    let targetUpdated: VacancyItem | undefined;
+    const updated = vacancies.map((v) => {
+      if (v.id === vacancyId) {
+        const merged = Array.from(new Set([...(v.candidateIds || []), ...candidateIds]));
+        targetUpdated = {
+          ...v,
+          candidateIds: merged,
+          totalCandidatos: merged.length,
+        };
+        return targetUpdated;
+      }
+      return v;
+    });
+    setVacancies(updated);
+    if (targetUpdated) {
+      try {
+        await saveVacancy(targetUpdated);
+        showToast(`${candidateIds.length} candidato(s) asignado(s) a la plaza y guardados en Supabase.`);
+      } catch (e) {
+        console.error(e);
+        showToast('Asignados localmente (error al guardar en Supabase).');
+      }
+    }
+  };
+
   const handleArchiveCandidatesList = async (
     items: Array<{ candidate: Candidate; detailed?: CandidateDetailed }>,
     cursoEscolar: string,
@@ -1245,6 +1272,7 @@ export default function App() {
               onMergeDuplicateCluster={async (payload) => handleMergeDuplicatePayloads([payload])}
               onMergeDuplicateBatch={handleMergeDuplicatePayloads}
               onRefreshCandidatesScan={handleRefreshAllCandidatesScan}
+              onAssignCandidatesToVacancy={handleAssignCandidatesToVacancy}
             />
           ) : currentNav === 'vacantes' ? (
             /* Componente Completo para el Menú VACANTES (Listado y Formulario) */

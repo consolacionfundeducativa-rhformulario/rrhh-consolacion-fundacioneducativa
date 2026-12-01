@@ -41,6 +41,7 @@ interface CandidateProfileHeaderProps {
   appliedDate?: string;
   cribaReturnContext?: CribaReturnContext | null;
   onReturnToCriba?: () => void;
+  onAssignToVacancy?: () => void;
 }
 
 export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
@@ -56,6 +57,7 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
   appliedDate,
   cribaReturnContext,
   onReturnToCriba,
+  onAssignToVacancy,
 }) => {
   const [driveNotification, setDriveNotification] = useState(false);
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
@@ -418,6 +420,18 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
             <Printer className="w-4 h-4 text-amber-100" />
             <span>Imprimir dossier</span>
           </button>
+
+          {onAssignToVacancy && (
+            <button
+              type="button"
+              onClick={onAssignToVacancy}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+              title="Asignar candidato a una vacante concreta"
+            >
+              <Briefcase className="w-4 h-4 text-amber-200" />
+              <span>Asignar a Vacante</span>
+            </button>
+          )}
 
           {onArchiveCandidate && (
             <button

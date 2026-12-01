@@ -29,6 +29,7 @@ import { FormImportView } from './FormImportView';
 import { ManualCandidateInput, NewCandidateModal } from './NewCandidateModal';
 import { MassiveCsvImportModal } from './MassiveCsvImportModal';
 import { DuplicateCandidatesModal, MergeClusterPayload } from './DuplicateCandidatesPanel';
+import { AssignCandidateToVacancyModal } from './AssignCandidateToVacancyModal';
 import { isSupabaseConfigured } from '../../services/supabase';
 import {
   autoHealCandidate,
@@ -107,6 +108,7 @@ interface CandidatesViewProps {
   onRefreshCandidatesScan?: () => Promise<void>;
   cribaReturnContext?: CribaReturnContext | null;
   onReturnToCriba?: () => void;
+  onAssignCandidatesToVacancy?: (vacancyId: string, candidateIds: string[]) => Promise<void>;
 }
 
 const getDefaultNextCourseLabel = (currentCourse?: string): string => {
@@ -138,7 +140,19 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   onRefreshCandidatesScan,
   cribaReturnContext,
   onReturnToCriba,
+  onAssignCandidatesToVacancy,
 }) => {
+  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
+  const [candidateIdsToAssign, setCandidateIdsToAssign] = useState<string[]>([]);
+
+  const handleConfirmAssignToVacancy = async (vacancyId: string) => {
+    if (onAssignCandidatesToVacancy && candidateIdsToAssign.length > 0) {
+      await onAssignCandidatesToVacancy(vacancyId, candidateIdsToAssign);
+      setSelectedCandidateIds([]);
+      setCandidateIdsToAssign([]);
+      showFeedback(`${candidateIdsToAssign.length} aspirante(s) asignado(s) a la vacante correctamente.`);
+    }
+  };
   const courseVisibleCandidates = React.useMemo(
     () =>
       candidates.filter((c) =>
@@ -1702,6 +1716,19 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
                 <button
                   type="button"
+                  onClick={() => {
+                    setCandidateIdsToAssign(selectedCandidateIds);
+                    setIsAssignModalOpen(true);
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  title="Asignar aspirantes seleccionados a una vacante concreta"
+                >
+                  <Briefcase className="w-3.5 h-3.5" />
+                  <span>Asignar a Vacante ({selectedCandidateIds.length})</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => setIsDirectoryPrintModalOpen(true)}
                   className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                 >
@@ -1899,6 +1926,18 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                         <div className="inline-flex items-center justify-end gap-1">
                           <button
                             type="button"
+                            onClick={() => {
+                              setCandidateIdsToAssign([cand.id]);
+                              setIsAssignModalOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                            title="Asignar candidato a una vacante"
+                          >
+                            <Briefcase className="w-3.5 h-3.5 text-blue-600" />
+                            <span>Asignar</span>
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => openBolsaModal([cand])}
                             className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                             title="Incluir en curso sucesivo y en Archivo e Histórico (Bolsa de Reserva)"
@@ -2093,6 +2132,10 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
             onArchiveCandidate={() => activeCand && openArchiveModal([activeCand])}
             cribaReturnContext={cribaReturnContext}
             onReturnToCriba={onReturnToCriba}
+            onAssignToVacancy={() => {
+              setCandidateIdsToAssign([currentDetailed.id]);
+              setIsAssignModalOpen(true);
+            }}
           />
 
           {/* 2. BARRA LIMPIA CON COLORES DE LOS 6 MÓDULOS DEL EXPEDIENTE */}
@@ -2811,6 +2854,21 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
           setIsDuplicatesModalOpen(false);
         }}
         showToast={showFeedback}
+      />
+
+      <AssignCandidateToVacancyModal
+        isOpen={isAssignModalOpen}
+        onClose={() => {
+          setIsAssignModalOpen(false);
+          setCandidateIdsToAssign([]);
+        }}
+        candidateNames={candidateIdsToAssign.map((id) => {
+          const c = candidatesList.find((item) => item.id === id);
+          const det = detailedStore[id];
+          return det ? `${det.personal.nombre} ${det.personal.apellidos}` : c?.name || id;
+        })}
+        vacancies={vacancies}
+        onConfirmAssign={handleConfirmAssignToVacancy}
       />
 
       {/* Floating Action / Toast Feedback */}
