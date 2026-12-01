@@ -275,7 +275,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
           if (e.target === e.currentTarget) onClose();
         }}
       >
-        <div className="bg-white rounded-3xl max-w-6xl w-full my-4 shadow-2xl border-2 border-neutral-300 flex flex-col overflow-hidden max-h-[95vh]">
+        <div className="bg-white rounded-3xl max-w-[96vw] w-full my-2 shadow-2xl border-2 border-neutral-300 flex flex-col overflow-hidden max-h-[96vh]">
           {/* Barra superior de control (no imprimible) */}
           <div className="px-5 sm:px-6 py-4 bg-neutral-950 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 border-b border-neutral-800 no-print">
             <div>

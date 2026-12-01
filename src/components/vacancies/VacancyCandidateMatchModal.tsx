@@ -15,6 +15,8 @@ import {
   FileSpreadsheet,
   Navigation,
   FileText,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { VacancyItem, Candidate, CandidateDetailed, CribaReturnContext } from '../../types';
 import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
@@ -99,6 +101,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isScanningPdfs, setIsScanningPdfs] = useState(false);
   const [pdfScanProgress, setPdfScanProgress] = useState<string | null>(null);
+  const [isFullScreen, setIsFullScreen] = useState(true);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -541,8 +544,18 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
   });
 
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-950/65 backdrop-blur-xs flex items-center justify-center p-2 sm:p-5 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-5xl w-full my-4 shadow-2xl border border-neutral-200 flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div
+      className={`fixed inset-0 z-50 bg-neutral-950/65 backdrop-blur-xs flex items-center justify-center ${
+        isFullScreen ? 'p-0' : 'p-2 sm:p-5 overflow-y-auto'
+      }`}
+    >
+      <div
+        className={`bg-white flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 ${
+          isFullScreen
+            ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
+            : 'rounded-3xl max-w-6xl w-full my-2 shadow-2xl border border-neutral-200 max-h-[94vh]'
+        }`}
+      >
         {/* CABECERA CLARA Y SENCILLA */}
         <div className="px-6 py-5 bg-white border-b border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0">
           <div className="min-w-0 space-y-1">
@@ -619,6 +632,15 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                 <span>Asignar aptos ({unassignedFilteredIds.length})</span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setIsFullScreen((prev) => !prev)}
+              className="p-2.5 rounded-xl text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 transition-colors cursor-pointer"
+              title={isFullScreen ? 'Reducir ventana' : 'Ampliar a ventana completa'}
+              aria-label={isFullScreen ? 'Reducir ventana' : 'Ampliar a ventana completa'}
+            >
+              {isFullScreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
+            </button>
             <button
               type="button"
               onClick={onClose}

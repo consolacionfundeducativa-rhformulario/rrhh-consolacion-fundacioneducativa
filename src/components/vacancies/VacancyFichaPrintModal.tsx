@@ -122,7 +122,7 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
           if (e.target === e.currentTarget) onClose();
         }}
       >
-        <div className="bg-white rounded-3xl max-w-4xl w-full my-4 shadow-2xl border border-neutral-300 max-h-[94vh] flex flex-col overflow-hidden">
+        <div className="bg-white rounded-3xl max-w-6xl w-full my-2 shadow-2xl border border-neutral-300 max-h-[96vh] flex flex-col overflow-hidden">
           {/* Top toolbar */}
           <div className="px-5 py-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 shrink-0 no-print">
             <div>

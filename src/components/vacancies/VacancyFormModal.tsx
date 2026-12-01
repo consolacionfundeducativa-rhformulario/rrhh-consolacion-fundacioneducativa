@@ -36,7 +36,9 @@ import {
   AlertTriangle,
   Printer,
   FileSpreadsheet,
-  Navigation
+  Navigation,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import { VacancyItem, VacancyStatus, VacancyEtapa, VacancyPriority, ThemeConfig, Candidate, CandidateDetailed, CribaReturnContext } from '../../types';
 import {
@@ -170,6 +172,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   const initialDate = new Date().toISOString().split('T')[0];
   const defaultCourseCode = formatVacancyCourseCode(academicYear || initialDate);
   const initialIsNoDocente = vacancyMode === 'no_docente' || isNonTeachingVacancy(vacancyToEdit);
+  const [isFullScreen, setIsFullScreen] = useState(true);
 
   // Form State (sin valores inventados al crear una vacante nueva)
   const [cursoCodigo, setCursoCodigo] = useState<string>(defaultCourseCode);
@@ -1069,19 +1072,29 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-5xl w-full my-4 shadow-2xl border-2 border-neutral-200 animate-in fade-in zoom-in-95 duration-200 max-h-[92vh] flex flex-col overflow-hidden">
+    <div
+      className={`fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center ${
+        isFullScreen ? 'p-0' : 'p-2 sm:p-4 overflow-y-auto'
+      }`}
+    >
+      <div
+        className={`bg-white shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200 ${
+          isFullScreen
+            ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
+            : 'rounded-3xl max-w-6xl w-full my-2 shadow-2xl border-2 border-neutral-200 max-h-[94vh]'
+        }`}
+      >
         {/* Modal Header */}
         <div
-          className={`px-6 py-5 text-white flex items-center justify-between shrink-0 shadow-sm ${
+          className={`px-6 py-4 text-white flex items-center justify-between shrink-0 shadow-sm ${
             isPasVacancy
               ? 'bg-gradient-to-r from-teal-700 via-emerald-700 to-cyan-700'
               : 'bg-gradient-to-r from-blue-700 via-indigo-600 to-sky-600'
           }`}
         >
           <div className="flex items-center gap-3.5">
-            <div className="w-13 h-13 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30 text-white shadow-xs">
-              <Briefcase className="w-7 h-7" />
+            <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30 text-white shadow-xs">
+              <Briefcase className="w-6 h-6" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -1123,8 +1136,17 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => setIsFullScreen((prev) => !prev)}
+              className="p-2.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
+              title={isFullScreen ? 'Reducir ventana' : 'Ampliar a ventana completa'}
+            >
+              {isFullScreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
+            </button>
+            <button
+              type="button"
               onClick={onClose}
               className="p-2.5 text-white/80 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
+              title="Cerrar"
             >
               <X className="w-6 h-6" />
             </button>
