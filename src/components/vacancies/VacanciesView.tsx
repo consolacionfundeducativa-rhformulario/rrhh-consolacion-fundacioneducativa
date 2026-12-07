@@ -51,7 +51,7 @@ import {
 import { resolvePerfilMatchesFromTexts } from '../../data/reportsMock';
 import { normalizeSearchText } from '../../utils/candidateKeywordSearch';
 import { matchesMultilingualQuery } from '../../utils/multilingualMatch';
-import { isNonTeachingVacancy, isPerfilesYPasVacancy } from '../../utils/vacancyMatching';
+import { getVacancyEtapas, isNonTeachingVacancy, isPerfilesYPasVacancy } from '../../utils/vacancyMatching';
 import {
   authenticateGoogleDrive,
   indexCandidateDriveCvPdfs,
@@ -388,9 +388,17 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
     const effectiveCode = resolvedSchool?.codigo || v.codigoColegio;
     const effectiveName = resolvedSchool ? `${resolvedSchool.nombre} (${resolvedSchool.ciudad})` : v.nombreColegio;
 
+    const vacEtapas = getVacancyEtapas(v);
     const matchedPerfiles = resolvePerfilMatchesFromTexts(
-      [v.puestoVacante, v.nombreAsignatura, v.subcategoriaPas || '', v.observaciones || ''],
-      v.etapa ? [v.etapa] : []
+      [
+        v.puestoVacante,
+        v.nombreAsignatura,
+        v.primeraTitulacion || '',
+        v.segundaTitulacion || '',
+        v.subcategoriaPas || '',
+        v.observaciones || '',
+      ],
+      vacEtapas
     );
 
     const searchable = [
@@ -398,8 +406,10 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
       v.numRegistro,
       v.keywordsCv || '',
       isNoDocenteMode ? '' : v.nombreAsignatura,
+      isNoDocenteMode ? '' : v.primeraTitulacion || '',
+      isNoDocenteMode ? '' : v.segundaTitulacion || '',
       v.subcategoriaPas || '',
-      isNoDocenteMode ? '' : v.etapa,
+      isNoDocenteMode ? '' : vacEtapas.join(' '),
       v.observaciones || '',
       effectiveName,
       effectiveCode,
@@ -411,13 +421,14 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
 
     const matchesStatus = statusFilter === 'all' || v.estadoProceso === statusFilter;
     const matchesColegio = colegioFilter === 'all' || effectiveCode === colegioFilter;
-    const matchesEtapa = isNoDocenteMode || etapaFilter === 'all' || v.etapa === etapaFilter;
+    const matchesEtapa =
+      isNoDocenteMode || etapaFilter === 'all' || vacEtapas.includes(etapaFilter as VacancyEtapa);
     const matchesPerfil = (() => {
       if (isNoDocenteMode || perfilFilter === 'all') return true;
       const targetNorm = normalizeSearchText(perfilFilter);
       if (matchedPerfiles.labels.some((p) => normalizeSearchText(p) === targetNorm)) return true;
       return matchesMultilingualQuery(
-        `${v.subcategoriaPas || ''} ${v.nombreAsignatura} ${v.puestoVacante}`,
+        `${v.subcategoriaPas || ''} ${v.nombreAsignatura} ${v.primeraTitulacion || ''} ${v.segundaTitulacion || ''} ${v.puestoVacante}`,
         perfilFilter
       );
     })();
@@ -778,11 +789,17 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                   filteredVacancies.map((vac) => {
                     const stConfig = VACANCY_STATUS_CONFIG[vac.estadoProceso] || VACANCY_STATUS_CONFIG['Abierta'];
                     const prConfig = vac.prioridad ? PRIORIDADES_CONFIG[vac.prioridad] : null;
-                    const etapaStyle = etapaColorBadge[vac.etapa] || { bg: 'bg-neutral-100 border-neutral-300', text: 'text-neutral-800' };
+                    const vacEtapas = getVacancyEtapas(vac);
                     const especialidadText =
                       vac.etapa === 'PAS'
                         ? (vac.subcategoriaPas || vac.nombreAsignatura || 'Sin especificar')
                         : (vac.nombreAsignatura || 'Sin especificar');
+                    const titulacionesExtra = [
+                      vac.primeraTitulacion ? `1ª: ${vac.primeraTitulacion}` : null,
+                      vac.segundaTitulacion ? `2ª: ${vac.segundaTitulacion}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ');
 
                     return (
                       <tr
@@ -888,9 +905,24 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                           ) : (
                             <div className="space-y-1.5">
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className={`text-[11px] font-black px-2.5 py-0.5 rounded-lg border ${etapaStyle.bg} ${etapaStyle.text}`}>
-                                  {isPerfilesYPasVacancy(vac) ? 'PAS' : vac.etapa || '—'}
-                                </span>
+                                {isPerfilesYPasVacancy(vac) ? (
+                                  <span className="text-[11px] font-black px-2.5 py-0.5 rounded-lg border bg-teal-100 border-teal-300 text-teal-900">
+                                    PAS
+                                  </span>
+                                ) : vacEtapas.length > 0 ? (
+                                  vacEtapas.map((et) => {
+                                    const st = etapaColorBadge[et] || { bg: 'bg-neutral-100 border-neutral-300', text: 'text-neutral-800' };
+                                    return (
+                                      <span key={et} className={`text-[11px] font-black px-2 py-0.5 rounded-lg border ${st.bg} ${st.text}`}>
+                                        {et}
+                                      </span>
+                                    );
+                                  })
+                                ) : (
+                                  <span className="text-[11px] font-black px-2.5 py-0.5 rounded-lg border bg-neutral-100 border-neutral-300 text-neutral-800">
+                                    —
+                                  </span>
+                                )}
                                 {!isPerfilesYPasVacancy(vac) && vac.requiereMasterHabilitacion && (
                                   <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200">
                                     Máster Req.
@@ -916,10 +948,20 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                                     Francés Req.
                                   </span>
                                 )}
+                                {vac.ordenProximidadGeografica && (
+                                  <span className="text-[10px] font-bold text-teal-900 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">
+                                    Proximidad geo.
+                                  </span>
+                                )}
                               </div>
                               <p className="text-xs text-neutral-800 font-bold">
                                 {especialidadText}
                               </p>
+                              {titulacionesExtra && (
+                                <p className="text-[11px] text-neutral-600 font-medium">
+                                  {titulacionesExtra}
+                                </p>
+                              )}
                             </div>
                           )}
                         </td>
@@ -1015,8 +1057,8 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                                 isNonTeachingVacancy(vac)
                                   ? 'Buscar candidatos afines leyendo palabras clave en su CV (PDF)'
                                   : isPerfilesYPasVacancy(vac)
-                                  ? 'Buscar candidatos afines (Perfiles y PAS: 1. Colegio/Zona sin requisitos docentes)'
-                                  : 'Buscar candidatos afines (Criba: 1. Colegio/Zona · 2. Etapa · 3. Especialidad · 4. Máster · 5. Idiomas)'
+                                  ? 'Buscar candidatos afines (Perfiles y PAS: 1. Colegio sin requisitos docentes)'
+                                  : 'Buscar candidatos afines (Criba: 1. Colegio · 2. Zona residencia · 3. Etapa · 4. Titulación · 5. Máster · 6. Idiomas)'
                               }
                             >
                               <Sparkles className="w-4 h-4" />
@@ -1057,11 +1099,17 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
           {filteredVacancies.map((vac) => {
             const stConfig = VACANCY_STATUS_CONFIG[vac.estadoProceso] || VACANCY_STATUS_CONFIG['Abierta'];
             const prConfig = vac.prioridad ? PRIORIDADES_CONFIG[vac.prioridad] : null;
-            const etapaStyle = etapaColorBadge[vac.etapa] || { bg: 'bg-neutral-100 border-neutral-300', text: 'text-neutral-800' };
+            const vacEtapas = getVacancyEtapas(vac);
             const especialidadText =
               vac.etapa === 'PAS'
                 ? (vac.subcategoriaPas || vac.nombreAsignatura || 'Sin especificar')
                 : (vac.nombreAsignatura || 'Sin especificar');
+            const titulacionesExtra = [
+              vac.primeraTitulacion ? `1ª: ${vac.primeraTitulacion}` : null,
+              vac.segundaTitulacion ? `2ª: ${vac.segundaTitulacion}` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ');
 
             return (
               <div
@@ -1161,37 +1209,64 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                       )}
                     </div>
                   ) : (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`text-xs font-black px-2.5 py-1 rounded-lg border ${etapaStyle.bg} ${etapaStyle.text}`}>
-                        {isPerfilesYPasVacancy(vac) ? 'PAS' : vac.etapa || '—'}
-                      </span>
-                      <span className="text-xs font-bold text-neutral-800 bg-neutral-100 px-2.5 py-1 rounded-lg border border-neutral-200">
-                        {especialidadText}
-                      </span>
-                      {!isPerfilesYPasVacancy(vac) && vac.requiereMasterHabilitacion && (
-                        <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200">
-                          Máster Req.
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isPerfilesYPasVacancy(vac) ? (
+                          <span className="text-xs font-black px-2.5 py-1 rounded-lg border bg-teal-100 border-teal-300 text-teal-900">
+                            PAS
+                          </span>
+                        ) : vacEtapas.length > 0 ? (
+                          vacEtapas.map((et) => {
+                            const st = etapaColorBadge[et] || { bg: 'bg-neutral-100 border-neutral-300', text: 'text-neutral-800' };
+                            return (
+                              <span key={et} className={`text-xs font-black px-2.5 py-1 rounded-lg border ${st.bg} ${st.text}`}>
+                                {et}
+                              </span>
+                            );
+                          })
+                        ) : (
+                          <span className="text-xs font-black px-2.5 py-1 rounded-lg border bg-neutral-100 border-neutral-300 text-neutral-800">
+                            —
+                          </span>
+                        )}
+                        <span className="text-xs font-bold text-neutral-800 bg-neutral-100 px-2.5 py-1 rounded-lg border border-neutral-200">
+                          {especialidadText}
                         </span>
-                      )}
-                      {!isPerfilesYPasVacancy(vac) && vac.requiereDeca && (
-                        <span className="text-[10px] font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200">
-                          DECA Req.
-                        </span>
-                      )}
-                      {vac.requiereCatalan && (
-                        <span className="text-[10px] font-bold text-sky-900 bg-sky-100 px-2 py-0.5 rounded-md border border-sky-200">
-                          Cat./Val. Req.
-                        </span>
-                      )}
-                      {vac.requiereIngles && (
-                        <span className="text-[10px] font-bold text-indigo-900 bg-indigo-100 px-2 py-0.5 rounded-md border border-indigo-200">
-                          Inglés Req.
-                        </span>
-                      )}
-                      {vac.requiereFrances && (
-                        <span className="text-[10px] font-bold text-violet-900 bg-violet-100 px-2 py-0.5 rounded-md border border-violet-200">
-                          Francés Req.
-                        </span>
+                        {!isPerfilesYPasVacancy(vac) && vac.requiereMasterHabilitacion && (
+                          <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-md border border-emerald-200">
+                            Máster Req.
+                          </span>
+                        )}
+                        {!isPerfilesYPasVacancy(vac) && vac.requiereDeca && (
+                          <span className="text-[10px] font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200">
+                            DECA Req.
+                          </span>
+                        )}
+                        {vac.requiereCatalan && (
+                          <span className="text-[10px] font-bold text-sky-900 bg-sky-100 px-2 py-0.5 rounded-md border border-sky-200">
+                            Cat./Val. Req.
+                          </span>
+                        )}
+                        {vac.requiereIngles && (
+                          <span className="text-[10px] font-bold text-indigo-900 bg-indigo-100 px-2 py-0.5 rounded-md border border-indigo-200">
+                            Inglés Req.
+                          </span>
+                        )}
+                        {vac.requiereFrances && (
+                          <span className="text-[10px] font-bold text-violet-900 bg-violet-100 px-2 py-0.5 rounded-md border border-violet-200">
+                            Francés Req.
+                          </span>
+                        )}
+                        {vac.ordenProximidadGeografica && (
+                          <span className="text-[10px] font-bold text-teal-900 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">
+                            Proximidad geo.
+                          </span>
+                        )}
+                      </div>
+                      {titulacionesExtra && (
+                        <p className="text-[11px] font-semibold text-neutral-600">
+                          {titulacionesExtra}
+                        </p>
                       )}
                     </div>
                   )}

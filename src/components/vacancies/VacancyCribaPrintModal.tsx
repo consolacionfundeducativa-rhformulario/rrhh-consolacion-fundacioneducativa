@@ -11,6 +11,7 @@ import {
 import {
   CandidateVacancyEvaluation,
   VacancyMatchTarget,
+  getVacancyEtapas,
   isNonTeachingVacancy,
 } from '../../utils/vacancyMatching';
 import { getFundacionSettings } from '../../utils/fundacionStorage';
@@ -64,13 +65,14 @@ export function exportCribaToSpreadsheet({
         'Teléfono',
         'Email',
         'Afinidad (%)',
-        'Apto 5/5',
+        'Apto 6/6',
         'Asignado a vacante',
-        '1. Zona / Colegio',
-        '2. Etapa',
-        '3. Especialidad',
-        '4. Máster',
-        '5. Idiomas',
+        '1. Colegio',
+        '2. Zona residencia',
+        '3. Etapa',
+        '4. Titulación',
+        '5. Máster',
+        '6. Idiomas',
         'Idiomas acreditados',
         'Titulación principal',
         'Experiencia (años)',
@@ -135,6 +137,7 @@ export function exportCribaToSpreadsheet({
           ev.passesCore6Criba && ev.passesExperiencia ? 'Sí' : 'Parcial',
           isAssigned ? 'Sí' : 'No',
           ev.passesZona ? `Sí (${ev.zoneLabel})` : `No (${ev.zoneLabel})`,
+          ev.passesZonaResidencia ? `Sí (${ev.residenceZoneLabel || ev.candidateResidence || 'Zona'})` : `No (${ev.candidateResidence || 'Sin especificar'})`,
           ev.etapaMatch ? 'Sí' : 'No',
           ev.specialtyMatch ? 'Sí' : 'No',
           ev.passesMaster ? (ev.hasMaster ? 'Sí' : 'No requerido') : 'No',
@@ -397,7 +400,19 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                   <p className="text-xs text-neutral-600">
                     <strong>Vacante:</strong> {vacancy.numRegistro || 'Sin registro'} ·{' '}
                     <strong>{vacancy.puestoVacante || (isPasVacancy ? 'Puesto No Docente' : 'Puesto docente')}</strong>
-                    {!isPasVacancy && vacancy.etapa ? ` (${vacancy.etapa})` : ' (No Docente)'}
+                    {!isPasVacancy && getVacancyEtapas(vacancy).length > 0
+                      ? ` (${getVacancyEtapas(vacancy).join(', ')})`
+                      : isPasVacancy
+                      ? ' (No Docente)'
+                      : ''}
+                    {!isPasVacancy && (vacancy.primeraTitulacion || vacancy.segundaTitulacion)
+                      ? ` · ${[
+                          vacancy.primeraTitulacion ? `1ª: ${vacancy.primeraTitulacion}` : null,
+                          vacancy.segundaTitulacion ? `2ª: ${vacancy.segundaTitulacion}` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' / ')}`
+                      : ''}
                     {schoolLabel ? ` · ${schoolLabel}` : ''}
                     {zoneLabel ? ` · Zona ${zoneLabel}` : ''}
                   </p>
@@ -413,7 +428,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                 <p className="font-bold text-neutral-800">
                   {isPasVacancy
                     ? 'Criterios de criba aplicados (Vacantes No Docentes · Búsqueda por palabras en CV / PDF, sin Etapas, Asignaturas, Idiomas ni DECA):'
-                    : 'Criterios de criba aplicados (Orden estricto 1 → 5):'}
+                    : 'Criterios de criba aplicados (Orden estricto 1 → 6):'}
                 </p>
                 <p className="text-neutral-700 leading-relaxed">{activeStepsSummary}</p>
               </div>
@@ -433,7 +448,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                         {isPasVacancy ? 'CV (PDF) y Exp.' : 'Titulación y Exp.'}
                       </th>
                       <th className="py-2 px-2.5 font-bold border border-blue-900">
-                        {isPasVacancy ? 'Criba No Docente (Zona / PDF)' : 'Criba 1→5 e Idiomas'}
+                        {isPasVacancy ? 'Criba No Docente (Zona / PDF)' : 'Criba 1→6 e Idiomas'}
                       </th>
                       {includeInterests && (
                         <th className="py-2 px-2.5 font-bold border border-blue-900">Colegios de interés</th>
@@ -533,10 +548,12 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                                 </>
                               ) : (
                                 <p className="text-[10px] font-semibold text-neutral-800">
-                                  {ev.passesZona ? '✓' : '✕'} Zona · {ev.etapaMatch ? '✓' : '✕'} Etapa ·{' '}
-                                  {ev.specialtyMatch ? '✓' : '✕'} Esp. ·{' '}
-                                  {ev.passesMaster ? (ev.hasMaster ? '✓' : '–') : '✕'} Máster ·{' '}
-                                  {ev.passesIdiomas ? (ev.languagesCount > 0 ? '✓' : '–') : '✕'} Idiomas
+                                  {ev.passesZona ? '✓' : '✕'} 1. Col. ·{' '}
+                                  {ev.passesZonaResidencia ? '✓' : '✕'} 2. Z.Res. ·{' '}
+                                  {ev.etapaMatch ? '✓' : '✕'} 3. Etapa ·{' '}
+                                  {ev.specialtyMatch ? '✓' : '✕'} 4. Tit. ·{' '}
+                                  {ev.passesMaster ? (ev.hasMaster ? '✓' : '–') : '✕'} 5. Máster ·{' '}
+                                  {ev.passesIdiomas ? (ev.languagesCount > 0 ? '✓' : '–') : '✕'} 6. Idiomas
                                 </p>
                               )}
                               {!isPasVacancy && idiomasDesc && (

@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { Candidate, CandidateDetailed, VacancyItem, InterviewEvent, GoogleFormSyncLog } from '../types';
+import { Candidate, CandidateDetailed, VacancyEtapa, VacancyItem, InterviewEvent, GoogleFormSyncLog } from '../types';
 import { SchoolRecord, INITIAL_SCHOOLS } from '../data/settingsMock';
 import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
 import { autoHealCandidate } from './canonicalCandidates';
@@ -777,6 +777,10 @@ type VacancyReqMeta = {
   vacancyCategory?: 'docente' | 'no_docente';
   keywordsCv?: string;
   subcategoriaPas?: string;
+  etapas?: VacancyEtapa[];
+  primeraTitulacion?: string;
+  segundaTitulacion?: string;
+  ordenProximidadGeografica?: boolean;
 };
 
 async function fetchVacancyReqMetaMap(client: ReturnType<typeof getSupabaseClient>): Promise<Record<string, VacancyReqMeta>> {
@@ -834,6 +838,14 @@ export async function fetchVacanciesFromSupabase(): Promise<VacancyItem[]> {
       fallbackMeta.vacancyCategory ||
       r.vacancy_category ||
       (/^col[^-]+-\d+-ND-/i.test(r.num_registro || '') || r.etapa === 'PAS' ? 'no_docente' : 'docente');
+    const hydratedEtapas: VacancyEtapa[] =
+      inferredCategory === 'no_docente'
+        ? ['PAS']
+        : Array.isArray(fallbackMeta.etapas) && fallbackMeta.etapas.length > 0
+        ? fallbackMeta.etapas
+        : r.etapa
+        ? [r.etapa as VacancyEtapa]
+        : [];
     return {
       id: r.id,
       numRegistro: r.num_registro,
@@ -843,9 +855,14 @@ export async function fetchVacanciesFromSupabase(): Promise<VacancyItem[]> {
       puestoVacante: r.puesto_vacante,
       vacancyCategory: inferredCategory,
       keywordsCv: fallbackMeta.keywordsCv ?? r.keywords_cv ?? undefined,
-      etapa: r.etapa,
+      etapa: (hydratedEtapas[0] || r.etapa) as VacancyEtapa,
+      etapas: hydratedEtapas,
       subcategoriaPas: fallbackMeta.subcategoriaPas ?? r.subcategoria_pas ?? undefined,
       nombreAsignatura: r.nombre_asignatura,
+      primeraTitulacion: fallbackMeta.primeraTitulacion ?? r.primera_titulacion ?? undefined,
+      segundaTitulacion: fallbackMeta.segundaTitulacion ?? r.segunda_titulacion ?? undefined,
+      ordenProximidadGeografica:
+        fallbackMeta.ordenProximidadGeografica ?? r.orden_proximidad_geografica ?? false,
       requiereMasterHabilitacion: r.requiere_master_habilitacion,
       requiereDeca: r.requiere_deca ?? fallbackMeta.requiereDeca ?? false,
       requiereCatalan: r.requiere_catalan ?? fallbackMeta.requiereCatalan ?? false,
@@ -914,6 +931,10 @@ export async function saveVacancyToSupabase(vac: VacancyItem): Promise<void> {
     vacancyCategory: vac.vacancyCategory,
     keywordsCv: vac.keywordsCv,
     subcategoriaPas: vac.subcategoriaPas,
+    etapas: vac.etapas && vac.etapas.length > 0 ? vac.etapas : vac.etapa ? [vac.etapa] : [],
+    primeraTitulacion: vac.primeraTitulacion?.trim() || undefined,
+    segundaTitulacion: vac.segundaTitulacion?.trim() || undefined,
+    ordenProximidadGeografica: Boolean(vac.ordenProximidadGeografica),
   };
 
   const { error } = await client.from('vacancies').upsert(extendedPayload, { onConflict: 'id' });
@@ -946,9 +967,7 @@ export async function saveVacancyToSupabase(vac: VacancyItem): Promise<void> {
     throw new Error(`Error en Supabase: ${error.message}`);
   }
 
-  if (vac.vacancyCategory === 'no_docente' || Boolean(vac.keywordsCv?.trim()) || Boolean(vac.subcategoriaPas?.trim())) {
-    await saveVacancyReqMetaEntry(client, vac.id, metaToPersist);
-  }
+  await saveVacancyReqMetaEntry(client, vac.id, metaToPersist);
 }
 
 export async function deleteVacancyFromSupabase(id: string): Promise<void> {

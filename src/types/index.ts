@@ -293,8 +293,12 @@ export interface VacancyItem {
   vacancyCategory?: 'docente' | 'no_docente';
   keywordsCv?: string;
   etapa: VacancyEtapa;
+  etapas?: VacancyEtapa[];
   subcategoriaPas?: string;
   nombreAsignatura: string;
+  primeraTitulacion?: string;
+  segundaTitulacion?: string;
+  ordenProximidadGeografica?: boolean;
   requiereMasterHabilitacion: boolean;
   requiereDeca?: boolean;
   requiereCatalan?: boolean;
@@ -526,6 +530,7 @@ export interface CribaReturnContext {
   minAfinidad: number;
   cribaOptions: {
     enforceZona: boolean;
+    enforceZonaResidencia?: boolean;
     zonaMode?: 'zona_or_school' | 'exact_school_only';
     filterZonaId?: string;
     filterSchoolId?: string;

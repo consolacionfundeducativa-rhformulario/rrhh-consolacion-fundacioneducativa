@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { X, Printer, Download, Loader2, CheckCircle } from 'lucide-react';
 import { VacancyItem, Candidate, ThemeConfig } from '../../types';
 import { getFundacionSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
-import { isNonTeachingVacancy } from '../../utils/vacancyMatching';
+import { getVacancyEtapas, isNonTeachingVacancy } from '../../utils/vacancyMatching';
 import { exportElementToPdf, printElementCleanly, safeTriggerPrint } from '../../utils/pdfExport';
 import { ConsolacionEmblem } from '../ConsolacionEmblem';
 
@@ -229,6 +229,11 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
                   <span className="block text-[11px] text-slate-600">{schoolCity}</span>
                 </div>
               </div>
+              {vacancy.ordenProximidadGeografica && (
+                <div className="p-2.5 rounded-lg bg-teal-50 border border-teal-200 text-xs text-teal-950 font-semibold">
+                  Ordenación prioritaria: por proximidad geográfica respecto al colegio de la vacante.
+                </div>
+              )}
             </section>
 
             {/* Bloque 2: Etapa, Especialidad y Requisitos (o Palabras CV para No Docentes) */}
@@ -258,9 +263,13 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                   <div className="p-2.5 rounded-lg border border-slate-200">
-                    <span className="text-slate-500 block text-[11px]">Etapa Educativa</span>
+                    <span className="text-slate-500 block text-[11px]">Etapas Educativas</span>
                     <span className="font-bold text-slate-900">
-                      {ETAPA_FULL_LABEL[vacancy.etapa] || vacancy.etapa || '—'}
+                      {getVacancyEtapas(vacancy).length > 0
+                        ? getVacancyEtapas(vacancy)
+                            .map((et) => ETAPA_FULL_LABEL[et] || et)
+                            .join(' · ')
+                        : '—'}
                     </span>
                   </div>
                   <div className="p-2.5 rounded-lg border border-slate-200">
@@ -275,6 +284,22 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
                       {vacancy.experienciaMinima ?? 0} años · {vacancy.plazas || 1} {(vacancy.plazas || 1) > 1 ? 'plazas' : 'plaza'}
                     </span>
                   </div>
+                  {(vacancy.primeraTitulacion || vacancy.segundaTitulacion) && (
+                    <>
+                      <div className="p-2.5 rounded-lg border border-slate-200">
+                        <span className="text-slate-500 block text-[11px]">1ª Titulación</span>
+                        <span className="font-bold text-slate-900">
+                          {vacancy.primeraTitulacion || '—'}
+                        </span>
+                      </div>
+                      <div className="p-2.5 rounded-lg border border-slate-200">
+                        <span className="text-slate-500 block text-[11px]">2ª Titulación</span>
+                        <span className="font-bold text-slate-900">
+                          {vacancy.segundaTitulacion || '—'}
+                        </span>
+                      </div>
+                    </>
+                  )}
                   <div className="p-2.5 rounded-lg border border-slate-200">
                     <span className="text-slate-500 block text-[11px]">Máster / Habilitación</span>
                     <span className="font-bold text-slate-900">

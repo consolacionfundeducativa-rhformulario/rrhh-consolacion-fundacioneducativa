@@ -40,16 +40,31 @@ export const SearchModal: React.FC<SearchModalProps> = ({
     const q = normalizeSearchText(query);
     if (!q) return vacancies.slice(0, 5);
     return vacancies.filter((v) => {
+      const vacEtapas =
+        Array.isArray(v.etapas) && v.etapas.length > 0
+          ? v.etapas
+          : v.etapa
+          ? [v.etapa as VacancyEtapa]
+          : [];
       const matchedPerfiles = resolvePerfilMatchesFromTexts(
-        [v.puestoVacante, v.nombreAsignatura, v.subcategoriaPas || '', v.observaciones || ''],
-        v.etapa ? [v.etapa as VacancyEtapa] : []
+        [
+          v.puestoVacante,
+          v.nombreAsignatura,
+          v.primeraTitulacion || '',
+          v.segundaTitulacion || '',
+          v.subcategoriaPas || '',
+          v.observaciones || '',
+        ],
+        vacEtapas
       );
       const searchable = normalizeSearchText(
         [
           v.puestoVacante,
-          v.etapa,
+          vacEtapas.join(' '),
           v.nombreColegio,
           v.nombreAsignatura,
+          v.primeraTitulacion || '',
+          v.segundaTitulacion || '',
           v.subcategoriaPas || '',
           v.numRegistro,
           v.observaciones || '',

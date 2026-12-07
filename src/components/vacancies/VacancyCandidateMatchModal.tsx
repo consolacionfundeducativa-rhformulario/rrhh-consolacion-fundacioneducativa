@@ -28,6 +28,7 @@ import {
   computeCribaFunnelStats,
   evaluateCandidateForVacancy,
   getDefaultCribaOptionsForVacancy,
+  getVacancyEtapas,
   isNonTeachingVacancy,
   matchesCribaOptions,
   resolveEffectiveCribaFlags,
@@ -120,7 +121,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
       setMinAfinidad(0);
       setCribaOptions(getDefaultCribaOptionsForVacancy(vacancy));
     }
-  }, [isOpen, vacancy.id, vacancy.keywordsCv, initialCribaState, isPasVacancy]);
+  }, [isOpen, vacancy.id, vacancy.keywordsCv, vacancy.ordenProximidadGeografica, initialCribaState, isPasVacancy]);
 
   const schools = useMemo(() => getSchoolsSettings(), [isOpen, vacancy.codigoColegio]);
   const targetSchool = useMemo(
@@ -354,6 +355,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
   const toggleStep = (
     key:
       | 'enforceZona'
+      | 'enforceZonaResidencia'
       | 'enforceEtapa'
       | 'enforceEspecialidad'
       | 'enforceCvKeywords'
@@ -373,6 +375,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
       const resolved = resolveEffectiveCribaFlags(prev, isPasVacancy);
       const next: CribaFilterOptions = {
         ...prev,
+        enforceZonaResidencia: resolved.enforceZonaResidencia,
         enforceEtapa: resolved.enforceEtapa,
         enforceEspecialidad: resolved.enforceEspecialidad,
         enforceCvKeywords: resolved.enforceCvKeywords,
@@ -424,23 +427,34 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
       flags.enforceCvKeywords !== Boolean(defaultOptionsForVacancy.enforceCvKeywords) ||
       liveKeywordsCv.trim() !== (vacancy.keywordsCv || '').trim() ||
       flags.enforceExperiencia !== Boolean(defaultOptionsForVacancy.enforceExperiencia) ||
-      Boolean(cribaOptions.sortByResidenceProximity) ||
+      Boolean(cribaOptions.sortByResidenceProximity) !== Boolean(defaultOptionsForVacancy.sortByResidenceProximity) ||
       searchQuery.trim() !== '' ||
       minAfinidad > 0
     : locationDropdownValue !== 'zona_or_school' ||
       !flags.enforceZona ||
+      !flags.enforceZonaResidencia ||
       !flags.enforceEtapa ||
       !flags.enforceEspecialidad ||
       !flags.enforceMaster ||
       !flags.enforceIdiomas ||
       !flags.enforceExperiencia ||
-      Boolean(cribaOptions.sortByResidenceProximity) ||
+      Boolean(cribaOptions.sortByResidenceProximity) !== Boolean(defaultOptionsForVacancy.sortByResidenceProximity) ||
       searchQuery.trim() !== '' ||
       minAfinidad > 0;
 
+  const vacancyEtapas = useMemo(() => getVacancyEtapas(vacancy), [vacancy]);
+  const etapasDisplay = vacancyEtapas.length > 0 ? vacancyEtapas.join(' · ') : 'Todas';
+  const titulacionesDisplay = [
+    vacancy.nombreAsignatura,
+    vacancy.primeraTitulacion ? `1ª: ${vacancy.primeraTitulacion}` : null,
+    vacancy.segundaTitulacion ? `2ª: ${vacancy.segundaTitulacion}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   const subjectDisplay = isPasVacancy
     ? liveKeywordsCv.trim() || vacancy.subcategoriaPas || vacancy.nombreAsignatura || 'Lectura CV PDF'
-    : vacancy.nombreAsignatura || 'Sin especificar';
+    : titulacionesDisplay || 'Sin especificar';
 
   const cribaSteps = isPasVacancy
     ? [
@@ -473,29 +487,37 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
         {
           num: 1,
           key: 'enforceZona' as const,
-          label: 'Colegio (zona)',
+          label: 'Colegio',
           detail: effectiveTargetSchool?.zona || 'Zona vacante',
           active: flags.enforceZona,
           count: funnelStats.step1Zona,
         },
         {
           num: 2,
+          key: 'enforceZonaResidencia' as const,
+          label: 'Zona residencia',
+          detail: effectiveTargetSchool?.zona || effectiveTargetSchool?.ciudad || 'Residencia en zona',
+          active: flags.enforceZonaResidencia,
+          count: funnelStats.step2ZonaResidencia,
+        },
+        {
+          num: 3,
           key: 'enforceEtapa' as const,
           label: 'Etapa',
-          detail: vacancy.etapa || 'Todas',
+          detail: etapasDisplay,
           active: flags.enforceEtapa,
           count: funnelStats.step2Etapa,
         },
         {
-          num: 3,
+          num: 4,
           key: 'enforceEspecialidad' as const,
-          label: 'Especialidad',
+          label: 'Titulación',
           detail: subjectDisplay,
           active: flags.enforceEspecialidad,
           count: funnelStats.step3Especialidad,
         },
         {
-          num: 4,
+          num: 5,
           key: 'enforceMaster' as const,
           label: 'Máster',
           detail: vacancy.requiereMasterHabilitacion ? 'Requerido' : 'No req.',
@@ -503,7 +525,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
           count: funnelStats.step4Master,
         },
         {
-          num: 5,
+          num: 6,
           key: 'enforceIdiomas' as const,
           label: 'Idiomas',
           detail: activeIdiomasReq.length > 0 ? activeIdiomasReq.join(', ') : 'No req.',
@@ -584,11 +606,11 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
             <h3 className="text-xl font-black text-neutral-950">
               {isPasVacancy
                 ? 'Buscar candidatos afines · Vacante No Docente (Lectura CV / PDF)'
-                : 'Buscar candidatos afines · Criba ordenada (1 → 5)'}
+                : 'Buscar candidatos afines · Criba ordenada (1 → 6)'}
             </h3>
             <p className="text-xs sm:text-sm text-neutral-600 truncate">
               {vacancy.puestoVacante || 'Sin denominación'}
-              {isPasVacancy ? ' · No Docente' : vacancy.etapa ? ` · ${vacancy.etapa}` : ''}
+              {isPasVacancy ? ' · No Docente' : vacancyEtapas.length > 0 ? ` · ${etapasDisplay}` : ''}
               {subjectDisplay !== 'Sin especificar' ? ` · ${subjectDisplay}` : ''}
             </p>
           </div>
@@ -841,7 +863,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
               className={`grid gap-2.5 ${
                 isPasVacancy
                   ? 'grid-cols-1 sm:grid-cols-3'
-                  : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5'
+                  : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
               }`}
             >
               {cribaSteps.map((step) => (
@@ -922,7 +944,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                 <p className="text-xs sm:text-sm text-neutral-500 mt-1 max-w-md mx-auto">
                   {isPasVacancy
                     ? 'Revisa el criterio de Zona/Colegio o el filtro de perfil PAS/No docente, o pulsa abajo para ver el ranking completo.'
-                    : 'Revisa los contadores del embudo (1 → 5) para ver en qué criterio se reduce la bolsa, o pulsa abajo para ver el ranking completo ordenado.'}
+                    : 'Revisa los contadores del embudo (1 → 6) para ver en qué criterio se reduce la bolsa, o pulsa abajo para ver el ranking completo ordenado.'}
                 </p>
               </div>
               <div className="flex items-center justify-center gap-2 flex-wrap pt-1">
@@ -931,6 +953,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                   onClick={() =>
                     setCribaOptions({
                       enforceZona: false,
+                      enforceZonaResidencia: false,
                       enforceEtapa: false,
                       enforceEspecialidad: false,
                       enforceMaster: false,
@@ -998,7 +1021,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
 
                         {passesFull6 && ev.passesExperiencia ? (
                           <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
-                            {isPasVacancy ? `Apto No Docente · ${ev.afinidad}%` : `Apto 5/5 · ${ev.afinidad}%`}
+                            {isPasVacancy ? `Apto No Docente · ${ev.afinidad}%` : `Apto 6/6 · ${ev.afinidad}%`}
                           </span>
                         ) : (
                           <span
@@ -1102,7 +1125,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                           )}
                         </div>
                       ) : (
-                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-[11px]">
+                        <div className="grid grid-cols-2 sm:grid-cols-6 gap-1.5 text-[11px]">
                           <div
                             className={`px-2 py-1 rounded-lg border truncate ${
                               ev.passesZona
@@ -1111,7 +1134,17 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                             }`}
                             title={ev.zoneLabel}
                           >
-                            {ev.passesZona ? '✓' : '✕'} 1. Zona
+                            {ev.passesZona ? '✓' : '✕'} 1. Colegio
+                          </div>
+                          <div
+                            className={`px-2 py-1 rounded-lg border truncate ${
+                              ev.passesZonaResidencia
+                                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                                : 'bg-rose-50/70 border-rose-200 text-rose-800'
+                            }`}
+                            title={ev.residenceZoneLabel || ev.candidateResidence || 'Sin especificar'}
+                          >
+                            {ev.passesZonaResidencia ? '✓' : '✕'} 2. Z. Resid.
                           </div>
                           <div
                             className={`px-2 py-1 rounded-lg border truncate ${
@@ -1121,7 +1154,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                             }`}
                             title={`Etapas CV: ${ev.candidateEtapas.join(', ')}`}
                           >
-                            {ev.etapaMatch ? '✓' : '✕'} 2. Etapa
+                            {ev.etapaMatch ? '✓' : '✕'} 3. Etapa
                           </div>
                           <div
                             className={`px-2 py-1 rounded-lg border truncate ${
@@ -1131,7 +1164,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                             }`}
                             title={ev.candidateTitulacion}
                           >
-                            {ev.specialtyMatch ? '✓' : '✕'} 3. Esp.
+                            {ev.specialtyMatch ? '✓' : '✕'} 4. Titulación
                           </div>
                           <div
                             className={`px-2 py-1 rounded-lg border truncate ${
@@ -1143,7 +1176,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                             }`}
                             title={ev.masterLabel}
                           >
-                            {ev.passesMaster ? (ev.hasMaster ? '✓' : '–') : '✕'} 4. Máster
+                            {ev.passesMaster ? (ev.hasMaster ? '✓' : '–') : '✕'} 5. Máster
                           </div>
                           <div
                             className={`px-2 py-1 rounded-lg border truncate ${
@@ -1161,7 +1194,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                               .filter(Boolean)
                               .join(' · ') || 'Sin idiomas acreditados'}
                           >
-                            {ev.passesIdiomas ? (ev.languagesCount > 0 ? '✓' : '–') : '✕'} 5. Idiomas
+                            {ev.passesIdiomas ? (ev.languagesCount > 0 ? '✓' : '–') : '✕'} 6. Idiomas
                           </div>
                         </div>
                       )}
@@ -1267,7 +1300,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
           <span>
             {isPasVacancy
               ? `${strictEligibleCount} candidatos aptos por Zona, perfil No Docente y lectura CV/PDF (sin Etapas, Asignaturas, Idiomas ni DECA).`
-              : `${strictEligibleCount} candidatos superan los 5 criterios de la criba en el orden establecido.`}
+              : `${strictEligibleCount} candidatos superan los 6 criterios de la criba en el orden establecido.`}
           </span>
           <button
             type="button"
