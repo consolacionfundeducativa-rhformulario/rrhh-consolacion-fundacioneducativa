@@ -60,6 +60,7 @@ import { VacanciesBlock } from './components/VacanciesBlock';
 import { RecentGoogleFormsModule } from './components/RecentGoogleFormsModule';
 import { RecentActivityAndInterviews } from './components/RecentActivityAndInterviews';
 import { CandidatesView } from './components/candidates/CandidatesView';
+import { OpenVacancyMatchBanner } from './components/candidates/OpenVacancyMatchBanner';
 import { VacanciesView } from './components/vacancies/VacanciesView';
 import { CalendarView } from './components/calendar/CalendarView';
 import { ReportsView } from './components/reports/ReportsView';
@@ -1204,6 +1205,17 @@ export default function App() {
                 onSearchClick={() => setIsSearchOpen(true)}
                 academicYear={academicYear}
                 setAcademicYear={setAcademicYear}
+              />
+
+              {/* A2. ALERTA INTELIGENTE DE NUEVOS CANDIDATOS PARA VACANTES ABIERTAS */}
+              <OpenVacancyMatchBanner
+                vacancies={vacancies}
+                candidates={activeCandidatesForCourse}
+                candidateDetailedMap={candidateDetailedMap}
+                onOpenVacancyCandidates={(vac) => {
+                  setCurrentNav('vacantes');
+                }}
+                theme={currentTheme}
               />
 
               {/* B. SECCIÓN DE MÉTRICAS / TARJETAS KPI */}

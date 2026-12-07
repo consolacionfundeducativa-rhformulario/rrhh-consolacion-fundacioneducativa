@@ -18,7 +18,7 @@ import {
 const LEGACY_CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v4';
 const CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v6';
 const COL_AG_BACKFILL_FLAG = 'claustro_col_ag_backfill_v2';
-const CANDIDATES_CACHE_TTL = 5 * 60 * 1000;
+const CANDIDATES_CACHE_TTL = 10 * 60 * 1000;
 const persistedHealedCandidateIds = new Set<string>();
 let inFlightCandidatesFetch: Promise<{
   candidates: Candidate[];
@@ -395,27 +395,7 @@ export async function fetchCandidatesFromSupabase(): Promise<{
       }
     });
 
-    // Fetch heavy raw_data only for broken rows that genuinely need recovery
-    if (brokenRowIds.length > 0) {
-      const rowById = new Map<string, any>(allRows.map((r) => [r.id, r]));
-      const RAW_CHUNK = 40;
-      for (let i = 0; i < brokenRowIds.length; i += RAW_CHUNK) {
-        const chunkIds = brokenRowIds.slice(i, i + RAW_CHUNK);
-        const { data: rawRows } = await client
-          .from('candidates')
-          .select('id, raw_data')
-          .in('id', chunkIds);
-        if (Array.isArray(rawRows)) {
-          rawRows.forEach((rr: any) => {
-            const target = rowById.get(rr.id);
-            if (target && rr.raw_data) {
-              target.raw_data = rr.raw_data;
-              target._hasFullRawData = true;
-            }
-          });
-        }
-      }
-    }
+
 
     // Pre-normalize unmapped raw_data rows to detect MM/DD/YYYY batch date ordering consistently
     const normalizedRawByRowId = new Map<string, { normalized: Record<string, string>; wasLegacyUnmapped: boolean }>();
