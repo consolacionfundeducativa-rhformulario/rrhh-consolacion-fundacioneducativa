@@ -18,6 +18,8 @@ import {
   MotivoArchivoCandidato,
   MotivoArchivoVacante,
   CribaReturnContext,
+  CandidateNextCourseAlert,
+  CandidateNextCourseNote,
 } from './types';
 import { THEME_OPTIONS } from './data/mockData';
 import { GoogleIntegrationSettings, INITIAL_GOOGLE_SETTINGS } from './data/settingsMock';
@@ -756,17 +758,42 @@ export default function App() {
       anioNatural: number;
       observaciones: string;
       keepActiveInNextCourse: boolean;
+      alertaProximoCurso?: CandidateNextCourseAlert;
+      notaProximoCurso?: CandidateNextCourseNote;
     }
   ) => {
     if (!items.length) return;
-    const { sourceCourse, targetCourse, anioNatural, observaciones, keepActiveInNextCourse } = options;
+    const {
+      sourceCourse,
+      targetCourse,
+      anioNatural,
+      observaciones,
+      keepActiveInNextCourse,
+      alertaProximoCurso,
+      notaProximoCurso,
+    } = options;
     const obsTrim = observaciones.trim();
+
+    const enrichWithPlanning = (cand: Candidate, det?: CandidateDetailed) => {
+      const base = det || candidateDetailedMap[cand.id] || getCandidateDetails(cand);
+      const prevNotes = Array.isArray(base.notasProximoCurso) ? base.notasProximoCurso : [];
+      const nextNotes = notaProximoCurso
+        ? [{ ...notaProximoCurso, id: `${notaProximoCurso.id}-${cand.id}` }, ...prevNotes]
+        : prevNotes;
+      const nextDetailed: CandidateDetailed = {
+        ...base,
+        alertaProximoCurso: alertaProximoCurso || base.alertaProximoCurso,
+        notasProximoCurso: nextNotes,
+      };
+      return { candidate: cand, detailed: nextDetailed };
+    };
 
     if (!keepActiveInNextCourse) {
       const combinedObs = obsTrim
         ? `Reservado para curso sucesivo ${targetCourse}. ${obsTrim}`
         : `Reservado para curso sucesivo ${targetCourse} (Bolsa de Reserva).`;
-      await handleArchiveCandidatesList(items, sourceCourse, anioNatural, 'bolsa_reserva', combinedObs);
+      const enrichedItems = items.map(({ candidate, detailed }) => enrichWithPlanning(candidate, detailed));
+      await handleArchiveCandidatesList(enrichedItems, sourceCourse, anioNatural, 'bolsa_reserva', combinedObs);
       showToast(
         items.length === 1
           ? `${items[0].candidate.name} guardado en Archivo e Histórico → Bolsa de Reserva (${targetCourse}).`
@@ -823,12 +850,19 @@ export default function App() {
         historialCursos: nextHistory,
       };
 
+      const prevNotes = Array.isArray(baseDet.notasProximoCurso) ? baseDet.notasProximoCurso : [];
+      const nextNotes = notaProximoCurso
+        ? [{ ...notaProximoCurso, id: `${notaProximoCurso.id}-${idx}` }, ...prevNotes]
+        : prevNotes;
+
       const updatedDet: CandidateDetailed = {
         ...baseDet,
         estadoGeneral: nextEstadoGeneral,
         cursoEscolar: targetCourse,
         renovadoDesdeCurso: sourceCourse,
         historialCursos: nextHistory,
+        alertaProximoCurso: alertaProximoCurso || baseDet.alertaProximoCurso,
+        notasProximoCurso: nextNotes,
       };
 
       const colegioPreferente =
@@ -1204,6 +1238,7 @@ export default function App() {
                 candidates={candidates}
                 candidateDetailedMap={candidateDetailedMap}
                 googleSettings={googleSettings}
+                onGoogleSettingsUpdated={setGoogleSettings}
                 onOpenCandidateDetail={(candidate) => handleOpenCandidateFullProfile(candidate)}
                 onOpenGoogleFormsSettings={() => {
                   setInitialSettingsTab('integracion');
@@ -1297,6 +1332,7 @@ export default function App() {
               onMergeDuplicateBatch={handleMergeDuplicatePayloads}
               onRefreshCandidatesScan={handleRefreshAllCandidatesScan}
               onAssignCandidatesToVacancy={handleAssignCandidatesToVacancy}
+              onCandidateDetailedUpdated={handleCandidateDetailedUpdated}
             />
           ) : currentNav === 'vacantes' ? (
             /* Componente Completo para el Menú VACANTES DOCENTES */

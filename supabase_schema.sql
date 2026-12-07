@@ -39,6 +39,7 @@ CREATE INDEX IF NOT EXISTS idx_candidates_specialty ON public.candidates(special
 CREATE INDEX IF NOT EXISTS idx_candidates_department ON public.candidates(department);
 CREATE INDEX IF NOT EXISTS idx_candidates_stage ON public.candidates(stage);
 CREATE INDEX IF NOT EXISTS idx_candidates_bilingual ON public.candidates(bilingual_level);
+CREATE INDEX IF NOT EXISTS idx_candidates_created_at_desc ON public.candidates(created_at DESC, id ASC);
 
 -- 2. TABLA DE COLEGIOS DE LA FUNDACIÓN CONSOLACIÓN (18 Sedes)
 CREATE TABLE IF NOT EXISTS public.schools (

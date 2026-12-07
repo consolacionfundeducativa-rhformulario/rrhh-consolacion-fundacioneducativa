@@ -16,20 +16,37 @@ import {
 import { Candidate, CandidateDetailed, GoogleFormSyncLog, ThemeConfig } from '../types';
 import { GoogleIntegrationSettings } from '../data/settingsMock';
 import { useAuth } from '../context/AuthContext';
-import { isSupabaseConfigured } from '../services/supabase';
+import {
+  isSupabaseConfigured,
+  verifyGoogleFormsSupabaseHealth,
+} from '../services/supabase';
 import {
   deleteCandidates,
   deleteGoogleFormSyncLogs,
   fetchGoogleFormSyncLogs,
   subscribeGoogleFormSyncLogs,
 } from '../services/supabaseData';
-import { retrySyncLogToSupabase, syncGoogleFormToSupabase } from '../services/googleFormsSync';
+import {
+  clearWorkspaceAccessToken,
+  getWorkspaceAccessToken,
+  subscribeWorkspaceToken,
+} from '../services/workspaceTokenStore';
+import {
+  connectGoogleFormsOAuth,
+  GOOGLE_OAUTH_POPUP_CLOSED,
+} from '../services/googleFormsOAuth';
+import {
+  isGoogleAuthExpiredError,
+  retrySyncLogToSupabase,
+  syncGoogleFormToSupabase,
+} from '../services/googleFormsSync';
 
 interface RecentGoogleFormsModuleProps {
   theme: ThemeConfig;
   candidates: Candidate[];
   candidateDetailedMap: Record<string, CandidateDetailed>;
   googleSettings: GoogleIntegrationSettings;
+  onGoogleSettingsUpdated?: (next: GoogleIntegrationSettings) => void;
   onOpenCandidateDetail: (candidate: Candidate) => void;
   onOpenGoogleFormsSettings: () => void;
   onDeleteCandidates?: (ids: string[]) => Promise<void>;
@@ -343,12 +360,14 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
   candidates,
   candidateDetailedMap,
   googleSettings,
+  onGoogleSettingsUpdated,
   onOpenCandidateDetail,
   onOpenGoogleFormsSettings,
   onDeleteCandidates,
   showToast,
 }) => {
-  const { workspaceToken, connectWorkspace } = useAuth();
+  const { user } = useAuth();
+  const [googleToken, setGoogleToken] = useState<string | null>(() => getWorkspaceAccessToken());
   const [logs, setLogs] = useState<GoogleFormSyncLog[]>([]);
   const [isLoadingLogs, setIsLoadingLogs] = useState<boolean>(isSupabaseConfigured());
   const [logsMissingTable, setLogsMissingTable] = useState(false);
@@ -363,9 +382,12 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
   const [alsoDeleteLinkedCandidates, setAlsoDeleteLinkedCandidates] = useState(true);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  useEffect(() => subscribeWorkspaceToken(setGoogleToken), []);
+
   useEffect(() => {
     if (!isSupabaseConfigured()) {
       setIsLoadingLogs(false);
+      setLogsError('Falta configurar VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY para conectar con Supabase.');
       return;
     }
 
@@ -646,26 +668,95 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
   };
 
   const handleSyncOrConnect = async () => {
+    if (isSyncing) return;
     setIsSyncing(true);
+    let supabaseHealth: Awaited<ReturnType<typeof verifyGoogleFormsSupabaseHealth>> | null = null;
+
     try {
-      const token = workspaceToken || (await connectWorkspace());
-      if (!token) return;
-      const result = await syncGoogleFormToSupabase({
-        accessToken: token,
-        settings: googleSettings,
-        fullSync: false,
-        origin: 'manual_sync',
-      });
+      // 1. Verificar primero la conexión con Supabase y sus tablas
+      supabaseHealth = await verifyGoogleFormsSupabaseHealth();
+      setLogsMissingTable(supabaseHealth.logsMissingTable);
+
+      if (!supabaseHealth.ok) {
+        setLogsError(supabaseHealth.message);
+        showToast(supabaseHealth.message);
+        return;
+      }
+
+      setLogsError(undefined);
+
+      // Refrescar logs actuales de Supabase por si hubo entradas recientes por Push Instantáneo
+      if (!supabaseHealth.logsMissingTable) {
+        const currentLogs = await fetchGoogleFormSyncLogs(150);
+        setLogs(currentLogs.logs);
+        setLogsMissingTable(currentLogs.missingTable);
+      }
+
+      // 2. Obtener token directo de Google Forms (sin Firebase) o reutilizar el de sesión en memoria
+      const hadCachedToken = Boolean(getWorkspaceAccessToken());
+      let token = getWorkspaceAccessToken();
+      if (!token) {
+        token = await connectGoogleFormsOAuth({ loginHint: user?.email });
+      }
+
+      // 3. Comprobar el formulario en Google Forms y sincronizar con Supabase
+      let result;
+      try {
+        result = await syncGoogleFormToSupabase({
+          accessToken: token,
+          settings: googleSettings,
+          fullSync: false,
+          origin: 'manual_sync',
+        });
+      } catch (syncErr: any) {
+        if (hadCachedToken && isGoogleAuthExpiredError(syncErr)) {
+          clearWorkspaceAccessToken();
+          const freshToken = await connectGoogleFormsOAuth({
+            loginHint: user?.email,
+            forceConsent: true,
+          });
+          result = await syncGoogleFormToSupabase({
+            accessToken: freshToken,
+            settings: googleSettings,
+            fullSync: false,
+            origin: 'manual_sync',
+          });
+        } else {
+          throw syncErr;
+        }
+      }
+
+      onGoogleSettingsUpdated?.(result.updatedSettings);
       setLogsMissingTable(result.logsMissingTable);
+
+      if (!result.logsMissingTable) {
+        const refreshed = await fetchGoogleFormSyncLogs(150);
+        setLogs(refreshed.logs);
+        setLogsMissingTable(refreshed.missingTable);
+        setLogsError(refreshed.missingTable ? undefined : refreshed.error);
+      }
+
       if (result.errorCount > 0) {
-        showToast(`Revisión de Google Forms completada con ${result.errorCount} error(es).`);
+        showToast(
+          `Comprobación completada: ${result.totalFetched} respuesta(s) en Google Forms y ${result.errorCount} incidencia(s) al guardar en Supabase.`
+        );
       } else if (result.newlySyncedCount > 0) {
-        showToast(`${result.newlySyncedCount} nuevo(s) formulario(s) registrado(s) en Supabase.`);
+        showToast(
+          `Google Forms y Supabase conectados: ${result.newlySyncedCount} formulario(s) nuevo(s) registrado(s) (${result.supabaseCandidateCount} candidatos en BD).`
+        );
       } else {
-        showToast('Google Forms al día: no hay formularios pendientes.');
+        showToast(
+          `Todo correcto (Google Forms + Supabase): ${result.totalFetched} respuesta(s) revisada(s), sin envíos pendientes (${result.supabaseCandidateCount} candidatos en BD).`
+        );
       }
     } catch (err: any) {
-      showToast(err?.message || 'No se pudo comprobar Google Forms.');
+      if (err?.code === GOOGLE_OAUTH_POPUP_CLOSED && supabaseHealth?.ok) {
+        showToast(
+          `Supabase verificado (${supabaseHealth.candidateCount} candidatos). Autoriza el acceso a Google Forms para revisar respuestas pendientes.`
+        );
+      } else {
+        showToast(err?.message || 'No se pudo completar la comprobación con Google Forms y Supabase.');
+      }
     } finally {
       setIsSyncing(false);
     }
@@ -791,7 +882,7 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
             <span>
               {isSyncing
                 ? 'Comprobando...'
-                : workspaceToken
+                : googleToken
                 ? 'Comprobar ahora'
                 : 'Conectar y comprobar'}
             </span>

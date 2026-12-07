@@ -15,8 +15,10 @@ import {
   invalidateCandidatesCache,
   saveCandidateToSupabase,
   upsertGoogleFormSyncLogsToSupabase,
+  verifyGoogleFormsSupabaseHealth,
 } from './supabase';
 import { saveGoogleFormsSettingsRemote } from './supabaseData';
+import { clearWorkspaceAccessToken } from './workspaceTokenStore';
 
 export const DEFAULT_GOOGLE_FORM_ID = '1Y1aQBCk-nWzGs58-7xUS172Rx2v1EjkvzNmswxHJQ2k';
 export const DEFAULT_GOOGLE_FORM_EDIT_URL = `https://docs.google.com/forms/d/${DEFAULT_GOOGLE_FORM_ID}/edit`;
@@ -56,6 +58,7 @@ export interface SyncGoogleFormResult {
   errorCount: number;
   skippedCount: number;
   logsMissingTable: boolean;
+  supabaseCandidateCount: number;
   logsWritten: GoogleFormSyncLog[];
   updatedSettings: GoogleIntegrationSettings;
 }
@@ -82,6 +85,28 @@ function buildFormEditUrl(formId: string, currentUrl?: string): string {
   return `https://docs.google.com/forms/d/${formId}/edit`;
 }
 
+export class GoogleApiHttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'GoogleApiHttpError';
+    this.status = status;
+  }
+}
+
+export function isGoogleAuthExpiredError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const status = (err as { status?: number }).status;
+  if (status === 401) return true;
+  const msg = String((err as { message?: string }).message || '');
+  return /\b401\b|caducad|invalid authentication credentials|UNAUTHENTICATED/i.test(msg);
+}
+
+function normalizeSubmittedKey(responseId: string, iso?: string): string {
+  const ms = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(ms) ? `${responseId}__${ms}` : `${responseId}__${iso || ''}`;
+}
+
 async function parseGoogleApiError(res: Response, fallbackMsg: string): Promise<Error> {
   let detail = fallbackMsg;
   try {
@@ -96,12 +121,19 @@ async function parseGoogleApiError(res: Response, fallbackMsg: string): Promise<
     }
   }
   if (res.status === 401) {
-    return new Error(`Sesión de Google Workspace caducada (401). Vuelve a conectar Google Workspace en Ajustes. (${detail})`);
+    clearWorkspaceAccessToken();
+    return new GoogleApiHttpError(
+      401,
+      `Autorización de Google Forms caducada (401). Pulsa "Conectar y comprobar" para autorizar de nuevo. (${detail})`
+    );
   }
   if (res.status === 403) {
-    return new Error(`Sin permisos de acceso al Google Form o su Excel vinculado (403). Asegúrate de conectar la cuenta propietaria/editora del formulario. (${detail})`);
+    return new GoogleApiHttpError(
+      403,
+      `Sin permisos de acceso al Google Form o su Excel vinculado (403). Asegúrate de conectar la cuenta propietaria o editora del formulario. (${detail})`
+    );
   }
-  return new Error(`Google API HTTP ${res.status}: ${detail}`);
+  return new GoogleApiHttpError(res.status, `Google API HTTP ${res.status}: ${detail}`);
 }
 
 export async function fetchGoogleFormMetadata(
@@ -290,6 +322,12 @@ export async function syncGoogleFormToSupabase(params: {
     const formId = extractGoogleFormId(currentSettings.googleFormUrl || currentSettings.googleFormId);
     const origin: GoogleFormSyncOrigin = params.origin || (params.fullSync ? 'manual_sync' : 'google_forms_api');
 
+    // 0. Verify Supabase connection & tables before calling Google Forms API
+    const supabaseHealth = await verifyGoogleFormsSupabaseHealth();
+    if (!supabaseHealth.ok) {
+      throw new Error(supabaseHealth.message);
+    }
+
     // 1. Fetch Form Metadata (title, responderUri, linkedSheetId + question dictionary)
     const metadata = await fetchGoogleFormMetadata(formId, params.accessToken, currentSettings);
 
@@ -299,32 +337,26 @@ export async function syncGoogleFormToSupabase(params: {
     });
 
     // 3. Determine which responseIds are already confirmed in Supabase logs (unless fullSync)
+    let logsMissingTable = supabaseHealth.logsMissingTable;
     let knownSuccessIds = params.knownSuccessIds;
-    if (!knownSuccessIds && !params.fullSync) {
+    if (!knownSuccessIds && !params.fullSync && !logsMissingTable) {
       const existingLogs = await fetchGoogleFormSyncLogsFromSupabase(300);
+      logsMissingTable = logsMissingTable || existingLogs.missingTable;
       knownSuccessIds = new Set(
         existingLogs.logs
           .filter((l) => l.status === 'success' && l.responseId)
-          .map((l) => `${l.responseId}__${l.submittedAt}`)
+          .map((l) => normalizeSubmittedKey(l.responseId!, l.submittedAt))
       );
     }
 
     // 3b. Cargar índice actual de candidatos activos y archivados para control automático de duplicados por DNI / Email
     invalidateCandidatesCache();
-    let existingActiveCandidates: Awaited<ReturnType<typeof fetchCandidatesFromSupabase>>['candidates'] = [];
-    let existingDetailedMap: Awaited<ReturnType<typeof fetchCandidatesFromSupabase>>['detailedMap'] = {};
-    let archivedCandidates: ArchiveRecordCandidate[] = [];
-    try {
-      const [activeRes, archRes] = await Promise.all([
-        fetchCandidatesFromSupabase().catch(() => ({ candidates: [], detailedMap: {} })),
-        fetchAppRecords<ArchiveRecordCandidate>('archived_candidates').catch(() => []),
-      ]);
-      existingActiveCandidates = activeRes.candidates;
-      existingDetailedMap = activeRes.detailedMap;
-      archivedCandidates = archRes;
-    } catch {
-      // Non-blocking fallback
-    }
+    const [activeRes, archivedCandidates] = await Promise.all([
+      fetchCandidatesFromSupabase(),
+      fetchAppRecords<ArchiveRecordCandidate>('archived_candidates').catch(() => [] as ArchiveRecordCandidate[]),
+    ]);
+    const existingActiveCandidates = activeRes.candidates;
+    const existingDetailedMap = activeRes.detailedMap;
     const lookupIndex = buildCandidateLookupIndex(
       existingActiveCandidates,
       existingDetailedMap,
@@ -340,7 +372,7 @@ export async function syncGoogleFormToSupabase(params: {
     for (let idx = 0; idx < responses.length; idx++) {
       const resp = responses[idx];
       const submittedAtIso = resp.lastSubmittedTime || resp.createTime || new Date().toISOString();
-      const dedupeKey = `${resp.responseId}__${submittedAtIso}`;
+      const dedupeKey = normalizeSubmittedKey(resp.responseId, submittedAtIso);
 
       if (!params.fullSync && knownSuccessIds?.has(dedupeKey)) {
         skippedCount += 1;
@@ -453,10 +485,9 @@ export async function syncGoogleFormToSupabase(params: {
       }
     }
 
-    let logsMissingTable = false;
-    if (logsWritten.length > 0) {
+    if (logsWritten.length > 0 && !logsMissingTable) {
       const logWriteRes = await upsertGoogleFormSyncLogsToSupabase(logsWritten);
-      logsMissingTable = logWriteRes.missingTable;
+      logsMissingTable = logsMissingTable || logWriteRes.missingTable;
     }
 
     const nowFormatted = new Date().toLocaleString('es-ES', {
@@ -482,16 +513,17 @@ export async function syncGoogleFormToSupabase(params: {
     try {
       await saveGoogleFormsSettingsRemote(updatedSettings);
     } catch (e) {
-      console.warn('[GoogleFormsSync] No se pudo guardar la configuración en app_records:', e);
+      console.warn('[GoogleFormsSync] No se pudo guardar la configuración en Supabase:', e);
     }
 
     if (newlySyncedCount > 0) {
       invalidateCandidatesCache();
       window.dispatchEvent(new CustomEvent('supabase_candidates_updated'));
     }
-    if (logsWritten.length > 0) {
-      window.dispatchEvent(new CustomEvent('google_form_sync_updated'));
-    }
+    window.dispatchEvent(new CustomEvent('google_form_sync_updated'));
+
+    const supabaseCandidateCount =
+      existingActiveCandidates.length + Math.max(0, newlySyncedCount - mergedDuplicatesCount);
 
     return {
       metadata,
@@ -501,6 +533,7 @@ export async function syncGoogleFormToSupabase(params: {
       errorCount,
       skippedCount,
       logsMissingTable,
+      supabaseCandidateCount,
       logsWritten,
       updatedSettings,
     };

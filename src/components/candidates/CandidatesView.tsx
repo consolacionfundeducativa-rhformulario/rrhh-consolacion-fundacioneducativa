@@ -23,7 +23,9 @@ import {
   CalendarPlus,
   CheckCircle2,
   ShieldCheck,
-  GitMerge
+  GitMerge,
+  BellRing,
+  StickyNote
 } from 'lucide-react';
 import { FormImportView } from './FormImportView';
 import { ManualCandidateInput, NewCandidateModal } from './NewCandidateModal';
@@ -53,7 +55,9 @@ import {
   ValoracionInfo,
   MotivoArchivoCandidato,
   CribaReturnContext,
-  VacancyItem
+  VacancyItem,
+  CandidateNextCourseAlert,
+  CandidateNextCourseNote
 } from '../../types';
 import { getCandidateDetails, getEmptyCandidateDetails } from '../../data/candidateDetailsMock';
 import {
@@ -85,6 +89,13 @@ import {
   parseDateOnlyDayMs,
   sortCandidatesByRegistrationDateDesc,
 } from '../../utils/candidateDateSort';
+import {
+  formatIsoDateEs,
+  getCandidateNextCourseSummary,
+  getTodayIsoDate,
+  NEXT_COURSE_MOTIVOS,
+  resolveNextNaturalYear,
+} from '../../utils/nextCourseAlerts';
 
 interface CandidatesViewProps {
   candidates: Candidate[];
@@ -115,6 +126,7 @@ interface CandidatesViewProps {
   cribaReturnContext?: CribaReturnContext | null;
   onReturnToCriba?: () => void;
   onAssignCandidatesToVacancy?: (vacancyId: string, candidateIds: string[]) => Promise<void>;
+  onCandidateDetailedUpdated?: (updatedCand: Candidate, updatedDet: CandidateDetailed) => Promise<void> | void;
 }
 
 const getDefaultNextCourseLabel = (currentCourse?: string): string => {
@@ -147,6 +159,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   cribaReturnContext,
   onReturnToCriba,
   onAssignCandidatesToVacancy,
+  onCandidateDetailedUpdated,
 }) => {
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [candidateIdsToAssign, setCandidateIdsToAssign] = useState<string[]>([]);
@@ -201,6 +214,11 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const [bolsaAnio, setBolsaAnio] = useState<number>(2026);
   const [bolsaKeepActive, setBolsaKeepActive] = useState<boolean>(true);
   const [bolsaObservaciones, setBolsaObservaciones] = useState<string>('');
+  const [bolsaActivateAlert, setBolsaActivateAlert] = useState<boolean>(true);
+  const [bolsaAlertDate, setBolsaAlertDate] = useState<string>(() => {
+    const nextC = getDefaultNextCourseLabel(academicYear);
+    return `${resolveNextNaturalYear(nextC)}-05-01`;
+  });
   const [isSavingBolsa, setIsSavingBolsa] = useState<boolean>(false);
 
   const [currentCandidateId, setCurrentCandidateId] = useState<string>(
@@ -214,6 +232,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const [selectedZone, setSelectedZone] = useState<string>('todas');
   const [selectedDepartment, setSelectedDepartment] = useState<string>('todos');
   const [selectedStage, setSelectedStage] = useState<string>('todas');
+  const [nextCourseFilter, setNextCourseFilter] = useState<'todos' | 'con-alerta' | 'alertas-vencidas' | 'con-notas'>('todos');
   const [dateFrom, setDateFrom] = useState<string>('');
   const [dateTo, setDateTo] = useState<string>('');
   const [dateSortOrder, setDateSortOrder] = useState<'default' | 'desc' | 'asc'>('desc');
@@ -244,7 +263,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   // Reset page when search, filters, or sort order change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedZone, selectedDepartment, selectedStage, dateFrom, dateTo, dateSortOrder]);
+  }, [searchQuery, selectedZone, selectedDepartment, selectedStage, nextCourseFilter, dateFrom, dateTo, dateSortOrder]);
 
   const openPrintForSection = (
     sec?: 'all' | 'personal' | 'titulacion' | 'postulaA' | 'administracion' | 'valoracion'
@@ -498,12 +517,62 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     };
 
     try {
-      await saveCandidate(summaryCand, currentDetailed);
-      window.dispatchEvent(new CustomEvent('supabase_candidates_updated'));
+      if (onCandidateDetailedUpdated) {
+        await onCandidateDetailedUpdated(summaryCand, currentDetailed);
+      } else {
+        await saveCandidate(summaryCand, currentDetailed);
+      }
       showFeedback('Ficha del docente guardada correctamente en Supabase.');
     } catch (e) {
       console.error(e);
       showFeedback('No se pudo guardar la ficha en Supabase.');
+    }
+  };
+
+  const handleUpdateNextCourseData = async (
+    alerta: CandidateNextCourseAlert | undefined,
+    notas: CandidateNextCourseNote[],
+    feedbackMsg: string
+  ) => {
+    const updatedDetailed: CandidateDetailed = {
+      ...currentDetailed,
+      alertaProximoCurso: alerta,
+      notasProximoCurso: notas,
+    };
+    setDetailedStore((prev) => ({
+      ...prev,
+      [currentCandidateId]: updatedDetailed,
+    }));
+
+    const existingCand = candidatesList.find((c) => c.id === currentCandidateId);
+    const summaryCand: Candidate = existingCand || {
+      id: currentCandidateId,
+      name: `${updatedDetailed.personal.nombre} ${updatedDetailed.personal.apellidos}`.trim() || 'Aspirante',
+      email: updatedDetailed.personal.email,
+      phone: updatedDetailed.personal.telefono,
+      department: updatedDetailed.postulaA?.nivelesEducativos?.[0] || 'Secundaria y Bachillerato',
+      specialty: updatedDetailed.titulacion?.primeraTitulacion?.estudios || 'Docente',
+      stage: 'revision',
+      stageLabel: 'Revisión Curricular',
+      source: 'Portal Claustro',
+      experienceYears: 2,
+      education: updatedDetailed.titulacion?.primeraTitulacion?.estudios || 'Grado',
+      bilingualLevel: updatedDetailed.titulacion?.idiomas?.ingles || 'B2',
+      rating: 4.8,
+      appliedDate: new Date().toLocaleDateString('es-ES'),
+      tags: ['Guardado'],
+    };
+
+    try {
+      if (onCandidateDetailedUpdated) {
+        await onCandidateDetailedUpdated(summaryCand, updatedDetailed);
+      } else {
+        await saveCandidate(summaryCand, updatedDetailed);
+      }
+      showFeedback(feedbackMsg);
+    } catch (e) {
+      console.error('Error guardando nota/alerta de próximo curso:', e);
+      showFeedback('No se pudo guardar la nota/alerta en Supabase.');
     }
   };
 
@@ -561,9 +630,9 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     },
     {
       id: 6 as const,
-      label: '6. Incluir en Bolsa',
+      label: '6. Próx. Curso / Bolsa',
       icon: <CalendarPlus className="w-4 h-4 shrink-0" />,
-      sub: 'Curso sucesivo y Bolsa de reserva en Archivo e Histórico',
+      sub: 'Notas, alertas para próximo curso/año y Bolsa de Reserva',
       activeDot: 'bg-teal-600',
       activeBtn: 'bg-teal-600 text-white border-teal-600 shadow-xs',
       idleBtn: 'bg-teal-50/70 hover:bg-teal-50 text-teal-900 border-teal-200/90',
@@ -654,6 +723,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     ];
     const extraProfileText = normStr(extraProfileParts.filter(Boolean).join(' '));
 
+    const nextCourseSummary = getCandidateNextCourseSummary(candDetailed, c);
     const combinedSearchable = [
       c.name,
       c.specialty,
@@ -663,6 +733,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       schoolsText,
       c.city,
       c.province,
+      nextCourseSummary.searchableText,
       ...extraProfileParts,
     ]
       .filter(Boolean)
@@ -706,6 +777,16 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
     const matchesStage = selectedStage === 'todas' || c.stage === selectedStage;
 
+    const matchesNextCourse = (() => {
+      if (nextCourseFilter === 'todos') return true;
+      if (nextCourseFilter === 'con-alerta') return nextCourseSummary.hasActiveAlert;
+      if (nextCourseFilter === 'alertas-vencidas') return nextCourseSummary.isDueOrToday;
+      if (nextCourseFilter === 'con-notas') {
+        return nextCourseSummary.notes.length > 0 || nextCourseSummary.hasActiveAlert;
+      }
+      return true;
+    })();
+
     const matchesDateRange = (() => {
       if (!hasDateRangeFilter) return true;
       const candMs = parseDateOnlyDayMs(getCandidateAppliedDate(c));
@@ -715,8 +796,22 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       return true;
     })();
 
-    return matchesSearch && matchesZone && matchesDept && matchesStage && matchesDateRange;
+    return matchesSearch && matchesZone && matchesDept && matchesStage && matchesNextCourse && matchesDateRange;
   });
+
+  const nextCourseStats = React.useMemo(() => {
+    let activeAlertsCount = 0;
+    let dueAlertsCount = 0;
+    let withNotesCount = 0;
+    candidatesList.forEach((cand) => {
+      const det = detailedStore[cand.id] || getCandidateDetails(cand);
+      const nc = getCandidateNextCourseSummary(det, cand);
+      if (nc.hasActiveAlert) activeAlertsCount += 1;
+      if (nc.isDueOrToday) dueAlertsCount += 1;
+      if (nc.notes.length > 0 || nc.hasActiveAlert) withNotesCount += 1;
+    });
+    return { activeAlertsCount, dueAlertsCount, withNotesCount };
+  }, [candidatesList, detailedStore]);
 
   const sortedCandidates = React.useMemo(() => {
     return [...filteredCandidates].sort((a, b) => {
@@ -811,11 +906,14 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const openBolsaModal = (items: Candidate[]) => {
     if (items.length === 0) return;
     const src = academicYear || '2026/27';
+    const nextTgt = getDefaultNextCourseLabel(src);
     setCandidatesForBolsa(items);
     setBolsaSourceCourse(src);
-    setBolsaTargetCourse(getDefaultNextCourseLabel(src));
+    setBolsaTargetCourse(nextTgt);
     setBolsaKeepActive(true);
     setBolsaObservaciones('');
+    setBolsaActivateAlert(true);
+    setBolsaAlertDate(`${resolveNextNaturalYear(nextTgt)}-05-01`);
     setIsBolsaModalOpen(true);
   };
 
@@ -882,12 +980,41 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     if (candidatesForBolsa.length === 0 || isSavingBolsa) return;
     setIsSavingBolsa(true);
     try {
+      const targetYear = resolveNextNaturalYear(bolsaTargetCourse);
+      const cleanObs = bolsaObservaciones.trim();
+      const autoAlert: CandidateNextCourseAlert | undefined = bolsaActivateAlert
+        ? {
+            activa: true,
+            resuelta: false,
+            cursoObjetivo: bolsaTargetCourse,
+            anioObjetivo: targetYear,
+            fechaAlerta: bolsaAlertDate || `${targetYear}-05-01`,
+            prioridad: 'alta',
+            motivo: NEXT_COURSE_MOTIVOS[0],
+            resumen: cleanObs || `Reservado para el curso ${bolsaTargetCourse}`,
+            actualizadaEn: getTodayIsoDate(),
+          }
+        : undefined;
+      const autoNote: CandidateNextCourseNote | undefined = cleanObs
+        ? {
+            id: `nc-note-bolsa-${Date.now()}`,
+            texto: cleanObs,
+            categoria: 'Reserva en Bolsa de próximo curso',
+            cursoObjetivo: bolsaTargetCourse,
+            anioObjetivo: targetYear,
+            fechaCreacion: getTodayIsoDate(),
+            autor: 'Equipo RRHH',
+          }
+        : undefined;
+
       await executeIncludeBolsaForItems(candidatesForBolsa, {
         sourceCourse: bolsaSourceCourse,
         targetCourse: bolsaTargetCourse,
         anioNatural: bolsaAnio,
-        observaciones: bolsaObservaciones.trim(),
+        observaciones: cleanObs,
         keepActiveInNextCourse: bolsaKeepActive,
+        alertaProximoCurso: autoAlert,
+        notaProximoCurso: autoNote,
       });
       setIsBolsaModalOpen(false);
       setCandidatesForBolsa([]);
@@ -1458,6 +1585,32 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               </select>
 
               <select
+                aria-label="Filtrar por notas y alertas de próximo curso"
+                value={nextCourseFilter}
+                onChange={(e) =>
+                  setNextCourseFilter(
+                    e.target.value as 'todos' | 'con-alerta' | 'alertas-vencidas' | 'con-notas'
+                  )
+                }
+                className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border focus:outline-none focus:border-amber-600 cursor-pointer ${
+                  nextCourseFilter !== 'todos'
+                    ? 'bg-amber-50 text-amber-950 border-amber-300'
+                    : 'bg-white text-neutral-800 border-neutral-200'
+                }`}
+              >
+                <option value="todos">Alertas próx. curso: Todas</option>
+                <option value="con-alerta">
+                  Con alerta activa ({nextCourseStats.activeAlertsCount})
+                </option>
+                <option value="alertas-vencidas">
+                  Alertas vencidas / hoy ({nextCourseStats.dueAlertsCount})
+                </option>
+                <option value="con-notas">
+                  Con notas o alertas próx. curso ({nextCourseStats.withNotesCount})
+                </option>
+              </select>
+
+              <select
                 aria-label="Ordenar por fecha de entrada"
                 value={dateSortOrder}
                 onChange={(e) => setDateSortOrder(e.target.value as 'default' | 'desc' | 'asc')}
@@ -1585,6 +1738,85 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Barra rápida de Alertas y Notas para Próximo Curso / Año */}
+          {(nextCourseStats.activeAlertsCount > 0 || nextCourseStats.withNotesCount > 0) && (
+            <div className="mb-4 px-4 py-2.5 rounded-2xl bg-amber-50/70 border border-amber-200/90 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2 text-amber-950">
+                <BellRing className="w-4 h-4 text-amber-700 shrink-0" />
+                <span>
+                  Seguimiento próximo curso / año:{' '}
+                  <strong>{nextCourseStats.activeAlertsCount}</strong> alerta
+                  {nextCourseStats.activeAlertsCount === 1 ? '' : 's'} activa
+                  {nextCourseStats.activeAlertsCount === 1 ? '' : 's'}
+                  {nextCourseStats.dueAlertsCount > 0 && (
+                    <span className="ml-1.5 font-semibold text-rose-700">
+                      ({nextCourseStats.dueAlertsCount} vencida{nextCourseStats.dueAlertsCount === 1 ? '' : 's'} / hoy)
+                    </span>
+                  )}
+                  {' · '}
+                  <strong>{nextCourseStats.withNotesCount}</strong> con notas o reserva
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {nextCourseStats.activeAlertsCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNextCourseFilter((prev) => (prev === 'con-alerta' ? 'todos' : 'con-alerta'))
+                    }
+                    className={`px-2.5 py-1 rounded-lg font-semibold border transition-colors cursor-pointer ${
+                      nextCourseFilter === 'con-alerta'
+                        ? 'bg-amber-600 text-white border-amber-600'
+                        : 'bg-white hover:bg-amber-100 text-amber-900 border-amber-300'
+                    }`}
+                  >
+                    Ver con alerta ({nextCourseStats.activeAlertsCount})
+                  </button>
+                )}
+                {nextCourseStats.dueAlertsCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNextCourseFilter((prev) =>
+                        prev === 'alertas-vencidas' ? 'todos' : 'alertas-vencidas'
+                      )
+                    }
+                    className={`px-2.5 py-1 rounded-lg font-semibold border transition-colors cursor-pointer ${
+                      nextCourseFilter === 'alertas-vencidas'
+                        ? 'bg-rose-600 text-white border-rose-600'
+                        : 'bg-white hover:bg-rose-50 text-rose-800 border-rose-300'
+                    }`}
+                  >
+                    Vencidas / hoy ({nextCourseStats.dueAlertsCount})
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setNextCourseFilter((prev) => (prev === 'con-notas' ? 'todos' : 'con-notas'))
+                  }
+                  className={`px-2.5 py-1 rounded-lg font-semibold border transition-colors cursor-pointer ${
+                    nextCourseFilter === 'con-notas'
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-white hover:bg-indigo-50 text-indigo-900 border-indigo-200'
+                  }`}
+                >
+                  Con notas ({nextCourseStats.withNotesCount})
+                </button>
+                {nextCourseFilter !== 'todos' && (
+                  <button
+                    type="button"
+                    onClick={() => setNextCourseFilter('todos')}
+                    className="px-2 py-1 rounded-lg text-neutral-600 hover:text-neutral-900 hover:bg-white cursor-pointer"
+                  >
+                    Ver todos
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Barra rápida de selección y archivo masivo cuando hay filtro de fecha */}
           {hasDateRangeFilter && (
@@ -1901,6 +2133,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                           const isRenewed = Boolean(
                             renewedFrom || renewedTag || hasBolsaTag || hasArchivedBolsa
                           );
+                          const ncSummary = getCandidateNextCourseSummary(healedDetailed, cand);
 
                           return (
                             <div className="flex flex-col items-start gap-1">
@@ -1923,6 +2156,39 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                                   {hasBolsaTag || hasArchivedBolsa
                                     ? `Bolsa ${renewedTarget || ''}`
                                     : `Renovado ${renewedTarget || ''}`}
+                                </span>
+                              )}
+                              {ncSummary.hasActiveAlert && ncSummary.alert && (
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold border whitespace-nowrap ${
+                                    ncSummary.isDueOrToday
+                                      ? 'bg-rose-50 text-rose-800 border-rose-200'
+                                      : 'bg-amber-50 text-amber-900 border-amber-200'
+                                  }`}
+                                  title={[
+                                    `Alerta Curso ${ncSummary.alert.cursoObjetivo} (${ncSummary.alert.anioObjetivo})`,
+                                    ncSummary.alert.fechaAlerta ? `Aviso: ${formatIsoDateEs(ncSummary.alert.fechaAlerta)}` : '',
+                                    ncSummary.alert.motivo,
+                                    ncSummary.alert.resumen || ncSummary.latestNote?.texto || '',
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                                >
+                                  <BellRing className="w-3 h-3 shrink-0" />
+                                  <span>
+                                    {ncSummary.isDueOrToday ? 'Aviso hoy' : `Alerta ${ncSummary.alert.cursoObjetivo}`}
+                                  </span>
+                                </span>
+                              )}
+                              {!ncSummary.hasActiveAlert && ncSummary.notes.length > 0 && (
+                                <span
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 whitespace-nowrap"
+                                  title={ncSummary.latestNote?.texto || 'Con notas para próximo curso'}
+                                >
+                                  <StickyNote className="w-3 h-3 shrink-0" />
+                                  <span>
+                                    Nota {ncSummary.notes[0].cursoObjetivo} ({ncSummary.notes.length})
+                                  </span>
                                 </span>
                               )}
                             </div>
@@ -2143,6 +2409,23 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               setCandidateIdsToAssign([currentDetailed.id]);
               setIsAssignModalOpen(true);
             }}
+            onOpenNextCourseTab={() => setActiveTab(6)}
+            onResolveNextCourseAlert={() => {
+              const existingAlert = currentDetailed.alertaProximoCurso;
+              const resolvedAlert = existingAlert
+                ? {
+                    ...existingAlert,
+                    activa: false,
+                    resuelta: true,
+                    actualizadaEn: getTodayIsoDate(),
+                  }
+                : undefined;
+              void handleUpdateNextCourseData(
+                resolvedAlert,
+                currentDetailed.notasProximoCurso || [],
+                'Alerta de próximo curso marcada como atendida.'
+              );
+            }}
           />
 
           {/* 2. BARRA LIMPIA CON COLORES DE LOS 6 MÓDULOS DEL EXPEDIENTE */}
@@ -2262,6 +2545,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                   (r) => r.candidateId === activeCand.id && r.motivoArchivo === 'bolsa_reserva'
                 )}
                 onIncludeInBolsa={(payload) => executeIncludeBolsaForItems([activeCand], payload)}
+                onUpdateNextCourseData={handleUpdateNextCourseData}
               />
             )}
           </div>
@@ -2765,7 +3049,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
               <div>
                 <label className="text-xs font-semibold text-neutral-700 block mb-1">
-                  Observaciones de disponibilidad (opcional)
+                  Observaciones / nota de disponibilidad para próximo curso (opcional)
                 </label>
                 <textarea
                   rows={2}
@@ -2774,6 +3058,29 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                   placeholder={`Ej. Confirmado interés para el curso ${bolsaTargetCourse}...`}
                   className="w-full px-3.5 py-2 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white focus:outline-none focus:border-teal-600 text-sm text-neutral-900 resize-none"
                 />
+              </div>
+
+              <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                <label className="inline-flex items-center gap-2 text-amber-950 font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={bolsaActivateAlert}
+                    onChange={(e) => setBolsaActivateAlert(e.target.checked)}
+                    className="w-4 h-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
+                  />
+                  <span>Activar alerta de seguimiento para Curso {bolsaTargetCourse}</span>
+                </label>
+                {bolsaActivateAlert && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-semibold text-amber-900">Fecha aviso:</span>
+                    <input
+                      type="date"
+                      value={bolsaAlertDate}
+                      onChange={(e) => setBolsaAlertDate(e.target.value)}
+                      className="px-2.5 py-1 rounded-lg border border-amber-300 bg-white text-xs font-medium text-neutral-900"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center gap-2.5 text-xs text-emerald-950">

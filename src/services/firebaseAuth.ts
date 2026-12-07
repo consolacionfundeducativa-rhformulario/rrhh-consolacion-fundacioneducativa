@@ -2,8 +2,15 @@ import { initializeApp } from '@firebase/app';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, User } from '@firebase/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { findUserAccessByEmail } from '../utils/fundacionStorage';
+import {
+  setWorkspaceAccessToken,
+  getWorkspaceAccessToken,
+  subscribeWorkspaceToken,
+} from './workspaceTokenStore';
 
-// Firebase is used exclusively for Google Auth & Google Workspace OAuth access tokens (NO Firestore).
+export { setWorkspaceAccessToken, getWorkspaceAccessToken, subscribeWorkspaceToken };
+
+// Firebase is used exclusively for optional Firebase Auth login flows (NO Firestore).
 export const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
 
@@ -30,30 +37,13 @@ function createGoogleProvider(restrictDomain: boolean): GoogleAuthProvider {
 export const googleProvider = createGoogleProvider(true);
 export const workspaceProvider = createGoogleProvider(false);
 
-// Strict in-memory cache for Google Workspace OAuth access token (never localStorage/sessionStorage).
-let cachedWorkspaceToken: string | null = null;
-const tokenListeners = new Set<(token: string | null) => void>();
-
-export function setWorkspaceAccessToken(token: string | null): void {
-  cachedWorkspaceToken = token;
-  tokenListeners.forEach((listener) => listener(token));
-}
-
-export function getWorkspaceAccessToken(): string | null {
-  return cachedWorkspaceToken;
-}
-
-export function subscribeWorkspaceToken(callback: (token: string | null) => void): () => void {
-  tokenListeners.add(callback);
-  callback(cachedWorkspaceToken);
-  return () => {
-    tokenListeners.delete(callback);
-  };
-}
-
-// Automatically clear in-memory OAuth token when user signs out.
+// Only clear token if an active Firebase Auth user explicitly transitions to signed out.
+let hadFirebaseUser = false;
 onAuthStateChanged(auth, (firebaseUser) => {
-  if (!firebaseUser) {
+  if (firebaseUser) {
+    hadFirebaseUser = true;
+  } else if (hadFirebaseUser) {
+    hadFirebaseUser = false;
     setWorkspaceAccessToken(null);
   }
 });

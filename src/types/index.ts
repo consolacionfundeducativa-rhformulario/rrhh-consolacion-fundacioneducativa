@@ -230,6 +230,32 @@ export interface CandidateDetailed {
   cursoEscolar?: string;
   renovadoDesdeCurso?: string;
   historialCursos?: CandidateCourseHistoryEntry[];
+  alertaProximoCurso?: CandidateNextCourseAlert;
+  notasProximoCurso?: CandidateNextCourseNote[];
+}
+
+export type CandidateNextCoursePriority = 'alta' | 'media' | 'normal';
+
+export interface CandidateNextCourseNote {
+  id: string;
+  texto: string;
+  categoria?: string;
+  cursoObjetivo: string;
+  anioObjetivo: number;
+  fechaCreacion: string; // YYYY-MM-DD
+  autor?: string;
+}
+
+export interface CandidateNextCourseAlert {
+  activa: boolean;
+  cursoObjetivo: string;
+  anioObjetivo: number;
+  fechaAlerta?: string; // YYYY-MM-DD
+  prioridad: CandidateNextCoursePriority;
+  motivo: string;
+  resumen?: string;
+  actualizadaEn?: string; // YYYY-MM-DD
+  resuelta?: boolean;
 }
 
 export interface CandidateCourseHistoryEntry {

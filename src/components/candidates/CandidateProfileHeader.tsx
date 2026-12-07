@@ -23,11 +23,15 @@ import {
   Archive,
   Calendar,
   CalendarPlus,
-  History
+  History,
+  BellRing,
+  BellOff,
+  StickyNote
 } from 'lucide-react';
 import { CandidateDetailed, CandidateStatus, ThemeConfig, Candidate, CribaReturnContext } from '../../types';
 import { healBrokenSpanishText } from '../../services/canonicalCandidates';
 import { sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
+import { formatIsoDateEs, getCandidateNextCourseSummary } from '../../utils/nextCourseAlerts';
 
 interface CandidateProfileHeaderProps {
   detailedData: CandidateDetailed;
@@ -43,6 +47,8 @@ interface CandidateProfileHeaderProps {
   cribaReturnContext?: CribaReturnContext | null;
   onReturnToCriba?: () => void;
   onAssignToVacancy?: () => void;
+  onOpenNextCourseTab?: () => void;
+  onResolveNextCourseAlert?: () => void;
 }
 
 export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
@@ -59,6 +65,8 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
   cribaReturnContext,
   onReturnToCriba,
   onAssignToVacancy,
+  onOpenNextCourseTab,
+  onResolveNextCourseAlert,
 }) => {
   const [driveNotification, setDriveNotification] = useState(false);
   const [statusDropdownOpen, setStatusDropdownOpen] = useState(false);
@@ -150,6 +158,7 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
   const englishLevel = detailedData.titulacion.idiomas?.ingles || 'B2';
   const valencianLevel = detailedData.titulacion.idiomas?.valenciano;
   const ratingValue = detailedData.valoracion.reportes?.baremoCalculado || 4.8;
+  const nextCourseSummary = getCandidateNextCourseSummary(detailedData);
 
   return (
     <div className="bg-white rounded-2xl border border-neutral-200 p-5 sm:p-6 space-y-5">
@@ -439,6 +448,32 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
             </button>
           )}
 
+          {onOpenNextCourseTab && (
+            <button
+              type="button"
+              onClick={onOpenNextCourseTab}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                nextCourseSummary.hasActiveAlert
+                  ? nextCourseSummary.isDueOrToday
+                    ? 'bg-rose-50 hover:bg-rose-100 text-rose-900 border-rose-300'
+                    : 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-300'
+                  : nextCourseSummary.notes.length > 0
+                  ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border-indigo-200'
+                  : 'bg-teal-50 hover:bg-teal-100 text-teal-900 border-teal-200'
+              }`}
+              title="Notas, alertas para próximo curso o incluir en Bolsa"
+            >
+              <BellRing className="w-3.5 h-3.5" />
+              <span>
+                {nextCourseSummary.hasActiveAlert
+                  ? `Alerta ${nextCourseSummary.alert?.cursoObjetivo || ''}`
+                  : nextCourseSummary.notes.length > 0
+                  ? `Notas próx. curso (${nextCourseSummary.notes.length})`
+                  : '+ Alerta próx. curso'}
+              </span>
+            </button>
+          )}
+
           {onArchiveCandidate && (
             <button
               type="button"
@@ -498,6 +533,85 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
           </div>
         </div>
       </div>
+
+      {/* 2B. Aviso de Alerta y Notas para Próximo Curso / Año */}
+      {(nextCourseSummary.hasActiveAlert || nextCourseSummary.notes.length > 0) && (
+        <div
+          className={`rounded-xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            nextCourseSummary.isDueOrToday
+              ? 'bg-rose-50/90 border-rose-300 text-rose-950'
+              : nextCourseSummary.hasActiveAlert
+              ? 'bg-amber-50/80 border-amber-300 text-amber-950'
+              : 'bg-indigo-50/70 border-indigo-200 text-indigo-950'
+          }`}
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            {nextCourseSummary.hasActiveAlert ? (
+              <BellRing
+                className={`w-4 h-4 shrink-0 mt-0.5 ${
+                  nextCourseSummary.isDueOrToday ? 'text-rose-700' : 'text-amber-700'
+                }`}
+              />
+            ) : (
+              <StickyNote className="w-4 h-4 shrink-0 mt-0.5 text-indigo-700" />
+            )}
+            <div className="min-w-0 text-xs space-y-0.5">
+              {nextCourseSummary.hasActiveAlert && nextCourseSummary.alert ? (
+                <p className="font-bold flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span>
+                    {nextCourseSummary.isDueOrToday ? 'Alerta vencida / hoy' : 'Alerta próximo curso'}:{' '}
+                    Curso {nextCourseSummary.alert.cursoObjetivo} ({nextCourseSummary.alert.anioObjetivo})
+                  </span>
+                  {nextCourseSummary.alert.fechaAlerta && (
+                    <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-white/80 border border-black/10">
+                      Aviso: {formatIsoDateEs(nextCourseSummary.alert.fechaAlerta)}
+                    </span>
+                  )}
+                  <span className="font-normal text-[11px] opacity-90">
+                    · {nextCourseSummary.alert.motivo}
+                  </span>
+                </p>
+              ) : (
+                <p className="font-bold">
+                  Notas guardadas para próximo curso ({nextCourseSummary.notes.length})
+                </p>
+              )}
+
+              {(nextCourseSummary.alert?.resumen || nextCourseSummary.latestNote) && (
+                <p className="text-xs opacity-90 line-clamp-2">
+                  {nextCourseSummary.alert?.resumen ||
+                    (nextCourseSummary.latestNote
+                      ? `[${nextCourseSummary.latestNote.cursoObjetivo}] ${nextCourseSummary.latestNote.texto}`
+                      : '')}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {nextCourseSummary.hasActiveAlert && onResolveNextCourseAlert && (
+              <button
+                type="button"
+                onClick={onResolveNextCourseAlert}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-neutral-50 border border-neutral-300 text-neutral-800 text-xs font-semibold cursor-pointer transition-colors"
+                title="Marcar alerta como atendida"
+              >
+                <BellOff className="w-3.5 h-3.5" />
+                <span>Atendida</span>
+              </button>
+            )}
+            {onOpenNextCourseTab && (
+              <button
+                type="button"
+                onClick={onOpenNextCourseTab}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold cursor-pointer transition-colors"
+              >
+                <span>Ver notas / alerta</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* 3. Historial por Cursos Escolares (si existe trazabilidad de archivo/renovación) */}
       {showCourseHistory && detailedData.historialCursos && detailedData.historialCursos.length > 0 && (

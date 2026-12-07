@@ -20,8 +20,13 @@ const CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v6';
 const COL_AG_BACKFILL_FLAG = 'claustro_col_ag_backfill_v2';
 const CANDIDATES_CACHE_TTL = 5 * 60 * 1000;
 const persistedHealedCandidateIds = new Set<string>();
+let inFlightCandidatesFetch: Promise<{
+  candidates: Candidate[];
+  detailedMap: Record<string, CandidateDetailed>;
+}> | null = null;
 
 export function invalidateCandidatesCache(): void {
+  inFlightCandidatesFetch = null;
   if (typeof window !== 'undefined') {
     localStorage.removeItem('claustro_supabase_candidates_v1');
     localStorage.removeItem('claustro_supabase_candidates_v2');
@@ -178,6 +183,87 @@ export async function testSupabaseConnection(): Promise<{
   }
 }
 
+export interface SupabaseGoogleFormsHealth {
+  ok: boolean;
+  configured: boolean;
+  candidatesOk: boolean;
+  candidateCount: number;
+  logsTableOk: boolean;
+  logsMissingTable: boolean;
+  settingsOk: boolean;
+  message: string;
+}
+
+export async function verifyGoogleFormsSupabaseHealth(): Promise<SupabaseGoogleFormsHealth> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return {
+      ok: false,
+      configured: false,
+      candidatesOk: false,
+      candidateCount: 0,
+      logsTableOk: false,
+      logsMissingTable: false,
+      settingsOk: false,
+      message: 'Supabase no está configurado. Define VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.',
+    };
+  }
+
+  const baseConn = await testSupabaseConnection();
+  if (!baseConn.success) {
+    return {
+      ok: false,
+      configured: true,
+      candidatesOk: false,
+      candidateCount: 0,
+      logsTableOk: false,
+      logsMissingTable: false,
+      settingsOk: false,
+      message: baseConn.message,
+    };
+  }
+
+  const [logsCheck, appRecordsCheck, legacySettingsCheck] = await Promise.all([
+    client.from('google_form_sync_logs').select('id').limit(1),
+    client.from('app_records').select('id').eq('record_type', 'settings').limit(1),
+    client.from('settings').select('id').limit(1),
+  ]);
+
+  const logsMissingTable = Boolean(
+    logsCheck.error &&
+      (logsCheck.error.code === '42P01' || /does not exist/i.test(logsCheck.error.message || ''))
+  );
+  const logsTableOk = !logsCheck.error;
+  const settingsOk = !appRecordsCheck.error || !legacySettingsCheck.error;
+  const candidateCount = baseConn.candidateCount ?? 0;
+
+  if (logsCheck.error && !logsMissingTable) {
+    return {
+      ok: false,
+      configured: true,
+      candidatesOk: true,
+      candidateCount,
+      logsTableOk: false,
+      logsMissingTable: false,
+      settingsOk,
+      message: `Error al comprobar la tabla google_form_sync_logs en Supabase: ${logsCheck.error.message}`,
+    };
+  }
+
+  return {
+    ok: true,
+    configured: true,
+    candidatesOk: true,
+    candidateCount,
+    logsTableOk,
+    logsMissingTable,
+    settingsOk,
+    message: logsMissingTable
+      ? `Supabase conectado (${candidateCount} candidatos), pero falta crear la tabla google_form_sync_logs.`
+      : `Supabase conectado correctamente (${candidateCount} candidatos y registro de formularios activos).`,
+  };
+}
+
 // ==============================================================================
 // CANDIDATES SERVICE (PostgreSQL)
 // ==============================================================================
@@ -207,81 +293,145 @@ export async function fetchCandidatesFromSupabase(): Promise<{
     } catch { localStorage.removeItem(CANDIDATES_CACHE_KEY); }
   }
 
-  const PAGE_SIZE = 1000;
-  let allRows: any[] = [];
-  const seenRowIds = new Set<string>();
-  let from = 0;
-  let keepGoing = true;
-
-  while (keepGoing) {
-    const to = from + PAGE_SIZE - 1;
-    const { data, error } = await client
-      .from('candidates')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .order('id', { ascending: true })
-      .range(from, to);
-
-    if (error) {
-      console.error('[Supabase] Error al cargar candidatos:', error);
-      throw new Error(`Error al cargar candidatos desde Supabase: ${error.message}`);
-    }
-
-    if (!data || data.length === 0) {
-      keepGoing = false;
-    } else {
-      for (const row of data) {
-        if (row?.id && !seenRowIds.has(row.id)) {
-          seenRowIds.add(row.id);
-          allRows.push(row);
-        }
-      }
-      if (data.length < PAGE_SIZE) {
-        keepGoing = false;
-      } else {
-        from += PAGE_SIZE;
-      }
-    }
+  if (inFlightCandidatesFetch) {
+    return inFlightCandidatesFetch;
   }
 
-  const isPlaceholderName = (v?: string): boolean => {
-    const t = (v || '').trim().toLowerCase();
-    return !t || t === 'aspirante' || t === 'candidato google forms';
-  };
-  const isPlaceholderEmail = (v?: string): boolean => {
-    const t = (v || '').trim().toLowerCase();
-    return !t || /^aspirante@consolacion\.edu$/.test(t);
-  };
-  const isPlaceholderPhone = (v?: string): boolean => {
-    const digits = (v || '').replace(/\D/g, '');
-    return !digits || digits === '600000000' || digits === '000000000';
-  };
+  const runFetch = async (): Promise<{
+    candidates: Candidate[];
+    detailedMap: Record<string, CandidateDetailed>;
+  }> => {
+    const LEAN_COLUMNS_WITH_RAW_TS =
+      'id,name,email,phone,specialty,department,stage,stage_label,source,experience_years,education,bilingual_level,rating,applied_date,tags,detailed,created_at,raw_submitted_at:raw_data->>submittedAtIso';
+    const LEAN_COLUMNS_BASE =
+      'id,name,email,phone,specialty,department,stage,stage_label,source,experience_years,education,bilingual_level,rating,applied_date,tags,detailed,created_at';
 
-  // Pre-normalize unmapped raw_data rows to detect MM/DD/YYYY batch date ordering consistently
-  const normalizedRawByRowId = new Map<string, { normalized: Record<string, string>; wasLegacyUnmapped: boolean }>();
-  const legacyRawObjectsForDateScan: Record<string, string>[] = [];
+    let selectCols = LEAN_COLUMNS_WITH_RAW_TS;
+    let pageSize = 200;
+    let lastId: string | null = null;
+    const allRows: any[] = [];
+    const seenRowIds = new Set<string>();
+    let keepGoing = true;
+    let timeoutRetries = 0;
 
-  allRows.forEach((row: any) => {
-    const hasRawData = Boolean(row.raw_data && typeof row.raw_data === 'object' && Object.keys(row.raw_data).length > 0);
-    if (!hasRawData) return;
+    // Primary-key cursor pagination avoids unindexed ORDER BY sorts and OFFSET scans on large JSONB tables.
+    while (keepGoing) {
+      let query = client
+        .from('candidates')
+        .select(selectCols)
+        .order('id', { ascending: true })
+        .limit(pageSize);
 
-    const rawDni = (row.detailed?.personal?.dni || '').trim();
-    const hasValidDetailedPersonal =
-      Boolean(row.detailed?.personal) &&
-      !isPlaceholderName(row.detailed.personal.nombre) &&
-      (!isPlaceholderEmail(row.detailed.personal.email || row.email) || Boolean(rawDni));
-    const isBrokenRow =
-      !hasValidDetailedPersonal ||
-      (isPlaceholderName(row.name) && isPlaceholderEmail(row.email));
+      if (lastId !== null) {
+        query = query.gt('id', lastId);
+      }
 
-    if (isBrokenRow) {
+      const { data, error } = await query;
+
+      if (error) {
+        const isTimeout =
+          error.code === '57014' || /statement timeout/i.test(error.message || '');
+        if (isTimeout && pageSize > 20 && timeoutRetries < 4) {
+          pageSize = Math.max(20, Math.floor(pageSize / 2));
+          timeoutRetries += 1;
+          continue;
+        }
+        const isSelectSyntaxIssue =
+          selectCols === LEAN_COLUMNS_WITH_RAW_TS &&
+          (String(error.code || '').startsWith('PGRST') || /raw_submitted_at|raw_data/i.test(error.message || ''));
+        if (isSelectSyntaxIssue) {
+          selectCols = LEAN_COLUMNS_BASE;
+          continue;
+        }
+        console.error('[Supabase] Error al cargar candidatos:', error);
+        throw new Error(`Error al cargar candidatos desde Supabase: ${error.message}`);
+      }
+
+      const rows = (data || []) as any[];
+      if (rows.length === 0) {
+        keepGoing = false;
+      } else {
+        for (const row of rows) {
+          if (row?.id && !seenRowIds.has(row.id)) {
+            seenRowIds.add(row.id);
+            if (!row.raw_data && typeof row.raw_submitted_at === 'string' && row.raw_submitted_at) {
+              row.raw_data = { submittedAtIso: row.raw_submitted_at };
+            }
+            allRows.push(row);
+          }
+        }
+        lastId = rows[rows.length - 1]?.id ?? lastId;
+        if (rows.length < pageSize) {
+          keepGoing = false;
+        }
+      }
+    }
+
+    const isPlaceholderName = (v?: string): boolean => {
+      const t = (v || '').trim().toLowerCase();
+      return !t || t === 'aspirante' || t === 'candidato google forms';
+    };
+    const isPlaceholderEmail = (v?: string): boolean => {
+      const t = (v || '').trim().toLowerCase();
+      return !t || /^aspirante@consolacion\.edu$/.test(t);
+    };
+    const isPlaceholderPhone = (v?: string): boolean => {
+      const digits = (v || '').replace(/\D/g, '');
+      return !digits || digits === '600000000' || digits === '000000000';
+    };
+
+    const brokenRowIds: string[] = [];
+    allRows.forEach((row: any) => {
+      const rawDni = (row.detailed?.personal?.dni || '').trim();
+      const hasValidDetailedPersonal =
+        Boolean(row.detailed?.personal) &&
+        !isPlaceholderName(row.detailed.personal.nombre) &&
+        (!isPlaceholderEmail(row.detailed.personal.email || row.email) || Boolean(rawDni));
+      const isBrokenRow =
+        !hasValidDetailedPersonal ||
+        (isPlaceholderName(row.name) && isPlaceholderEmail(row.email));
+      if (isBrokenRow && row.id) {
+        brokenRowIds.push(row.id);
+      }
+    });
+
+    // Fetch heavy raw_data only for broken rows that genuinely need recovery
+    if (brokenRowIds.length > 0) {
+      const rowById = new Map<string, any>(allRows.map((r) => [r.id, r]));
+      const RAW_CHUNK = 40;
+      for (let i = 0; i < brokenRowIds.length; i += RAW_CHUNK) {
+        const chunkIds = brokenRowIds.slice(i, i + RAW_CHUNK);
+        const { data: rawRows } = await client
+          .from('candidates')
+          .select('id, raw_data')
+          .in('id', chunkIds);
+        if (Array.isArray(rawRows)) {
+          rawRows.forEach((rr: any) => {
+            const target = rowById.get(rr.id);
+            if (target && rr.raw_data) {
+              target.raw_data = rr.raw_data;
+              target._hasFullRawData = true;
+            }
+          });
+        }
+      }
+    }
+
+    // Pre-normalize unmapped raw_data rows to detect MM/DD/YYYY batch date ordering consistently
+    const normalizedRawByRowId = new Map<string, { normalized: Record<string, string>; wasLegacyUnmapped: boolean }>();
+    const legacyRawObjectsForDateScan: Record<string, string>[] = [];
+
+    allRows.forEach((row: any) => {
+      if (!row._hasFullRawData) return;
+      const hasRawData = Boolean(row.raw_data && typeof row.raw_data === 'object' && Object.keys(row.raw_data).length > 0);
+      if (!hasRawData) return;
+
       const normRes = normalizeUnmappedRawData(row.raw_data);
       normalizedRawByRowId.set(row.id, normRes);
       if (normRes.wasLegacyUnmapped) {
         legacyRawObjectsForDateScan.push(normRes.normalized);
       }
-    }
-  });
+    });
 
   const legacyBatchMonthFirst = hasMonthFirstDatesInRawRows(legacyRawObjectsForDateScan);
 
@@ -530,7 +680,7 @@ export async function fetchCandidatesFromSupabase(): Promise<{
 
     if (((healedFromRaw && normRes) || hasNormalizedChange) && !persistedHealedCandidateIds.has(row.id)) {
       persistedHealedCandidateIds.add(row.id);
-      rowsToPersistInDb.push({
+      const healPatch: Record<string, any> = {
         id: row.id,
         name: healedSummary.name,
         email: healedSummary.email,
@@ -547,9 +697,14 @@ export async function fetchCandidatesFromSupabase(): Promise<{
         applied_date: healedSummary.appliedDate || '',
         tags: healedSummary.tags || [],
         detailed: healedDetailed,
-        raw_data: normRes ? normRes.normalized : row.raw_data || {},
         updated_at: new Date().toISOString(),
-      });
+      };
+      if (normRes) {
+        healPatch.raw_data = normRes.normalized;
+      } else if (row._hasFullRawData && row.raw_data) {
+        healPatch.raw_data = row.raw_data;
+      }
+      rowsToPersistInDb.push(healPatch);
     }
   });
 
@@ -574,6 +729,15 @@ export async function fetchCandidatesFromSupabase(): Promise<{
     try { localStorage.setItem(CANDIDATES_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), value: result })); } catch { /* Cache is optional. */ }
   }
   return result;
+  };
+
+  const promise = runFetch().finally(() => {
+    if (inFlightCandidatesFetch === promise) {
+      inFlightCandidatesFetch = null;
+    }
+  });
+  inFlightCandidatesFetch = promise;
+  return promise;
 }
 
 export async function saveCandidateToSupabase(

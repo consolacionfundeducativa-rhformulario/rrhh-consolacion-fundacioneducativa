@@ -94,13 +94,56 @@ export const deleteComparativeReport = (id: string) => deleteAppRecord('comparat
 export const subscribeFundacionSettings = (cb: (value: FundacionSettings) => void) => subscribeAppRecords<FundacionSettings & { id: string }>('settings', (rows) => cb(rows.find((r) => r.id === 'fundacion') || INITIAL_FUNDACION_SETTINGS));
 export const saveFundacionSettingsRemote = (value: FundacionSettings) => upsertAppRecord('settings', { ...value, id: 'fundacion' });
 
-export const subscribeGoogleFormsSettings = (cb: (value: GoogleIntegrationSettings) => void) =>
-  subscribeAppRecords<GoogleIntegrationSettings & { id: string }>('settings', (rows) => {
+export const subscribeGoogleFormsSettings = (cb: (value: GoogleIntegrationSettings) => void) => {
+  let active = true;
+  void (async () => {
+    const [appRows, legacyRow] = await Promise.all([
+      fetchAppRecords<GoogleIntegrationSettings & { id: string }>('settings').catch(() => []),
+      readLegacySettingsRow<GoogleIntegrationSettings>('google_forms_config'),
+    ]);
+    const appRow = appRows.find((r) => r.id === 'google_forms_config') || null;
+    if (!active) return;
+    if (appRow || legacyRow) {
+      const merged =
+        appRow && legacyRow
+          ? { ...INITIAL_GOOGLE_SETTINGS, ...legacyRow, ...appRow }
+          : { ...INITIAL_GOOGLE_SETTINGS, ...(appRow || legacyRow) };
+      cb(merged);
+    }
+  })();
+
+  const unsub = subscribeAppRecords<GoogleIntegrationSettings & { id: string }>('settings', (rows) => {
     const found = rows.find((r) => r.id === 'google_forms_config');
-    cb(found ? { ...INITIAL_GOOGLE_SETTINGS, ...found } : INITIAL_GOOGLE_SETTINGS);
+    if (found) {
+      cb({ ...INITIAL_GOOGLE_SETTINGS, ...found });
+    }
   });
-export const saveGoogleFormsSettingsRemote = (value: GoogleIntegrationSettings) =>
-  upsertAppRecord('settings', { ...value, id: 'google_forms_config' });
+  return () => {
+    active = false;
+    unsub();
+  };
+};
+
+export const saveGoogleFormsSettingsRemote = async (value: GoogleIntegrationSettings): Promise<void> => {
+  const payload = { ...value, id: 'google_forms_config' };
+  const updatedAt = new Date().toISOString();
+  let appRecordsOk = false;
+  let appRecordsErr: unknown = null;
+  try {
+    await upsertAppRecord('settings', payload);
+    appRecordsOk = true;
+  } catch (err) {
+    appRecordsErr = err;
+  }
+  const legacyOk = await writeLegacySettingsRow('google_forms_config', payload, updatedAt);
+  if (!appRecordsOk && !legacyOk) {
+    throw (
+      appRecordsErr instanceof Error
+        ? appRecordsErr
+        : new Error('No se pudo guardar la configuración de Google Forms en Supabase.')
+    );
+  }
+};
 
 async function readLegacySettingsRow<T>(id: string): Promise<T | null> {
   const client = getSupabaseClient();
