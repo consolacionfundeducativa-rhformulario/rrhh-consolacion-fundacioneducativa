@@ -38,7 +38,8 @@ import {
   Download,
   UserPlus,
   Send,
-  GitMerge
+  GitMerge,
+  ShieldAlert
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { ArchiveRecordCandidate, Candidate, CandidateDetailed, ThemeConfig, ThemeId, VacancyItem } from '../../types';
@@ -100,6 +101,7 @@ import { GoogleFormsIntegrationTab } from './GoogleFormsIntegrationTab';
 import { isSupabaseConfigured } from '../../services/supabase';
 import { DuplicateCandidatesPanel, MergeClusterPayload } from '../candidates/DuplicateCandidatesPanel';
 import { detectDuplicateClusters } from '../../utils/candidateDuplicates';
+import { RgpdAuditTab } from './RgpdAuditTab';
 
 export type SettingsTab =
   | 'colegios'
@@ -109,6 +111,7 @@ export type SettingsTab =
   | 'importador'
   | 'duplicados'
   | 'usuarios'
+  | 'rgpd'
   | 'temas'
   | 'backup';
 
@@ -1014,6 +1017,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           icon: Users,
           badge: `${ADMIN_EMAILS.length + users.length}`,
           color: 'teal'
+        },
+        {
+          id: 'rgpd',
+          label: 'Auditoría RGPD',
+          desc: 'Plazos de 1 año (Currículums)',
+          icon: ShieldAlert,
+          badge: 'Legal',
+          color: 'amber'
         },
         {
           id: 'temas',
@@ -2699,6 +2710,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* =========================================================================
+          MÓDULO RGPD AUDIT
+         ========================================================================= */}
+      {activeTab === 'rgpd' && (
+        <RgpdAuditTab
+          candidates={candidates}
+          candidateDetailedMap={candidateDetailedMap}
+          archivedCandidates={archivedCandidates}
+          onCandidatesArchived={(newRecs, idsRem) => {
+            if (onRefreshCandidatesScan) void onRefreshCandidatesScan();
+          }}
+          showToast={showToast}
+          theme={theme}
+        />
       )}
 
       {/* =========================================================================

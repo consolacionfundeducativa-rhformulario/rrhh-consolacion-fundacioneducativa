@@ -49,6 +49,7 @@ import { buildVacancyRegistrationNumber } from './utils/vacancyCode';
 import { isCandidateVisibleInCourse, normalizeAcademicYearLabel } from './utils/candidateCourseFilter';
 import { dedupeCandidatesById, sortCandidatesByRegistrationDateDesc } from './utils/candidateDateSort';
 import { isNonTeachingVacancy } from './utils/vacancyMatching';
+import { runAutomatic1YearRgpdArchiving } from './utils/autoArchiveRgpd';
 import { DEFAULT_SYSTEM_LOGO_URL } from './components/ConsolacionLogo';
 import { Sidebar } from './components/Sidebar';
 import { DashboardHeader } from './components/DashboardHeader';
@@ -266,8 +267,25 @@ export default function App() {
         }
       });
       unsubCandidates = subscribeCandidates((liveCandidates, detailedMap) => {
-        setCandidates(sortCandidatesByRegistrationDateDesc(dedupeCandidatesById(liveCandidates)));
+        const sorted = sortCandidatesByRegistrationDateDesc(dedupeCandidatesById(liveCandidates));
+        setCandidates(sorted);
         setCandidateDetailedMap(detailedMap);
+        void runAutomatic1YearRgpdArchiving(
+          sorted,
+          detailedMap,
+          archivedCandidates,
+          (newRecords, idsToRemove) => {
+            const idSet = new Set(idsToRemove);
+            setCandidates((prev) => prev.filter((c) => !idSet.has(c.id)));
+            setCandidateDetailedMap((prev) => {
+              const next = { ...prev };
+              idsToRemove.forEach((id) => delete next[id]);
+              return next;
+            });
+            setArchivedCandidates((prev) => [...newRecords, ...prev]);
+          },
+          showToast
+        );
       });
       unsubVacancies = subscribeVacancies(setVacancies);
       unsubArchivedCandidates = subscribeArchivedCandidates((records) => {
