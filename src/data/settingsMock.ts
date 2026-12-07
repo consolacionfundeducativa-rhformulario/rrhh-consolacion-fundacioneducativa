@@ -425,16 +425,17 @@ export const INITIAL_DROPDOWNS_DATA: Record<string, DropdownItem[]> = {
     { id: 'et-7', name: 'Formación Profesional (FP - Reus)', category: 'etapas', order: 7, active: true },
     { id: 'et-5', name: 'Personal de Administración y Servicios (PAS)', category: 'etapas', order: 8, active: true }
   ],
-  examinadores: [
-    { id: 'ex-1', name: 'Dra. María José Consolación (Tribunal Central - Titular)', category: 'examinadores', order: 1, active: true },
-    { id: 'ex-2', name: 'Hna. Margarita Pons (Tribunal Baleares)', category: 'examinadores', order: 2, active: true },
-    { id: 'ex-3', name: 'D. Pau Forcadell (Tribunal Cataluña / Tortosa)', category: 'examinadores', order: 3, active: true },
-    { id: 'ex-4', name: 'Dña. Montserrat Rovira (Tribunal Reus)', category: 'examinadores', order: 4, active: true },
-    { id: 'ex-5', name: 'D. Carlos Herrero Sanchis (Tribunal Levante / Castellón)', category: 'examinadores', order: 5, active: true },
-    { id: 'ex-6', name: 'Dña. Beatriz Gómez (Tribunal Murcia / Espinardo)', category: 'examinadores', order: 6, active: true },
-    { id: 'ex-7', name: 'D. Andrés Raboso (Tribunal La Mancha)', category: 'examinadores', order: 7, active: true },
-    { id: 'ex-8', name: 'Comisión Pedagógica Titular Externa', category: 'examinadores', order: 8, active: true }
-  ],
+  examinadores: INITIAL_SCHOOLS
+    .slice()
+    .sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true }))
+    .map((school, idx) => ({
+      id: `ex-col-${school.codigo || idx + 1}`,
+      name: (school.tutorRrhhNombre || '').trim() || `Resp. RRHH · ${school.nombre}`,
+      category: 'examinadores',
+      order: idx + 1,
+      active: true,
+      notes: `${school.codigo} · ${school.nombre} (${school.ciudad})`,
+    })),
   pasSubcategorias: [
     { id: 'pas-1', name: 'Administración y Contabilidad', category: 'pasSubcategorias', order: 1, active: true },
     { id: 'pas-2', name: 'Secretaría Académica', category: 'pasSubcategorias', order: 2, active: true },

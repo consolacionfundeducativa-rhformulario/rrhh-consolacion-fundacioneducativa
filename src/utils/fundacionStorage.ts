@@ -17,6 +17,8 @@ import {
 const DROPDOWNS_STORAGE_KEY = 'consolacion_dropdowns_settings_v1';
 const TAXONOMIES_STORAGE_KEY = 'consolacion_taxonomies_settings_v1';
 const USERS_ACCESS_STORAGE_KEY = 'consolacion_users_access_v1';
+const EXAMINADORES_PER_SCHOOL_SEED_KEY = 'consolacion_examinadores_per_school_v2';
+const EXAMINADORES_LIVE_SCHOOLS_SEED_KEY = 'consolacion_examinadores_live_schools_v2';
 
 interface DropdownsCacheRecord {
   data: Record<string, DropdownItem[]>;
@@ -117,15 +119,119 @@ function normalizeDropdownLabels(raw?: Record<string, string> | null): Record<st
   return merged;
 }
 
+const normExaminadorKey = (s: string): string =>
+  (s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const needsPerSchoolSeed = (list: DropdownItem[] | null | undefined, schoolsList: SchoolRecord[]): boolean => {
+  const existing = Array.isArray(list) ? list : [];
+  if (existing.length === 0) return true;
+  const existingKeys = new Set(existing.map((it) => normExaminadorKey(it?.name || '')).filter(Boolean));
+  let matchedSchools = 0;
+  for (const s of schoolsList) {
+    const tName = (s.tutorRrhhNombre || '').trim();
+    if (tName && existingKeys.has(normExaminadorKey(tName))) {
+      matchedSchools += 1;
+    }
+  }
+  return matchedSchools < Math.min(3, schoolsList.length);
+};
+
+const mergePerSchoolExaminadoresItems = (
+  baseList: DropdownItem[],
+  sources?: {
+    schools?: SchoolRecord[];
+    users?: UserPermissionItem[];
+    includeUsers?: boolean;
+    extraNames?: Array<{ nombre: string; nota?: string }>;
+  }
+): { items: DropdownItem[]; added: number } => {
+  const existing = Array.isArray(baseList) ? baseList.map((it) => ({ ...it, category: 'examinadores' })) : [];
+  const seen = new Set(existing.map((it) => normExaminadorKey(it.name || '')).filter(Boolean));
+  let maxOrder = existing.reduce((max, it) => Math.max(max, Number(it.order) || 0), 0);
+  let added = 0;
+
+  const pushIfMissing = (rawName?: string, rawNotes?: string, fixedId?: string) => {
+    const name = (rawName || '').trim();
+    if (!name) return;
+    const key = normExaminadorKey(name);
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    maxOrder += 1;
+    added += 1;
+    existing.push({
+      id: fixedId && !existing.some((it) => it.id === fixedId) ? fixedId : `ex-col-${Date.now()}-${added}`,
+      name,
+      category: 'examinadores',
+      order: maxOrder,
+      active: true,
+      notes: (rawNotes || '').trim() || undefined,
+    });
+  };
+
+  const sortedSchools = (sources?.schools || [])
+    .slice()
+    .sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true }));
+
+  for (const s of sortedSchools) {
+    const fallbackDef = INITIAL_SCHOOLS.find((def) => def.codigo === s.codigo || def.id === s.id);
+    const resolvedName =
+      (s.tutorRrhhNombre || '').trim() ||
+      (fallbackDef?.tutorRrhhNombre || '').trim() ||
+      `Resp. RRHH · ${s.nombre}`;
+    const schoolNote = `${s.codigo ? `${s.codigo} · ` : ''}${s.nombre}${s.ciudad ? ` (${s.ciudad})` : ''}`;
+    pushIfMissing(resolvedName, schoolNote, s.codigo ? `ex-col-${s.codigo}` : undefined);
+  }
+
+  if (sources?.includeUsers) {
+    for (const u of sources?.users || []) {
+      if (u.activo === false) continue;
+      const detail = u.centrosAsignados ? `${u.rol} · ${u.centrosAsignados}` : u.rol;
+      pushIfMissing(u.nombre, detail);
+    }
+  }
+
+  for (const extra of sources?.extraNames || []) {
+    pushIfMissing(extra.nombre, extra.nota);
+  }
+
+  return { items: existing, added };
+};
+
 function loadInitialDropdownsCache(): DropdownsCacheRecord {
   const parsed = readBrowserStorage<Partial<DropdownsCacheRecord>>(DROPDOWNS_STORAGE_KEY);
+  const alreadySeeded = readBrowserStorage<string>(EXAMINADORES_PER_SCHOOL_SEED_KEY) === '1';
   if (parsed && parsed.data) {
+    const normalizedData = normalizeDropdownData(parsed.data);
+    let pendingSync = Boolean(parsed.pendingSync);
+    let updatedAt = typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '';
+    let hasLocalEdits = Boolean(parsed.hasLocalEdits ?? true);
+
+    if (!alreadySeeded) {
+      if (needsPerSchoolSeed(normalizedData.examinadores, schoolsCache)) {
+        const merged = mergePerSchoolExaminadoresItems(normalizedData.examinadores, {
+          schools: schoolsCache,
+        });
+        if (merged.added > 0) {
+          normalizedData.examinadores = merged.items;
+          pendingSync = true;
+          hasLocalEdits = true;
+          updatedAt = new Date().toISOString();
+        }
+      }
+      writeBrowserStorage(EXAMINADORES_PER_SCHOOL_SEED_KEY, '1');
+    }
+
     return {
-      data: normalizeDropdownData(parsed.data),
+      data: normalizedData,
       labels: normalizeDropdownLabels(parsed.labels),
-      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
-      pendingSync: Boolean(parsed.pendingSync),
-      hasLocalEdits: Boolean(parsed.hasLocalEdits ?? true),
+      updatedAt,
+      pendingSync,
+      hasLocalEdits,
     };
   }
   return {
@@ -296,12 +402,98 @@ export const mergeRemoteDropdownsSettings = (
     return 'kept_local';
   }
 
-  saveDropdownsSettings(remote.data, remote.labels, {
+  const normalizedRemoteData = normalizeDropdownData(remote.data);
+  const alreadySeeded = readBrowserStorage<string>(EXAMINADORES_PER_SCHOOL_SEED_KEY) === '1';
+  if (!alreadySeeded) {
+    writeBrowserStorage(EXAMINADORES_PER_SCHOOL_SEED_KEY, '1');
+    if (needsPerSchoolSeed(normalizedRemoteData.examinadores, schoolsCache)) {
+      const merged = mergePerSchoolExaminadoresItems(normalizedRemoteData.examinadores, {
+        schools: schoolsCache,
+      });
+      if (merged.added > 0) {
+        saveDropdownsSettings(
+          { ...normalizedRemoteData, examinadores: merged.items },
+          remote.labels,
+          {
+            updatedAt: new Date().toISOString(),
+            pendingSync: true,
+            hasLocalEdits: true,
+          }
+        );
+        return 'kept_local';
+      }
+    }
+  }
+
+  saveDropdownsSettings(normalizedRemoteData, remote.labels, {
     updatedAt: remote.updatedAt || new Date().toISOString(),
     pendingSync: false,
     hasLocalEdits: false,
   });
   return 'applied';
+};
+
+export const getActiveExaminadoresItems = (): DropdownItem[] => {
+  const items = dropdownsBundleCache.data.examinadores || [];
+  return items
+    .filter((it) => it && it.active && (it.name || '').trim() !== '')
+    .slice()
+    .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+};
+
+export const ensurePerSchoolExaminadoresFromLiveSchools = (
+  liveSchools: SchoolRecord[]
+): { added: number; bundle: DropdownSettingsBundle } => {
+  const alreadySynced = readBrowserStorage<string>(EXAMINADORES_LIVE_SCHOOLS_SEED_KEY) === '1';
+  if (alreadySynced || !Array.isArray(liveSchools) || liveSchools.length === 0) {
+    return { added: 0, bundle: getDropdownsBundle() };
+  }
+  writeBrowserStorage(EXAMINADORES_LIVE_SCHOOLS_SEED_KEY, '1');
+  const currentData = getDropdownsSettings();
+  const currentLabels = getDropdownCategoryLabels();
+  if (!needsPerSchoolSeed(currentData.examinadores, liveSchools)) {
+    return { added: 0, bundle: getDropdownsBundle() };
+  }
+  const merged = mergePerSchoolExaminadoresItems(currentData.examinadores || [], {
+    schools: liveSchools,
+  });
+  if (merged.added === 0) {
+    return { added: 0, bundle: getDropdownsBundle() };
+  }
+  const bundle = saveDropdownsSettings(
+    { ...currentData, examinadores: merged.items },
+    currentLabels,
+    { pendingSync: true, hasLocalEdits: true }
+  );
+  return { added: merged.added, bundle };
+};
+
+export const syncResponsablesIntoExaminadores = (options?: {
+  schools?: SchoolRecord[];
+  users?: UserPermissionItem[];
+  includeUsers?: boolean;
+  extraNames?: Array<{ nombre: string; nota?: string }>;
+  pendingSync?: boolean;
+}): { added: number; bundle: DropdownSettingsBundle } => {
+  const currentData = getDropdownsSettings();
+  const currentLabels = getDropdownCategoryLabels();
+  const merged = mergePerSchoolExaminadoresItems(currentData.examinadores || [], {
+    schools: options?.schools ?? schoolsCache,
+    users: options?.users ?? usersAccessCache?.items,
+    includeUsers: options?.includeUsers ?? false,
+    extraNames: options?.extraNames,
+  });
+  writeBrowserStorage(EXAMINADORES_PER_SCHOOL_SEED_KEY, '1');
+  writeBrowserStorage(EXAMINADORES_LIVE_SCHOOLS_SEED_KEY, '1');
+  if (merged.added === 0) {
+    return { added: 0, bundle: getDropdownsBundle() };
+  }
+  const bundle = saveDropdownsSettings(
+    { ...currentData, examinadores: merged.items },
+    currentLabels,
+    { pendingSync: options?.pendingSync ?? false, hasLocalEdits: true }
+  );
+  return { added: merged.added, bundle };
 };
 
 export const registerCustomAsignaturaIfMissing = (

@@ -11,7 +11,6 @@ import {
   CheckCircle,
   HelpCircle,
   Save,
-  Globe,
   Share2,
   Download,
   AlertCircle,
@@ -55,6 +54,7 @@ import {
   getSchoolsSettings,
   resolveSchoolRecord,
   getActiveDropdownOptions,
+  getActiveExaminadoresItems,
   registerCustomAsignaturaIfMissing,
   markDropdownsSynced,
 } from '../../utils/fundacionStorage';
@@ -166,7 +166,7 @@ const TITULACION_SUGGESTIONS: string[] = [
 interface VacancyFormModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (vacancy: VacancyItem, publishImmediately?: boolean) => void;
+  onSave: (vacancy: VacancyItem) => void;
   onViewLinkedCandidates?: (vacancy: VacancyItem) => void;
   vacancyToEdit?: VacancyItem | null;
   vacancyMode?: 'docente' | 'no_docente';
@@ -337,10 +337,21 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   }, [isOpen, vacancyToEdit?.id, vacancyMode, initialCribaState]);
 
   useEffect(() => {
-    const syncDropdowns = () => setDropdownsVersion((v) => v + 1);
-    window.addEventListener('dropdowns_settings_changed', syncDropdowns);
-    return () => window.removeEventListener('dropdowns_settings_changed', syncDropdowns);
-  }, []);
+    const syncAllSettings = () => setDropdownsVersion((v) => v + 1);
+    if (isOpen) {
+      syncAllSettings();
+    }
+    window.addEventListener('dropdowns_settings_changed', syncAllSettings);
+    window.addEventListener('taxonomies_settings_changed', syncAllSettings);
+    window.addEventListener('users_access_changed', syncAllSettings);
+    window.addEventListener('schools_settings_changed', syncAllSettings);
+    return () => {
+      window.removeEventListener('dropdowns_settings_changed', syncAllSettings);
+      window.removeEventListener('taxonomies_settings_changed', syncAllSettings);
+      window.removeEventListener('users_access_changed', syncAllSettings);
+      window.removeEventListener('schools_settings_changed', syncAllSettings);
+    };
+  }, [isOpen]);
 
   const asignaturasOptions = useMemo(
     () => getActiveDropdownOptions('asignaturas', ASIGNATURAS_CATALOGO),
@@ -363,23 +374,27 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     [dropdownsVersion]
   );
 
-  const buildKnownResponsables = (schoolList: SchoolRecord[], selectedCode: string) => {
+  const normResponsableKey = (value: string): string =>
+    (value || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const buildKnownResponsables = (): Array<{ nombre: string; cargo: string }> => {
     const seen = new Set<string>();
     const options: Array<{ nombre: string; cargo: string }> = [];
-
-    const selectedSchool = schoolList.find((s) => s.codigo === selectedCode);
-    if (selectedSchool?.tutorRrhhNombre?.trim()) {
-      const n = selectedSchool.tutorRrhhNombre.trim();
-      seen.add(n);
-      options.push({ nombre: n, cargo: `Resp. RRHH · ${selectedSchool.nombre}` });
-    }
-
-    for (const s of schoolList) {
-      if (s.activo === false) continue;
-      const n = (s.tutorRrhhNombre || '').trim();
-      if (!n || seen.has(n)) continue;
-      seen.add(n);
-      options.push({ nombre: n, cargo: `${s.nombre} (${s.ciudad})` });
+    for (const item of getActiveExaminadoresItems()) {
+      const nombre = (item.name || '').trim();
+      if (!nombre) continue;
+      const key = normResponsableKey(nombre);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      options.push({
+        nombre,
+        cargo: (item.notes || '').trim(),
+      });
     }
     return options;
   };
@@ -445,9 +460,15 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         setSaveCustomAsignaturaToCatalog(true);
       }
 
-      const knownResps = buildKnownResponsables(currentSchools, effectiveCode);
+      const knownResps = buildKnownResponsables();
       const resp = (vacancyToEdit.responsableSeleccion || '').trim();
-      if (resp && !knownResps.some((r) => r.nombre === resp)) {
+      const matchedResp = resp
+        ? knownResps.find((r) => normResponsableKey(r.nombre) === normResponsableKey(resp))
+        : undefined;
+      if (matchedResp && matchedResp.nombre !== resp) {
+        setFormData((prev) => ({ ...prev, responsableSeleccion: matchedResp.nombre }));
+      }
+      if (resp && !matchedResp) {
         setIsCustomResponsable(true);
         setCustomResponsableText(resp);
       } else {
@@ -567,6 +588,23 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     [selectedFilterSchool, formData.codigoColegio, formData.nombreColegio, schools]
   );
 
+  const isPasVacancy = vacancyMode === 'no_docente' || isNonTeachingVacancy(formData);
+
+  const selectedDocenteEtapas: VacancyEtapa[] = useMemo(() => {
+    if (isPasVacancy) return ['PAS'];
+    const arr = Array.isArray(formData.etapas)
+      ? formData.etapas.filter((e): e is VacancyEtapa => Boolean(e) && e !== 'PAS')
+      : [];
+    if (arr.length > 0) return Array.from(new Set(arr));
+    if (formData.etapa && formData.etapa !== 'PAS') return [formData.etapa as VacancyEtapa];
+    return [];
+  }, [isPasVacancy, formData.etapas, formData.etapa]);
+
+  const knownResponsables = useMemo(
+    () => buildKnownResponsables(),
+    [dropdownsVersion]
+  );
+
   if (!isOpen) return null;
 
   const updateRegistrationCodeIfCreating = (nextState: VacancyFormState, nextCurso = cursoCodigo) => {
@@ -613,18 +651,6 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
       return updateRegistrationCodeIfCreating(next);
     });
   };
-
-  const isPasVacancy = vacancyMode === 'no_docente' || isNonTeachingVacancy(formData);
-
-  const selectedDocenteEtapas: VacancyEtapa[] = useMemo(() => {
-    if (isPasVacancy) return ['PAS'];
-    const arr = Array.isArray(formData.etapas)
-      ? formData.etapas.filter((e): e is VacancyEtapa => Boolean(e) && e !== 'PAS')
-      : [];
-    if (arr.length > 0) return Array.from(new Set(arr));
-    if (formData.etapa && formData.etapa !== 'PAS') return [formData.etapa as VacancyEtapa];
-    return [];
-  }, [isPasVacancy, formData.etapas, formData.etapa]);
 
   const handleToggleEtapa = (targetEtapa: VacancyEtapa) => {
     setFormData((prev) => {
@@ -1063,7 +1089,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     });
   };
 
-  const handleSubmit = (e: React.FormEvent, publishImmediately = false) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.codigoColegio.trim()) {
       setValidationError('Por favor, seleccione el Colegio / Código del centro.');
@@ -1128,9 +1154,9 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
       nombreAsignatura: effectiveSubject,
       candidateIds: formData.candidateIds || [],
       totalCandidatos: formData.candidateIds ? formData.candidateIds.length : formData.totalCandidatos,
-      publicada: publishImmediately ? true : formData.publicada,
+      publicada: true,
     };
-    onSave(finalItem, publishImmediately);
+    onSave(finalItem);
     onClose();
   };
 
@@ -1140,7 +1166,6 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
 
   const currentStatusConfig = VACANCY_STATUS_CONFIG[formData.estadoProceso] || VACANCY_STATUS_CONFIG['Abierta'];
   const currentPriorityConfig = formData.prioridad ? PRIORIDADES_CONFIG[formData.prioridad] : null;
-  const knownResponsables = buildKnownResponsables(schools, formData.codigoColegio);
   const titResumenParts = [
     formData.nombreAsignatura,
     formData.primeraTitulacion ? `1ª: ${formData.primeraTitulacion}` : '',
@@ -1355,7 +1380,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         {/* Scrollable Form Body organized by the 4 logical blocks */}
         <form
           id="vacancy-form"
-          onSubmit={(e) => handleSubmit(e, false)}
+          onSubmit={handleSubmit}
           className="p-6 sm:p-8 overflow-y-auto space-y-8 flex-1 text-sm bg-neutral-50/40"
         >
           {/* ========================================================
@@ -2415,7 +2440,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                 </p>
               </div>
 
-              {/* Asignar Responsable de Selección (nutrido desde Ajustes -> Ficha del centro o texto libre) */}
+              {/* Asignar Responsable de Selección (misma lista que Ajustes -> 3. Examinadores / Tribunal) */}
               <div className="md:col-span-6">
                 <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center justify-between gap-1.5">
                   <span className="flex items-center gap-1.5">
@@ -2423,31 +2448,43 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     <span>Responsable de Selección</span>
                   </span>
                   <span className="text-[10px] font-medium text-neutral-500">
-                    Desde Ficha del centro
+                    Ajustes → 3. Examinadores / Tribunal
                   </span>
                 </label>
                 {!isCustomResponsable ? (
-                  <select
-                    value={formData.responsableSeleccion}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      if (val === '__custom__') {
-                        setIsCustomResponsable(true);
-                        setFormData({ ...formData, responsableSeleccion: customResponsableText });
-                      } else {
-                        setFormData({ ...formData, responsableSeleccion: val });
-                      }
-                    }}
-                    className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-purple-600 bg-white text-neutral-950 shadow-2xs"
-                  >
-                    <option value="">— Sin responsable asignado —</option>
-                    {knownResponsables.map((resp) => (
-                      <option key={resp.nombre} value={resp.nombre}>
-                        {resp.nombre} — ({resp.cargo})
-                      </option>
-                    ))}
-                    <option value="__custom__">+ Escribir otro responsable...</option>
-                  </select>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={formData.responsableSeleccion}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '__custom__') {
+                          setIsCustomResponsable(true);
+                          setFormData({ ...formData, responsableSeleccion: customResponsableText });
+                        } else {
+                          setFormData({ ...formData, responsableSeleccion: val });
+                        }
+                      }}
+                      className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-purple-600 bg-white text-neutral-950 shadow-2xs"
+                    >
+                      <option value="">— Sin responsable asignado —</option>
+                      {knownResponsables.map((resp) => (
+                        <option key={resp.nombre} value={resp.nombre}>
+                          {resp.cargo ? `${resp.nombre} — (${resp.cargo})` : resp.nombre}
+                        </option>
+                      ))}
+                      <option value="__custom__">+ Escribir otro responsable...</option>
+                    </select>
+                    {formData.responsableSeleccion && (
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, responsableSeleccion: '' })}
+                        className="px-3 py-3 rounded-2xl border-2 border-neutral-200 text-neutral-600 hover:text-rose-700 hover:border-rose-300 hover:bg-rose-50 text-xs font-bold shrink-0 cursor-pointer transition-colors"
+                        title="Quitar responsable asignado"
+                      >
+                        Quitar
+                      </button>
+                    )}
+                  </div>
                 ) : (
                   <div className="flex items-center gap-2">
                     <input
@@ -3102,20 +3139,11 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
 
             <button
               type="button"
-              onClick={(e) => handleSubmit(e as any, false)}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs sm:text-sm font-black transition-all shadow-md active:scale-98 cursor-pointer"
-            >
-              <Save className="w-4 h-4 text-amber-300" />
-              <span>Guardar Vacante</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={(e) => handleSubmit(e as any, true)}
+              onClick={(e) => handleSubmit(e as any)}
               className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black transition-all shadow-md shadow-blue-600/30 active:scale-98 cursor-pointer"
             >
-              <Globe className="w-4 h-4" />
-              <span>Publicar Oferta</span>
+              <Save className="w-4 h-4" />
+              <span>Guardar Vacante</span>
             </button>
           </div>
         </div>

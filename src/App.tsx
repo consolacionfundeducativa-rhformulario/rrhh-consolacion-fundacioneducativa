@@ -35,6 +35,7 @@ import {
   getDropdownsSyncMeta,
   markDropdownsSynced,
   mergeRemoteDropdownsSettings,
+  ensurePerSchoolExaminadoresFromLiveSchools,
   getTaxonomiesBundle,
   getTaxonomiesSyncMeta,
   markTaxonomiesSynced,
@@ -256,6 +257,12 @@ export default function App() {
       unsubSchools = subscribeSchools((liveSchools) => {
         if (liveSchools && liveSchools.length > 0) {
           saveSchoolsSettings(liveSchools);
+          const syncRes = ensurePerSchoolExaminadoresFromLiveSchools(liveSchools);
+          if (syncRes.added > 0 && isSupabaseConfigured()) {
+            void saveDropdownsSettingsRemote(syncRes.bundle)
+              .then(() => markDropdownsSynced(syncRes.bundle.updatedAt))
+              .catch(() => {});
+          }
         }
       });
       unsubCandidates = subscribeCandidates((liveCandidates, detailedMap) => {

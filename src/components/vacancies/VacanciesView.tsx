@@ -351,7 +351,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
     setIsModalOpen(true);
   };
 
-  const handleSaveVacancy = async (savedItem: VacancyItem, publishImmediately = false) => {
+  const handleSaveVacancy = async (savedItem: VacancyItem) => {
     const exists = allVacancies.some((v) => v.id === savedItem.id);
     applyAllVacanciesUpdate((full) =>
       exists ? full.map((v) => (v.id === savedItem.id ? savedItem : v)) : [savedItem, ...full]
@@ -361,9 +361,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
       showToast(
         exists
           ? `Convocatoria ${savedItem.numRegistro} actualizada con éxito en Supabase.`
-          : publishImmediately
-          ? `Nueva vacante ${savedItem.numRegistro} publicada en el portal oficial y Supabase.`
-          : `Nueva vacante ${savedItem.numRegistro} guardada como borrador en Supabase.`
+          : `Nueva vacante ${savedItem.numRegistro} guardada con éxito en Supabase.`
       );
     } catch (e) {
       console.error(e);

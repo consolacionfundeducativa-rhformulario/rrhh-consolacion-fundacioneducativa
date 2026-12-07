@@ -76,6 +76,7 @@ import {
   saveUsersAccessSettings,
   markUsersAccessSynced,
   generateSecureInviteToken,
+  syncResponsablesIntoExaminadores,
 } from '../../utils/fundacionStorage';
 import {
   saveSchool,
@@ -788,6 +789,35 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       [selectedDropdownCategory]: updated,
     };
     await persistDropdowns(nextData, currentLabels, 'Opción eliminada y lista guardada.');
+  };
+
+  const handleSyncExaminadoresFromSources = async () => {
+    const supabaseActive = isSupabaseConfigured();
+    const { added, bundle } = syncResponsablesIntoExaminadores({
+      schools,
+      users,
+      includeUsers: false,
+      pendingSync: supabaseActive,
+    });
+    if (added === 0) {
+      showToast('Todos los responsables (1 por colegio) ya están incluidos en la tabla.');
+      return;
+    }
+    setDropdownsData(bundle.data);
+    setDropdownCategoryLabels(bundle.labels);
+    setDropdownPendingSync(supabaseActive);
+    if (supabaseActive) {
+      try {
+        await saveDropdownsSettingsRemote(bundle);
+        markDropdownsSynced(bundle.updatedAt);
+        setDropdownPendingSync(false);
+      } catch (err) {
+        console.error('[Supabase] Error guardando Examinadores sincronizados:', err);
+        showToast(`Se incorporaron ${added} responsables localmente, pero falló la sincronización con Supabase.`);
+        return;
+      }
+    }
+    showToast(`Se han añadido ${added} responsables (1 por colegio) desde Colegios y Centros.`);
   };
 
   // =========================================================================
@@ -1682,7 +1712,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                {selectedDropdownCategory === 'examinadores' && (
+                  <button
+                    type="button"
+                    onClick={() => void handleSyncExaminadoresFromSources()}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                    title="Añadir 1 responsable por colegio desde la ficha de Colegios y Centros sin duplicados"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    <span>Importar 1 por colegio</span>
+                  </button>
+                )}
+
                 <div className="relative">
                   <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-2.5" />
                   <input
@@ -1707,6 +1749,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </button>
               </div>
             </div>
+
+            {selectedDropdownCategory === 'examinadores' && (
+              <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-xs text-emerald-950 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Esta lista es exactamente la que aparece en <strong>Responsable de Selección</strong> al crear o editar vacantes. Puedes <strong>cambiar</strong>, <strong>ocultar</strong> o <strong>eliminar</strong> cualquier nombre aquí.
+                </span>
+                <span className="font-semibold text-emerald-800 tabular-nums">
+                  {currentDropdownItems.filter((i) => i.active).length} activos / {currentDropdownItems.length} totales
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="bg-white rounded-2xl border border-neutral-200 shadow-2xs overflow-hidden">
@@ -1717,7 +1770,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <th className="py-3.5 pl-5 w-16">Orden</th>
                     <th className="py-3.5">Opción / Valor</th>
                     <th className="py-3.5">Categoría Técnica</th>
-                    <th className="py-3.5">Etapas Asignadas</th>
+                    <th className="py-3.5">
+                      {selectedDropdownCategory === 'examinadores' ? 'Cargo / Centro / Notas' : 'Etapas Asignadas'}
+                    </th>
                     <th className="py-3.5 text-center">Estado</th>
                     <th className="py-3.5 text-right pr-5">Acciones</th>
                   </tr>
@@ -1734,7 +1789,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       <td className="py-3 font-mono text-xs text-neutral-500">
                         {item.category}
                       </td>
-                      <td className="py-3 text-xs text-neutral-600 max-w-[220px]">
+                      <td className="py-3 text-xs text-neutral-600 max-w-[260px]">
                         {(item.category === 'asignaturas' || item.category === 'pasSubcategorias') &&
                         item.etapasIds &&
                         item.etapasIds.length > 0 ? (
@@ -1750,6 +1805,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           </div>
                         ) : item.category === 'asignaturas' || item.category === 'pasSubcategorias' ? (
                           <span className="text-neutral-400 italic">Sin etapa</span>
+                        ) : item.notes ? (
+                          <span className="text-neutral-700 font-medium">{item.notes}</span>
                         ) : (
                           '—'
                         )}
@@ -1769,25 +1826,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         </button>
                       </td>
                       <td className="py-3 text-right pr-5">
-                        <div className="flex items-center justify-end gap-1">
+                        <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
                             onClick={() => {
                               setSelectedDropdownItemForEdit(item);
                               setIsDropdownItemModalOpen(true);
                             }}
-                            className="p-1.5 text-neutral-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg cursor-pointer"
-                            title="Editar valor"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-neutral-700 hover:text-blue-700 bg-neutral-100 hover:bg-blue-50 border border-neutral-200 hover:border-blue-200 rounded-lg cursor-pointer transition-colors"
+                            title="Cambiar / editar valor"
                           >
-                            <Edit2 className="w-4 h-4" />
+                            <Edit2 className="w-3.5 h-3.5" />
+                            <span>Cambiar</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteDropdownItem(item.id)}
-                            className="p-1.5 text-neutral-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:text-rose-900 bg-rose-50/70 hover:bg-rose-100 border border-rose-200 rounded-lg cursor-pointer transition-colors"
                             title="Eliminar valor"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Eliminar</span>
                           </button>
                         </div>
                       </td>

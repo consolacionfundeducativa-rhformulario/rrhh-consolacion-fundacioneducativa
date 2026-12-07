@@ -320,10 +320,6 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
     return list;
   }, [vacancies, vacancySearch, formData.linkedType, formData.linkedId]);
 
-  if (!isOpen) return null;
-
-  const currentCategory = CALENDAR_CATEGORIES.find((c) => c.id === formData.category) || CALENDAR_CATEGORIES[0];
-
   const startOptions = useMemo(() => {
     const current = formData.startTime || '09:00';
     if (START_TIME_SLOTS.includes(current)) return START_TIME_SLOTS;
@@ -339,6 +335,10 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
     }
     return validSlots;
   }, [formData.startTime, formData.endTime]);
+
+  if (!isOpen) return null;
+
+  const currentCategory = CALENDAR_CATEGORIES.find((c) => c.id === formData.category) || CALENDAR_CATEGORIES[0];
 
   const validMeetUrl = normalizeExternalUrl(formData.meetUrl);
 

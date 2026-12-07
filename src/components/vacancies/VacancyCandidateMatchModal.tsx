@@ -190,6 +190,8 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     [evaluations, cribaOptions, schools]
   );
 
+  const vacancyEtapas = useMemo(() => getVacancyEtapas(vacancy), [vacancy]);
+
   if (!isOpen) return null;
 
   const showToast = (msg: string) => {
@@ -442,7 +444,6 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
       searchQuery.trim() !== '' ||
       minAfinidad > 0;
 
-  const vacancyEtapas = useMemo(() => getVacancyEtapas(vacancy), [vacancy]);
   const etapasDisplay = vacancyEtapas.length > 0 ? vacancyEtapas.join(' · ') : 'Todas';
   const titulacionesDisplay = [
     vacancy.nombreAsignatura,
