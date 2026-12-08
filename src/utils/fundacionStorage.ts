@@ -127,18 +127,9 @@ const normExaminadorKey = (s: string): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
-const needsPerSchoolSeed = (list: DropdownItem[] | null | undefined, schoolsList: SchoolRecord[]): boolean => {
+const needsPerSchoolSeed = (list: DropdownItem[] | null | undefined, _schoolsList: SchoolRecord[]): boolean => {
   const existing = Array.isArray(list) ? list : [];
-  if (existing.length === 0) return true;
-  const existingKeys = new Set(existing.map((it) => normExaminadorKey(it?.name || '')).filter(Boolean));
-  let matchedSchools = 0;
-  for (const s of schoolsList) {
-    const tName = (s.tutorRrhhNombre || '').trim();
-    if (tName && existingKeys.has(normExaminadorKey(tName))) {
-      matchedSchools += 1;
-    }
-  }
-  return matchedSchools < Math.min(3, schoolsList.length);
+  return existing.length === 0;
 };
 
 const mergePerSchoolExaminadoresItems = (
@@ -580,46 +571,13 @@ export const getTaxonomiesSettings = (): TaxonomyColorSetting[] => {
 };
 
 export const getConfiguredExaminadores = (): string[] => {
-  const initialTaxEx = INITIAL_TAXONOMY_COLORS.filter((t) => t.type === 'examinador');
-  const currentTaxEx = taxonomiesCache.items.filter((t) => t.type === 'examinador');
-
-  const isTaxCustomized =
-    currentTaxEx.length !== initialTaxEx.length ||
-    currentTaxEx.some(
-      (item, idx) =>
-        item.id !== initialTaxEx[idx]?.id ||
-        (item.name || '').trim() !== (initialTaxEx[idx]?.name || '').trim()
-    );
-
-  const initialDropEx = INITIAL_DROPDOWNS_DATA.examinadores || [];
-  const currentDropRaw = dropdownsBundleCache.data.examinadores || [];
-  const currentDropActive = currentDropRaw
-    .filter((i) => i && i.active)
-    .slice()
-    .sort((a, b) => (a.order || 0) - (b.order || 0));
-
-  const isDropCustomized =
-    currentDropActive.length !== initialDropEx.length ||
-    currentDropActive.some(
-      (item, idx) =>
-        item.id !== initialDropEx[idx]?.id ||
-        (item.name || '').trim() !== (initialDropEx[idx]?.name || '').trim()
-    );
-
-  const taxNames = Array.from(
-    new Set(currentTaxEx.map((t) => (t.name || '').trim()).filter(Boolean))
+  return Array.from(
+    new Set(
+      getActiveExaminadoresItems()
+        .map((item) => (item.name || '').trim())
+        .filter(Boolean)
+    )
   );
-  const dropNames = Array.from(
-    new Set(currentDropActive.map((i) => (i.name || '').trim()).filter(Boolean))
-  );
-
-  if (isTaxCustomized) {
-    return taxNames.length > 0 ? taxNames : dropNames;
-  }
-  if (isDropCustomized) {
-    return dropNames.length > 0 ? dropNames : taxNames;
-  }
-  return taxNames.length > 0 ? taxNames : dropNames;
 };
 
 export const getTaxonomiesBundle = (): { items: TaxonomyColorSetting[]; updatedAt?: string } => ({

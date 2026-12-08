@@ -32,6 +32,7 @@ import {
   PRIORITY_LABELS
 } from '../../utils/candidateScoring';
 import { ValoracionPrintModal } from './ValoracionPrintModal';
+import { getConfiguredExaminadores } from '../../utils/fundacionStorage';
 
 interface TabValoracionProps {
   valoracion: ValoracionInfo;
@@ -69,7 +70,20 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [printModalMode, setPrintModalMode] = useState<'entrevista' | 'baremo-auto'>('entrevista');
 
-  const [newInterviewer, setNewInterviewer] = useState('');
+  const [configuredExaminers, setConfiguredExaminers] = useState<string[]>(() =>
+    getConfiguredExaminadores()
+  );
+
+  useEffect(() => {
+    const syncExaminers = () => setConfiguredExaminers(getConfiguredExaminadores());
+    syncExaminers();
+    window.addEventListener('dropdowns_settings_changed', syncExaminers);
+    window.addEventListener('taxonomies_settings_changed', syncExaminers);
+    return () => {
+      window.removeEventListener('dropdowns_settings_changed', syncExaminers);
+      window.removeEventListener('taxonomies_settings_changed', syncExaminers);
+    };
+  }, []);
 
   const [isAddEvalOpen, setIsAddEvalOpen] = useState(false);
   const [newEvalNombre, setNewEvalNombre] = useState('');
@@ -160,18 +174,17 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
     });
   };
 
-  const handleAddInterviewer = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && newInterviewer.trim()) {
-      e.preventDefault();
-      onChange({
-        ...valoracion,
-        entrevista: {
-          ...valoracion.entrevista,
-          entrevistadores: [...valoracion.entrevista.entrevistadores, newInterviewer.trim()],
-        },
-      });
-      setNewInterviewer('');
-    }
+  const handleSelectInterviewer = (selectedName: string) => {
+    const clean = selectedName.trim();
+    if (!clean) return;
+    if (valoracion.entrevista.entrevistadores.includes(clean)) return;
+    onChange({
+      ...valoracion,
+      entrevista: {
+        ...valoracion.entrevista,
+        entrevistadores: [...valoracion.entrevista.entrevistadores, clean],
+      },
+    });
   };
 
   const handleRemoveInterviewer = (index: number) => {
@@ -460,7 +473,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-neutral-700 mb-1">
-                  Miembros del tribunal (pulsa Enter)
+                  Miembros del tribunal
                 </label>
                 <div className="flex flex-wrap gap-1.5 p-2 rounded-xl border border-neutral-300 bg-white min-h-[40px] items-center">
                   {valoracion.entrevista.entrevistadores.map((entrevistador, i) => (
@@ -468,7 +481,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
                       key={i}
                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-medium bg-blue-50 text-blue-900 border border-blue-200"
                     >
-                      <span className="truncate max-w-[130px]">{entrevistador}</span>
+                      <span className="truncate max-w-[160px]">{entrevistador}</span>
                       <button
                         type="button"
                         onClick={() => handleRemoveInterviewer(i)}
@@ -478,14 +491,24 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
                       </button>
                     </span>
                   ))}
-                  <input
-                    type="text"
-                    value={newInterviewer}
-                    onChange={(e) => setNewInterviewer(e.target.value)}
-                    onKeyDown={handleAddInterviewer}
-                    placeholder="Añadir..."
-                    className="text-xs font-medium bg-transparent focus:outline-none flex-1 min-w-[90px] px-1"
-                  />
+                  <select
+                    aria-label="Seleccionar miembro del tribunal"
+                    value=""
+                    onChange={(e) => {
+                      handleSelectInterviewer(e.target.value);
+                      e.target.value = '';
+                    }}
+                    className="text-xs font-semibold bg-transparent focus:outline-none flex-1 min-w-[160px] px-1 text-neutral-700 cursor-pointer"
+                  >
+                    <option value="">+ Elegir miembro del tribunal...</option>
+                    {configuredExaminers
+                      .filter((name) => !valoracion.entrevista.entrevistadores.includes(name))
+                      .map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                  </select>
                 </div>
               </div>
             </div>
@@ -967,14 +990,19 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
                 <label className="block text-xs font-semibold text-neutral-700 mb-1">
                   Nombre del evaluador
                 </label>
-                <input
-                  type="text"
+                <select
                   required
                   value={newEvalNombre}
                   onChange={(e) => setNewEvalNombre(e.target.value)}
-                  placeholder="Ej. Dr. Javier Mínguez"
-                  className="w-full px-3.5 py-2 text-sm font-medium rounded-xl border border-neutral-300 focus:outline-none focus:border-indigo-600"
-                />
+                  className="w-full px-3.5 py-2 text-sm font-medium rounded-xl border border-neutral-300 focus:outline-none focus:border-indigo-600 bg-white text-neutral-900 cursor-pointer"
+                >
+                  <option value="">— Selecciona un miembro del tribunal —</option>
+                  {configuredExaminers.map((examinerName) => (
+                    <option key={examinerName} value={examinerName}>
+                      {examinerName}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

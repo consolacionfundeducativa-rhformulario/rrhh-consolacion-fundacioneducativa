@@ -46,7 +46,11 @@ import {
   mergeRemoteUsersAccessSettings,
 } from './utils/fundacionStorage';
 import { buildVacancyRegistrationNumber } from './utils/vacancyCode';
-import { isCandidateVisibleInCourse, normalizeAcademicYearLabel } from './utils/candidateCourseFilter';
+import {
+  buildArchivedByCandidateIdMap,
+  isCandidateVisibleInCourse,
+  normalizeAcademicYearLabel,
+} from './utils/candidateCourseFilter';
 import { dedupeCandidatesById, sortCandidatesByRegistrationDateDesc } from './utils/candidateDateSort';
 import { isNonTeachingVacancy } from './utils/vacancyMatching';
 import { runAutomatic1YearRgpdArchiving } from './utils/autoArchiveRgpd';
@@ -73,10 +77,18 @@ import { NewVacancyModal } from './components/NewVacancyModal';
 import { SearchModal } from './components/SearchModal';
 import { KeywordSearchView } from './components/search/KeywordSearchView';
 import { LogoutModal } from './components/LogoutModal';
+import { RemindersDrawerModal } from './components/calendar/RemindersDrawerModal';
+import { EventDetailModal } from './components/calendar/EventDetailModal';
+import {
+  buildUnifiedReminders,
+  evaluateEventReminder,
+  getMadridNowParts,
+  REMINDER_LABELS,
+} from './utils/calendarReminders';
 import { useAuth } from './context/AuthContext';
 import { LoginView } from './components/auth/LoginView';
 import {
-  subscribeCandidates,
+  subscribeCandidatesRealtime,
   subscribeVacancies,
   subscribeSchools,
   subscribeFundacionSettings,
@@ -97,16 +109,18 @@ import {
   saveArchivedVacancy,
   deleteArchivedVacancy,
   saveEvent,
+  deleteEvent,
   saveDropdownsSettingsRemote,
   saveTaxonomiesSettingsRemote,
   subscribeUsersAccessSettings,
   saveUsersAccessSettingsRemote,
+  fetchCandidateDetailedFromSupabase,
+  fetchCandidatesDetailedBatchFromSupabase,
+  getCachedCandidatesSummarySync,
 } from './services/supabaseData';
 import { setConfiguredDriveRootFolderId } from './services/googleDrive';
 import {
   fetchCandidatesFromSupabase,
-  fetchVacanciesFromSupabase,
-  fetchAppRecords,
   invalidateCandidatesCache,
   isSupabaseConfigured,
 } from './services/supabase';
@@ -209,112 +223,432 @@ export default function App() {
   }, []);
 
   // Candidates, Vacancies & Archive global state synced with Supabase
-  const [candidates, setCandidates] = useState<Candidate[]>([]);
-  const [candidateDetailedMap, setCandidateDetailedMap] = useState<Record<string, any>>({});
+  const [candidates, setCandidates] = useState<Candidate[]>(() => {
+    const cached = getCachedCandidatesSummarySync();
+    return cached.length > 0 ? sortCandidatesByRegistrationDateDesc(dedupeCandidatesById(cached)) : [];
+  });
+  const [candidateDetailedMap, setCandidateDetailedMap] = useState<Record<string, CandidateDetailed>>({});
   const [vacancies, setVacancies] = useState<VacancyItem[]>([]);
   const [archivedCandidates, setArchivedCandidates] = useState<ArchiveRecordCandidate[]>([]);
   const [archivedVacancies, setArchivedVacancies] = useState<ArchiveRecordVacancy[]>([]);
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
+  const [isLoadingCandidatesInitial, setIsLoadingCandidatesInitial] = useState<boolean>(
+    () => getCachedCandidatesSummarySync().length === 0
+  );
+  const [isStreamingMoreCandidates, setIsStreamingMoreCandidates] = useState<boolean>(false);
+  const [loadingCandidateDetailId, setLoadingCandidateDetailId] = useState<string | null>(null);
+  const [isLoadingAllDetails, setIsLoadingAllDetails] = useState<boolean>(false);
+
+  const candidatesRef = React.useRef<Candidate[]>(candidates);
+  candidatesRef.current = candidates;
+  const candidateDetailedMapRef = React.useRef<Record<string, CandidateDetailed>>(candidateDetailedMap);
+  candidateDetailedMapRef.current = candidateDetailedMap;
+  const archivedCandidatesRef = React.useRef<ArchiveRecordCandidate[]>(archivedCandidates);
+  archivedCandidatesRef.current = archivedCandidates;
+  const loadedDetailedIdsRef = React.useRef<Set<string>>(new Set());
+  const allDetailsLoadedRef = React.useRef<boolean>(false);
+  const selectedProfileIdRef = React.useRef<string>('');
+  const [courseScopeVersion, setCourseScopeVersion] = useState<number>(0);
+
+  const archivedByCandidateIdMap = React.useMemo(
+    () => buildArchivedByCandidateIdMap(archivedCandidates),
+    [archivedCandidates]
+  );
 
   const activeCandidatesForCourse = React.useMemo(
     () =>
-      sortCandidatesByRegistrationDateDesc(
-        candidates.filter((c) =>
-          isCandidateVisibleInCourse(c, candidateDetailedMap[c.id], academicYear, archivedCandidates)
+      candidates.filter((c) =>
+        isCandidateVisibleInCourse(
+          c,
+          candidateDetailedMapRef.current[c.id],
+          academicYear,
+          archivedCandidates,
+          archivedByCandidateIdMap
         )
       ),
-    [candidates, candidateDetailedMap, academicYear, archivedCandidates]
+    [candidates, courseScopeVersion, academicYear, archivedCandidates, archivedByCandidateIdMap]
+  );
+
+  const kpiMetrics = React.useMemo(() => {
+    let advancedCount = 0;
+    let completedCandidatesCount = 0;
+    for (const c of activeCandidatesForCourse) {
+      if (c.stage === 'entrevista' || c.stage === 'simulacion' || c.stage === 'oferta' || c.stage === 'contratado') {
+        advancedCount += 1;
+      }
+      if (c.stage === 'contratado' || c.stage === 'descartado') {
+        completedCandidatesCount += 1;
+      }
+    }
+    let openVacanciesCount = 0;
+    let closedVacanciesCount = 0;
+    let docenteVacanciesCount = 0;
+    let noDocenteVacanciesCount = 0;
+    for (const v of vacancies) {
+      if (v.estadoProceso !== 'Cerrada' && v.estadoProceso !== 'Descartada') {
+        openVacanciesCount += 1;
+      }
+      if (v.estadoProceso === 'Cerrada' || v.estadoProceso === 'Incorporación' || v.estadoProceso === 'Seguimiento') {
+        closedVacanciesCount += 1;
+      }
+      if (isNonTeachingVacancy(v)) {
+        noDocenteVacanciesCount += 1;
+      } else {
+        docenteVacanciesCount += 1;
+      }
+    }
+    return {
+      advancedCount,
+      openVacanciesCount,
+      completedCount: closedVacanciesCount + completedCandidatesCount,
+      docenteVacanciesCount,
+      noDocenteVacanciesCount,
+    };
+  }, [activeCandidatesForCourse, vacancies]);
+
+  const panelInterviews = React.useMemo(
+    () =>
+      calendarEvents
+        .filter((event) => event.category === 'entrevistas')
+        .map((event) => ({
+          id: event.id,
+          candidateName: event.linkedName || event.title,
+          candidateSpecialty: '',
+          time: event.startTime || '',
+          date: event.date,
+          type:
+            event.locationType === 'videollamada'
+              ? ('Online (Google Meet)' as const)
+              : ('Presencial (Despacho Dirección)' as const),
+          interviewers: event.interviewers,
+          status: event.status === 'completado' ? ('completada' as const) : ('confirmada' as const),
+        })),
+    [calendarEvents]
+  );
+
+  // Modals and selection state
+  const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
+  const [selectedCandidateIdForProfile, setSelectedCandidateIdForProfile] = useState<string>('');
+  selectedProfileIdRef.current = selectedCandidateIdForProfile;
+  const [selectedCandidateTabForProfile, setSelectedCandidateTabForProfile] = useState<1 | 2 | 3 | 4 | 5 | 6 | undefined>(undefined);
+  const [pendingCribaReturn, setPendingCribaReturn] = useState<CribaReturnContext | null>(null);
+  const [resumeCribaContext, setResumeCribaContext] = useState<CribaReturnContext | null>(null);
+  const [keywordSearchQuery, setKeywordSearchQuery] = useState<string>('');
+  const [isNewVacancyOpen, setIsNewVacancyOpen] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isRemindersOpen, setIsRemindersOpen] = useState(false);
+  const [editingEventFromDrawer, setEditingEventFromDrawer] = useState<CalendarEvent | null>(null);
+  const [browserNotifPermission, setBrowserNotifPermission] = useState<NotificationPermission | 'unsupported'>(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
+  );
+  const triggeredReminderKeysRef = React.useRef<Set<string>>(new Set());
+  const [isLogoutOpen, setIsLogoutOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const currentTheme = THEME_OPTIONS.find((t) => t.id === themeId) || THEME_OPTIONS[0];
+
+  const showToast = React.useCallback((msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 4000);
+  }, []);
+
+  const handleSaveCalendarEvent = React.useCallback(async (event: CalendarEvent) => {
+    await saveEvent(event);
+    setCalendarEvents((prev) => {
+      const exists = prev.some((e) => e.id === event.id);
+      return exists ? prev.map((e) => (e.id === event.id ? event : e)) : [event, ...prev];
+    });
+  }, []);
+
+  const handleDeleteCalendarEvent = React.useCallback(async (eventId: string) => {
+    await deleteEvent(eventId);
+    setCalendarEvents((prev) => prev.filter((e) => e.id !== eventId));
+  }, []);
+
+  const handleEnableBrowserNotifications = React.useCallback(async (): Promise<NotificationPermission | 'unsupported'> => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      setBrowserNotifPermission('unsupported');
+      return 'unsupported';
+    }
+    try {
+      const perm = await Notification.requestPermission();
+      setBrowserNotifPermission(perm);
+      if (perm === 'granted') {
+        showToast('Avisos de escritorio activados para tus recordatorios.');
+      }
+      return perm;
+    } catch {
+      return Notification.permission;
+    }
+  }, [showToast]);
+
+  const hasCourseDifference = React.useCallback((detMap: Record<string, CandidateDetailed>): boolean => {
+    const byId = new Map<string, Candidate>();
+    for (const c of candidatesRef.current) byId.set(c.id, c);
+    for (const [id, det] of Object.entries(detMap)) {
+      const detCourse = normalizeAcademicYearLabel(det?.cursoEscolar);
+      if (!detCourse) continue;
+      const summaryCourse = normalizeAcademicYearLabel(byId.get(id)?.cursoEscolar);
+      if (detCourse !== summaryCourse) return true;
+    }
+    return false;
+  }, []);
+
+  const ensureCandidateDetailedLoaded = React.useCallback(
+    async (candidateId: string, forceRefresh = false): Promise<CandidateDetailed | undefined> => {
+      if (!candidateId) return undefined;
+      if (!forceRefresh && loadedDetailedIdsRef.current.has(candidateId)) {
+        return candidateDetailedMapRef.current[candidateId];
+      }
+      setLoadingCandidateDetailId(candidateId);
+      try {
+        const det = await fetchCandidateDetailedFromSupabase(candidateId, forceRefresh);
+        loadedDetailedIdsRef.current.add(candidateId);
+        candidateDetailedMapRef.current = {
+          ...candidateDetailedMapRef.current,
+          [candidateId]: det,
+        };
+        setCandidateDetailedMap((prev) => ({
+          ...prev,
+          [candidateId]: det,
+        }));
+        if (hasCourseDifference({ [candidateId]: det })) {
+          setCourseScopeVersion((v) => v + 1);
+        }
+        return det;
+      } catch (err) {
+        console.error('[Supabase] Error loading candidate detailed record:', err);
+        return candidateDetailedMapRef.current[candidateId];
+      } finally {
+        setLoadingCandidateDetailId((prev) => (prev === candidateId ? null : prev));
+      }
+    },
+    [hasCourseDifference]
+  );
+
+  const ensureCandidateDetailsBatch = React.useCallback(
+    async (candidateIds: string[]): Promise<Record<string, CandidateDetailed>> => {
+      const uniqueIds = Array.from(new Set(candidateIds.filter(Boolean)));
+      const missingIds = uniqueIds.filter((id) => !loadedDetailedIdsRef.current.has(id));
+      if (missingIds.length === 0) {
+        const ready: Record<string, CandidateDetailed> = {};
+        uniqueIds.forEach((id) => {
+          if (candidateDetailedMapRef.current[id]) {
+            ready[id] = candidateDetailedMapRef.current[id];
+          }
+        });
+        return ready;
+      }
+      try {
+        const batch = await fetchCandidatesDetailedBatchFromSupabase({
+          candidateIds: missingIds,
+        });
+        Object.keys(batch).forEach((id) => loadedDetailedIdsRef.current.add(id));
+        candidateDetailedMapRef.current = {
+          ...candidateDetailedMapRef.current,
+          ...batch,
+        };
+        React.startTransition(() => {
+          setCandidateDetailedMap((prev) => ({ ...prev, ...batch }));
+        });
+        if (hasCourseDifference(batch)) {
+          setCourseScopeVersion((v) => v + 1);
+        }
+        return batch;
+      } catch (err) {
+        console.error('[Supabase] Error hydrating candidate details batch:', err);
+        return {};
+      }
+    },
+    [hasCourseDifference]
+  );
+
+  const ensureAllCandidateDetailsLoaded = React.useCallback(
+    async (forceRefresh = false): Promise<Record<string, CandidateDetailed>> => {
+      if (allDetailsLoadedRef.current && !forceRefresh) {
+        return candidateDetailedMapRef.current;
+      }
+      setIsLoadingAllDetails(true);
+      try {
+        const fullMap = await fetchCandidatesDetailedBatchFromSupabase({
+          forceRefresh,
+          onBatch: (chunkMap) => {
+            Object.keys(chunkMap).forEach((id) => loadedDetailedIdsRef.current.add(id));
+          },
+        });
+        Object.keys(fullMap).forEach((id) => loadedDetailedIdsRef.current.add(id));
+        allDetailsLoadedRef.current = true;
+        candidateDetailedMapRef.current = {
+          ...candidateDetailedMapRef.current,
+          ...fullMap,
+        };
+        React.startTransition(() => {
+          setCandidateDetailedMap((prev) => ({ ...prev, ...fullMap }));
+        });
+        if (hasCourseDifference(fullMap)) {
+          setCourseScopeVersion((v) => v + 1);
+        }
+        return fullMap;
+      } catch (err) {
+        console.error('[Supabase] Error loading full candidate details:', err);
+        return candidateDetailedMapRef.current;
+      } finally {
+        setIsLoadingAllDetails(false);
+      }
+    },
+    [hasCourseDifference]
   );
 
   React.useEffect(() => {
-    let unsubCandidates = () => {};
-    let unsubVacancies = () => {};
-    let unsubSchools = () => {};
-    let unsubArchivedCandidates = () => {};
-    let unsubArchivedVacancies = () => {};
-    let unsubEvents = () => {};
+    let active = true;
+    let archivedLoaded = false;
+    let candidatesLoaded = false;
+    let autoArchiveRan = false;
 
-    const loadData = async () => {
-      try {
-        const [candRes, vacRes, archivedCand, archivedVac] = await Promise.all([
-          fetchCandidatesFromSupabase(), fetchVacanciesFromSupabase(),
-          fetchAppRecords<ArchiveRecordCandidate>('archived_candidates'),
-          fetchAppRecords<ArchiveRecordVacancy>('archived_vacancies'),
-        ]);
-        setCandidates(sortCandidatesByRegistrationDateDesc(dedupeCandidatesById(candRes.candidates)));
-        setCandidateDetailedMap(candRes.detailedMap);
-        setVacancies(vacRes);
-        setArchivedCandidates(archivedCand);
-        setArchivedVacancies(archivedVac);
-      } catch (error) {
-        console.error('[Supabase initial load failed]', error);
-      }
-
-      // Seed the official school directory only when Supabase has no rows.
-      try {
-        await ensureSchoolsInitialized();
-      } catch (error) {
-        console.error('[Supabase school directory initialization failed]', error);
-      }
-      unsubSchools = subscribeSchools((liveSchools) => {
-        if (liveSchools && liveSchools.length > 0) {
-          saveSchoolsSettings(liveSchools);
-          const syncRes = ensurePerSchoolExaminadoresFromLiveSchools(liveSchools);
-          if (syncRes.added > 0 && isSupabaseConfigured()) {
-            void saveDropdownsSettingsRemote(syncRes.bundle)
-              .then(() => markDropdownsSynced(syncRes.bundle.updatedAt))
-              .catch(() => {});
-          }
-        }
-      });
-      unsubCandidates = subscribeCandidates((liveCandidates, detailedMap) => {
-        const sorted = sortCandidatesByRegistrationDateDesc(dedupeCandidatesById(liveCandidates));
-        setCandidates(sorted);
-        setCandidateDetailedMap(detailedMap);
-        void runAutomatic1YearRgpdArchiving(
-          sorted,
-          detailedMap,
-          archivedCandidates,
-          (newRecords, idsToRemove) => {
-            const idSet = new Set(idsToRemove);
-            setCandidates((prev) => prev.filter((c) => !idSet.has(c.id)));
-            setCandidateDetailedMap((prev) => {
-              const next = { ...prev };
-              idsToRemove.forEach((id) => delete next[id]);
-              return next;
+    const maybeRunAutoArchive = () => {
+      if (!active || autoArchiveRan || !archivedLoaded || !candidatesLoaded) return;
+      autoArchiveRan = true;
+      void runAutomatic1YearRgpdArchiving(
+        candidatesRef.current,
+        candidateDetailedMapRef.current,
+        archivedCandidatesRef.current,
+        (newRecords, idsToRemove) => {
+          const idSet = new Set(idsToRemove);
+          setCandidates((prev) => prev.filter((c) => !idSet.has(c.id)));
+          setCandidateDetailedMap((prev) => {
+            const next = { ...prev };
+            idsToRemove.forEach((id) => {
+              delete next[id];
+              loadedDetailedIdsRef.current.delete(id);
             });
-            setArchivedCandidates((prev) => [...newRecords, ...prev]);
-          },
-          showToast
-        );
-      });
-      unsubVacancies = subscribeVacancies(setVacancies);
-      unsubArchivedCandidates = subscribeArchivedCandidates((records) => {
-        setArchivedCandidates(records);
-      });
-      unsubArchivedVacancies = subscribeArchivedVacancies((records) => {
-        setArchivedVacancies(records);
-      });
-      unsubEvents = subscribeEvents(setCalendarEvents);
+            return next;
+          });
+          setArchivedCandidates((prev) => [...newRecords, ...prev]);
+        },
+        showToast
+      );
     };
 
-    loadData();
+    // 1. Start lightweight data & realtime subscriptions IMMEDIATELY (do not wait for full candidate load)
+    const unsubVacancies = subscribeVacancies(setVacancies);
+    const unsubArchivedCandidates = subscribeArchivedCandidates((records) => {
+      setArchivedCandidates(records);
+      archivedLoaded = true;
+      maybeRunAutoArchive();
+    });
+    const unsubArchivedVacancies = subscribeArchivedVacancies(setArchivedVacancies);
+    const unsubEvents = subscribeEvents(setCalendarEvents);
 
-    // Refresh the cached candidate data after imports.
-    const handleSupabaseEvent = async () => {
-      try {
-        invalidateCandidatesCache();
-        const candRes = await fetchCandidatesFromSupabase();
-        setCandidates(sortCandidatesByRegistrationDateDesc(dedupeCandidatesById(candRes.candidates)));
-        setCandidateDetailedMap(candRes.detailedMap);
-      } catch (e) {
-        console.error('[Supabase reload error]', e);
+    void ensureSchoolsInitialized().catch((error) => {
+      console.error('[Supabase school directory initialization failed]', error);
+    });
+    const unsubSchools = subscribeSchools((liveSchools) => {
+      if (liveSchools && liveSchools.length > 0) {
+        saveSchoolsSettings(liveSchools);
+        const syncRes = ensurePerSchoolExaminadoresFromLiveSchools(liveSchools);
+        if (syncRes.added > 0 && isSupabaseConfigured()) {
+          void saveDropdownsSettingsRemote(syncRes.bundle)
+            .then(() => markDropdownsSynced(syncRes.bundle.updatedAt))
+            .catch(() => {});
+        }
       }
+    });
+
+    // 2. Start Supabase Realtime listener for candidates immediately (incremental patches by ID)
+    const unsubCandidatesRealtime = subscribeCandidatesRealtime({
+      onPatch: (patch) => {
+        if (!active) return;
+        if (patch.eventType === 'DELETE') {
+          setCandidates((prev) => prev.filter((c) => c.id !== patch.candidateId));
+          loadedDetailedIdsRef.current.delete(patch.candidateId);
+          setCandidateDetailedMap((prev) => {
+            if (!prev[patch.candidateId]) return prev;
+            const next = { ...prev };
+            delete next[patch.candidateId];
+            return next;
+          });
+          return;
+        }
+        if (patch.summary) {
+          const patchedSummary = patch.summary;
+          setCandidates((prev) => {
+            const exists = prev.some((c) => c.id === patchedSummary.id);
+            const updated = exists
+              ? prev.map((c) => (c.id === patchedSummary.id ? patchedSummary : c))
+              : [patchedSummary, ...prev];
+            return sortCandidatesByRegistrationDateDesc(dedupeCandidatesById(updated));
+          });
+          loadedDetailedIdsRef.current.delete(patchedSummary.id);
+          allDetailsLoadedRef.current = false;
+          if (selectedProfileIdRef.current === patchedSummary.id) {
+            void ensureCandidateDetailedLoaded(patchedSummary.id, true);
+          }
+        }
+      },
+      onFallbackRefresh: () => {
+        if (!active) return;
+        allDetailsLoadedRef.current = false;
+        loadedDetailedIdsRef.current.clear();
+        void fetchCandidatesFromSupabase({
+          forceRefresh: true,
+          onPage: (pageList, info) => {
+            if (!active) return;
+            setCandidates(sortCandidatesByRegistrationDateDesc(dedupeCandidatesById(pageList)));
+            setIsStreamingMoreCandidates(info.hasMore);
+          },
+        }).catch((err) => console.error('[Supabase candidates fallback refresh]', err));
+      },
+    });
+
+    // 3. Stream candidate summaries progressively (page 1 first -> render immediately -> rest in background)
+    const loadProgressiveCandidates = async (forceRefresh = false) => {
+      try {
+        const candRes = await fetchCandidatesFromSupabase({
+          forceRefresh,
+          onPage: (progressiveList, info) => {
+            if (!active) return;
+            setCandidates(sortCandidatesByRegistrationDateDesc(dedupeCandidatesById(progressiveList)));
+            setIsLoadingCandidatesInitial(false);
+            setIsStreamingMoreCandidates(info.hasMore);
+          },
+        });
+        if (!active) return;
+        setCandidates(sortCandidatesByRegistrationDateDesc(dedupeCandidatesById(candRes.candidates)));
+        if (Object.keys(candRes.detailedMap).length > 0) {
+          Object.keys(candRes.detailedMap).forEach((id) => loadedDetailedIdsRef.current.add(id));
+          setCandidateDetailedMap((prev) => ({ ...prev, ...candRes.detailedMap }));
+        }
+        setIsLoadingCandidatesInitial(false);
+        setIsStreamingMoreCandidates(false);
+        candidatesLoaded = true;
+        maybeRunAutoArchive();
+      } catch (error) {
+        console.error('[Supabase initial candidates load failed]', error);
+        if (active) {
+          setIsLoadingCandidatesInitial(false);
+          setIsStreamingMoreCandidates(false);
+        }
+      }
+    };
+
+    void loadProgressiveCandidates(false);
+
+    // Refresh cached candidate summaries after imports or external edits
+    const handleSupabaseEvent = () => {
+      invalidateCandidatesCache();
+      loadedDetailedIdsRef.current.clear();
+      allDetailsLoadedRef.current = false;
+      void loadProgressiveCandidates(true).then(() => {
+        if (active && selectedProfileIdRef.current) {
+          void ensureCandidateDetailedLoaded(selectedProfileIdRef.current, true);
+        }
+      });
     };
     window.addEventListener('supabase_candidates_updated', handleSupabaseEvent);
 
     return () => {
-      unsubCandidates();
+      active = false;
+      unsubCandidatesRealtime();
       unsubVacancies();
       unsubSchools();
       unsubArchivedCandidates();
@@ -322,32 +656,72 @@ export default function App() {
       unsubEvents();
       window.removeEventListener('supabase_candidates_updated', handleSupabaseEvent);
     };
-  }, []);
+  }, [ensureCandidateDetailedLoaded, showToast]);
 
-  // Modals and selection state
-  const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
-  const [selectedCandidateIdForProfile, setSelectedCandidateIdForProfile] = useState<string>('');
-  const [selectedCandidateTabForProfile, setSelectedCandidateTabForProfile] = useState<1 | 2 | 3 | 4 | 5 | undefined>(undefined);
-  const [pendingCribaReturn, setPendingCribaReturn] = useState<CribaReturnContext | null>(null);
-  const [resumeCribaContext, setResumeCribaContext] = useState<CribaReturnContext | null>(null);
-  const [keywordSearchQuery, setKeywordSearchQuery] = useState<string>('');
-  const [isNewVacancyOpen, setIsNewVacancyOpen] = useState(false);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
-  const [isLogoutOpen, setIsLogoutOpen] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // Automatically fetch single candidate detail when opening their profile
+  React.useEffect(() => {
+    if (selectedCandidateIdForProfile) {
+      void ensureCandidateDetailedLoaded(selectedCandidateIdForProfile);
+    }
+  }, [selectedCandidateIdForProfile, ensureCandidateDetailedLoaded]);
 
-  const currentTheme = THEME_OPTIONS.find((t) => t.id === themeId) || THEME_OPTIONS[0];
+  // Lazily hydrate full details only when entering global analysis/search/compare views or SearchModal
+  React.useEffect(() => {
+    if (currentNav === 'listados' || currentNav === 'busqueda' || currentNav === 'comparar') {
+      void ensureAllCandidateDetailsLoaded();
+    }
+  }, [currentNav, ensureAllCandidateDetailsLoaded]);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 4000);
-  };
+  React.useEffect(() => {
+    if (isSearchOpen) {
+      void ensureAllCandidateDetailsLoaded();
+    }
+  }, [isSearchOpen, ensureAllCandidateDetailsLoaded]);
+
+  // Real-time in-app & browser reminder watcher (runs every 60s on calendarEvents)
+  React.useEffect(() => {
+    const checkDueReminders = () => {
+      const nowParts = getMadridNowParts();
+      for (const evt of calendarEvents) {
+        const evalRes = evaluateEventReminder(evt, nowParts);
+        if (!evalRes.isWithinReminderWindow) continue;
+        const triggerKey = `${evt.id}::${evt.reminder}::${evt.date}::${evt.startTime || 'allDay'}`;
+        if (triggeredReminderKeysRef.current.has(triggerKey)) continue;
+        triggeredReminderKeysRef.current.add(triggerKey);
+
+        const withWhom = evt.linkedName ? ` · Con: ${evt.linkedName}` : '';
+        const whenStr = evt.allDay ? 'Hoy' : evt.startTime || '';
+        const remText = evt.reminder !== 'none' ? ` (${REMINDER_LABELS[evt.reminder]})` : '';
+        const msg = `Recordatorio${remText}: ${evt.title}${withWhom}${whenStr ? ` · ${whenStr}` : ''}`;
+        showToast(msg);
+
+        if (
+          typeof window !== 'undefined' &&
+          'Notification' in window &&
+          Notification.permission === 'granted'
+        ) {
+          try {
+            new Notification(evt.title, {
+              body: `${evt.linkedName ? `Con: ${evt.linkedName} · ` : ''}${whenStr || 'Hoy'} · ${evt.schoolName || 'Consolación'}`,
+            });
+          } catch {
+            // Ignore notification failures in restricted iframe contexts
+          }
+        }
+      }
+    };
+
+    checkDueReminders();
+    const timer = window.setInterval(checkDueReminders, 60_000);
+    return () => window.clearInterval(timer);
+  }, [calendarEvents, showToast]);
 
   const handleOpenCandidateFullProfile = (cand: Candidate, tabId?: 1 | 2 | 3 | 4 | 5) => {
     setPendingCribaReturn(null);
     setSelectedCandidateIdForProfile(cand.id);
     setSelectedCandidateTabForProfile(tabId);
     setCurrentNav('candidatos');
+    void ensureCandidateDetailedLoaded(cand.id);
   };
 
   const handleAssignCandidatesToVacancy = async (vacancyId: string, candidateIds: string[]) => {
@@ -381,6 +755,7 @@ export default function App() {
     updatedCand: Candidate,
     updatedDet: CandidateDetailed
   ) => {
+    loadedDetailedIdsRef.current.add(updatedCand.id);
     setCandidates((prev) =>
       prev.map((c) => (c.id === updatedCand.id ? updatedCand : c))
     );
@@ -400,6 +775,13 @@ export default function App() {
   ) => {
     if (items.length === 0) return;
 
+    // Ensure full detailed records are loaded before archiving so nothing is lost in Archive
+    const missingDetailIds = items
+      .filter((i) => !i.detailed && !loadedDetailedIdsRef.current.has(i.candidate.id))
+      .map((i) => i.candidate.id);
+    const hydratedMap =
+      missingDetailIds.length > 0 ? await ensureCandidateDetailsBatch(missingDetailIds) : {};
+
     const motivoCfg = MOTIVOS_CANDIDATOS_CONFIG[motivo];
     const nowDateStr = new Date().toLocaleDateString('es-ES', {
       day: '2-digit',
@@ -409,7 +791,11 @@ export default function App() {
     const stamp = Date.now();
 
     const newArchiveRecords: ArchiveRecordCandidate[] = items.map(({ candidate, detailed }, idx) => {
-      const det = detailed || candidateDetailedMap[candidate.id] || getCandidateDetails(candidate);
+      const det =
+        detailed ||
+        hydratedMap[candidate.id] ||
+        candidateDetailedMapRef.current[candidate.id] ||
+        getCandidateDetails(candidate);
       const colegioPreferente =
         det.postulaA?.colegiosInteres?.[0] || candidate.city || 'Colegio Consolación';
       const etapaStr =
@@ -789,6 +1175,12 @@ export default function App() {
     }
   ) => {
     if (!items.length) return;
+    const missingDetailIds = items
+      .filter((i) => !i.detailed && !loadedDetailedIdsRef.current.has(i.candidate.id))
+      .map((i) => i.candidate.id);
+    const hydratedBolsaMap =
+      missingDetailIds.length > 0 ? await ensureCandidateDetailsBatch(missingDetailIds) : {};
+
     const {
       sourceCourse,
       targetCourse,
@@ -801,7 +1193,11 @@ export default function App() {
     const obsTrim = observaciones.trim();
 
     const enrichWithPlanning = (cand: Candidate, det?: CandidateDetailed) => {
-      const base = det || candidateDetailedMap[cand.id] || getCandidateDetails(cand);
+      const base =
+        det ||
+        hydratedBolsaMap[cand.id] ||
+        candidateDetailedMapRef.current[cand.id] ||
+        getCandidateDetails(cand);
       const prevNotes = Array.isArray(base.notasProximoCurso) ? base.notasProximoCurso : [];
       const nextNotes = notaProximoCurso
         ? [{ ...notaProximoCurso, id: `${notaProximoCurso.id}-${cand.id}` }, ...prevNotes]
@@ -841,7 +1237,11 @@ export default function App() {
       updatedDet: CandidateDetailed;
       bolsaArchiveRecord: ArchiveRecordCandidate;
     }> = items.map(({ candidate, detailed }, idx) => {
-      const baseDet = detailed || candidateDetailedMap[candidate.id] || getCandidateDetails(candidate);
+      const baseDet =
+        detailed ||
+        hydratedBolsaMap[candidate.id] ||
+        candidateDetailedMapRef.current[candidate.id] ||
+        getCandidateDetails(candidate);
       const entryNote = obsTrim || `Incluido para el curso sucesivo ${targetCourse} y custodiado en Bolsa de Reserva.`;
 
       const newHistoryEntry: CandidateCourseHistoryEntry = {
@@ -1096,9 +1496,18 @@ export default function App() {
 
   const handleRefreshAllCandidatesScan = async () => {
     invalidateCandidatesCache();
-    const candRes = await fetchCandidatesFromSupabase();
+    loadedDetailedIdsRef.current.clear();
+    allDetailsLoadedRef.current = false;
+    const candRes = await fetchCandidatesFromSupabase({
+      forceRefresh: true,
+      onPage: (pageList, info) => {
+        setCandidates(sortCandidatesByRegistrationDateDesc(dedupeCandidatesById(pageList)));
+        setIsStreamingMoreCandidates(info.hasMore);
+      },
+    });
     setCandidates(sortCandidatesByRegistrationDateDesc(dedupeCandidatesById(candRes.candidates)));
-    setCandidateDetailedMap(candRes.detailedMap);
+    setIsStreamingMoreCandidates(false);
+    await ensureAllCandidateDetailsLoaded(true);
   };
 
   // Auth Loading state
@@ -1124,78 +1533,124 @@ export default function App() {
   return (
     <div className="min-h-screen bg-neutral-100/70 text-neutral-900 font-sans selection:bg-blue-200">
       {/* Fixed Left Sidebar */}
-      <Sidebar
-        currentNav={currentNav}
-        onSelectNav={(id) => {
-          if (id !== 'candidatos') {
-            setPendingCribaReturn(null);
-          }
-          if (id !== 'ajustes') {
-            setInitialSettingsTab(undefined);
-          }
-          setCurrentNav(id);
-        }}
-        theme={currentTheme}
-        isOpenMobile={isMobileMenuOpen}
-        onCloseMobile={() => setIsMobileMenuOpen(false)}
-        onLogoutClick={() => setIsLogoutOpen(true)}
-        candidatesCount={activeCandidatesForCourse.length}
-        vacanciesCount={vacancies.filter((v) => !isNonTeachingVacancy(v)).length}
-        noDocenteVacanciesCount={vacancies.filter((v) => isNonTeachingVacancy(v)).length}
-        calendarEventsCount={0}
-        keywordSearchQuery={keywordSearchQuery}
-        onKeywordSearchChange={(nextQuery) => {
-          setKeywordSearchQuery(nextQuery);
-          if (nextQuery.trim().length >= 2 && currentNav !== 'busqueda') {
-            setPendingCribaReturn(null);
-            setCurrentNav('busqueda');
-          }
-        }}
-        onKeywordSearchSubmit={(submittedQuery) => {
-          setKeywordSearchQuery(submittedQuery);
-          setPendingCribaReturn(null);
-          setCurrentNav('busqueda');
-        }}
-      />
+      {(() => {
+        const nowParts = getMadridNowParts();
+        const todayCalendarEventsCount = calendarEvents.filter(
+          (ev) =>
+            ev.status !== 'completado' &&
+            ev.status !== 'cancelado' &&
+            ev.date === nowParts.iso
+        ).length;
+        const activeRemindersCount = buildUnifiedReminders(
+          calendarEvents,
+          activeCandidatesForCourse,
+          candidateDetailedMap,
+          nowParts
+        ).filter((item) => item.isDueNow || item.isToday).length;
 
-      {/* Main Content Area */}
-      <div className="lg:pl-72 flex flex-col min-h-screen">
-        {/* Mobile Header Bar */}
-        <div className="lg:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-neutral-200">
-          <button
-            onClick={() => setIsMobileMenuOpen(true)}
-            className="p-2 text-neutral-600 hover:text-neutral-900 rounded-lg hover:bg-neutral-100"
-            aria-label="Abrir menú"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-white p-0.5 flex items-center justify-center border border-neutral-200 shadow-xs shrink-0 overflow-hidden">
-              <img
-                src={fundacion.logoUrl || DEFAULT_SYSTEM_LOGO_URL}
-                alt="Logo Fundación Educativa Consolación"
-                className="w-full h-full object-contain"
-              />
-            </div>
-            <div className="text-left">
-              <span className="font-black text-base text-neutral-900 block leading-tight">
-                Consolación
-              </span>
-              <span className="text-[9px] font-extrabold tracking-wider text-neutral-500 uppercase">
-                Fundación Educativa
-              </span>
-            </div>
-          </div>
-          <button
-            onClick={() => setIsSearchOpen(true)}
-            className="p-2 text-neutral-600 hover:text-neutral-900 rounded-lg hover:bg-neutral-100"
-          >
-            <Search className="w-5 h-5" />
-          </button>
-        </div>
+        return (
+          <>
+            <Sidebar
+              currentNav={currentNav}
+              onSelectNav={(id) => {
+                if (id !== 'candidatos') {
+                  setPendingCribaReturn(null);
+                }
+                if (id !== 'ajustes') {
+                  setInitialSettingsTab(undefined);
+                }
+                React.startTransition(() => {
+                  setCurrentNav(id);
+                });
+              }}
+              theme={currentTheme}
+              isOpenMobile={isMobileMenuOpen}
+              onCloseMobile={() => setIsMobileMenuOpen(false)}
+              onLogoutClick={() => setIsLogoutOpen(true)}
+              candidatesCount={activeCandidatesForCourse.length}
+              vacanciesCount={kpiMetrics.docenteVacanciesCount}
+              noDocenteVacanciesCount={kpiMetrics.noDocenteVacanciesCount}
+              calendarEventsCount={todayCalendarEventsCount}
+              remindersCount={activeRemindersCount}
+              onOpenReminders={() => setIsRemindersOpen(true)}
+              keywordSearchQuery={keywordSearchQuery}
+              onKeywordSearchChange={(nextQuery) => {
+                setKeywordSearchQuery(nextQuery);
+                if (nextQuery.trim().length >= 2 && currentNav !== 'busqueda') {
+                  setPendingCribaReturn(null);
+                  React.startTransition(() => {
+                    setCurrentNav('busqueda');
+                  });
+                }
+              }}
+              onKeywordSearchSubmit={(submittedQuery) => {
+                setKeywordSearchQuery(submittedQuery);
+                setPendingCribaReturn(null);
+                React.startTransition(() => {
+                  setCurrentNav('busqueda');
+                });
+              }}
+            />
+
+            {/* Main Content Area */}
+            <div className="lg:pl-72 flex flex-col min-h-screen min-w-0">
+              {/* Mobile Header Bar */}
+              <div className="lg:hidden flex items-center justify-between px-4 py-3 bg-white border-b border-neutral-200">
+                <button
+                  onClick={() => setIsMobileMenuOpen(true)}
+                  className="p-2 text-neutral-600 hover:text-neutral-900 rounded-lg hover:bg-neutral-100"
+                  aria-label="Abrir menú"
+                >
+                  <Menu className="w-5 h-5" />
+                </button>
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-white p-0.5 flex items-center justify-center border border-neutral-200 shadow-xs shrink-0 overflow-hidden">
+                    <img
+                      src={fundacion.logoUrl || DEFAULT_SYSTEM_LOGO_URL}
+                      alt="Logo Fundación Educativa Consolación"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                  <div className="text-left">
+                    <span className="font-black text-base text-neutral-900 block leading-tight">
+                      Consolación
+                    </span>
+                    <span className="text-[9px] font-extrabold tracking-wider text-neutral-500 uppercase">
+                      Fundación Educativa
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsRemindersOpen(true)}
+                    className="relative p-2 text-neutral-600 hover:text-neutral-900 rounded-lg hover:bg-neutral-100"
+                    aria-label="Abrir recordatorios y avisos"
+                    title="Recordatorios y Avisos"
+                  >
+                    <Bell className="w-5 h-5" />
+                    {activeRemindersCount > 0 && (
+                      <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-mono font-bold flex items-center justify-center tabular-nums">
+                        {activeRemindersCount}
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    onClick={() => setIsSearchOpen(true)}
+                    className="p-2 text-neutral-600 hover:text-neutral-900 rounded-lg hover:bg-neutral-100"
+                    aria-label="Buscar"
+                  >
+                    <Search className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
 
         {/* Body Container */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+        <main
+          className={`flex-1 p-4 sm:p-6 lg:px-8 lg:py-6 w-full mx-auto min-w-0 ${
+            currentNav === 'candidatos' ? 'max-w-none' : 'max-w-[1680px]'
+          }`}
+        >
           {currentNav === 'panel' ? (
             <div>
               {/* A. CABECERA / BANNER SUPERIOR */}
@@ -1222,22 +1677,13 @@ export default function App() {
               <KpiCards
                 theme={currentTheme}
                 candidatesCount={activeCandidatesForCourse.length}
-                advancedCandidatesCount={
-                  activeCandidatesForCourse.filter((c) =>
-                    ['entrevista', 'simulacion', 'oferta', 'contratado'].includes(c.stage)
-                  ).length
-                }
-                vacanciesCount={
-                  vacancies.filter((v) => !['Cerrada', 'Descartada'].includes(v.estadoProceso)).length
-                }
+                advancedCandidatesCount={kpiMetrics.advancedCount}
+                vacanciesCount={kpiMetrics.openVacanciesCount}
                 totalVacanciesCount={vacancies.length}
-                completedCount={
-                  vacancies.filter((v) => ['Cerrada', 'Incorporación', 'Seguimiento'].includes(v.estadoProceso)).length +
-                  activeCandidatesForCourse.filter((c) => ['contratado', 'descartado'].includes(c.stage)).length
-                }
-                onFilterCandidates={() => setCurrentNav('candidatos')}
-                onFilterVacancies={() => setCurrentNav('vacantes')}
-                onFilterCompleted={() => setCurrentNav('listados')}
+                completedCount={kpiMetrics.completedCount}
+                onFilterCandidates={() => React.startTransition(() => setCurrentNav('candidatos'))}
+                onFilterVacancies={() => React.startTransition(() => setCurrentNav('vacantes'))}
+                onFilterCompleted={() => React.startTransition(() => setCurrentNav('listados'))}
               />
 
               {/* B2. PULSO OPERATIVO DEL DÍA Y PRÓXIMAS CITAS */}
@@ -1246,9 +1692,9 @@ export default function App() {
                 candidates={activeCandidatesForCourse}
                 candidateDetailedMap={candidateDetailedMap}
                 calendarEvents={calendarEvents}
-                onOpenCandidates={() => setCurrentNav('candidatos')}
-                onOpenCalendar={() => setCurrentNav('calendario')}
-                onOpenReports={() => setCurrentNav('listados')}
+                onOpenCandidates={() => React.startTransition(() => setCurrentNav('candidatos'))}
+                onOpenCalendar={() => React.startTransition(() => setCurrentNav('calendario'))}
+                onOpenReports={() => React.startTransition(() => setCurrentNav('listados'))}
               />
 
               {/* C. SECCIÓN DE GRÁFICOS Y ESTADÍSTICAS (2 Bloques) */}
@@ -1256,15 +1702,15 @@ export default function App() {
                 {/* Bloque 1: Distribución (Fase / Fuente) */}
                 <DistributionBlock
                   theme={currentTheme}
-                  onViewAllCandidates={() => setCurrentNav('candidatos')}
+                  onViewAllCandidates={() => React.startTransition(() => setCurrentNav('candidatos'))}
                   candidates={activeCandidatesForCourse}
                 />
 
                 {/* Bloque 2: Vacantes */}
                 <VacanciesBlock
                   theme={currentTheme}
-                  onViewAllVacancies={() => setCurrentNav('vacantes')}
-                  onNewVacancy={() => setCurrentNav('vacantes')}
+                  onViewAllVacancies={() => React.startTransition(() => setCurrentNav('vacantes'))}
+                  onNewVacancy={() => React.startTransition(() => setCurrentNav('vacantes'))}
                   vacancies={vacancies}
                 />
               </div>
@@ -1277,9 +1723,10 @@ export default function App() {
                 googleSettings={googleSettings}
                 onGoogleSettingsUpdated={setGoogleSettings}
                 onOpenCandidateDetail={(candidate) => handleOpenCandidateFullProfile(candidate)}
+                onEnsureCandidateDetailsBatch={ensureCandidateDetailsBatch}
                 onOpenGoogleFormsSettings={() => {
                   setInitialSettingsTab('integracion');
-                  setCurrentNav('ajustes');
+                  React.startTransition(() => setCurrentNav('ajustes'));
                 }}
                 onDeleteCandidates={async (idsToRemove) => {
                   await deleteCandidates(idsToRemove);
@@ -1289,6 +1736,7 @@ export default function App() {
                     const next = { ...prev };
                     idsToRemove.forEach((id) => {
                       delete next[id];
+                      loadedDetailedIdsRef.current.delete(id);
                     });
                     return next;
                   });
@@ -1300,18 +1748,9 @@ export default function App() {
               <RecentActivityAndInterviews
                 theme={currentTheme}
                 onOpenCandidateDetail={(candidate) => handleOpenCandidateFullProfile(candidate)}
-                onOpenCalendar={() => setCurrentNav('calendario')}
+                onOpenCalendar={() => React.startTransition(() => setCurrentNav('calendario'))}
                 candidates={activeCandidatesForCourse}
-                interviews={calendarEvents.filter((event) => event.category === 'entrevistas').map((event) => ({
-                  id: event.id,
-                  candidateName: event.linkedName || event.title,
-                  candidateSpecialty: '',
-                  time: event.startTime || '',
-                  date: event.date,
-                  type: event.locationType === 'videollamada' ? 'Online (Google Meet)' as const : 'Presencial (Despacho Dirección)' as const,
-                  interviewers: event.interviewers,
-                  status: event.status === 'completado' ? 'completada' as const : 'confirmada' as const,
-                }))}
+                interviews={panelInterviews}
               />
             </div>
           ) : currentNav === 'busqueda' ? (
@@ -1328,6 +1767,8 @@ export default function App() {
                 setSelectedCandidateTabForProfile(tabId);
                 setCurrentNav('candidatos');
               }}
+              isLoadingAllDetails={isLoadingAllDetails}
+              onEnsureAllCandidateDetails={() => ensureAllCandidateDetailsLoaded()}
             />
           ) : currentNav === 'candidatos' ? (
             /* Componente Completo para el Menú CANDIDATOS con 6 Módulos */
@@ -1355,6 +1796,7 @@ export default function App() {
               }}
               onDeleteCandidates={async (idsToRemove) => {
                 setCandidates((prev) => prev.filter((c) => !idsToRemove.includes(c.id)));
+                idsToRemove.forEach((id) => loadedDetailedIdsRef.current.delete(id));
                 try {
                   await deleteCandidates(idsToRemove);
                   showToast(`Se han eliminado ${idsToRemove.length} candidatos del sistema.`);
@@ -1370,6 +1812,15 @@ export default function App() {
               onRefreshCandidatesScan={handleRefreshAllCandidatesScan}
               onAssignCandidatesToVacancy={handleAssignCandidatesToVacancy}
               onCandidateDetailedUpdated={handleCandidateDetailedUpdated}
+              onEnsureCandidateDetail={ensureCandidateDetailedLoaded}
+              onEnsureCandidateDetailsBatch={ensureCandidateDetailsBatch}
+              onEnsureAllCandidateDetails={() => ensureAllCandidateDetailsLoaded()}
+              loadingCandidateDetailId={loadingCandidateDetailId}
+              isLoadingAllDetails={isLoadingAllDetails}
+              isLoadingCandidatesInitial={isLoadingCandidatesInitial}
+              isStreamingMoreCandidates={isStreamingMoreCandidates}
+              calendarEvents={calendarEvents}
+              onSaveCalendarEvent={handleSaveCalendarEvent}
             />
           ) : currentNav === 'vacantes' ? (
             /* Componente Completo para el Menú VACANTES DOCENTES */
@@ -1379,6 +1830,8 @@ export default function App() {
               candidates={activeCandidatesForCourse}
               candidateDetailedMap={candidateDetailedMap}
               onCandidateDetailedUpdated={handleCandidateDetailedUpdated}
+              onEnsureAllCandidateDetails={() => ensureAllCandidateDetailsLoaded()}
+              isLoadingAllDetails={isLoadingAllDetails}
               vacancies={vacancies}
               academicYear={academicYear}
               onUpdateVacancies={setVacancies}
@@ -1395,6 +1848,8 @@ export default function App() {
               }}
               resumeCribaContext={resumeCribaContext}
               onConsumeResumeCriba={() => setResumeCribaContext(null)}
+              calendarEvents={calendarEvents}
+              onSaveCalendarEvent={handleSaveCalendarEvent}
             />
           ) : currentNav === 'vacantes-no-docentes' ? (
             /* Componente Completo para el Menú VACANTES NO DOCENTES (búsqueda por CV/PDF) */
@@ -1404,6 +1859,8 @@ export default function App() {
               candidates={activeCandidatesForCourse}
               candidateDetailedMap={candidateDetailedMap}
               onCandidateDetailedUpdated={handleCandidateDetailedUpdated}
+              onEnsureAllCandidateDetails={() => ensureAllCandidateDetailsLoaded()}
+              isLoadingAllDetails={isLoadingAllDetails}
               vacancies={vacancies}
               academicYear={academicYear}
               onUpdateVacancies={setVacancies}
@@ -1420,6 +1877,8 @@ export default function App() {
               }}
               resumeCribaContext={resumeCribaContext}
               onConsumeResumeCriba={() => setResumeCribaContext(null)}
+              calendarEvents={calendarEvents}
+              onSaveCalendarEvent={handleSaveCalendarEvent}
             />
           ) : currentNav === 'calendario' ? (
             /* Componente Completo para el Menú CALENDARIO */
@@ -1428,7 +1887,7 @@ export default function App() {
               events={calendarEvents}
               candidates={activeCandidatesForCourse}
               vacancies={vacancies}
-              onSaveEvent={async (event) => { await saveEvent(event); }}
+              onSaveEvent={handleSaveCalendarEvent}
               onBackToPanel={() => setCurrentNav('panel')}
               onOpenCandidateProfile={(candidateId) => {
                 setPendingCribaReturn(null);
@@ -1453,6 +1912,9 @@ export default function App() {
                 setCurrentNav('candidatos');
                 showToast(`Abriendo ficha completa del aspirante...`);
               }}
+              onEnsureAllCandidateDetails={() => ensureAllCandidateDetailsLoaded()}
+              onEnsureCandidateDetail={ensureCandidateDetailedLoaded}
+              isLoadingAllDetails={isLoadingAllDetails}
             />
           ) : currentNav === 'comparar' ? (
             /* Componente Completo para el Menú COMPARAR */
@@ -1474,6 +1936,9 @@ export default function App() {
                 setCurrentNav('candidatos');
                 showToast(`Abriendo perfil detallado del aspirante...`);
               }}
+              onEnsureCandidateDetailsBatch={ensureCandidateDetailsBatch}
+              onEnsureAllCandidateDetails={() => ensureAllCandidateDetailsLoaded()}
+              isLoadingAllDetails={isLoadingAllDetails}
             />
           ) : currentNav === 'archivo' ? (
             /* Componente Completo para el Menú ARCHIVO E HISTÓRICO */
@@ -1510,7 +1975,10 @@ export default function App() {
               candidateDetailedMap={candidateDetailedMap}
               vacancies={vacancies}
               archivedCandidates={archivedCandidates}
+              onEnsureAllCandidateDetails={() => ensureAllCandidateDetailsLoaded()}
+              isLoadingAllDetails={isLoadingAllDetails}
               onCandidateUpdated={async (updatedCand, updatedDet) => {
+                loadedDetailedIdsRef.current.add(updatedCand.id);
                 setCandidates((prev) =>
                   prev.map((c) => (c.id === updatedCand.id ? updatedCand : c))
                 );
@@ -1558,7 +2026,10 @@ export default function App() {
             </span>
           </div>
         </footer>
-      </div>
+            </div>
+          </>
+        );
+      })()}
 
       {/* Candidate Profile Inspection Modal */}
       <CandidateModal
@@ -1622,7 +2093,61 @@ export default function App() {
         candidates={activeCandidatesForCourse}
         detailedMap={candidateDetailedMap}
         vacancies={vacancies}
+        isLoadingAllDetails={isLoadingAllDetails}
       />
+
+      {/* Global Reminders Drawer */}
+      <RemindersDrawerModal
+        isOpen={isRemindersOpen}
+        onClose={() => setIsRemindersOpen(false)}
+        calendarEvents={calendarEvents}
+        candidates={activeCandidatesForCourse}
+        candidateDetailedMap={candidateDetailedMap}
+        onOpenCalendar={() => {
+          setIsRemindersOpen(false);
+          setCurrentNav('calendario');
+        }}
+        onEditEvent={(evt) => {
+          setIsRemindersOpen(false);
+          setEditingEventFromDrawer(evt);
+        }}
+        onOpenCandidateProfile={(candidateId, tabId) => {
+          setIsRemindersOpen(false);
+          setPendingCribaReturn(null);
+          setSelectedCandidateIdForProfile(candidateId);
+          setSelectedCandidateTabForProfile(tabId);
+          setCurrentNav('candidatos');
+        }}
+        onEnableBrowserNotifications={handleEnableBrowserNotifications}
+        browserNotificationPermission={browserNotifPermission}
+      />
+
+      {/* Event Detail Modal opened directly from Reminders Drawer */}
+      {editingEventFromDrawer && (
+        <EventDetailModal
+          isOpen={true}
+          onClose={() => setEditingEventFromDrawer(null)}
+          onSave={async (evt) => {
+            await handleSaveCalendarEvent(evt);
+            showToast(`Evento "${evt.title}" actualizado.`);
+          }}
+          onDelete={async (eventId) => {
+            await handleDeleteCalendarEvent(eventId);
+            showToast('Evento eliminado del calendario.');
+          }}
+          eventToEdit={editingEventFromDrawer}
+          theme={currentTheme}
+          candidates={activeCandidatesForCourse}
+          vacancies={vacancies}
+          onOpenCandidateProfile={(cid) => {
+            setEditingEventFromDrawer(null);
+            setPendingCribaReturn(null);
+            setSelectedCandidateIdForProfile(cid);
+            setSelectedCandidateTabForProfile(undefined);
+            setCurrentNav('candidatos');
+          }}
+        />
+      )}
 
       {/* Logout Modal */}
       <LogoutModal

@@ -10,6 +10,7 @@ import {
 } from '../utils/candidateDuplicates';
 import {
   fetchAppRecords,
+  fetchCandidatesDetailedBatchFromSupabase,
   fetchCandidatesFromSupabase,
   fetchGoogleFormSyncLogsFromSupabase,
   invalidateCandidatesCache,
@@ -351,12 +352,12 @@ export async function syncGoogleFormToSupabase(params: {
 
     // 3b. Cargar índice actual de candidatos activos y archivados para control automático de duplicados por DNI / Email
     invalidateCandidatesCache();
-    const [activeRes, archivedCandidates] = await Promise.all([
-      fetchCandidatesFromSupabase(),
+    const [activeRes, existingDetailedMap, archivedCandidates] = await Promise.all([
+      fetchCandidatesFromSupabase({ forceRefresh: true }),
+      fetchCandidatesDetailedBatchFromSupabase({ forceRefresh: true }),
       fetchAppRecords<ArchiveRecordCandidate>('archived_candidates').catch(() => [] as ArchiveRecordCandidate[]),
     ]);
     const existingActiveCandidates = activeRes.candidates;
-    const existingDetailedMap = activeRes.detailedMap;
     const lookupIndex = buildCandidateLookupIndex(
       existingActiveCandidates,
       existingDetailedMap,
@@ -567,11 +568,12 @@ export async function retrySyncLogToSupabase(log: GoogleFormSyncLog): Promise<Go
     let finalDetailed = healedDetailed;
     try {
       invalidateCandidatesCache();
-      const [activeRes, archRes] = await Promise.all([
-        fetchCandidatesFromSupabase().catch(() => ({ candidates: [], detailedMap: {} })),
+      const [activeRes, detailedBatchRes, archRes] = await Promise.all([
+        fetchCandidatesFromSupabase({ forceRefresh: true }).catch(() => ({ candidates: [], detailedMap: {} })),
+        fetchCandidatesDetailedBatchFromSupabase({ forceRefresh: true }).catch(() => ({})),
         fetchAppRecords<ArchiveRecordCandidate>('archived_candidates').catch(() => []),
       ]);
-      const index = buildCandidateLookupIndex(activeRes.candidates, activeRes.detailedMap, archRes);
+      const index = buildCandidateLookupIndex(activeRes.candidates, detailedBatchRes, archRes);
       const dupMatch = findDuplicateMatch(healedSummary, healedDetailed, index);
       if (dupMatch) {
         const merged = mergeCandidateRecords(

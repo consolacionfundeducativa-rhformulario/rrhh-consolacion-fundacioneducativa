@@ -63,6 +63,9 @@ interface CompareViewProps {
   currentUserEmail?: string;
   onBackToPanel?: () => void;
   onOpenCandidateProfile?: (candidateId: string) => void;
+  onEnsureCandidateDetailsBatch?: (ids: string[]) => Promise<Record<string, CandidateDetailed>>;
+  onEnsureAllCandidateDetails?: () => Promise<Record<string, CandidateDetailed>>;
+  isLoadingAllDetails?: boolean;
 }
 
 type CompareModuleTab = 'all' | 'resumen' | 'competencias' | 'formacion' | 'disponibilidad' | 'informes';
@@ -306,17 +309,25 @@ export const CompareView: React.FC<CompareViewProps> = ({
   vacancies: liveVacancies,
   currentUserName = 'Equipo Selección',
   currentUserEmail = '',
-  onOpenCandidateProfile
+  onOpenCandidateProfile,
+  onEnsureCandidateDetailsBatch,
+  onEnsureAllCandidateDetails,
+  isLoadingAllDetails = false,
 }) => {
-  // Candidate records come from Supabase.
-  const candidatesPool = useMemo<CandidateCompareData[]>(() => {
+  const sortedLiveCandidates = useMemo<Candidate[]>(() => {
     if (liveCandidates && liveCandidates.length > 0) {
-      return sortCandidatesByRegistrationDateDesc(liveCandidates).map((cand) =>
-        buildCompareDataFromCandidate(cand, candidateDetailedMap?.[cand.id])
-      );
+      return sortCandidatesByRegistrationDateDesc(liveCandidates);
     }
     return [];
-  }, [liveCandidates, candidateDetailedMap]);
+  }, [liveCandidates]);
+
+  const liveCandidateById = useMemo(() => {
+    const map = new Map<string, Candidate>();
+    for (const cand of sortedLiveCandidates) {
+      map.set(cand.id, cand);
+    }
+    return map;
+  }, [sortedLiveCandidates]);
 
   const vacanciesPool = useMemo<VacancyItem[]>(() => {
     if (liveVacancies && liveVacancies.length > 0) return liveVacancies;
@@ -325,22 +336,22 @@ export const CompareView: React.FC<CompareViewProps> = ({
 
   // Selected candidates (up to 4)
   const [selectedCandidateIds, setSelectedCandidateIds] = useState<string[]>(() =>
-    candidatesPool.slice(0, 2).map((c) => c.id)
+    sortedLiveCandidates.slice(0, 2).map((c) => c.id)
   );
 
   // Sync default selection if live candidates load asynchronously
   useEffect(() => {
     setSelectedCandidateIds((prev) => {
-      const valid = prev.filter((id) => candidatesPool.some((c) => c.id === id));
+      const valid = prev.filter((id) => liveCandidateById.has(id));
       if (valid.length >= 2) return valid;
-      if (valid.length === 1 && candidatesPool.length >= 2) {
-        const next = candidatesPool.find((c) => c.id !== valid[0]);
+      if (valid.length === 1 && sortedLiveCandidates.length >= 2) {
+        const next = sortedLiveCandidates.find((c) => c.id !== valid[0]);
         return next ? [valid[0], next.id] : valid;
       }
       if (prev.length === 0) return prev;
-      return candidatesPool.slice(0, 2).map((c) => c.id);
+      return sortedLiveCandidates.slice(0, 2).map((c) => c.id);
     });
-  }, [candidatesPool]);
+  }, [sortedLiveCandidates, liveCandidateById]);
 
   const [selectedVacancyId, setSelectedVacancyId] = useState<string>(
     vacanciesPool[0]?.id || 'none'
@@ -349,7 +360,22 @@ export const CompareView: React.FC<CompareViewProps> = ({
 
   // Picker modal & modals state
   const [isPickerOpen, setIsPickerOpen] = useState(false);
+
+  useEffect(() => {
+    if (!onEnsureCandidateDetailsBatch || selectedCandidateIds.length === 0) return;
+    const missing = selectedCandidateIds.filter((id) => !candidateDetailedMap?.[id]);
+    if (missing.length > 0) {
+      void onEnsureCandidateDetailsBatch(missing);
+    }
+  }, [selectedCandidateIds, candidateDetailedMap, onEnsureCandidateDetailsBatch]);
+
+  useEffect(() => {
+    if (isPickerOpen && onEnsureAllCandidateDetails) {
+      void onEnsureAllCandidateDetails();
+    }
+  }, [isPickerOpen, onEnsureAllCandidateDetails]);
   const [pickerSearch, setPickerSearch] = useState('');
+  const deferredPickerSearch = React.useDeferredValue(pickerSearch);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const informesSectionRef = useRef<HTMLElement>(null);
@@ -371,9 +397,12 @@ export const CompareView: React.FC<CompareViewProps> = ({
 
   const selectedCandidates = useMemo(() => {
     return selectedCandidateIds
-      .map((id) => candidatesPool.find((c) => c.id === id))
+      .map((id) => {
+        const cand = liveCandidateById.get(id);
+        return cand ? buildCompareDataFromCandidate(cand, candidateDetailedMap?.[cand.id]) : undefined;
+      })
       .filter((c): c is CandidateCompareData => c !== undefined);
-  }, [selectedCandidateIds, candidatesPool]);
+  }, [selectedCandidateIds, liveCandidateById, candidateDetailedMap]);
 
   const referenceVacancy = useMemo(() => {
     if (selectedVacancyId === 'none') return null;
@@ -415,32 +444,56 @@ export const CompareView: React.FC<CompareViewProps> = ({
   }, [selectedCandidates, matchScores]);
 
   const filteredPoolToAdd = useMemo(() => {
-    const qRaw = pickerSearch.trim();
+    if (!isPickerOpen) return [];
+    const qRaw = deferredPickerSearch.trim();
+    const selectedSet = new Set(selectedCandidateIds);
+    const matched: CandidateCompareData[] = [];
 
-    return candidatesPool
-      .filter((c) => !selectedCandidateIds.includes(c.id))
-      .filter((c) => {
-        if (!qRaw) return true;
-        const matchedPerfiles = resolvePerfilMatchesFromTexts(
-          [c.specialty, c.titulacionPrincipal, c.segundaTitulacion || '', c.masterDocente],
-          c.etapasOpta
-        );
-        const text = [
-          c.name,
+    for (const c of sortedLiveCandidates) {
+      if (selectedSet.has(c.id)) continue;
+      if (!qRaw) {
+        matched.push(buildCompareDataFromCandidate(c, candidateDetailedMap?.[c.id]));
+        if (matched.length >= 30) break;
+        continue;
+      }
+      const det = candidateDetailedMap?.[c.id] || c.detailedData;
+      const baseText = [
+        c.name,
+        c.specialty,
+        c.education,
+        c.department,
+        c.city,
+        c.province,
+        det?.refId,
+        det?.titulacion?.primeraTitulacion?.estudios,
+        det?.titulacion?.segundaTitulacion?.estudios,
+        det?.postulaA?.colegiosInteres?.join(' '),
+        det?.postulaA?.nivelesEducativos?.join(' '),
+        det?.postulaA?.vacanteEspecifica,
+      ]
+        .filter(Boolean)
+        .join(' ');
+      if (matchesMultilingualQuery(baseText, qRaw)) {
+        matched.push(buildCompareDataFromCandidate(c, det));
+        if (matched.length >= 30) break;
+        continue;
+      }
+      const matchedPerfiles = resolvePerfilMatchesFromTexts(
+        [
           c.specialty,
-          c.titulacionPrincipal,
-          c.segundaTitulacion,
-          c.masterDocente,
-          c.etapasOpta.join(' '),
-          c.zonasInteres.join(' '),
-          c.colegioPreferente,
-          c.refId,
-          ...matchedPerfiles.labels,
-        ].join(' ');
-        return matchesMultilingualQuery(text, qRaw);
-      })
-      .slice(0, 30);
-  }, [candidatesPool, selectedCandidateIds, pickerSearch]);
+          det?.titulacion?.primeraTitulacion?.estudios || '',
+          det?.titulacion?.segundaTitulacion?.estudios || '',
+        ],
+        mapStagesToVacancyEtapas(det?.postulaA?.nivelesEducativos, c.department)
+      );
+      if (matchedPerfiles.labels.length > 0 && matchesMultilingualQuery(matchedPerfiles.labels.join(' '), qRaw)) {
+        matched.push(buildCompareDataFromCandidate(c, det));
+        if (matched.length >= 30) break;
+      }
+    }
+
+    return matched;
+  }, [isPickerOpen, sortedLiveCandidates, candidateDetailedMap, selectedCandidateIds, deferredPickerSearch]);
 
   const handleAddCandidate = (id: string) => {
     if (selectedCandidateIds.includes(id)) return;
@@ -627,7 +680,10 @@ export const CompareView: React.FC<CompareViewProps> = ({
       selectedCandidates.length > 0
         ? selectedCandidates
         : (existing?.candidateIds || [])
-            .map((id) => candidatesPool.find((c) => c.id === id))
+            .map((id) => {
+              const cand = liveCandidateById.get(id);
+              return cand ? buildCompareDataFromCandidate(cand, candidateDetailedMap?.[cand.id]) : undefined;
+            })
             .filter((c): c is CandidateCompareData => Boolean(c));
 
     const recCand = candList.find((c) => c.id === reportRecommendedId);
@@ -693,7 +749,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
     setDraftNotes(report.notes || []);
     setDraftSharedWith(report.sharedWith || []);
     if (report.candidateIds && report.candidateIds.length > 0) {
-      const validIds = report.candidateIds.filter((id) => candidatesPool.some((c) => c.id === id));
+      const validIds = report.candidateIds.filter((id) => liveCandidateById.has(id));
       if (validIds.length > 0) setSelectedCandidateIds(validIds.slice(0, 4));
     }
     if (report.vacancyId && vacanciesPool.some((v) => v.id === report.vacancyId)) {
@@ -704,7 +760,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
   };
 
   const handleLoadReportCandidates = (report: ComparativeReport) => {
-    const validIds = report.candidateIds.filter((id) => candidatesPool.some((c) => c.id === id));
+    const validIds = report.candidateIds.filter((id) => liveCandidateById.has(id));
     if (validIds.length === 0) {
       showToast('Los candidatos de este informe ya no figuran como activos.');
       return;
@@ -765,7 +821,10 @@ export const CompareView: React.FC<CompareViewProps> = ({
 
   const handlePrintSavedReport = (report: ComparativeReport) => {
     const matched = report.candidateIds
-      .map((id) => candidatesPool.find((c) => c.id === id))
+      .map((id) => {
+        const cand = liveCandidateById.get(id);
+        return cand ? buildCompareDataFromCandidate(cand, candidateDetailedMap?.[cand.id]) : undefined;
+      })
       .filter((c): c is CandidateCompareData => Boolean(c));
 
     if (matched.length < 2) {
@@ -879,6 +938,11 @@ export const CompareView: React.FC<CompareViewProps> = ({
               <span className="text-xs font-medium text-neutral-500 tabular-nums">
                 · Hasta 4 aspirantes en paralelo
               </span>
+              {isLoadingAllDetails && (
+                <span className="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
+                  Cargando expedientes detallados...
+                </span>
+              )}
             </div>
             <p className="text-sm text-neutral-600 mt-0.5">
               Contrasta encaje con la vacante, competencias pedagógicas, titulación y colegios de interés en un vistazo.
@@ -1108,7 +1172,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap shrink-0">
-            {candidatesPool
+            {sortedLiveCandidates
               .filter((c) => !selectedCandidateIds.includes(c.id))
               .slice(0, 2)
               .map((cp) => (
@@ -2313,7 +2377,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                     Añadir aspirante a la comparativa
                   </h3>
                   <p className="text-xs text-neutral-500">
-                    Disponibles {candidatesPool.length - selectedCandidates.length} aspirantes ({selectedCandidates.length}/4 en matriz)
+                    Disponibles {Math.max(0, sortedLiveCandidates.length - selectedCandidates.length)} aspirantes ({selectedCandidates.length}/4 en matriz)
                   </p>
                 </div>
               </div>

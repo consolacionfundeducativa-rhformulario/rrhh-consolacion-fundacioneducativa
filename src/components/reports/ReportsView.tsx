@@ -67,7 +67,10 @@ import { getSchoolsSettings } from '../../utils/fundacionStorage';
 import { matchesTargetSchoolDirectly } from '../../utils/vacancyMatching';
 import { getCandidateDetails } from '../../data/candidateDetailsMock';
 import { autoHealCandidate } from '../../services/canonicalCandidates';
-import { isCandidateVisibleInCourse } from '../../utils/candidateCourseFilter';
+import {
+  buildArchivedByCandidateIdMap,
+  isCandidateVisibleInCourse,
+} from '../../utils/candidateCourseFilter';
 import { parseCandidateRegistrationMs } from '../../utils/candidateDateSort';
 import { matchesMultilingualQuery } from '../../utils/multilingualMatch';
 import { CandidatePrintModal } from '../candidates/CandidatePrintModal';
@@ -85,6 +88,9 @@ interface ReportsViewProps {
   vacancies?: VacancyItem[];
   archivedCandidates?: ArchiveRecordCandidate[];
   academicYear?: string;
+  onEnsureAllCandidateDetails?: () => Promise<Record<string, CandidateDetailed>>;
+  onEnsureCandidateDetail?: (candidateId: string) => Promise<CandidateDetailed | null | undefined>;
+  isLoadingAllDetails?: boolean;
 }
 
 type MainMode = 'candidatos' | 'vacantes' | 'analitica';
@@ -135,6 +141,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   vacancies = [],
   archivedCandidates = [],
   academicYear = '2026/27',
+  onEnsureAllCandidateDetails,
+  onEnsureCandidateDetail,
+  isLoadingAllDetails = false,
 }) => {
   // Main Mode: [Listados de Candidatos] | [Listados de Vacantes] | [Informes Gráficos y Analítica]
   const [activeMode, setActiveMode] = useState<MainMode>('candidatos');
@@ -158,6 +167,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     )
   );
   const [dropdownsVersion, setDropdownsVersion] = useState(0);
+
+  useEffect(() => {
+    if (onEnsureAllCandidateDetails) {
+      void onEnsureAllCandidateDetails();
+    }
+  }, [onEnsureAllCandidateDetails]);
 
   useEffect(() => {
     const syncSchools = () => {
@@ -222,6 +237,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [deletedCandidateIds, setDeletedCandidateIds] = useState<Set<string>>(new Set());
   const [deletedVacancyIds, setDeletedVacancyIds] = useState<Set<string>>(new Set());
 
+  const deferredSearchQuery = React.useDeferredValue(searchQuery);
+
+  const archivedByCandidateIdMap = useMemo(
+    () => buildArchivedByCandidateIdMap(archivedCandidates),
+    [archivedCandidates]
+  );
+
   // Compute full candidate & vacancy rows with memoization (excluding archived & next-course Bolsa candidates)
   const candidatesData = useMemo<CandidateReportRow[]>(() => {
     if (!candidates || candidates.length === 0) return [];
@@ -229,7 +251,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       .filter(
         (c) =>
           !deletedCandidateIds.has(c.id) &&
-          isCandidateVisibleInCourse(c, candidateDetailedMap?.[c.id], academicYear, archivedCandidates)
+          isCandidateVisibleInCourse(
+            c,
+            candidateDetailedMap?.[c.id],
+            academicYear,
+            archivedCandidates,
+            archivedByCandidateIdMap
+          )
       )
       .map((c) => mapCandidateToReportRow(c, candidateDetailedMap?.[c.id]));
 
@@ -243,7 +271,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     });
 
     return rows;
-  }, [candidates, candidateDetailedMap, deletedCandidateIds, dropdownsVersion, academicYear, archivedCandidates]);
+  }, [candidates, candidateDetailedMap, deletedCandidateIds, dropdownsVersion, academicYear, archivedCandidates, archivedByCandidateIdMap]);
 
   const vacanciesData = useMemo<VacancyReportRow[]>(() => {
     if (!vacancies || vacancies.length === 0) return [];
@@ -360,7 +388,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   // Filter Candidates (and prioritize displaying campuses matching the active zone filter)
   const filteredCandidates = useMemo(() => {
-    const qRaw = searchQuery.trim();
+    const qRaw = deferredSearchQuery.trim();
     const zoneOnlyIds = selectedZonas.filter((z) => z !== 'zona-sin-sede');
 
     return candidatesData
@@ -453,7 +481,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         }
         return cand;
       });
-  }, [candidatesData, searchQuery, selectedZonas, selectedSchool, selectedEtapas, selectedMaterias, selectedPerfiles, selectedEstados, selectedIdiomas, onlyDeca]);
+  }, [candidatesData, deferredSearchQuery, selectedZonas, selectedSchool, selectedEtapas, selectedMaterias, selectedPerfiles, selectedEstados, selectedIdiomas, onlyDeca]);
 
   // Pagination for candidates list
   const totalPages = Math.max(1, Math.ceil(filteredCandidates.length / pageSize));
@@ -467,7 +495,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   // Filter Vacancies
   const filteredVacancies = useMemo(() => {
-    const qRaw = searchQuery.trim();
+    const qRaw = deferredSearchQuery.trim();
     return vacanciesData.filter((vac) => {
       const vacancySearchBlob = [
         vac.puesto,
@@ -501,7 +529,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       return matchesSearch && matchesZona && matchesColegio && matchesEtapa && matchesMateria && matchesPerfil && matchesEstado;
     });
-  }, [vacanciesData, searchQuery, selectedZonas, selectedSchool, selectedEtapas, selectedMaterias, selectedPerfiles, selectedEstados]);
+  }, [vacanciesData, deferredSearchQuery, selectedZonas, selectedSchool, selectedEtapas, selectedMaterias, selectedPerfiles, selectedEstados]);
 
   // Batch Selection Handlers
   const handleToggleSelectAllCandidates = () => {
@@ -521,7 +549,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   };
 
   // Export to real Excel-compatible UTF-8 BOM CSV
-  const handleExportCsv = () => {
+  const handleExportCsv = async () => {
     const escapeCsv = (val: string | number | boolean | undefined) => {
       const str = String(val ?? '').replace(/"/g, '""');
       return `"${str}"`;
@@ -544,10 +572,35 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       URL.revokeObjectURL(url);
       showToast(`Exportado Excel (.CSV) con ${filteredVacancies.length} vacantes filtradas.`);
     } else {
-      const sourceList =
+      let latestDetailedMap = candidateDetailedMap;
+      if (onEnsureAllCandidateDetails && isLoadingAllDetails) {
+        showToast('Preparando expedientes completos para la exportación...');
+      }
+      if (onEnsureAllCandidateDetails) {
+        latestDetailedMap = await onEnsureAllCandidateDetails();
+      }
+      const hydratedRowMap = new Map(
+        candidates
+          .filter(
+            (c) =>
+              !deletedCandidateIds.has(c.id) &&
+              isCandidateVisibleInCourse(
+                c,
+                latestDetailedMap?.[c.id] || candidateDetailedMap?.[c.id],
+                academicYear,
+                archivedCandidates,
+                archivedByCandidateIdMap
+              )
+          )
+          .map((c) => [c.id, mapCandidateToReportRow(c, latestDetailedMap?.[c.id] || candidateDetailedMap?.[c.id])])
+      );
+
+      const sourceList = (
         selectedCandidateIds.length > 0
           ? filteredCandidates.filter((c) => selectedCandidateIds.includes(c.id))
-          : filteredCandidates;
+          : filteredCandidates
+      ).map((row) => hydratedRowMap.get(row.id) || row);
+
       const headers = ['Ref', 'Nombre', 'DNI', 'Email', 'Teléfono', 'Etapas', 'Especialidad / Titulación', 'Sedes de Interés', 'Idiomas', 'DECA', 'Estado'];
       const rows = sourceList.map((c) =>
         [
@@ -578,11 +631,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     }
   };
 
-  const resolveDetailedForCandidateId = (candidateId: string): CandidateDetailed | null => {
+  const resolveDetailedForCandidateId = async (candidateId: string): Promise<CandidateDetailed | null> => {
     const rawCand = candidates.find((c) => c.id === candidateId);
     if (!rawCand) return null;
-    const baseDetailed = candidateDetailedMap?.[rawCand.id] || rawCand.detailedData || getCandidateDetails(rawCand);
-    const { healedDetailed } = autoHealCandidate(rawCand, baseDetailed);
+    let baseDetailed: CandidateDetailed | undefined =
+      candidateDetailedMap?.[rawCand.id] || rawCand.detailedData;
+    if (!baseDetailed && onEnsureCandidateDetail) {
+      baseDetailed = (await onEnsureCandidateDetail(rawCand.id)) || undefined;
+    }
+    const { healedDetailed } = autoHealCandidate(rawCand, baseDetailed || getCandidateDetails(rawCand));
     return healedDetailed;
   };
 
@@ -593,9 +650,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     setIsPrintModalOpen(true);
   };
 
-  const handleOpenCandidateDossier = () => {
+  const handleOpenCandidateDossier = async () => {
     if (selectedCandidateIds.length === 1) {
-      const detailed = resolveDetailedForCandidateId(selectedCandidateIds[0]);
+      const detailed = await resolveDetailedForCandidateId(selectedCandidateIds[0]);
       if (detailed) {
         setDossierCandidateDetailed(detailed);
         return;
@@ -610,8 +667,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     setIsPrintModalOpen(true);
   };
 
-  const handleOpenIndividualDossier = (cand: CandidateReportRow) => {
-    const detailed = resolveDetailedForCandidateId(cand.id);
+  const handleOpenIndividualDossier = async (cand: CandidateReportRow) => {
+    const detailed = await resolveDetailedForCandidateId(cand.id);
     if (detailed) {
       setDossierCandidateDetailed(detailed);
       return;
@@ -669,6 +726,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         }
       }
     } else {
+      const schoolMatchCache = new Map<string, string[]>();
       for (const c of candidatesData) {
         for (const z of c.zonaIds) zonas[z] = (zonas[z] || 0) + 1;
         for (const e of c.etapas) etapas[e] = (etapas[e] || 0) + 1;
@@ -678,11 +736,23 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         estados[c.estado] = (estados[c.estado] || 0) + 1;
         if (c.deca) decaCount += 1;
         if (c.colegiosTodos.length > 0) {
-          for (const s of schools) {
-            if (c.colegiosTodos.some((colText) => matchesTargetSchoolDirectly(colText, s))) {
-              schoolCounts[s.id] = (schoolCounts[s.id] || 0) + 1;
+          const matchedSchoolIds = new Set<string>();
+          for (const colText of c.colegiosTodos) {
+            let cached = schoolMatchCache.get(colText);
+            if (!cached) {
+              cached = [];
+              for (const s of schools) {
+                if (matchesTargetSchoolDirectly(colText, s)) {
+                  cached.push(s.id);
+                }
+              }
+              schoolMatchCache.set(colText, cached);
             }
+            for (const sId of cached) matchedSchoolIds.add(sId);
           }
+          matchedSchoolIds.forEach((sId) => {
+            schoolCounts[sId] = (schoolCounts[sId] || 0) + 1;
+          });
         }
       }
     }
@@ -816,6 +886,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     <span aria-hidden="true" className="text-slate-300 font-bold">·</span>
                     <span className="text-xs font-bold text-blue-700 tabular-nums">
                       {totalActiveFilterCount} {totalActiveFilterCount === 1 ? 'filtro activo' : 'filtros activos'}
+                    </span>
+                  </>
+                )}
+                {isLoadingAllDetails && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-300 font-bold">·</span>
+                    <span className="text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+                      Cargando expedientes detallados...
                     </span>
                   </>
                 )}

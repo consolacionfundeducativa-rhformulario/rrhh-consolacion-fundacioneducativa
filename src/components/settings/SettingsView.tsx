@@ -129,6 +129,8 @@ interface SettingsViewProps {
   onOpenCandidateProfile?: (candidateId: string) => void;
   onBackToPanel?: () => void;
   onSelectTheme?: (themeId: ThemeId) => void;
+  onEnsureAllCandidateDetails?: () => Promise<Record<string, CandidateDetailed>>;
+  isLoadingAllDetails?: boolean;
 }
 
 type ModuleColor = 'blue' | 'emerald' | 'purple' | 'sky' | 'indigo' | 'amber' | 'teal' | 'rose';
@@ -222,7 +224,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onMergeDuplicateBatch,
   onRefreshCandidatesScan,
   onOpenCandidateProfile,
-  onSelectTheme
+  onSelectTheme,
+  onEnsureAllCandidateDetails,
+  isLoadingAllDetails = false,
 }) => {
   const { user: currentAuthUser } = useAuth();
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab || 'colegios');
@@ -232,6 +236,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setActiveTab(initialTab);
     }
   }, [initialTab]);
+
+  React.useEffect(() => {
+    if (
+      onEnsureAllCandidateDetails &&
+      (activeTab === 'duplicados' ||
+        activeTab === 'rgpd' ||
+        activeTab === 'importador' ||
+        activeTab === 'integracion' ||
+        activeTab === 'backup')
+    ) {
+      void onEnsureAllCandidateDetails();
+    }
+  }, [activeTab, onEnsureAllCandidateDetails]);
 
   // Tab 1: Colegios State (Synced with Supabase)
   const [schools, setSchools] = useState<SchoolRecord[]>(getSchoolsSettings());
@@ -931,11 +948,41 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     showToast('Usa "Conectar Google Forms y Drive" o "Sincronizar Todo Ahora" para importar respuestas reales a Supabase.');
   };
 
-  const duplicateGroupsCount = React.useMemo(
-    () =>
-      detectDuplicateClusters(candidates, candidateDetailedMap, vacancies, archivedCandidates).clusters.length,
-    [candidates, candidateDetailedMap, vacancies, archivedCandidates]
-  );
+  const [duplicateGroupsCount, setDuplicateGroupsCount] = React.useState<number>(0);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      if (activeTab === 'duplicados') {
+        const count = detectDuplicateClusters(
+          candidates,
+          candidateDetailedMap,
+          vacancies,
+          archivedCandidates
+        ).clusters.length;
+        if (!cancelled) setDuplicateGroupsCount(count);
+        return;
+      }
+      const keyCounts = new Map<string, number>();
+      for (const c of candidates) {
+        const email = (c.email || '').trim().toLowerCase();
+        const rawDni = candidateDetailedMap?.[c.id]?.personal?.dni || c.detailedData?.personal?.dni || '';
+        const dni = rawDni.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+        if (email) keyCounts.set(`e:${email}`, (keyCounts.get(`e:${email}`) || 0) + 1);
+        if (dni && dni.length >= 6) keyCounts.set(`d:${dni}`, (keyCounts.get(`d:${dni}`) || 0) + 1);
+      }
+      let dupGroups = 0;
+      keyCounts.forEach((cnt) => {
+        if (cnt > 1) dupGroups += 1;
+      });
+      if (!cancelled) setDuplicateGroupsCount(dupGroups);
+    }, 120);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [activeTab, candidates, candidateDetailedMap, vacancies, archivedCandidates]);
 
   const moduleGroups: { title: string; subtitle: string; items: ModuleDef[] }[] = [
     {
@@ -1058,6 +1105,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <p className="text-sm text-neutral-600 mt-0.5">
                 Organiza los colegios, la Sede, listas maestras, colores, integraciones y copias de seguridad desde un único lugar.
               </p>
+              {isLoadingAllDetails && (
+                <p className="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1 inline-block mt-1.5">
+                  Cargando expedientes detallados para auditoría y detección de duplicados...
+                </p>
+              )}
             </div>
           </div>
 
@@ -1893,7 +1945,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => {
-                setNewTaxType('examinador');
+                setNewTaxType('etapa');
                 setNewTaxName('');
                 setNewTaxColor('#0284c7');
                 setIsAddTaxModalOpen(true);
@@ -1901,7 +1953,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <Plus className="w-4 h-4" />
-              <span>Nueva Taxonomía / Examinador</span>
+              <span>Nueva Taxonomía</span>
             </button>
           </div>
 
@@ -2015,9 +2067,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          {/* 2. Examinadores y Tribunal Evaluador */}
+          {/* 2. Examinadores y Tribunal Evaluador (sincronizado con 3. Examinadores / Tribunal) */}
           <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-neutral-100">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-lg bg-sky-50 border border-sky-200 text-sky-700 flex items-center justify-center">
                   <UserCheck className="w-5 h-5" />
@@ -2027,122 +2079,54 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     2. Examinadores y Tribunal Evaluador
                   </h4>
                   <p className="text-xs text-neutral-500">
-                    Etiquetas para asignar evaluadores en entrevistas y pruebas.
+                    Lista única activa procedente de Tablas y Desplegables → 3. Examinadores / Tribunal.
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2.5">
                 <span className="text-xs font-semibold text-neutral-500 tabular-nums">
-                  {taxonomyColors.filter((t) => t.type === 'examinador').length} miembros
+                  {(dropdownsData.examinadores || []).filter((i) => i.active).length} miembros activos
                 </span>
                 <button
                   type="button"
                   onClick={() => {
-                    setNewTaxType('examinador');
-                    setNewTaxName('');
-                    setNewTaxColor('#0284c7');
-                    setIsAddTaxModalOpen(true);
+                    setActiveTab('desplegables');
+                    setSelectedDropdownCategory('examinadores');
                   }}
-                  className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Añadir</span>
+                  <Edit2 className="w-3.5 h-3.5" />
+                  <span>Gestionar en 3. Examinadores / Tribunal</span>
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {taxonomyColors
-                .filter((t) => t.type === 'examinador')
-                .map((tax) => {
-                  const isEditing = editingTaxId === tax.id;
-                  return (
-                    <div
-                      key={tax.id}
-                      className="p-4 rounded-xl border border-neutral-200 bg-neutral-50/60 hover:border-sky-300 transition-colors space-y-3"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        {isEditing ? (
-                          <div className="flex items-center gap-1.5 flex-1">
-                            <input
-                              type="text"
-                              value={editingTaxName}
-                              onChange={(e) => setEditingTaxName(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') handleSaveTaxonomyName(tax.id);
-                                if (e.key === 'Escape') handleCancelEditTaxonomyName();
-                              }}
-                              autoFocus
-                              className="w-full px-2.5 py-1 text-xs font-semibold rounded-lg border border-sky-500 bg-white text-neutral-900 focus:outline-none"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleSaveTaxonomyName(tax.id)}
-                              className="p-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={handleCancelEditTaxonomyName}
-                              className="p-1 rounded-lg bg-neutral-200 hover:bg-neutral-300 text-neutral-700 cursor-pointer"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-1.5 flex-1 min-w-0">
-                            <span className="font-semibold text-xs sm:text-sm text-neutral-900 truncate" title={tax.name}>
-                              {tax.name}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleStartEditTaxonomyName(tax)}
-                              className="p-1 text-neutral-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors cursor-pointer shrink-0"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        )}
-
-                        <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-lg border shrink-0 ${tax.bgClass} ${tax.textClass} ${tax.borderClass}`}>
-                          {tax.name.length > 15 ? tax.name.slice(0, 14) + '...' : tax.name}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {(dropdownsData.examinadores || [])
+                .filter((i) => i.active && (i.name || '').trim() !== '')
+                .slice()
+                .sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0))
+                .map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-3.5 rounded-xl border border-neutral-200 bg-neutral-50/60 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-semibold text-xs sm:text-sm text-neutral-900 block truncate" title={item.name}>
+                        {item.name}
+                      </span>
+                      {item.notes && (
+                        <span className="text-[11px] text-neutral-500 block truncate" title={item.notes}>
+                          {item.notes}
                         </span>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {availableColorPalettes.map((pal, idx) => (
-                            <button
-                              key={idx}
-                              type="button"
-                              onClick={() => handleUpdateTaxonomyColor(tax.id, pal)}
-                              className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-125 cursor-pointer ${
-                                tax.hex === pal.hex
-                                  ? 'border-neutral-900 ring-2 ring-sky-500 scale-110'
-                                  : 'border-white'
-                              }`}
-                              style={{ backgroundColor: pal.hex }}
-                              title={pal.name}
-                            />
-                          ))}
-                        </div>
-
-                        {taxonomyColors.filter((t) => t.type === 'examinador').length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteTaxonomy(tax.id)}
-                            className="p-1 text-neutral-400 hover:text-rose-600 rounded-lg transition-colors cursor-pointer shrink-0"
-                            title="Eliminar examinador"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
+                      )}
                     </div>
-                  );
-                })}
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-sky-100 text-sky-900 border border-sky-200 shrink-0">
+                      Tribunal
+                    </span>
+                  </div>
+                ))}
             </div>
           </div>
 
@@ -2725,6 +2709,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           }}
           showToast={showToast}
           theme={theme}
+          onEnsureAllCandidateDetails={onEnsureAllCandidateDetails}
+          isLoadingAllDetails={isLoadingAllDetails}
         />
       )}
 
@@ -2842,11 +2828,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
                   Tipo de clasificación
                 </label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   {(
                     [
                       { id: 'etapa', label: 'Etapa Educativa' },
-                      { id: 'examinador', label: 'Examinador' },
                       { id: 'estado', label: 'Estado' }
                     ] as const
                   ).map((tp) => (
@@ -2868,15 +2853,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                  Nombre de la taxonomía o examinador *
+                  Nombre de la taxonomía *
                 </label>
                 <input
                   type="text"
                   required
                   placeholder={
-                    newTaxType === 'examinador'
-                      ? 'Ej. Dra. Carmen Soler (Tribunal Infantil)'
-                      : newTaxType === 'etapa'
+                    newTaxType === 'etapa'
                       ? 'Ej. Educación Especial / Aula Enclave'
                       : 'Ej. Preseleccionado para Segunda Fase'
                   }

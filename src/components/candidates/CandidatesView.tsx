@@ -56,6 +56,7 @@ import {
   MotivoArchivoCandidato,
   CribaReturnContext,
   VacancyItem,
+  CalendarEvent,
   CandidateNextCourseAlert,
   CandidateNextCourseNote
 } from '../../types';
@@ -75,14 +76,20 @@ import { TabIncluirBolsa, IncludeBolsaPayload } from './TabIncluirBolsa';
 import { CandidatePrintModal } from './CandidatePrintModal';
 import { DirectoryPrintModal } from './DirectoryPrintModal';
 import { Printer, FileSpreadsheet, Trash2, ChevronLeft, ChevronsLeft, ChevronsRight } from 'lucide-react';
-import { saveCandidate, deleteCandidates } from '../../services/supabaseData';
+import { saveCandidate, deleteCandidates, saveEvent as saveCalendarEventRemote, deleteEvent as deleteCalendarEventRemote } from '../../services/supabaseData';
 import { createCandidateDriveFolder } from '../../services/googleDrive';
+import { EventDetailModal } from '../calendar/EventDetailModal';
+import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
 import { resolveZonaIdsFromStrings } from '../../data/reportsMock';
 import { SUBCATEGORIAS_PAS } from '../../data/vacanciesMock';
 import { getActiveDropdownOptions } from '../../utils/fundacionStorage';
 import { getCandidateMatchedPerfiles } from '../../utils/candidateKeywordSearch';
 import { matchesMultilingualQuery, normalizeMultilingualText } from '../../utils/multilingualMatch';
-import { isCandidateVisibleInCourse, normalizeAcademicYearLabel } from '../../utils/candidateCourseFilter';
+import {
+  buildArchivedByCandidateIdMap,
+  isCandidateVisibleInCourse,
+  normalizeAcademicYearLabel,
+} from '../../utils/candidateCourseFilter';
 import {
   dedupeCandidatesById,
   getCandidateRegistrationMs,
@@ -127,6 +134,15 @@ interface CandidatesViewProps {
   onReturnToCriba?: () => void;
   onAssignCandidatesToVacancy?: (vacancyId: string, candidateIds: string[]) => Promise<void>;
   onCandidateDetailedUpdated?: (updatedCand: Candidate, updatedDet: CandidateDetailed) => Promise<void> | void;
+  onEnsureCandidateDetail?: (candidateId: string, forceRefresh?: boolean) => Promise<CandidateDetailed | undefined>;
+  onEnsureCandidateDetailsBatch?: (candidateIds: string[]) => Promise<Record<string, CandidateDetailed>>;
+  onEnsureAllCandidateDetails?: () => Promise<Record<string, CandidateDetailed>>;
+  loadingCandidateDetailId?: string | null;
+  isLoadingAllDetails?: boolean;
+  isLoadingCandidatesInitial?: boolean;
+  isStreamingMoreCandidates?: boolean;
+  calendarEvents?: CalendarEvent[];
+  onSaveCalendarEvent?: (event: CalendarEvent) => Promise<void>;
 }
 
 const getDefaultNextCourseLabel = (currentCourse?: string): string => {
@@ -160,9 +176,20 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   onReturnToCriba,
   onAssignCandidatesToVacancy,
   onCandidateDetailedUpdated,
+  onEnsureCandidateDetail,
+  onEnsureCandidateDetailsBatch,
+  onEnsureAllCandidateDetails,
+  loadingCandidateDetailId,
+  isLoadingAllDetails,
+  isLoadingCandidatesInitial,
+  isStreamingMoreCandidates,
+  calendarEvents = [],
+  onSaveCalendarEvent,
 }) => {
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [candidateIdsToAssign, setCandidateIdsToAssign] = useState<string[]>([]);
+  const [isCandidateEventModalOpen, setIsCandidateEventModalOpen] = useState(false);
+  const [candidateEventEditing, setCandidateEventEditing] = useState<CalendarEvent | null>(null);
 
   const handleConfirmAssignToVacancy = async (vacancyId: string) => {
     if (onAssignCandidatesToVacancy && candidateIdsToAssign.length > 0) {
@@ -172,16 +199,37 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       showFeedback(`${candidateIdsToAssign.length} aspirante(s) asignado(s) a la vacante correctamente.`);
     }
   };
+  const archivedByCandidateIdMap = React.useMemo(
+    () => buildArchivedByCandidateIdMap(archivedCandidates || []),
+    [archivedCandidates]
+  );
+
+  const archivedBolsaCandidateIdSet = React.useMemo(() => {
+    const set = new Set<string>();
+    (archivedCandidates || []).forEach((a) => {
+      if (a.motivoArchivo === 'bolsa_reserva' && a.candidateId) {
+        set.add(a.candidateId);
+      }
+    });
+    return set;
+  }, [archivedCandidates]);
+
   const courseVisibleCandidates = React.useMemo(
     () =>
       sortCandidatesByRegistrationDateDesc(
         dedupeCandidatesById(
           candidates.filter((c) =>
-            isCandidateVisibleInCourse(c, detailedMap?.[c.id], academicYear, archivedCandidates || [])
+            isCandidateVisibleInCourse(
+              c,
+              detailedMap?.[c.id],
+              academicYear,
+              archivedCandidates || [],
+              archivedByCandidateIdMap
+            )
           )
         )
       ),
-    [candidates, detailedMap, academicYear, archivedCandidates]
+    [candidates, academicYear, archivedCandidates, archivedByCandidateIdMap]
   );
 
   // Candidate Selection State
@@ -272,16 +320,14 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     setIsPrintModalOpen(true);
   };
 
-  // Store detailed profiles in local state
-  const [detailedStore, setDetailedStore] = useState<Record<string, CandidateDetailed>>(() => {
-    const initial: Record<string, CandidateDetailed> = { ...(detailedMap || {}) };
-    candidates.forEach((cand) => {
-      if (!initial[cand.id]) {
-        initial[cand.id] = getCandidateDetails(cand);
-      }
-    });
-    return initial;
-  });
+  // Store ONLY locally edited candidate details (avoid cloning 4,500+ placeholders on every render/page)
+  const [localDetailedEdits, setDetailedStore] = useState<Record<string, CandidateDetailed>>({});
+
+  const getResolvedDetailed = React.useCallback(
+    (candId: string): CandidateDetailed | undefined =>
+      localDetailedEdits[candId] || detailedMap?.[candId],
+    [localDetailedEdits, detailedMap]
+  );
 
   useEffect(() => {
     setCandidatesList(courseVisibleCandidates);
@@ -305,46 +351,89 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     }
   }, [courseVisibleCandidates, selectedCandidateId, selectedTab]);
 
-  useEffect(() => {
-    setDetailedStore((prev) => {
-      const merged = { ...prev };
-      if (detailedMap && Object.keys(detailedMap).length > 0) {
-        Object.entries(detailedMap).forEach(([id, detail]) => {
-          merged[id] = detail;
-        });
-      }
-      candidates.forEach((cand) => {
-        if (!merged[cand.id]) {
-          merged[cand.id] = getCandidateDetails(cand);
-        }
-      });
-      return merged;
-    });
-  }, [candidates, detailedMap]);
+  const activeCand = React.useMemo(
+    () => candidatesList.find((c) => c.id === currentCandidateId) || candidatesList[0],
+    [candidatesList, currentCandidateId]
+  );
+  const rawDetailed = React.useMemo(
+    () =>
+      (currentCandidateId ? localDetailedEdits[currentCandidateId] || detailedMap?.[currentCandidateId] : undefined) ||
+      (activeCand ? getCandidateDetails(activeCand) : getEmptyCandidateDetails()),
+    [currentCandidateId, localDetailedEdits, detailedMap, activeCand]
+  );
+  const currentDetailed = React.useMemo(
+    () => (activeCand ? autoHealCandidate(activeCand, rawDetailed).healedDetailed : rawDetailed),
+    [activeCand, rawDetailed]
+  );
 
-  const activeCand = candidatesList.find((c) => c.id === currentCandidateId) || candidatesList[0];
-  const rawDetailed =
-    detailedStore[currentCandidateId] ||
-    (activeCand ? getCandidateDetails(activeCand) : getEmptyCandidateDetails());
-  const currentDetailed = activeCand
-    ? autoHealCandidate(activeCand, rawDetailed).healedDetailed
-    : rawDetailed;
+  const isLoadingCurrentCandidateProfile = Boolean(
+    viewMode === 'profile' &&
+      currentCandidateId &&
+      loadingCandidateDetailId === currentCandidateId &&
+      !detailedMap?.[currentCandidateId]
+  );
+
+  // Hydrate single candidate detail when viewing their fiche
+  useEffect(() => {
+    if (viewMode === 'profile' && currentCandidateId && onEnsureCandidateDetail && !detailedMap?.[currentCandidateId]) {
+      void onEnsureCandidateDetail(currentCandidateId);
+    }
+  }, [viewMode, currentCandidateId, onEnsureCandidateDetail, detailedMap]);
+
+  // Hydrate full detailed dataset on demand when deep filters, duplicates, print, or CSV import require it
+  useEffect(() => {
+    if (!onEnsureAllCandidateDetails) return;
+    if (
+      searchQuery.trim().length > 0 ||
+      selectedZone !== 'todas' ||
+      selectedDepartment.startsWith('perfil:') ||
+      nextCourseFilter !== 'todos' ||
+      isDuplicatesModalOpen ||
+      isDirectoryPrintModalOpen ||
+      isMassiveImportModalOpen
+    ) {
+      void onEnsureAllCandidateDetails();
+    }
+  }, [
+    searchQuery,
+    selectedZone,
+    selectedDepartment,
+    nextCourseFilter,
+    isDuplicatesModalOpen,
+    isDirectoryPrintModalOpen,
+    isMassiveImportModalOpen,
+    onEnsureAllCandidateDetails,
+  ]);
 
   const showFeedback = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const handleExportSpreadsheet = () => {
-    const sourceList =
+  const handleExportSpreadsheet = async () => {
+    const sourcePreCheck =
       selectedCandidateIds.length > 0
         ? sortedCandidates.filter((c) => selectedCandidateIds.includes(c.id))
         : sortedCandidates;
 
-    if (sourceList.length === 0) {
+    if (sourcePreCheck.length === 0) {
       showFeedback('No hay candidatos para exportar con los filtros actuales.');
       return;
     }
+
+    let hydratedMapSnapshot: Record<string, CandidateDetailed> = {};
+    if (selectedCandidateIds.length > 0 && selectedCandidateIds.length <= 100 && onEnsureCandidateDetailsBatch) {
+      showFeedback('Preparando expedientes completos para la exportación...');
+      hydratedMapSnapshot = await onEnsureCandidateDetailsBatch(sourcePreCheck.map((c) => c.id));
+    } else if (onEnsureAllCandidateDetails) {
+      showFeedback('Descargando expedientes detallados para exportar...');
+      hydratedMapSnapshot = await onEnsureAllCandidateDetails();
+    }
+
+    const sourceList =
+      selectedCandidateIds.length > 0
+        ? sortedCandidates.filter((c) => selectedCandidateIds.includes(c.id))
+        : sortedCandidates;
 
     const escapeCsv = (val: string | number | boolean | undefined) => {
       const str = String(val ?? '').replace(/"/g, '""');
@@ -369,7 +458,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     ];
 
     const rows = sourceList.map((cand) => {
-      const rawDet = detailedStore[cand.id] || getCandidateDetails(cand);
+      const rawDet = hydratedMapSnapshot[cand.id] || getResolvedDetailed(cand.id) || getCandidateDetails(cand);
       const { healedSummary, healedDetailed } = autoHealCandidate(cand, rawDet);
       const cleanSchools = getCleanSchools(healedDetailed.postulaA?.colegiosInteres);
 
@@ -476,8 +565,16 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   };
 
   const handleUpdateGeneralStatus = async (newStatus: CandidateStatus) => {
+    if (isLoadingCurrentCandidateProfile) {
+      showFeedback('Espera un instante a que termine de cargarse la ficha completa.');
+      return;
+    }
+    const baseDet =
+      !detailedMap?.[currentCandidateId] && onEnsureCandidateDetail
+        ? (await onEnsureCandidateDetail(currentCandidateId)) || currentDetailed
+        : currentDetailed;
     const updated = {
-      ...currentDetailed,
+      ...baseDet,
       estadoGeneral: newStatus,
     };
     setDetailedStore((prev) => ({
@@ -493,10 +590,14 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
         console.error(e);
       }
     }
-    showFeedback(`Estado de ${currentDetailed.personal.nombre} actualizado a: ${newStatus}`);
+    showFeedback(`Estado de ${updated.personal.nombre} actualizado a: ${newStatus}`);
   };
 
   const handleSaveData = async () => {
+    if (isLoadingCurrentCandidateProfile) {
+      showFeedback('Espera a que termine de cargar el expediente antes de guardar.');
+      return;
+    }
     const existingCand = candidatesList.find((c) => c.id === currentCandidateId);
     const summaryCand: Candidate = existingCand || {
       id: currentCandidateId,
@@ -534,8 +635,12 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     notas: CandidateNextCourseNote[],
     feedbackMsg: string
   ) => {
+    const baseDet =
+      !detailedMap?.[currentCandidateId] && onEnsureCandidateDetail
+        ? (await onEnsureCandidateDetail(currentCandidateId)) || currentDetailed
+        : currentDetailed;
     const updatedDetailed: CandidateDetailed = {
-      ...currentDetailed,
+      ...baseDet,
       alertaProximoCurso: alerta,
       notasProximoCurso: notas,
     };
@@ -679,18 +784,27 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     { value: 'sin-zona', label: 'Sin zona' },
   ];
 
-  const getCandidateAppliedDate = (cand: Candidate): string => {
-    if (cand.appliedDate) return cand.appliedDate;
-    return autoHealCandidate(cand, detailedStore[cand.id]).healedSummary.appliedDate || '';
-  };
+  const getCandidateAppliedDate = React.useCallback(
+    (cand: Candidate): string => {
+      if (cand.appliedDate) return cand.appliedDate;
+      const resolvedDet = localDetailedEdits[cand.id] || detailedMap?.[cand.id];
+      return resolvedDet
+        ? autoHealCandidate(cand, resolvedDet).healedSummary.appliedDate || ''
+        : '';
+    },
+    [localDetailedEdits, detailedMap]
+  );
 
-  const getCandidateRegSortMs = (cand: Candidate): number => {
-    if (cand.registeredAt || cand.appliedDate) {
-      return getCandidateRegistrationMs(cand);
-    }
-    const healedDate = getCandidateAppliedDate(cand);
-    return healedDate ? getCandidateRegistrationMs({ ...cand, appliedDate: healedDate }) : -1;
-  };
+  const getCandidateRegSortMs = React.useCallback(
+    (cand: Candidate): number => {
+      if (cand.registeredAt || cand.appliedDate) {
+        return getCandidateRegistrationMs(cand);
+      }
+      const healedDate = getCandidateAppliedDate(cand);
+      return healedDate ? getCandidateRegistrationMs({ ...cand, appliedDate: healedDate }) : -1;
+    },
+    [getCandidateAppliedDate]
+  );
 
   const dateFromMs = dateFrom ? parseDateOnlyDayMs(dateFrom) : -1;
   const dateToMs = dateTo ? parseDateOnlyDayMs(dateTo) : -1;
@@ -701,128 +815,216 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : isoDate;
   };
 
-  const filteredCandidates = candidatesList.filter((c) => {
+  const deferredSearchQuery = React.useDeferredValue(searchQuery);
+
+  const filteredCandidates = React.useMemo(() => {
+    const trimmedQuery = deferredSearchQuery.trim();
+    if (
+      !trimmedQuery &&
+      selectedZone === 'todas' &&
+      selectedDepartment === 'todos' &&
+      selectedStage === 'todas' &&
+      nextCourseFilter === 'todos' &&
+      !hasDateRangeFilter
+    ) {
+      return candidatesList;
+    }
+
     const normStr = (s?: string) => normalizeMultilingualText(s);
-    const trimmedQuery = searchQuery.trim();
-    const candDetailed = detailedStore[c.id] || getCandidateDetails(c);
-    const cleanSchools = getCleanSchools(candDetailed?.postulaA?.colegiosInteres);
-    const schoolsText = cleanSchools.join(' ');
-    const dniText = candDetailed?.personal?.dni || '';
-    const matchedPerfiles = getCandidateMatchedPerfiles(c, candDetailed);
-    const extraProfileParts = [
-      c.education,
-      ...(c.tags || []),
-      candDetailed?.titulacion?.primeraTitulacion?.estudios,
-      candDetailed?.titulacion?.segundaTitulacion?.estudios,
-      candDetailed?.titulacion?.master?.estudios,
-      candDetailed?.postulaA?.vacanteEspecifica,
-      candDetailed?.postulaA?.comentarios,
-      candDetailed?.personal?.cvTextoExtraido,
-      candDetailed?.postulaA?.cvTextoExtraido,
-      ...matchedPerfiles,
-    ];
-    const extraProfileText = normStr(extraProfileParts.filter(Boolean).join(' '));
+    const needsPerfilMatch = selectedDepartment.startsWith('perfil:') || trimmedQuery.length > 0;
+    const needsNextCourseMatch = nextCourseFilter !== 'todos' || trimmedQuery.length > 0;
+    const selNorm = selectedDepartment !== 'todos' && !selectedDepartment.startsWith('perfil:')
+      ? normStr(selectedDepartment)
+      : '';
+    const rawPerfil = selectedDepartment.startsWith('perfil:') ? selectedDepartment.slice(7) : '';
+    const targetPerfilNorm = rawPerfil ? normStr(rawPerfil) : '';
 
-    const nextCourseSummary = getCandidateNextCourseSummary(candDetailed, c);
-    const combinedSearchable = [
-      c.name,
-      c.specialty,
-      c.department,
-      c.email,
-      dniText,
-      schoolsText,
-      c.city,
-      c.province,
-      nextCourseSummary.searchableText,
-      ...extraProfileParts,
-    ]
-      .filter(Boolean)
-      .join(' ');
+    return candidatesList.filter((c) => {
+      if (selectedStage !== 'todas' && c.stage !== selectedStage) return false;
 
-    const matchesSearch =
-      !trimmedQuery || matchesMultilingualQuery(combinedSearchable, trimmedQuery);
-
-    const matchesZone = (() => {
-      if (selectedZone === 'todas') return true;
-      const candZonas = cleanSchools.length > 0 ? resolveZonaIdsFromStrings(cleanSchools) : [];
-      if (selectedZone === 'sin-zona') {
-        return candZonas.length === 0;
+      if (hasDateRangeFilter) {
+        const candMs = parseDateOnlyDayMs(getCandidateAppliedDate(c));
+        if (candMs === -1) return false;
+        if (dateFromMs !== -1 && candMs < dateFromMs) return false;
+        if (dateToMs !== -1 && candMs > dateToMs) return false;
       }
-      return candZonas.includes(selectedZone);
-    })();
 
-    const matchesDept = (() => {
-      if (selectedDepartment === 'todos') return true;
-      if (selectedDepartment.startsWith('perfil:')) {
-        const rawPerfil = selectedDepartment.slice(7);
-        const targetPerfilNorm = normStr(rawPerfil);
-        if (matchedPerfiles.some((p) => normStr(p) === targetPerfilNorm)) return true;
-        return matchesMultilingualQuery(
-          `${c.specialty} ${c.department} ${extraProfileText}`,
-          rawPerfil
-        );
+      const candDetailed = localDetailedEdits[c.id] || detailedMap?.[c.id];
+      const cleanSchools =
+        selectedZone !== 'todas' || trimmedQuery.length > 0
+          ? getCleanSchools(candDetailed?.postulaA?.colegiosInteres)
+          : [];
+
+      if (selectedZone !== 'todas') {
+        const candZonas = cleanSchools.length > 0 ? resolveZonaIdsFromStrings(cleanSchools) : [];
+        if (selectedZone === 'sin-zona') {
+          if (candZonas.length > 0) return false;
+        } else if (!candZonas.includes(selectedZone)) {
+          return false;
+        }
       }
-      const selNorm = normStr(selectedDepartment);
-      const candDeptNorm = normStr(c.department);
-      if (candDeptNorm === selNorm) return true;
-      if (selNorm.includes('infantil') && candDeptNorm.includes('infantil')) return true;
-      if (selNorm.includes('primaria') && candDeptNorm.includes('primaria')) return true;
-      if (selNorm.includes('secundaria') && (candDeptNorm.includes('secundaria') || candDeptNorm.includes('bachillerato') || candDeptNorm.includes('batxillerat'))) return true;
-      if ((selNorm.includes('orientacion') || selNorm.includes('orientacio')) && (candDeptNorm.includes('orientacion') || candDeptNorm.includes('orientacio'))) return true;
-      if (selNorm.includes('pas') && candDeptNorm.includes('pas')) return true;
-      if (selNorm.includes('stem') && (candDeptNorm.includes('stem') || candDeptNorm.includes('tecnologia') || candDeptNorm.includes('ciencias') || candDeptNorm.includes('ciencies'))) return true;
-      if ((selNorm.includes('idiomas') || selNorm.includes('idiomes')) && (candDeptNorm.includes('idiomas') || candDeptNorm.includes('idiomes') || candDeptNorm.includes('ingles') || candDeptNorm.includes('angles') || candDeptNorm.includes('frances'))) return true;
-      return candDeptNorm.includes(selNorm) || selNorm.includes(candDeptNorm);
-    })();
 
-    const matchesStage = selectedStage === 'todas' || c.stage === selectedStage;
+      const matchedPerfiles = needsPerfilMatch ? getCandidateMatchedPerfiles(c, candDetailed) : [];
 
-    const matchesNextCourse = (() => {
-      if (nextCourseFilter === 'todos') return true;
-      if (nextCourseFilter === 'con-alerta') return nextCourseSummary.hasActiveAlert;
-      if (nextCourseFilter === 'alertas-vencidas') return nextCourseSummary.isDueOrToday;
-      if (nextCourseFilter === 'con-notas') {
-        return nextCourseSummary.notes.length > 0 || nextCourseSummary.hasActiveAlert;
+      if (selectedDepartment !== 'todos') {
+        if (selectedDepartment.startsWith('perfil:')) {
+          if (!matchedPerfiles.some((p) => normStr(p) === targetPerfilNorm)) {
+            const extraFallback = normStr(
+              [
+                c.specialty,
+                c.department,
+                c.education,
+                ...(c.tags || []),
+                candDetailed?.titulacion?.primeraTitulacion?.estudios,
+                candDetailed?.titulacion?.segundaTitulacion?.estudios,
+                candDetailed?.titulacion?.master?.estudios,
+                candDetailed?.postulaA?.vacanteEspecifica,
+                candDetailed?.postulaA?.comentarios,
+                candDetailed?.personal?.cvTextoExtraido,
+                candDetailed?.postulaA?.cvTextoExtraido,
+              ]
+                .filter(Boolean)
+                .join(' ')
+            );
+            if (!matchesMultilingualQuery(extraFallback, rawPerfil)) return false;
+          }
+        } else {
+          const candDeptNorm = normStr(c.department);
+          let deptOk = candDeptNorm === selNorm;
+          if (!deptOk) {
+            if (selNorm.includes('infantil') && candDeptNorm.includes('infantil')) deptOk = true;
+            else if (selNorm.includes('primaria') && candDeptNorm.includes('primaria')) deptOk = true;
+            else if (
+              selNorm.includes('secundaria') &&
+              (candDeptNorm.includes('secundaria') ||
+                candDeptNorm.includes('bachillerato') ||
+                candDeptNorm.includes('batxillerat'))
+            )
+              deptOk = true;
+            else if (
+              (selNorm.includes('orientacion') || selNorm.includes('orientacio')) &&
+              (candDeptNorm.includes('orientacion') || candDeptNorm.includes('orientacio'))
+            )
+              deptOk = true;
+            else if (selNorm.includes('pas') && candDeptNorm.includes('pas')) deptOk = true;
+            else if (
+              selNorm.includes('stem') &&
+              (candDeptNorm.includes('stem') ||
+                candDeptNorm.includes('tecnologia') ||
+                candDeptNorm.includes('ciencias') ||
+                candDeptNorm.includes('ciencies'))
+            )
+              deptOk = true;
+            else if (
+              (selNorm.includes('idiomas') || selNorm.includes('idiomes')) &&
+              (candDeptNorm.includes('idiomas') ||
+                candDeptNorm.includes('idiomes') ||
+                candDeptNorm.includes('ingles') ||
+                candDeptNorm.includes('angles') ||
+                candDeptNorm.includes('frances'))
+            )
+              deptOk = true;
+            else if (candDeptNorm.includes(selNorm) || selNorm.includes(candDeptNorm)) deptOk = true;
+          }
+          if (!deptOk) return false;
+        }
       }
+
+      const nextCourseSummary = needsNextCourseMatch
+        ? getCandidateNextCourseSummary(candDetailed, c)
+        : null;
+
+      if (nextCourseFilter !== 'todos' && nextCourseSummary) {
+        if (nextCourseFilter === 'con-alerta' && !nextCourseSummary.hasActiveAlert) return false;
+        if (nextCourseFilter === 'alertas-vencidas' && !nextCourseSummary.isDueOrToday) return false;
+        if (
+          nextCourseFilter === 'con-notas' &&
+          nextCourseSummary.notes.length === 0 &&
+          !nextCourseSummary.hasActiveAlert
+        ) {
+          return false;
+        }
+      }
+
+      if (trimmedQuery) {
+        const schoolsText = cleanSchools.join(' ');
+        const dniText = candDetailed?.personal?.dni || '';
+        const combinedSearchable = [
+          c.name,
+          c.specialty,
+          c.department,
+          c.email,
+          dniText,
+          schoolsText,
+          c.city,
+          c.province,
+          nextCourseSummary?.searchableText || '',
+          c.education,
+          ...(c.tags || []),
+          candDetailed?.titulacion?.primeraTitulacion?.estudios,
+          candDetailed?.titulacion?.segundaTitulacion?.estudios,
+          candDetailed?.titulacion?.master?.estudios,
+          candDetailed?.postulaA?.vacanteEspecifica,
+          candDetailed?.postulaA?.comentarios,
+          candDetailed?.personal?.cvTextoExtraido,
+          candDetailed?.postulaA?.cvTextoExtraido,
+          ...matchedPerfiles,
+        ]
+          .filter(Boolean)
+          .join(' ');
+        if (!matchesMultilingualQuery(combinedSearchable, trimmedQuery)) return false;
+      }
+
       return true;
-    })();
-
-    const matchesDateRange = (() => {
-      if (!hasDateRangeFilter) return true;
-      const candMs = parseDateOnlyDayMs(getCandidateAppliedDate(c));
-      if (candMs === -1) return false;
-      if (dateFromMs !== -1 && candMs < dateFromMs) return false;
-      if (dateToMs !== -1 && candMs > dateToMs) return false;
-      return true;
-    })();
-
-    return matchesSearch && matchesZone && matchesDept && matchesStage && matchesNextCourse && matchesDateRange;
-  });
+    });
+  }, [
+    candidatesList,
+    deferredSearchQuery,
+    selectedZone,
+    selectedDepartment,
+    selectedStage,
+    nextCourseFilter,
+    hasDateRangeFilter,
+    dateFromMs,
+    dateToMs,
+    localDetailedEdits,
+    detailedMap,
+    getCandidateAppliedDate,
+  ]);
 
   const nextCourseStats = React.useMemo(() => {
     let activeAlertsCount = 0;
     let dueAlertsCount = 0;
     let withNotesCount = 0;
-    candidatesList.forEach((cand) => {
-      const det = detailedStore[cand.id] || getCandidateDetails(cand);
+    for (const cand of candidatesList) {
+      const det = localDetailedEdits[cand.id] || detailedMap?.[cand.id] || cand.detailedData;
+      if (
+        !det ||
+        (!det.alertaProximoCurso && (!det.notasProximoCurso || det.notasProximoCurso.length === 0))
+      ) {
+        continue;
+      }
       const nc = getCandidateNextCourseSummary(det, cand);
       if (nc.hasActiveAlert) activeAlertsCount += 1;
       if (nc.isDueOrToday) dueAlertsCount += 1;
       if (nc.notes.length > 0 || nc.hasActiveAlert) withNotesCount += 1;
-    });
+    }
     return { activeAlertsCount, dueAlertsCount, withNotesCount };
-  }, [candidatesList, detailedStore]);
+  }, [candidatesList, localDetailedEdits, detailedMap]);
 
   const sortedCandidates = React.useMemo(() => {
+    if (dateSortOrder === 'default' || dateSortOrder === 'desc') {
+      return filteredCandidates;
+    }
     return [...filteredCandidates].sort((a, b) => {
       const aMs = getCandidateRegSortMs(a);
       const bMs = getCandidateRegSortMs(b);
       if (aMs === -1 && bMs === -1) return 0;
       if (aMs === -1) return 1;
       if (bMs === -1) return -1;
-      return dateSortOrder === 'asc' ? aMs - bMs : bMs - aMs;
+      return aMs - bMs;
     });
-  }, [filteredCandidates, dateSortOrder, detailedStore]);
+  }, [filteredCandidates, dateSortOrder, getCandidateRegSortMs]);
 
   const toggleDateSortOrder = () => {
     setDateSortOrder((prev) =>
@@ -835,11 +1037,30 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
   const startIndex = (safeCurrentPage - 1) * pageSize;
   const endIndex = Math.min(startIndex + pageSize, sortedCandidates.length);
-  const paginatedCandidates = sortedCandidates.slice(startIndex, endIndex);
+  const paginatedCandidates = React.useMemo(
+    () => sortedCandidates.slice(startIndex, endIndex),
+    [sortedCandidates, startIndex, endIndex]
+  );
+
+  // Hydrate detailed blobs ONLY for the currently visible directory page rows
+  useEffect(() => {
+    if (viewMode !== 'directory' || !onEnsureCandidateDetailsBatch || paginatedCandidates.length === 0) return;
+    const missingIds = paginatedCandidates
+      .map((c) => c.id)
+      .filter((id) => !detailedMap?.[id]);
+    if (missingIds.length > 0) {
+      void onEnsureCandidateDetailsBatch(missingIds);
+    }
+  }, [viewMode, paginatedCandidates, detailedMap, onEnsureCandidateDetailsBatch]);
+
+  const selectedCandidateIdSet = React.useMemo(
+    () => new Set(selectedCandidateIds),
+    [selectedCandidateIds]
+  );
 
   const allCurrentPageSelected =
     paginatedCandidates.length > 0 &&
-    paginatedCandidates.every((c) => selectedCandidateIds.includes(c.id));
+    paginatedCandidates.every((c) => selectedCandidateIdSet.has(c.id));
 
   const handleToggleSelectAll = () => {
     if (allCurrentPageSelected) {
@@ -888,7 +1109,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     if (items.length === 0) return;
     setCandidatesToArchive(items);
     if (items.length === 1) {
-      const det = detailedStore[items[0].id] || getCandidateDetails(items[0]);
+      const det = getResolvedDetailed(items[0].id) || getCandidateDetails(items[0]);
       if (det.estadoGeneral === 'Contratado' || items[0].stage === 'contratado') {
         setArchiveMotivo('contratado_historico');
       } else {
@@ -921,8 +1142,17 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     targetItems: Candidate[],
     payload: IncludeBolsaPayload
   ) => {
+    const missingIds = targetItems.filter((c) => !detailedMap?.[c.id]).map((c) => c.id);
+    const hydratedBatch =
+      missingIds.length > 0 && onEnsureCandidateDetailsBatch
+        ? await onEnsureCandidateDetailsBatch(missingIds)
+        : {};
+
     const prepared = targetItems.map((cand) => {
-      const rawDet = detailedStore[cand.id] || getCandidateDetails(cand);
+      const rawDet = hydratedBatch[cand.id] || getResolvedDetailed(cand.id);
+      if (!rawDet) {
+        return { candidate: cand, detailed: undefined };
+      }
       const { healedSummary, healedDetailed } = autoHealCandidate(cand, rawDet);
       return { candidate: healedSummary, detailed: healedDetailed };
     });
@@ -1057,8 +1287,18 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     }
 
     const archivedIds = new Set(candidatesToArchive.map((c) => c.id));
+    const missingArchiveIds = candidatesToArchive.filter((c) => !detailedMap?.[c.id]).map((c) => c.id);
+    const hydratedArchiveBatch =
+      missingArchiveIds.length > 0 && onEnsureCandidateDetailsBatch
+        ? await onEnsureCandidateDetailsBatch(missingArchiveIds)
+        : {};
+
     const itemsToArchive = candidatesToArchive.map((cand) => {
-      const rawDet = detailedStore[cand.id] || getCandidateDetails(cand);
+      const rawDet =
+        hydratedArchiveBatch[cand.id] || getResolvedDetailed(cand.id);
+      if (!rawDet) {
+        return { candidate: cand, detailed: undefined };
+      }
       const { healedSummary, healedDetailed } = autoHealCandidate(cand, rawDet);
       return { candidate: healedSummary, detailed: healedDetailed };
     });
@@ -1205,7 +1445,8 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
     // Control automático de duplicados por DNI / Email frente a la BD actual y archivo
     const poolCandidates = allDatabaseCandidates || candidatesList;
-    const lookupIndex = buildCandidateLookupIndex(poolCandidates, detailedStore, archivedCandidates || []);
+    const mergedMapForDup = { ...(detailedMap || {}), ...localDetailedEdits };
+    const lookupIndex = buildCandidateLookupIndex(poolCandidates, mergedMapForDup, archivedCandidates || []);
     const dupMatch = findDuplicateMatch(newCandidate, newDetailed, lookupIndex);
 
     if (dupMatch) {
@@ -1329,7 +1570,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     const pool = allDatabaseCandidates || candidatesList;
     const baseCand = pool.find((c) => c.id === existingCandidateId);
     if (!baseCand) return;
-    const baseDet = detailedStore[existingCandidateId] || getCandidateDetails(baseCand);
+    const baseDet = getResolvedDetailed(existingCandidateId) || getCandidateDetails(baseCand);
     const incoming = buildManualCandidateObjects(existingCandidateId, data);
 
     const { mergedCandidate, mergedDetailed } = mergeCandidateRecords(
@@ -1362,7 +1603,8 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const handleAddManualCandidate = async (data: ManualCandidateInput) => {
     // Control automático por DNI / Email frente a candidatos activos y Archivo
     const pool = allDatabaseCandidates || candidatesList;
-    const lookupIndex = buildCandidateLookupIndex(pool, detailedStore, archivedCandidates || []);
+    const mergedMapForDup = { ...(detailedMap || {}), ...localDetailedEdits };
+    const lookupIndex = buildCandidateLookupIndex(pool, mergedMapForDup, archivedCandidates || []);
     const incomingDraft = buildManualCandidateObjects(`cand-manual-${Date.now()}`, data);
     const dupMatch = findDuplicateMatch(incomingDraft.candidate, incomingDraft.detailed, lookupIndex);
 
@@ -1424,15 +1666,53 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     showFeedback(`¡Candidato/a ${data.nombre} ${data.apellidos} registrado/a! Carpeta creada en Google Drive: ${driveFolder.folderName}`);
   };
 
-  const dbDuplicateCount = React.useMemo(() => {
+  const [dbDuplicateCount, setDbDuplicateCount] = useState<number>(0);
+
+  useEffect(() => {
+    if (viewMode !== 'directory') return;
     const pool = allDatabaseCandidates || candidatesList;
-    return detectDuplicateClusters(pool, detailedStore, vacancies, archivedCandidates || []).clusters.length;
-  }, [allDatabaseCandidates, candidatesList, detailedStore, vacancies, archivedCandidates]);
+    if (pool.length === 0) {
+      setDbDuplicateCount(0);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const emailCounts = new Map<string, number>();
+      const dniCounts = new Map<string, number>();
+      const seenDupKeys = new Set<string>();
+      for (const c of pool) {
+        const det = localDetailedEdits[c.id] || detailedMap?.[c.id];
+        const em = (c.email || det?.personal?.email || '').trim().toLowerCase();
+        if (em && em.includes('@')) {
+          const next = (emailCounts.get(em) || 0) + 1;
+          emailCounts.set(em, next);
+          if (next === 2) seenDupKeys.add(`e:${em}`);
+        }
+        const rawDni = (det?.personal?.dni || '').trim().toUpperCase().replace(/[\s.-]/g, '');
+        if (rawDni && rawDni.length >= 6) {
+          const next = (dniCounts.get(rawDni) || 0) + 1;
+          dniCounts.set(rawDni, next);
+          if (next === 2) seenDupKeys.add(`d:${rawDni}`);
+        }
+      }
+      setDbDuplicateCount(seenDupKeys.size);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [viewMode, allDatabaseCandidates, candidatesList, detailedMap, localDetailedEdits]);
+
+  const resolvedDetailedMapForModals = React.useMemo(() => {
+    if (!isNewCandidateModalOpen && !isDuplicatesModalOpen && !isMassiveImportModalOpen) {
+      return detailedMap || {};
+    }
+    if (Object.keys(localDetailedEdits).length === 0) {
+      return detailedMap || {};
+    }
+    return { ...(detailedMap || {}), ...localDetailedEdits };
+  }, [isNewCandidateModalOpen, isDuplicatesModalOpen, isMassiveImportModalOpen, detailedMap, localDetailedEdits]);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 w-full min-w-0">
       {/* BARRA SUPERIOR LIMPIA: TÍTULO Y VISTAS DE CANDIDATOS */}
-      <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs px-5 py-4 sm:px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs px-5 py-4 sm:px-6 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h2 className="text-lg sm:text-xl font-bold text-neutral-950 tracking-tight">
@@ -1441,6 +1721,16 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
             <span className="text-xs font-medium text-neutral-500 tabular-nums">
               · Curso {academicYear || '2026/27'} · {candidatesList.length.toLocaleString('es-ES')} aspirantes
             </span>
+            {(isLoadingCandidatesInitial || isStreamingMoreCandidates || isLoadingAllDetails) && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+                <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
+                {isLoadingCandidatesInitial
+                  ? 'Cargando candidatos...'
+                  : isLoadingAllDetails
+                  ? 'Cargando expedientes detallados...'
+                  : 'Cargando más registros...'}
+              </span>
+            )}
           </div>
           <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
             Directorio de aspirantes, expediente en 6 pasos (incluye Bolsa de Reserva) e importación desde Google Forms.
@@ -1448,7 +1738,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
         </div>
 
         {/* Selector de vista con colores diferenciados */}
-        <div className="inline-flex flex-wrap items-center gap-2 self-start lg:self-auto">
+        <div className="inline-flex flex-wrap items-center gap-2 self-start xl:self-auto shrink-0">
           <button
             type="button"
             onClick={() => setViewMode('directory')}
@@ -2034,9 +2324,9 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                   </tr>
                 ) : (
                   paginatedCandidates.map((cand) => {
-                  const rawDetailed = detailedStore[cand.id] || getCandidateDetails(cand);
+                  const rawDetailed = getResolvedDetailed(cand.id) || getCandidateDetails(cand);
                   const { healedSummary, healedDetailed } = autoHealCandidate(cand, rawDetailed);
-                  const isSelected = selectedCandidateIds.includes(cand.id);
+                  const isSelected = selectedCandidateIdSet.has(cand.id);
                   const cleanSchools = getCleanSchools(healedDetailed.postulaA?.colegiosInteres);
                   const primarySchool = cleanSchools[0] || '';
                   const extraSchoolsCount = Math.max(0, cleanSchools.length - 1);
@@ -2120,11 +2410,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                         {(() => {
                           const renewedTag = healedSummary.tags?.find((t) => t.startsWith('Renovado '));
                           const hasBolsaTag = healedSummary.tags?.includes('Bolsa de Reserva');
-                          const hasArchivedBolsa = Boolean(
-                            archivedCandidates?.some(
-                              (a) => a.candidateId === cand.id && a.motivoArchivo === 'bolsa_reserva'
-                            )
-                          );
+                          const hasArchivedBolsa = archivedBolsaCandidateIdSet.has(cand.id);
                           const renewedTarget =
                             cand.cursoEscolar ||
                             healedDetailed.cursoEscolar ||
@@ -2391,6 +2677,12 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       ) : (
         /* VISTA DE EXPEDIENTE DEL ASPIRANTE (5 MÓDULOS CLAROS) */
         <div className="space-y-5">
+          {isLoadingCurrentCandidateProfile && (
+            <div className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-blue-50 border border-blue-200 text-xs sm:text-sm font-semibold text-blue-900">
+              <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
+              <span>Cargando expediente detallado de {activeCand?.name || 'candidato'} desde Supabase...</span>
+            </div>
+          )}
           {/* 1. CABECERA EJECUTIVA */}
           <CandidateProfileHeader
             detailedData={currentDetailed}
@@ -2409,6 +2701,15 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               setCandidateIdsToAssign([currentDetailed.id]);
               setIsAssignModalOpen(true);
             }}
+            onScheduleCalendarEvent={() => {
+              setCandidateEventEditing(null);
+              setIsCandidateEventModalOpen(true);
+            }}
+            candidateEventsCount={
+              calendarEvents.filter(
+                (ev) => ev.linkedType === 'candidato' && ev.linkedId === currentDetailed.id
+              ).length
+            }
             onOpenNextCourseTab={() => setActiveTab(6)}
             onResolveNextCourseAlert={() => {
               const existingAlert = currentDetailed.alertaProximoCurso;
@@ -2514,13 +2815,16 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 candidateName={`${currentDetailed.personal.nombre} ${currentDetailed.personal.apellidos}`.trim() || activeCand?.name}
                 driveFolderUrl={currentDetailed.driveFolderUrl}
                 onDriveFolderLinked={(folderUrl) => {
-                  setDetailedStore((prev) => ({
-                    ...prev,
-                    [currentCandidateId]: {
-                      ...prev[currentCandidateId],
-                      driveFolderUrl: folderUrl,
-                    },
-                  }));
+                  setDetailedStore((prev) => {
+                    const base = prev[currentCandidateId] || currentDetailed;
+                    return {
+                      ...prev,
+                      [currentCandidateId]: {
+                        ...base,
+                        driveFolderUrl: folderUrl,
+                      },
+                    };
+                  });
                 }}
                 onChange={handleUpdateAdministracion}
               />
@@ -2573,43 +2877,49 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       )}
 
       {/* Candidate Print Modal configured for 5 options */}
-      <CandidatePrintModal
-        isOpen={isPrintModalOpen}
-        onClose={() => setIsPrintModalOpen(false)}
-        candidate={currentDetailed}
-        theme={theme}
-        initialSection={printInitialSection}
-      />
+      {isPrintModalOpen && (
+        <CandidatePrintModal
+          isOpen={isPrintModalOpen}
+          onClose={() => setIsPrintModalOpen(false)}
+          candidate={currentDetailed}
+          theme={theme}
+          initialSection={printInitialSection}
+        />
+      )}
 
       {/* Directory / Candidates List Print Modal */}
-      <DirectoryPrintModal
-        isOpen={isDirectoryPrintModalOpen}
-        onClose={() => setIsDirectoryPrintModalOpen(false)}
-        candidates={
-          selectedCandidateIds.length > 0
-            ? sortedCandidates.filter((c) => selectedCandidateIds.includes(c.id))
-            : sortedCandidates
-        }
-        theme={theme}
-        filterDescription={`Zona: ${ZONE_FILTER_OPTIONS.find((z) => z.value === selectedZone)?.label || 'Todas las zonas'} · Departamento: ${selectedDepartment === 'todos' ? 'Todos los Departamentos' : selectedDepartment} · Fase: ${selectedStage === 'todas' ? 'Todas las Fases' : selectedStage}${hasDateRangeFilter ? ` · Fecha${dateFrom ? ` desde ${formatInputDateEs(dateFrom)}` : ''}${dateTo ? ` hasta ${formatInputDateEs(dateTo)}` : ''}` : ''}${searchQuery ? ` · Búsqueda: "${searchQuery}"` : ''}`}
-        totalPoolCount={candidatesList.length}
-      />
+      {isDirectoryPrintModalOpen && (
+        <DirectoryPrintModal
+          isOpen={isDirectoryPrintModalOpen}
+          onClose={() => setIsDirectoryPrintModalOpen(false)}
+          candidates={
+            selectedCandidateIds.length > 0
+              ? sortedCandidates.filter((c) => selectedCandidateIdSet.has(c.id))
+              : sortedCandidates
+          }
+          theme={theme}
+          filterDescription={`Zona: ${ZONE_FILTER_OPTIONS.find((z) => z.value === selectedZone)?.label || 'Todas las zonas'} · Departamento: ${selectedDepartment === 'todos' ? 'Todos los Departamentos' : selectedDepartment} · Fase: ${selectedStage === 'todas' ? 'Todas las Fases' : selectedStage}${hasDateRangeFilter ? ` · Fecha${dateFrom ? ` desde ${formatInputDateEs(dateFrom)}` : ''}${dateTo ? ` hasta ${formatInputDateEs(dateTo)}` : ''}` : ''}${searchQuery ? ` · Búsqueda: "${searchQuery}"` : ''}`}
+          totalPoolCount={candidatesList.length}
+        />
+      )}
 
       {/* New Manual Candidate Modal */}
-      <NewCandidateModal
-        isOpen={isNewCandidateModalOpen}
-        onClose={() => setIsNewCandidateModalOpen(false)}
-        onAddCandidate={handleAddManualCandidate}
-        onMergeIntoExisting={handleMergeManualIntoExisting}
-        onOpenExistingCandidate={(cid) => {
-          setCurrentCandidateId(cid);
-          setViewMode('profile');
-        }}
-        existingCandidates={allDatabaseCandidates || candidatesList}
-        detailedMap={detailedStore}
-        archivedCandidates={archivedCandidates}
-        theme={theme}
-      />
+      {isNewCandidateModalOpen && (
+        <NewCandidateModal
+          isOpen={isNewCandidateModalOpen}
+          onClose={() => setIsNewCandidateModalOpen(false)}
+          onAddCandidate={handleAddManualCandidate}
+          onMergeIntoExisting={handleMergeManualIntoExisting}
+          onOpenExistingCandidate={(cid) => {
+            setCurrentCandidateId(cid);
+            setViewMode('profile');
+          }}
+          existingCandidates={allDatabaseCandidates || candidatesList}
+          detailedMap={resolvedDetailedMapForModals}
+          archivedCandidates={archivedCandidates}
+          theme={theme}
+        />
+      )}
 
       {/* Modal de Confirmación de Eliminación (Individual o en Lote) */}
       {isDeleteModalOpen && (
@@ -3120,72 +3430,144 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       )}
 
       {/* Massive CSV Import Modal */}
-      <MassiveCsvImportModal
-        isOpen={isMassiveImportModalOpen}
-        onClose={() => setIsMassiveImportModalOpen(false)}
-        theme={theme}
-        existingCount={(allDatabaseCandidates || candidatesList).length}
-        existingCandidates={allDatabaseCandidates || candidatesList}
-        detailedMap={detailedStore}
-        archivedCandidates={archivedCandidates}
-        onSuccess={(count) => {
-          showFeedback(`¡Importación completada! Se han registrado ${count.toLocaleString()} aspirantes docentes en Supabase.`);
-        }}
-      />
+      {isMassiveImportModalOpen && (
+        <MassiveCsvImportModal
+          isOpen={isMassiveImportModalOpen}
+          onClose={() => setIsMassiveImportModalOpen(false)}
+          theme={theme}
+          existingCount={(allDatabaseCandidates || candidatesList).length}
+          existingCandidates={allDatabaseCandidates || candidatesList}
+          detailedMap={resolvedDetailedMapForModals}
+          archivedCandidates={archivedCandidates}
+          onSuccess={(count) => {
+            showFeedback(`¡Importación completada! Se han registrado ${count.toLocaleString()} aspirantes docentes en Supabase.`);
+          }}
+        />
+      )}
 
       {/* Detectar y Fusionar Duplicados Modal */}
-      <DuplicateCandidatesModal
-        isOpen={isDuplicatesModalOpen}
-        onClose={() => setIsDuplicatesModalOpen(false)}
-        theme={theme}
-        candidates={allDatabaseCandidates || candidatesList}
-        detailedMap={detailedStore}
-        vacancies={vacancies}
-        archivedCandidates={archivedCandidates}
-        onMergeCluster={
-          onMergeDuplicateCluster ||
-          (async (payload) => {
-            setCandidatesList((prev) =>
-              sortCandidatesByRegistrationDateDesc(
-                prev
-                  .filter((c) => !payload.redundantIds.includes(c.id))
-                  .map((c) => (c.id === payload.masterCandidate.id ? payload.masterCandidate : c))
-              )
-            );
-            setDetailedStore((prev) => ({
-              ...prev,
-              [payload.masterCandidate.id]: payload.masterDetailed,
-            }));
-            await saveCandidate(payload.masterCandidate, payload.masterDetailed);
-            if (payload.redundantIds.length > 0) {
-              await deleteCandidates(payload.redundantIds);
-            }
-          })
-        }
-        onMergeBatch={onMergeDuplicateBatch}
-        onRefreshScan={onRefreshCandidatesScan}
-        onOpenCandidateProfile={(cid) => {
-          setCurrentCandidateId(cid);
-          setViewMode('profile');
-          setIsDuplicatesModalOpen(false);
-        }}
-        showToast={showFeedback}
-      />
+      {isDuplicatesModalOpen && (
+        <DuplicateCandidatesModal
+          isOpen={isDuplicatesModalOpen}
+          onClose={() => setIsDuplicatesModalOpen(false)}
+          theme={theme}
+          candidates={allDatabaseCandidates || candidatesList}
+          detailedMap={resolvedDetailedMapForModals}
+          vacancies={vacancies}
+          archivedCandidates={archivedCandidates}
+          onMergeCluster={
+            onMergeDuplicateCluster ||
+            (async (payload) => {
+              setCandidatesList((prev) =>
+                sortCandidatesByRegistrationDateDesc(
+                  prev
+                    .filter((c) => !payload.redundantIds.includes(c.id))
+                    .map((c) => (c.id === payload.masterCandidate.id ? payload.masterCandidate : c))
+                )
+              );
+              setDetailedStore((prev) => ({
+                ...prev,
+                [payload.masterCandidate.id]: payload.masterDetailed,
+              }));
+              await saveCandidate(payload.masterCandidate, payload.masterDetailed);
+              if (payload.redundantIds.length > 0) {
+                await deleteCandidates(payload.redundantIds);
+              }
+            })
+          }
+          onMergeBatch={onMergeDuplicateBatch}
+          onRefreshScan={onRefreshCandidatesScan}
+          onOpenCandidateProfile={(cid) => {
+            setCurrentCandidateId(cid);
+            setViewMode('profile');
+            setIsDuplicatesModalOpen(false);
+          }}
+          showToast={showFeedback}
+        />
+      )}
 
-      <AssignCandidateToVacancyModal
-        isOpen={isAssignModalOpen}
-        onClose={() => {
-          setIsAssignModalOpen(false);
-          setCandidateIdsToAssign([]);
-        }}
-        candidateNames={candidateIdsToAssign.map((id) => {
-          const c = candidatesList.find((item) => item.id === id);
-          const det = detailedStore[id];
-          return det ? `${det.personal.nombre} ${det.personal.apellidos}` : c?.name || id;
-        })}
-        vacancies={vacancies}
-        onConfirmAssign={handleConfirmAssignToVacancy}
-      />
+      {isAssignModalOpen && (
+        <AssignCandidateToVacancyModal
+          isOpen={isAssignModalOpen}
+          onClose={() => {
+            setIsAssignModalOpen(false);
+            setCandidateIdsToAssign([]);
+          }}
+          candidateNames={candidateIdsToAssign.map((id) => {
+            const c = candidatesList.find((item) => item.id === id);
+            const det = getResolvedDetailed(id);
+            return det ? `${det.personal.nombre} ${det.personal.apellidos}` : c?.name || id;
+          })}
+          vacancies={vacancies}
+          onConfirmAssign={handleConfirmAssignToVacancy}
+        />
+      )}
+
+      {/* Modal para programar o editar entrevista / visita vinculada al candidato activo */}
+      {isCandidateEventModalOpen && currentDetailed && (() => {
+        const fullName =
+          `${currentDetailed.personal?.nombre || ''} ${currentDetailed.personal?.apellidos || ''}`.trim() ||
+          activeCand?.name ||
+          '';
+        const firstPreferredSchool = (currentDetailed.postulaA?.colegiosInteres || [])[0] || '';
+        const matchedSchool = firstPreferredSchool
+          ? resolveSchoolRecord(undefined, firstPreferredSchool, getSchoolsSettings())
+          : undefined;
+        return (
+          <EventDetailModal
+            isOpen={true}
+            onClose={() => {
+              setIsCandidateEventModalOpen(false);
+              setCandidateEventEditing(null);
+            }}
+            onSave={async (evt) => {
+              try {
+                if (onSaveCalendarEvent) {
+                  await onSaveCalendarEvent(evt);
+                } else {
+                  await saveCalendarEventRemote(evt);
+                }
+                showFeedback(`Cita "${evt.title}" guardada en el calendario.`);
+              } catch (error) {
+                console.error('[CandidatesView] Error guardando evento:', error);
+                showFeedback('No se pudo guardar la cita en Supabase.');
+              }
+            }}
+            onDelete={async (eventId) => {
+              try {
+                await deleteCalendarEventRemote(eventId);
+                showFeedback('Evento eliminado del calendario.');
+              } catch (error) {
+                console.error('[CandidatesView] Error eliminando evento:', error);
+              }
+            }}
+            eventToEdit={candidateEventEditing}
+            initialPreset={
+              candidateEventEditing
+                ? null
+                : {
+                    category: 'entrevistas',
+                    locationType: 'presencial',
+                    title: `Entrevista · ${fullName}`,
+                    linkedType: 'candidato',
+                    linkedId: currentDetailed.id,
+                    linkedName: fullName,
+                    schoolCode: matchedSchool?.codigo || '',
+                    schoolName: matchedSchool?.nombre || '',
+                    reminder: '24h',
+                  }
+            }
+            theme={theme}
+            candidates={allDatabaseCandidates || candidatesList}
+            vacancies={vacancies}
+            onOpenCandidateProfile={(cid) => {
+              setCurrentCandidateId(cid);
+              setViewMode('profile');
+              setIsCandidateEventModalOpen(false);
+            }}
+          />
+        );
+      })()}
 
       {/* Floating Action / Toast Feedback */}
       {toastMessage && (

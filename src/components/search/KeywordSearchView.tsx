@@ -40,6 +40,8 @@ interface KeywordSearchViewProps {
   theme: ThemeConfig;
   onBackToPanel: () => void;
   onOpenCandidateProfile: (candidateId: string, tabId?: 1 | 2 | 3 | 4 | 5) => void;
+  onEnsureAllCandidateDetails?: () => Promise<Record<string, CandidateDetailed>>;
+  isLoadingAllDetails?: boolean;
 }
 
 const HighlightedText: React.FC<{ text: string; query: string }> = ({ text, query }) => {
@@ -73,6 +75,8 @@ export const KeywordSearchView: React.FC<KeywordSearchViewProps> = ({
   theme,
   onBackToPanel,
   onOpenCandidateProfile,
+  onEnsureAllCandidateDetails,
+  isLoadingAllDetails = false,
 }) => {
   const [scopeFilter, setScopeFilter] = useState<'all' | 'docs' | 'profile'>('all');
   const [stageFilter, setStageFilter] = useState<string>('todas');
@@ -87,6 +91,12 @@ export const KeywordSearchView: React.FC<KeywordSearchViewProps> = ({
   const [driveHits, setDriveHits] = useState<DriveKeywordCandidateHit[]>([]);
   const [driveSearchedQuery, setDriveSearchedQuery] = useState<string>('');
   const [driveError, setDriveError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (onEnsureAllCandidateDetails) {
+      void onEnsureAllCandidateDetails();
+    }
+  }, [onEnsureAllCandidateDetails]);
 
   useEffect(() => {
     const syncDropdowns = () => setDropdownsVersion((v) => v + 1);
@@ -127,12 +137,14 @@ export const KeywordSearchView: React.FC<KeywordSearchViewProps> = ({
     return perfilFilter !== 'todos' ? perfilFilter : '';
   }, [query, perfilFilter]);
 
+  const deferredEffectiveQuery = React.useDeferredValue(effectiveQuery);
+
   const rawResults = useMemo(() => {
-    if (!effectiveQuery.trim()) return [];
+    if (!deferredEffectiveQuery.trim()) return [];
     const activeDriveHits =
-      driveSearchedQuery.trim().toLowerCase() === effectiveQuery.trim().toLowerCase() ? driveHits : [];
-    return searchCandidatesByKeywords(candidates, detailedMap, effectiveQuery, activeDriveHits);
-  }, [candidates, detailedMap, effectiveQuery, driveHits, driveSearchedQuery]);
+      driveSearchedQuery.trim().toLowerCase() === deferredEffectiveQuery.trim().toLowerCase() ? driveHits : [];
+    return searchCandidatesByKeywords(candidates, detailedMap, deferredEffectiveQuery, activeDriveHits);
+  }, [candidates, detailedMap, deferredEffectiveQuery, driveHits, driveSearchedQuery]);
 
   const stageAndPerfilResults = useMemo(() => {
     return rawResults.filter((r) => {
@@ -230,7 +242,12 @@ export const KeywordSearchView: React.FC<KeywordSearchViewProps> = ({
             </p>
           </div>
 
-          <div className="text-xs text-neutral-500 flex items-center gap-2 shrink-0 tabular-nums">
+          <div className="text-xs text-neutral-500 flex items-center gap-2 shrink-0 tabular-nums flex-wrap">
+            {isLoadingAllDetails && (
+              <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-semibold">
+                Indexando expedientes completos...
+              </span>
+            )}
             <span>{candidates.length.toLocaleString('es-ES')} candidatos indexados</span>
             <span aria-hidden="true">·</span>
             <span>{docsIndexedCount.toLocaleString('es-ES')} con texto PDF/Doc local</span>

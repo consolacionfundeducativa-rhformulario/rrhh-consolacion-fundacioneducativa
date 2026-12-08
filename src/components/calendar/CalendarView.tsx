@@ -11,6 +11,7 @@ import {
   MapPin,
   Building,
   Users,
+  UserCheck,
   Bell,
   Filter,
   CheckSquare,
@@ -19,6 +20,7 @@ import {
   ExternalLink,
   CalendarCheck,
   CalendarDays,
+  CalendarPlus,
   Link2
 } from 'lucide-react';
 import { CalendarEvent, CalendarEventType, CalendarAlert, ThemeConfig, Candidate, VacancyItem } from '../../types';
@@ -30,6 +32,7 @@ import { SchoolRecord } from '../../data/settingsMock';
 import { getSchoolsSettings, resolveSchoolRecord } from '../../utils/fundacionStorage';
 import { EventDetailModal } from './EventDetailModal';
 import { deleteEvent as deleteCalendarEvent } from '../../services/supabaseData';
+import { evaluateEventReminder, getMadridNowParts, REMINDER_LABELS } from '../../utils/calendarReminders';
 
 interface CalendarViewProps {
   theme: ThemeConfig;
@@ -123,6 +126,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   candidates,
   vacancies,
   onSaveEvent,
+  onOpenCandidateProfile,
 }) => {
   const [todayParts, setTodayParts] = useState(() => getMadridTodayParts());
   const todayIso = todayParts.iso;
@@ -175,17 +179,39 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // Modals & Interactivity
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null);
+  const [eventPreset, setEventPreset] = useState<Partial<CalendarEvent> | null>(null);
   const [newEventDefaultDate, setNewEventDefaultDate] = useState<string>(todayParts.iso);
   const [syncing, setSyncing] = useState(false);
   const [lastSyncTime, setLastSyncTime] = useState('Hace 3 min');
-  const [activeAlertTab, setActiveAlertTab] = useState<'hoy' | 'esta_semana' | 'proximos_15_dias'>('hoy');
+  const [activeAlertTab, setActiveAlertTab] = useState<'hoy' | 'esta_semana' | 'proximos_15_dias'>('esta_semana');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [desktopNotifPermission, setDesktopNotifPermission] = useState<NotificationPermission | 'unsupported'>(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
+  );
 
   React.useEffect(() => setEvents(remoteEvents), [remoteEvents]);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
+  };
+
+  const handleRequestDesktopNotifications = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      showToast('Este navegador no admite notificaciones de escritorio.');
+      return;
+    }
+    try {
+      const perm = await Notification.requestPermission();
+      setDesktopNotifPermission(perm);
+      if (perm === 'granted') {
+        showToast('Avisos de escritorio activados.');
+      } else {
+        showToast('Permiso de avisos no concedido; verás los recordatorios dentro de la app.');
+      }
+    } catch {
+      showToast('No se pudo solicitar el permiso de notificaciones.');
+    }
   };
 
   const handleSyncNow = () => {
@@ -221,12 +247,26 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   const handleOpenCreateModal = (dateStr?: string) => {
     setEditingEvent(null);
+    setEventPreset(null);
+    setNewEventDefaultDate(dateStr || selectedDateIso || todayIso);
+    setIsModalOpen(true);
+  };
+
+  const handleOpenInterviewModal = (dateStr?: string) => {
+    setEditingEvent(null);
+    setEventPreset({
+      category: 'entrevistas',
+      linkedType: 'candidato',
+      locationType: 'presencial',
+      reminder: '24h',
+    });
     setNewEventDefaultDate(dateStr || selectedDateIso || todayIso);
     setIsModalOpen(true);
   };
 
   const handleOpenEditModal = (event: CalendarEvent) => {
     setEditingEvent(event);
+    setEventPreset(null);
     setIsModalOpen(true);
   };
 
@@ -417,34 +457,49 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
     [events, currentMonthPrefix]
   );
 
-  // Dynamic Alerts from upcoming events + any explicit INITIAL_ALERTS
+  // Dynamic Alerts from upcoming events & active reminder windows + INITIAL_ALERTS
   const filteredAlerts = useMemo(() => {
     const weekEndIso = addDaysIso(todayIso, 6);
     const fortnightEndIso = addDaysIso(todayIso, 15);
+    const nowParts = getMadridNowParts();
 
     const dynamicFromEvents: CalendarAlert[] = events
       .filter((evt) => {
         if (evt.status === 'completado' || evt.status === 'cancelado') return false;
         if (dismissedEventAlertIds.has(evt.id)) return false;
         if (!evt.date) return false;
-        if (activeAlertTab === 'hoy') return evt.date === todayIso;
+        const evalRem = evaluateEventReminder(evt, nowParts);
+        if (activeAlertTab === 'hoy') {
+          return evt.date === todayIso || evalRem.isWithinReminderWindow;
+        }
         if (activeAlertTab === 'esta_semana') return evt.date >= todayIso && evt.date <= weekEndIso;
         return evt.date >= todayIso && evt.date <= fortnightEndIso;
       })
       .sort((a, b) => a.date.localeCompare(b.date) || (a.startTime || '').localeCompare(b.startTime || ''))
-      .map((evt) => ({
-        id: `evt-alert-${evt.id}`,
-        title: evt.title,
-        description: `${evt.allDay ? 'Todo el día' : `${evt.startTime || '09:00'} - ${evt.endTime || '10:00'}`} · ${evt.schoolName}`,
-        urgency: activeAlertTab,
-        category: evt.category,
-        date: evt.date,
-        actionLabel: 'Abrir ficha',
-        eventId: evt.id,
-      }));
+      .map((evt) => {
+        const evalRem = evaluateEventReminder(evt, nowParts);
+        const remLabel = evt.reminder && evt.reminder !== 'none' ? REMINDER_LABELS[evt.reminder] : undefined;
+        return {
+          id: `evt-alert-${evt.id}`,
+          title: evt.title,
+          description: `${evt.allDay ? 'Todo el día' : `${evt.startTime || '09:00'} - ${evt.endTime || '10:00'}`} · ${evt.schoolName}`,
+          urgency: activeAlertTab,
+          category: evt.category,
+          date: evt.date,
+          linkedCandidateId: evt.linkedType === 'candidato' ? evt.linkedId : undefined,
+          linkedName: evt.linkedName || undefined,
+          reminderLabel: evalRem.isWithinReminderWindow
+            ? `Aviso activo (${remLabel || 'ahora'})`
+            : remLabel
+            ? `Aviso: ${remLabel}`
+            : undefined,
+          actionLabel: 'Editar evento',
+          eventId: evt.id,
+        };
+      });
 
     const manualAlerts = alerts.filter((a) => a.urgency === activeAlertTab);
-    return [...manualAlerts, ...dynamicFromEvents];
+    return [...dynamicFromEvents, ...manualAlerts];
   }, [events, alerts, activeAlertTab, todayIso, dismissedEventAlertIds]);
 
   const sortedFilteredEvents = useMemo(
@@ -565,10 +620,21 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             <RefreshCw className={`w-3.5 h-3.5 text-emerald-700 ${syncing ? 'animate-spin' : ''}`} />
           </button>
 
-          {/* Primary Action Button: "+ Nuevo Evento" */}
+          {/* Action Buttons: Programar Entrevista + Nuevo Evento */}
           <button
+            type="button"
+            onClick={() => handleOpenInterviewModal(selectedDateIso)}
+            className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-2 border-indigo-200 text-xs sm:text-sm font-black transition-all cursor-pointer shrink-0 whitespace-nowrap"
+            title="Crear entrevista o visita vinculada a un candidato"
+          >
+            <CalendarPlus className="w-4 h-4 text-indigo-600" />
+            <span>Programar Entrevista</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => handleOpenCreateModal(selectedDateIso)}
-            className="flex items-center gap-2.5 px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-sm sm:text-base font-black transition-all shadow-md shadow-blue-600/30 active:scale-98 cursor-pointer shrink-0"
+            className="flex items-center gap-2.5 px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-sm sm:text-base font-black transition-all shadow-md shadow-blue-600/30 active:scale-98 cursor-pointer shrink-0 whitespace-nowrap"
           >
             <Plus className="w-5 h-5 stroke-[3]" />
             <span>Nuevo Evento</span>
@@ -671,16 +737,23 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               e.stopPropagation();
                               handleOpenEditModal(evt);
                             }}
-                            className={`px-2 py-1 rounded-xl text-[11px] font-black transition-all cursor-pointer truncate shadow-2xs flex items-center justify-between gap-1 ${catConfig.calendarBarColor}`}
-                            title={`${evt.startTime ? evt.startTime + ' - ' : ''}${evt.title}`}
+                            className={`px-2 py-1 rounded-xl text-[11px] font-black transition-all cursor-pointer shadow-2xs flex items-center justify-between gap-1 ${catConfig.calendarBarColor}`}
+                            title={`${evt.startTime ? evt.startTime + ' - ' : ''}${evt.title}${evt.linkedName ? ` · Con: ${evt.linkedName}` : ''}`}
                           >
-                            <div className="flex items-center gap-1 min-w-0">
-                              {evt.startTime && !evt.allDay && (
-                                <span className="font-mono text-[10px] opacity-90 shrink-0">
-                                  {evt.startTime}
-                                </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1 min-w-0">
+                                {evt.startTime && !evt.allDay && (
+                                  <span className="font-mono text-[10px] opacity-90 shrink-0">
+                                    {evt.startTime}
+                                  </span>
+                                )}
+                                <span className="truncate">{evt.title}</span>
+                              </div>
+                              {evt.linkedName && (
+                                <div className="text-[10px] font-semibold opacity-90 truncate">
+                                  Con: {evt.linkedName}
+                                </div>
                               )}
-                              <span className="truncate">{evt.title}</span>
                             </div>
 
                             <div className="flex items-center gap-1 shrink-0 opacity-80">
@@ -775,16 +848,36 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <span className={`w-3 h-3 rounded-full shrink-0 ${cat.dotColor}`} />
                                 <div className="min-w-0">
-                                  <span className="text-xs font-mono font-bold text-neutral-600 mr-2">
-                                    {evt.allDay ? 'Todo el día' : `${evt.startTime} - ${evt.endTime}`}
-                                  </span>
-                                  <span className="text-xs sm:text-sm font-black text-neutral-950 truncate">
-                                    {evt.title}
-                                  </span>
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="text-xs font-mono font-bold text-neutral-600">
+                                      {evt.allDay ? 'Todo el día' : `${evt.startTime} - ${evt.endTime}`}
+                                    </span>
+                                    <span className="text-xs sm:text-sm font-black text-neutral-950 truncate">
+                                      {evt.title}
+                                    </span>
+                                  </div>
+                                  {evt.linkedName && (
+                                    <p className="text-xs font-semibold text-neutral-700 mt-0.5 flex items-center gap-1.5 truncate">
+                                      <UserCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                      <span className="truncate">Con: {evt.linkedName}</span>
+                                    </p>
+                                  )}
                                 </div>
                               </div>
 
                               <div className="flex items-center gap-2 shrink-0 text-xs">
+                                {evt.linkedType === 'candidato' && evt.linkedId && onOpenCandidateProfile && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      onOpenCandidateProfile(evt.linkedId!);
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg bg-white/90 hover:bg-blue-600 hover:text-white text-blue-700 font-bold border border-blue-200 transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    Ver ficha
+                                  </button>
+                                )}
                                 {externalLink && (
                                   <a
                                     href={externalLink}
@@ -827,13 +920,24 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 </h3>
               </div>
 
-              <button
-                onClick={() => handleOpenCreateModal(selectedDateIso)}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Añadir Evento</span>
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => handleOpenInterviewModal(selectedDateIso)}
+                  className="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                >
+                  <CalendarPlus className="w-4 h-4" />
+                  <span>Programar Entrevista</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOpenCreateModal(selectedDateIso)}
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Añadir Evento</span>
+                </button>
+              </div>
             </div>
 
             {/* Day Events Cards */}
@@ -870,12 +974,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         {evt.title}
                       </h4>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-neutral-700 pt-2 border-t border-black/5">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-neutral-700 pt-2 border-t border-black/5">
                         <div className="flex items-center gap-1.5">
                           <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                           <span>
                             {evt.locationDetails ? `${evt.locationDetails} · ` : ''}
                             {evt.schoolName.split('(')[0]}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <UserCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                          <span className="truncate font-semibold text-neutral-900">
+                            Con: {evt.linkedName || 'Sin persona vinculada'}
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -884,19 +994,34 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         </div>
                       </div>
 
-                      {externalLink && (
-                        <div className="mt-2.5">
-                          <a
-                            href={externalLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:text-blue-900 bg-white/90 px-3 py-1.5 rounded-xl border border-blue-200"
-                          >
-                            <Link2 className="w-3.5 h-3.5" />
-                            <span>Abrir enlace del evento</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
+                      {(externalLink || (evt.linkedType === 'candidato' && evt.linkedId && onOpenCandidateProfile)) && (
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                          {evt.linkedType === 'candidato' && evt.linkedId && onOpenCandidateProfile && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenCandidateProfile(evt.linkedId!);
+                              }}
+                              className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:bg-blue-600 hover:text-white bg-white px-3 py-1.5 rounded-xl border border-blue-200 transition-colors cursor-pointer"
+                            >
+                              <UserCheck className="w-3.5 h-3.5" />
+                              <span>Abrir ficha de {evt.linkedName || 'candidato'}</span>
+                            </button>
+                          )}
+                          {externalLink && (
+                            <a
+                              href={externalLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:text-blue-900 bg-white/90 px-3 py-1.5 rounded-xl border border-blue-200"
+                            >
+                              <Link2 className="w-3.5 h-3.5" />
+                              <span>Abrir enlace del evento</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          )}
                         </div>
                       )}
 
@@ -966,12 +1091,25 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             {evt.title}
                           </h4>
                           <p className="text-xs text-neutral-600 mt-0.5">
+                            {evt.linkedName ? <span className="font-bold text-neutral-900">Con: {evt.linkedName} · </span> : null}
                             {evt.locationDetails ? `${evt.locationDetails} · ` : ''}{evt.schoolName}
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 text-xs">
+                      <div className="flex items-center gap-2 text-xs shrink-0">
+                        {evt.linkedType === 'candidato' && evt.linkedId && onOpenCandidateProfile && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenCandidateProfile(evt.linkedId!);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-600 hover:text-white text-blue-700 font-bold border border-blue-200 transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            Ver ficha
+                          </button>
+                        )}
                         {externalLink && (
                           <a
                             href={externalLink}
@@ -1148,23 +1286,43 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         <h4 className="font-black text-xs sm:text-sm text-neutral-950 truncate">
                           {evt.title}
                         </h4>
+                        {evt.linkedName && (
+                          <p className="text-[11px] font-bold text-neutral-800 mt-0.5 truncate flex items-center gap-1">
+                            <UserCheck className="w-3 h-3 text-blue-600 shrink-0" />
+                            <span className="truncate">Con: {evt.linkedName}</span>
+                          </p>
+                        )}
                         <div className="flex items-center justify-between gap-2 mt-1">
                           <div className="flex items-center gap-1 text-[11px] text-neutral-600 truncate min-w-0">
                             <MapPin className="w-3 h-3 text-neutral-400 shrink-0" />
                             <span className="truncate">{evt.schoolName.split('(')[0]}</span>
                           </div>
-                          {externalLink && (
-                            <a
-                              href={externalLink}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 hover:underline shrink-0"
-                            >
-                              <ExternalLink className="w-3 h-3" />
-                              <span>Link</span>
-                            </a>
-                          )}
+                          <div className="flex items-center gap-2 shrink-0">
+                            {evt.linkedType === 'candidato' && evt.linkedId && onOpenCandidateProfile && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onOpenCandidateProfile(evt.linkedId!);
+                                }}
+                                className="text-[10px] font-bold text-blue-700 hover:underline cursor-pointer whitespace-nowrap"
+                              >
+                                Ver ficha
+                              </button>
+                            )}
+                            {externalLink && (
+                              <a
+                                href={externalLink}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 hover:underline shrink-0"
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                                <span>Link</span>
+                              </a>
+                            )}
+                          </div>
                         </div>
                       </div>
                     );
@@ -1211,16 +1369,30 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         {/* C. NOTIFICACIONES Y ALERTAS */}
         <div className="space-y-4">
           <div className="bg-white p-5 sm:p-6 rounded-3xl border-2 border-neutral-200/90 shadow-sm space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
-              <div className="flex items-center gap-2">
-                <Bell className="w-4 h-4 text-rose-600" />
-                <h3 className="font-black text-sm uppercase tracking-wider text-neutral-900">
+            <div className="flex items-center justify-between pb-3 border-b border-neutral-100 gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Bell className="w-4 h-4 text-rose-600 shrink-0" />
+                <h3 className="font-black text-sm uppercase tracking-wider text-neutral-900 truncate">
                   Notificaciones y Alertas
                 </h3>
               </div>
-              {filteredAlerts.length > 0 && (
-                <span className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping" />
-              )}
+              <div className="flex items-center gap-2 shrink-0">
+                {desktopNotifPermission !== 'granted' && desktopNotifPermission !== 'unsupported' && (
+                  <button
+                    type="button"
+                    onClick={handleRequestDesktopNotifications}
+                    className="text-[11px] font-bold text-blue-700 hover:text-blue-900 hover:underline cursor-pointer whitespace-nowrap"
+                    title="Activar notificaciones del navegador al acercarse la hora del recordatorio"
+                  >
+                    Activar avisos PC
+                  </button>
+                )}
+                {filteredAlerts.length > 0 && (
+                  <span className="text-xs font-mono font-bold text-rose-700 tabular-nums">
+                    {filteredAlerts.length}
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Urgency Tabs: "Hoy" | "Esta Semana" | "Próximos 15 días" */}
@@ -1263,13 +1435,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       className="p-3.5 rounded-2xl border-2 border-neutral-200/90 bg-neutral-50/60 hover:bg-white hover:border-blue-400 transition-all shadow-2xs space-y-2 group"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
-                          <span className={`w-2.5 h-2.5 rounded-full ${cat.dotColor}`} />
-                          <span className="text-[10px] font-black uppercase text-neutral-500">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${cat.dotColor}`} />
+                          <span className="text-[10px] font-black uppercase text-neutral-500 truncate">
                             {cat.label}
                           </span>
+                          {alt.reminderLabel && (
+                            <span className="text-[10px] font-bold text-rose-700 truncate">
+                              · {alt.reminderLabel}
+                            </span>
+                          )}
                         </div>
-                        <span className="text-[10px] font-mono font-bold text-neutral-400">
+                        <span className="text-[10px] font-mono font-bold text-neutral-400 shrink-0">
                           {alt.date}
                         </span>
                       </div>
@@ -1278,26 +1455,45 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         {alt.title}
                       </h4>
 
+                      {alt.linkedName && (
+                        <p className="text-xs font-bold text-neutral-800 flex items-center gap-1.5">
+                          <UserCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                          <span>Con: {alt.linkedName}</span>
+                        </p>
+                      )}
+
                       <p className="text-xs text-neutral-600 font-medium">
                         {alt.description}
                       </p>
 
-                      <div className="flex items-center justify-between pt-2 border-t border-neutral-200/70 text-xs">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (alt.eventId) {
-                              const ev = events.find((e) => e.id === alt.eventId);
-                              if (ev) handleOpenEditModal(ev);
-                            } else {
-                              showToast(`Accediendo a: ${alt.title}`);
-                            }
-                          }}
-                          className="font-bold text-blue-700 hover:text-blue-900 flex items-center gap-1 cursor-pointer"
-                        >
-                          <span>{alt.actionLabel || 'Ver detalle'}</span>
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-neutral-200/70 text-xs">
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (alt.eventId) {
+                                const ev = events.find((e) => e.id === alt.eventId);
+                                if (ev) handleOpenEditModal(ev);
+                              } else {
+                                showToast(`Accediendo a: ${alt.title}`);
+                              }
+                            }}
+                            className="font-bold text-blue-700 hover:text-blue-900 flex items-center gap-1 cursor-pointer"
+                          >
+                            <span>{alt.actionLabel || 'Ver detalle'}</span>
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+
+                          {alt.linkedCandidateId && onOpenCandidateProfile && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenCandidateProfile(alt.linkedCandidateId!)}
+                              className="font-bold text-neutral-700 hover:text-blue-700 cursor-pointer"
+                            >
+                              Ver ficha
+                            </button>
+                          )}
+                        </div>
 
                         <button
                           type="button"
@@ -1316,7 +1512,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
             {/* Bottom info */}
             <div className="pt-2 border-t border-neutral-100 flex items-center justify-between text-[11px] text-neutral-500">
-              <span>Eventos guardados en Supabase</span>
+              <span>Eventos y recordatorios en Supabase</span>
               <span className="font-bold text-emerald-700">En línea</span>
             </div>
           </div>
@@ -1326,14 +1522,19 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       {/* Modal de Creación / Detalle de Evento */}
       <EventDetailModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={() => {
+          setIsModalOpen(false);
+          setEventPreset(null);
+        }}
         onSave={handleSaveEvent}
         onDelete={handleDeleteEvent}
         eventToEdit={editingEvent}
+        initialPreset={eventPreset}
         defaultDate={newEventDefaultDate}
         theme={theme}
         candidates={candidates}
         vacancies={vacancies}
+        onOpenCandidateProfile={onOpenCandidateProfile}
       />
 
       {/* Floating Toast Notification */}

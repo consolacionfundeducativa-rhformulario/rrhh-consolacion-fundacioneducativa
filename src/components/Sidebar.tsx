@@ -13,7 +13,8 @@ import {
   ShieldCheck,
   Search,
   X,
-  UserCog
+  UserCog,
+  Bell
 } from 'lucide-react';
 import { NavItemId, ThemeConfig } from '../types';
 import { getFundacionSettings } from '../utils/fundacionStorage';
@@ -31,6 +32,8 @@ interface SidebarProps {
   vacanciesCount?: number;
   noDocenteVacanciesCount?: number;
   calendarEventsCount?: number;
+  remindersCount?: number;
+  onOpenReminders?: () => void;
   keywordSearchQuery?: string;
   onKeywordSearchChange?: (query: string) => void;
   onKeywordSearchSubmit?: (query: string) => void;
@@ -47,6 +50,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   vacanciesCount = 0,
   noDocenteVacanciesCount = 0,
   calendarEventsCount = 0,
+  remindersCount = 0,
+  onOpenReminders,
   keywordSearchQuery = '',
   onKeywordSearchChange,
   onKeywordSearchSubmit,
@@ -287,6 +292,28 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Institution Badge & Footer */}
         <div className="p-3.5 border-t border-white/10 space-y-2.5 shrink-0">
+          {onOpenReminders && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenReminders();
+                onCloseMobile();
+              }}
+              className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white transition-colors cursor-pointer"
+              title="Ver recordatorios de calendario y alertas de próximo curso"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Bell className={`w-4 h-4 shrink-0 ${remindersCount > 0 ? 'text-amber-300' : 'text-white/75'}`} />
+                <span className="truncate">Recordatorios y Avisos</span>
+              </div>
+              {remindersCount > 0 && (
+                <span className="text-[11px] font-mono font-bold tabular-nums px-2 py-0.5 rounded-full bg-rose-500 text-white shrink-0">
+                  {remindersCount}
+                </span>
+              )}
+            </button>
+          )}
+
           {/* Institution Info */}
           <div className="bg-white/10 rounded-xl px-3 py-2 border border-white/15">
             <div className="flex items-center gap-2 text-white text-xs font-bold">

@@ -399,6 +399,9 @@ export interface CalendarAlert {
   category: CalendarEventType;
   date: string;
   linkedItem?: string;
+  linkedCandidateId?: string;
+  linkedName?: string;
+  reminderLabel?: string;
   actionLabel?: string;
   eventId?: string;
 }

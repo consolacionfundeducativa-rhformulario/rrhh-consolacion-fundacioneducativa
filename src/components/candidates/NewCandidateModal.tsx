@@ -58,14 +58,15 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
 
   const lookupIndex = useMemo(
-    () => buildCandidateLookupIndex(existingCandidates, detailedMap, archivedCandidates),
-    [existingCandidates, detailedMap, archivedCandidates]
+    () => (isOpen ? buildCandidateLookupIndex(existingCandidates, detailedMap, archivedCandidates) : null),
+    [isOpen, existingCandidates, detailedMap, archivedCandidates]
   );
 
   const liveDuplicate = useMemo(() => {
+    if (!isOpen || !lookupIndex) return null;
     if (!dni.trim() && !email.trim()) return null;
     return findDuplicateMatchByFields({ dni, email }, lookupIndex);
-  }, [dni, email, lookupIndex]);
+  }, [isOpen, dni, email, lookupIndex]);
 
   if (!isOpen) return null;
 

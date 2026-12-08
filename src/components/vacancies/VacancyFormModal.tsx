@@ -3,6 +3,7 @@ import {
   X,
   Briefcase,
   Calendar,
+  CalendarPlus,
   School,
   Building,
   GraduationCap,
@@ -177,7 +178,19 @@ interface VacancyFormModalProps {
   availableCandidates?: Candidate[];
   candidateDetailedMap?: Record<string, CandidateDetailed>;
   onCandidateDetailedUpdated?: (candidate: Candidate, updatedDetailed: CandidateDetailed) => Promise<void> | void;
+  onEnsureAllCandidateDetails?: () => Promise<Record<string, CandidateDetailed>>;
+  isLoadingAllDetails?: boolean;
   onOpenCandidateProfile?: (candidateId: string, cribaContext?: CribaReturnContext) => void;
+  onScheduleCandidateEvent?: (
+    candidate: Candidate,
+    vacancyContext: {
+      numRegistro: string;
+      puestoVacante: string;
+      codigoColegio?: string;
+      nombreColegio?: string;
+      responsableSeleccion?: string;
+    }
+  ) => void;
   initialCribaState?: Partial<CribaReturnContext> | null;
 }
 
@@ -195,7 +208,10 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   availableCandidates,
   candidateDetailedMap,
   onCandidateDetailedUpdated,
+  onEnsureAllCandidateDetails,
+  isLoadingAllDetails = false,
   onOpenCandidateProfile,
+  onScheduleCandidateEvent,
   initialCribaState,
 }) => {
   const [schools, setSchools] = useState<SchoolRecord[]>(() =>
@@ -261,8 +277,6 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   const [isCustomAsignatura, setIsCustomAsignatura] = useState(false);
   const [customAsignaturaText, setCustomAsignaturaText] = useState('');
   const [saveCustomAsignaturaToCatalog, setSaveCustomAsignaturaToCatalog] = useState(true);
-  const [isCustomResponsable, setIsCustomResponsable] = useState(false);
-  const [customResponsableText, setCustomResponsableText] = useState('');
   const [isFichaPrintOpen, setIsFichaPrintOpen] = useState(false);
   const [isCribaPrintOpen, setIsCribaPrintOpen] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -289,6 +303,12 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     initialCribaState?.isCatalogExpanded ?? true
   );
   const [dropdownsVersion, setDropdownsVersion] = useState(0);
+
+  useEffect(() => {
+    if (isOpen && onEnsureAllCandidateDetails) {
+      void onEnsureAllCandidateDetails();
+    }
+  }, [isOpen, onEnsureAllCandidateDetails]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -468,13 +488,6 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
       if (matchedResp && matchedResp.nombre !== resp) {
         setFormData((prev) => ({ ...prev, responsableSeleccion: matchedResp.nombre }));
       }
-      if (resp && !matchedResp) {
-        setIsCustomResponsable(true);
-        setCustomResponsableText(resp);
-      } else {
-        setIsCustomResponsable(false);
-        setCustomResponsableText('');
-      }
       setValidationError(null);
     } else {
       const freshCourseCode = formatVacancyCourseCode(academicYear || todayIso);
@@ -524,8 +537,6 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
       });
       setIsCustomAsignatura(false);
       setCustomAsignaturaText('');
-      setIsCustomResponsable(false);
-      setCustomResponsableText('');
       setValidationError(null);
     }
   }, [vacancyToEdit, vacancyMode, isOpen]);
@@ -539,23 +550,47 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   );
 
   const effectiveVacancyForEval = useMemo(
-    () =>
-      selectedFilterSchool
+    () => ({
+      ...formData,
+      ...(selectedFilterSchool
         ? {
-            ...formData,
             codigoColegio: selectedFilterSchool.codigo,
             nombreColegio: `${selectedFilterSchool.nombre} (${selectedFilterSchool.ciudad})`,
           }
-        : formData,
-    [formData, selectedFilterSchool]
+        : {}),
+    }),
+    [
+      formData.id,
+      formData.codigoColegio,
+      formData.nombreColegio,
+      formData.etapa,
+      formData.etapas,
+      formData.vacancyCategory,
+      formData.nombreAsignatura,
+      formData.primeraTitulacion,
+      formData.segundaTitulacion,
+      formData.subcategoriaPas,
+      formData.keywordsCv,
+      formData.requiereMasterHabilitacion,
+      formData.requiereDeca,
+      formData.requiereCatalan,
+      formData.requiereIngles,
+      formData.requiereFrances,
+      formData.experienciaMinima,
+      formData.ordenProximidadGeografica,
+      formData.candidateIds,
+      selectedFilterSchool,
+    ]
   );
+
+  const deferredVacancyForEval = React.useDeferredValue(effectiveVacancyForEval);
 
   // Evaluación completa de criba (Zona/Interés CV, Titulación/Etapa, Experiencia y Requisitos)
   // Debe ejecutarse antes de cualquier `return null` para mantener constante el orden de hooks en React.
   const candidateEvaluations = useMemo(() => {
     if (!isOpen) return [];
     const list = candidatePool.map((cand) =>
-      evaluateCandidateForVacancy(cand, candidateDetailedMap?.[cand.id], effectiveVacancyForEval, schools)
+      evaluateCandidateForVacancy(cand, candidateDetailedMap?.[cand.id], deferredVacancyForEval, schools)
     );
     list.sort((a, b) =>
       compareCandidateEvaluations(a, b, {
@@ -567,7 +602,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     isOpen,
     candidatePool,
     candidateDetailedMap,
-    effectiveVacancyForEval,
+    deferredVacancyForEval,
     schools,
     cribaOptions.sortByResidenceProximity,
   ]);
@@ -759,15 +794,18 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     if (isScanningPdfs) return;
     setIsScanningPdfs(true);
     setPdfScanNotice(null);
-    setPdfScanProgress('Conectando con Google Drive...');
+    setPdfScanProgress('Preparando expedientes y conectando con Google Drive...');
     try {
+      const hydratedMap = onEnsureAllCandidateDetails
+        ? await onEnsureAllCandidateDetails()
+        : candidateDetailedMap || {};
       let token = getWorkspaceAccessToken();
       if (!token) {
         token = await authenticateGoogleDrive();
       }
       const res = await indexCandidateDriveCvPdfs(
         candidatePool,
-        candidateDetailedMap || {},
+        hydratedMap,
         token,
         (current, total, candidateName) => {
           setPdfScanProgress(`Leyendo CV PDF ${current}/${total}: ${candidateName}`);
@@ -778,7 +816,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
       if (onCandidateDetailedUpdated && entries.length > 0) {
         for (const [candId, info] of entries) {
           const cand = candidatePool.find((c) => c.id === candId);
-          const det = candidateDetailedMap?.[candId] || cand?.detailedData;
+          const det = hydratedMap?.[candId] || candidateDetailedMap?.[candId] || cand?.detailedData;
           if (!cand || !det) continue;
           const prevDocs = det.driveIndexedDocs || [];
           const nextDocs = [
@@ -2451,64 +2489,38 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     Ajustes → 3. Examinadores / Tribunal
                   </span>
                 </label>
-                {!isCustomResponsable ? (
-                  <div className="flex items-center gap-2">
-                    <select
-                      value={formData.responsableSeleccion}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (val === '__custom__') {
-                          setIsCustomResponsable(true);
-                          setFormData({ ...formData, responsableSeleccion: customResponsableText });
-                        } else {
-                          setFormData({ ...formData, responsableSeleccion: val });
-                        }
-                      }}
-                      className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-purple-600 bg-white text-neutral-950 shadow-2xs"
-                    >
-                      <option value="">— Sin responsable asignado —</option>
-                      {knownResponsables.map((resp) => (
-                        <option key={resp.nombre} value={resp.nombre}>
-                          {resp.cargo ? `${resp.nombre} — (${resp.cargo})` : resp.nombre}
+                <div className="flex items-center gap-2">
+                  <select
+                    value={formData.responsableSeleccion}
+                    onChange={(e) => setFormData({ ...formData, responsableSeleccion: e.target.value })}
+                    className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-purple-600 bg-white text-neutral-950 shadow-2xs"
+                  >
+                    <option value="">— Sin responsable asignado —</option>
+                    {formData.responsableSeleccion &&
+                      !knownResponsables.some(
+                        (r) => normResponsableKey(r.nombre) === normResponsableKey(formData.responsableSeleccion)
+                      ) && (
+                        <option value={formData.responsableSeleccion}>
+                          {formData.responsableSeleccion} (valor previo)
                         </option>
-                      ))}
-                      <option value="__custom__">+ Escribir otro responsable...</option>
-                    </select>
-                    {formData.responsableSeleccion && (
-                      <button
-                        type="button"
-                        onClick={() => setFormData({ ...formData, responsableSeleccion: '' })}
-                        className="px-3 py-3 rounded-2xl border-2 border-neutral-200 text-neutral-600 hover:text-rose-700 hover:border-rose-300 hover:bg-rose-50 text-xs font-bold shrink-0 cursor-pointer transition-colors"
-                        title="Quitar responsable asignado"
-                      >
-                        Quitar
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      value={customResponsableText}
-                      onChange={(e) => {
-                        setCustomResponsableText(e.target.value);
-                        setFormData({ ...formData, responsableSeleccion: e.target.value });
-                      }}
-                      placeholder="Nombre del responsable de selección..."
-                      className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-purple-400 focus:outline-none focus:border-purple-600 bg-white text-neutral-950 shadow-2xs"
-                    />
+                      )}
+                    {knownResponsables.map((resp) => (
+                      <option key={resp.nombre} value={resp.nombre}>
+                        {resp.cargo ? `${resp.nombre} — (${resp.cargo})` : resp.nombre}
+                      </option>
+                    ))}
+                  </select>
+                  {formData.responsableSeleccion && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setIsCustomResponsable(false);
-                        setFormData({ ...formData, responsableSeleccion: '' });
-                      }}
-                      className="px-3 py-3 rounded-2xl border-2 border-neutral-300 text-neutral-700 hover:bg-neutral-100 text-xs font-bold shrink-0 cursor-pointer"
+                      onClick={() => setFormData({ ...formData, responsableSeleccion: '' })}
+                      className="px-3 py-3 rounded-2xl border-2 border-neutral-200 text-neutral-600 hover:text-rose-700 hover:border-rose-300 hover:bg-rose-50 text-xs font-bold shrink-0 cursor-pointer transition-colors"
+                      title="Quitar responsable asignado"
                     >
-                      Lista
+                      Quitar
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
                 <p className="text-[11px] text-neutral-500 font-medium mt-1">
                   Opcional. Persona encargada de entrevistas y seguimiento en el centro.
                 </p>
@@ -2600,6 +2612,24 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                             </p>
                           </div>
                           <div className="flex items-center gap-1 shrink-0">
+                            {onScheduleCandidateEvent && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onScheduleCandidateEvent(cand, {
+                                    numRegistro: formData.numRegistro,
+                                    puestoVacante: formData.puestoVacante,
+                                    codigoColegio: formData.codigoColegio,
+                                    nombreColegio: formData.nombreColegio,
+                                    responsableSeleccion: formData.responsableSeleccion,
+                                  })
+                                }
+                                className="p-1 text-indigo-600 hover:text-indigo-800 rounded-lg hover:bg-indigo-50 cursor-pointer"
+                                title="Citar entrevista, visita o reunión en calendario"
+                              >
+                                <CalendarPlus className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                             {onOpenCandidateProfile && (
                               <button
                                 type="button"
@@ -2717,6 +2747,11 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
 
                     {/* Criba ordenada */}
                     <div className="space-y-2 pt-2 border-t border-neutral-100">
+                      {isLoadingAllDetails && (
+                        <div className="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-[11px] font-semibold text-blue-800">
+                          Cargando expedientes detallados para afinar la criba...
+                        </div>
+                      )}
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="text-[11px] font-semibold text-neutral-600">
                           {isPasVacancy

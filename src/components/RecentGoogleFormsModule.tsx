@@ -48,6 +48,7 @@ interface RecentGoogleFormsModuleProps {
   googleSettings: GoogleIntegrationSettings;
   onGoogleSettingsUpdated?: (next: GoogleIntegrationSettings) => void;
   onOpenCandidateDetail: (candidate: Candidate) => void;
+  onEnsureCandidateDetailsBatch?: (candidateIds: string[]) => Promise<Record<string, CandidateDetailed>>;
   onOpenGoogleFormsSettings: () => void;
   onDeleteCandidates?: (ids: string[]) => Promise<void>;
   showToast: (msg: string) => void;
@@ -362,6 +363,7 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
   googleSettings,
   onGoogleSettingsUpdated,
   onOpenCandidateDetail,
+  onEnsureCandidateDetailsBatch,
   onOpenGoogleFormsSettings,
   onDeleteCandidates,
   showToast,
@@ -535,6 +537,20 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
     });
     return list.slice(0, showExpandedLimit ? 20 : 6);
   }, [entries, filterMode, showExpandedLimit]);
+
+  useEffect(() => {
+    if (!onEnsureCandidateDetailsBatch) return;
+    const recentCandidateIds = Array.from(
+      new Set([
+        ...filteredEntries.map((e) => e.candidate?.id).filter((id): id is string => Boolean(id)),
+        ...candidates.slice(0, 20).map((c) => c.id),
+      ])
+    ).slice(0, 25);
+    const missing = recentCandidateIds.filter((id) => !candidateDetailedMap[id]);
+    if (missing.length > 0) {
+      void onEnsureCandidateDetailsBatch(missing);
+    }
+  }, [filteredEntries, candidates, candidateDetailedMap, onEnsureCandidateDetailsBatch]);
 
   useEffect(() => {
     if (filterMode !== 'issues') {

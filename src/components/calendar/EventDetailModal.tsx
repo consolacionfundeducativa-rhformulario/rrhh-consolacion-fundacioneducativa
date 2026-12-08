@@ -16,7 +16,8 @@ import {
   CalendarPlus,
   Link2,
   Search,
-  AlertCircle
+  AlertCircle,
+  Mail
 } from 'lucide-react';
 import { CalendarEvent, ThemeConfig, Candidate, VacancyItem } from '../../types';
 import { CALENDAR_CATEGORIES } from '../../data/calendarMock';
@@ -27,6 +28,7 @@ import {
   resolveSchoolRecord,
 } from '../../utils/fundacionStorage';
 import { sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
+import { normalizeMultilingualText } from '../../utils/multilingualMatch';
 
 interface EventDetailModalProps {
   isOpen: boolean;
@@ -34,11 +36,27 @@ interface EventDetailModalProps {
   onSave: (event: CalendarEvent) => void;
   onDelete?: (eventId: string) => void;
   eventToEdit?: CalendarEvent | null;
+  initialPreset?: Partial<CalendarEvent> | null;
   defaultDate?: string;
   theme: ThemeConfig;
   candidates: Candidate[];
   vacancies: VacancyItem[];
+  onOpenCandidateProfile?: (candidateId: string) => void;
 }
+
+const QUICK_EVENT_PRESETS: Array<{
+  id: string;
+  label: string;
+  category: CalendarEvent['category'];
+  locationType: CalendarEvent['locationType'];
+  titlePrefix: string;
+}> = [
+  { id: 'entrevista', label: 'Entrevista personal', category: 'entrevistas', locationType: 'presencial', titlePrefix: 'Entrevista personal' },
+  { id: 'videollamada', label: 'Entrevista online', category: 'entrevistas', locationType: 'videollamada', titlePrefix: 'Entrevista online' },
+  { id: 'visita', label: 'Visita al colegio', category: 'entrevistas', locationType: 'presencial', titlePrefix: 'Visita al colegio' },
+  { id: 'prueba', label: 'Prueba didáctica', category: 'prueba', locationType: 'presencial', titlePrefix: 'Prueba didáctica' },
+  { id: 'reunion', label: 'Reunión selección', category: 'vacantes', locationType: 'presencial', titlePrefix: 'Reunión de selección' },
+];
 
 function getMadridTodayIso(): string {
   try {
@@ -104,39 +122,19 @@ function normalizeExternalUrl(rawUrl?: string): string | null {
   return null;
 }
 
-function buildGoogleCalendarUrl(evt: CalendarEvent): string {
-  const title = encodeURIComponent(evt.title.trim() || 'Evento Colegios Consolación');
-  const detailsParts: string[] = [];
-  if (evt.notes?.trim()) detailsParts.push(evt.notes.trim());
-  if (evt.meetUrl?.trim()) detailsParts.push(`Enlace: ${evt.meetUrl.trim()}`);
-  if (evt.interviewers?.length) detailsParts.push(`Entrevistadores: ${evt.interviewers.join(', ')}`);
-  const details = encodeURIComponent(detailsParts.join('\n'));
-  const location = encodeURIComponent(
-    [evt.schoolName, evt.locationDetails].filter(Boolean).join(' - ')
-  );
-
-  const dateCompact = (evt.date || getMadridTodayIso()).replace(/-/g, '');
-  let datesParam = `${dateCompact}/${dateCompact}`;
-  if (!evt.allDay && evt.startTime && evt.endTime) {
-    const startCompact = `${dateCompact}T${evt.startTime.replace(':', '')}00`;
-    const endCompact = `${dateCompact}T${evt.endTime.replace(':', '')}00`;
-    datesParam = `${startCompact}/${endCompact}`;
-  }
-
-  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${datesParam}&details=${details}&location=${location}`;
-}
-
 export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   isOpen,
   onClose,
   onSave,
   onDelete,
   eventToEdit,
+  initialPreset,
   defaultDate,
   candidates,
   vacancies,
+  onOpenCandidateProfile,
 }) => {
-  const resolvedDefaultDate = defaultDate || getMadridTodayIso();
+  const resolvedDefaultDate = initialPreset?.date || defaultDate || getMadridTodayIso();
 
   const [schools, setSchools] = useState<SchoolRecord[]>(() =>
     [...getSchoolsSettings()].sort((a, b) => (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true }))
@@ -147,13 +145,15 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   );
 
   const [candidateSearch, setCandidateSearch] = useState('');
+  const deferredCandidateSearch = React.useDeferredValue(candidateSearch);
   const [vacancySearch, setVacancySearch] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [emailNotificationMode, setEmailNotificationMode] = useState<'automatico' | 'manual' | 'sin_correo'>('automatico');
+  const [emailNotificationSent, setEmailNotificationSent] = useState(false);
+  const [emailPreviewOpen, setEmailPreviewOpen] = useState(false);
 
-  const candidatesRef = useRef(candidates);
   const vacanciesRef = useRef(vacancies);
-  candidatesRef.current = candidates;
   vacanciesRef.current = vacancies;
 
   useEffect(() => {
@@ -221,6 +221,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
     setConfirmingDelete(false);
     setCandidateSearch('');
     setVacancySearch('');
+    setEmailNotificationSent(false);
 
     if (eventToEdit) {
       const matched =
@@ -249,592 +250,510 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
         status: eventToEdit.status || 'pendiente',
       });
     } else {
+      const presetSchool =
+        initialPreset?.schoolCode && initialPreset.schoolCode !== 'ALL'
+          ? resolveSchoolRecord(initialPreset.schoolCode, initialPreset.schoolName, currentSchools)
+          : undefined;
       setFormData({
         id: `evt-${Date.now()}`,
-        title: '',
-        category: 'entrevistas',
-        date: resolvedDefaultDate,
-        startTime: '09:00',
-        endTime: '10:00',
-        allDay: false,
-        schoolCode: fallbackSchool?.codigo || 'ALL',
-        schoolName: fallbackSchool
-          ? `${fallbackSchool.nombre} (${fallbackSchool.ciudad})`
-          : 'Todos los Centros (Corporativo / Red)',
-        locationType: 'presencial',
-        locationDetails: '',
-        meetUrl: '',
-        linkedType: 'ninguno',
-        linkedId: '',
-        linkedName: '',
-        interviewers: currentExaminers.length > 0 ? [currentExaminers[0]] : [],
-        reminder: '15m',
-        hasAttachments: false,
-        attachmentName: '',
-        notes: '',
-        status: 'pendiente'
+        title: initialPreset?.title || '',
+        category: initialPreset?.category || 'entrevistas',
+        date: initialPreset?.date || resolvedDefaultDate,
+        startTime: initialPreset?.startTime || '09:00',
+        endTime: initialPreset?.endTime || '10:00',
+        allDay: Boolean(initialPreset?.allDay),
+        schoolCode: presetSchool
+          ? presetSchool.codigo
+          : initialPreset?.schoolCode || fallbackSchool?.codigo || 'ALL',
+        schoolName: presetSchool
+          ? `${presetSchool.nombre} (${presetSchool.ciudad})`
+          : initialPreset?.schoolName ||
+            (fallbackSchool
+              ? `${fallbackSchool.nombre} (${fallbackSchool.ciudad})`
+              : 'Todos los Centros (Corporativo / Red)'),
+        locationType: initialPreset?.locationType || 'presencial',
+        locationDetails: initialPreset?.locationDetails || '',
+        meetUrl: initialPreset?.meetUrl || '',
+        linkedType: initialPreset?.linkedType || 'ninguno',
+        linkedId: initialPreset?.linkedId || '',
+        linkedName: initialPreset?.linkedName || '',
+        interviewers:
+          initialPreset?.interviewers ||
+          (currentExaminers.length > 0 ? [currentExaminers[0]] : []),
+        reminder: initialPreset?.reminder || '15m',
+        hasAttachments: Boolean(initialPreset?.hasAttachments),
+        attachmentName: initialPreset?.attachmentName || '',
+        notes: initialPreset?.notes || '',
+        status: initialPreset?.status || 'pendiente'
       });
     }
-  }, [eventToEdit, resolvedDefaultDate, isOpen]);
+  }, [eventToEdit, initialPreset, resolvedDefaultDate, isOpen]);
+
+  const selectedLinkedCandidate = useMemo(() => {
+    if (formData.linkedType !== 'candidato' || !formData.linkedId) return undefined;
+    return candidates.find((c) => c.id === formData.linkedId);
+  }, [candidates, formData.linkedType, formData.linkedId]);
 
   const filteredCandidates = useMemo(() => {
-    const q = candidateSearch.trim().toLowerCase();
+    if (!isOpen || formData.linkedType !== 'candidato') return [];
+    const query = deferredCandidateSearch.trim().toLowerCase();
+    const cleanQuery = normalizeMultilingualText(query);
     const sorted = sortCandidatesByRegistrationDateDesc(candidates);
-    const list = q
-      ? sorted.filter(
-          (c) =>
-            c.name.toLowerCase().includes(q) ||
-            (c.detailedData?.personal?.dni || '').toLowerCase().includes(q) ||
-            (c.email || '').toLowerCase().includes(q) ||
-            (c.specialty || '').toLowerCase().includes(q)
-        )
-      : sorted;
+    if (!cleanQuery) return sorted.slice(0, 45);
 
-    const sliced = list.slice(0, 100);
-    if (formData.linkedType === 'candidato' && formData.linkedId) {
-      const selected = candidates.find((c) => c.id === formData.linkedId);
-      if (selected && !sliced.some((c) => c.id === selected.id)) {
-        return [selected, ...sliced];
-      }
-    }
-    return sliced;
-  }, [candidates, candidateSearch, formData.linkedType, formData.linkedId]);
+    return sorted.filter((c) => {
+      const fullName = normalizeMultilingualText(`${c.name}`);
+      const email = normalizeMultilingualText(c.email);
+      const city = normalizeMultilingualText(c.city);
+      const spec = normalizeMultilingualText(c.specialty || c.department);
+      return (
+        fullName.includes(cleanQuery) ||
+        email.includes(cleanQuery) ||
+        city.includes(cleanQuery) ||
+        spec.includes(cleanQuery)
+      );
+    }).slice(0, 45);
+  }, [isOpen, formData.linkedType, deferredCandidateSearch, candidates]);
 
   const filteredVacancies = useMemo(() => {
-    const q = vacancySearch.trim().toLowerCase();
-    const list = q
-      ? vacancies.filter(
-          (v) =>
-            v.numRegistro.toLowerCase().includes(q) ||
-            v.puestoVacante.toLowerCase().includes(q) ||
-            v.nombreColegio.toLowerCase().includes(q)
-        )
-      : vacancies;
+    if (!isOpen || formData.linkedType !== 'vacante') return [];
+    const query = vacancySearch.trim().toLowerCase();
+    const cleanQuery = normalizeMultilingualText(query);
+    const list = vacanciesRef.current;
+    if (!cleanQuery) return list.slice(0, 40);
 
-    if (formData.linkedType === 'vacante' && formData.linkedId) {
-      const selected = vacancies.find((v) => v.id === formData.linkedId);
-      if (selected && !list.some((v) => v.id === selected.id)) {
-        return [selected, ...list];
+    return list.filter((v) => {
+      const reg = normalizeMultilingualText(v.numRegistro);
+      const puesto = normalizeMultilingualText(v.puestoVacante);
+      const colegio = normalizeMultilingualText(v.nombreColegio);
+      return reg.includes(cleanQuery) || puesto.includes(cleanQuery) || colegio.includes(cleanQuery);
+    }).slice(0, 40);
+  }, [isOpen, formData.linkedType, vacancySearch]);
+
+  const handleApplyPreset = (preset: typeof QUICK_EVENT_PRESETS[0]) => {
+    const currentTitle = formData.title.trim();
+    const linkedSuffix = formData.linkedName ? ` (${formData.linkedName})` : '';
+    const nextTitle = currentTitle && !QUICK_EVENT_PRESETS.some((p) => currentTitle.startsWith(p.titlePrefix))
+      ? currentTitle
+      : `${preset.titlePrefix}${linkedSuffix}`;
+
+    setFormData((prev) => ({
+      ...prev,
+      category: preset.category,
+      locationType: preset.locationType,
+      title: nextTitle,
+    }));
+  };
+
+  const handleToggleInterviewer = (examinerName: string) => {
+    setFormData((prev) => {
+      const exists = prev.interviewers.includes(examinerName);
+      if (exists) {
+        return {
+          ...prev,
+          interviewers: prev.interviewers.filter((name) => name !== examinerName),
+        };
       }
-    }
-    return list;
-  }, [vacancies, vacancySearch, formData.linkedType, formData.linkedId]);
-
-  const startOptions = useMemo(() => {
-    const current = formData.startTime || '09:00';
-    if (START_TIME_SLOTS.includes(current)) return START_TIME_SLOTS;
-    return [current, ...START_TIME_SLOTS];
-  }, [formData.startTime]);
-
-  const endOptions = useMemo(() => {
-    const sMin = timeToMinutes(formData.startTime || '09:00');
-    const validSlots = TIME_SLOTS_08_20.filter((t) => timeToMinutes(t) > sMin);
-    const currentEnd = formData.endTime || '10:00';
-    if (!validSlots.includes(currentEnd) && currentEnd) {
-      return [currentEnd, ...validSlots];
-    }
-    return validSlots;
-  }, [formData.startTime, formData.endTime]);
-
-  if (!isOpen) return null;
-
-  const currentCategory = CALENDAR_CATEGORIES.find((c) => c.id === formData.category) || CALENDAR_CATEGORIES[0];
-
-  const validMeetUrl = normalizeExternalUrl(formData.meetUrl);
-
-  const handleSchoolChange = (code: string) => {
-    if (code === 'ALL') {
-      setFormData({
-        ...formData,
-        schoolCode: 'ALL',
-        schoolName: 'Todos los Centros (Corporativo / Red)'
-      });
-      return;
-    }
-    const found = schools.find((c) => c.codigo === code);
-    setFormData({
-      ...formData,
-      schoolCode: code,
-      schoolName: found ? `${found.nombre} (${found.ciudad})` : 'Colegios Consolación'
+      return {
+        ...prev,
+        interviewers: [...prev.interviewers, examinerName],
+      };
     });
-  };
-
-  const handleStartTimeChange = (newStart: string) => {
-    const { startTime, endTime } = normalizeStartEndTimes(newStart, formData.endTime);
-    const endMinutes = timeToMinutes(formData.endTime);
-    const startMinutes = timeToMinutes(newStart);
-    setFormData({
-      ...formData,
-      startTime,
-      endTime: endMinutes > startMinutes && endMinutes <= 20 * 60 ? formData.endTime : endTime,
-    });
-  };
-
-  const handleLinkTypeChange = (type: 'candidato' | 'vacante' | 'empleado' | 'ninguno') => {
-    if (type === 'candidato') {
-      const cand = candidatesRef.current[0];
-      setFormData({
-        ...formData,
-        linkedType: 'candidato',
-        linkedId: cand ? cand.id : '',
-        linkedName: cand ? cand.name : ''
-      });
-    } else if (type === 'vacante') {
-      const vac = vacanciesRef.current[0];
-      setFormData({
-        ...formData,
-        linkedType: 'vacante',
-        linkedId: vac ? vac.id : '',
-        linkedName: vac ? `${vac.numRegistro} (${vac.puestoVacante})` : ''
-      });
-    } else {
-      setFormData({
-        ...formData,
-        linkedType: type,
-        linkedId: '',
-        linkedName: ''
-      });
-    }
-  };
-
-  const handleToggleInterviewer = (interviewerName: string) => {
-    if (formData.interviewers.includes(interviewerName)) {
-      setFormData({
-        ...formData,
-        interviewers: formData.interviewers.filter((i) => i !== interviewerName)
-      });
-    } else {
-      setFormData({
-        ...formData,
-        interviewers: [...formData.interviewers, interviewerName]
-      });
-    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.title.trim()) {
-      setFormError('Introduce el Título del Evento o Asunto antes de guardar.');
+    const cleanTitle = formData.title.trim();
+    if (!cleanTitle) {
+      setFormError('Indique un título o motivo para el evento.');
       return;
     }
     if (!formData.date) {
-      setFormError('Selecciona la fecha del evento.');
+      setFormError('Seleccione una fecha válida para la cita.');
       return;
     }
-    if (!formData.allDay) {
-      const sMin = timeToMinutes(formData.startTime);
-      const eMin = timeToMinutes(formData.endTime);
-      if (sMin < 8 * 60 || eMin > 20 * 60) {
-        setFormError('El horario del evento debe estar comprendido entre las 08:00 y las 20:00 h.');
-        return;
-      }
-      if (eMin <= sMin) {
-        setFormError('La hora de fin debe ser posterior a la hora de inicio.');
-        return;
-      }
-    }
+    const safeStartTime = formData.startTime || '09:00';
+    const safeEndTime = formData.endTime || '10:00';
+    const { startTime, endTime } = normalizeStartEndTimes(safeStartTime, safeEndTime);
 
-    setFormError(null);
     onSave({
       ...formData,
-      title: formData.title.trim(),
-      locationDetails: formData.locationDetails.trim(),
-      meetUrl: (formData.meetUrl || '').trim(),
-      attachmentName: (formData.attachmentName || '').trim(),
-      hasAttachments: Boolean((formData.attachmentName || '').trim()),
-      notes: (formData.notes || '').trim(),
+      title: cleanTitle,
+      startTime,
+      endTime,
+      meetUrl: normalizeExternalUrl(formData.meetUrl) || '',
     });
     onClose();
   };
 
+  if (!isOpen) return null;
+
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-3xl w-full my-6 shadow-2xl border-2 border-neutral-200 animate-in fade-in zoom-in-95 duration-200 max-h-[92vh] flex flex-col overflow-hidden">
-        {/* Header with Category Color bar */}
-        <div className="px-6 py-5 border-b flex items-center justify-between shrink-0 bg-neutral-50">
-          <div className="flex items-center gap-3.5">
-            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center font-bold text-lg shadow-xs ${currentCategory.iconBg}`}>
-              <Calendar className="w-6 h-6" />
+    <div className="fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border-2 border-neutral-200 overflow-hidden flex flex-col my-4 max-h-[92vh] animate-in fade-in zoom-in-95 duration-150">
+        {/* Header */}
+        <div className="px-6 py-4.5 bg-neutral-900 text-white flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-md shadow-blue-600/40">
+              <Calendar className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className={`text-xs font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${currentCategory.bgBadge} ${currentCategory.textBadge} ${currentCategory.borderBadge}`}>
-                  {currentCategory.label}
-                </span>
-                <span className="text-xs text-neutral-500 font-semibold font-mono">
-                  {formData.date}
-                </span>
-              </div>
-              <h3 className="text-xl sm:text-2xl font-black text-neutral-950 mt-1">
-                {eventToEdit ? 'Editar Evento / Recordatorio' : 'Nuevo Evento en Calendario'}
+              <span className="text-[10px] font-black uppercase tracking-wider text-blue-400 block">
+                Agenda Institucional · Colegios Consolación
+              </span>
+              <h3 className="text-base sm:text-lg font-black tracking-tight text-white">
+                {eventToEdit ? 'Editar Cita o Evento' : 'Programar Nueva Cita / Entrevista'}
               </h3>
             </div>
           </div>
-
-          <div className="flex items-center gap-2">
-            <a
-              href={buildGoogleCalendarUrl(formData)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-neutral-300 hover:bg-neutral-100 text-neutral-700 text-xs font-bold transition-colors cursor-pointer"
-              title="Abrir borrador en Google Calendar"
-            >
-              <CalendarPlus className="w-4 h-4 text-blue-600" />
-              <span>Google Calendar</span>
-            </a>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2 text-neutral-400 hover:text-neutral-900 rounded-xl hover:bg-neutral-100 transition-colors cursor-pointer"
-            >
-              <X className="w-6 h-6" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
+            aria-label="Cerrar"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
 
-        {/* Scrollable Form Body */}
-        <form
-          id="event-form"
-          autoComplete="off"
-          onSubmit={handleSubmit}
-          className="p-6 sm:p-8 overflow-y-auto space-y-6 flex-1 text-sm bg-neutral-50/30"
-        >
-          {/* Título del Evento */}
-          <div>
-            <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">
-              Título del Evento / Asunto *
-            </label>
-            <input
-              type="text"
-              required
-              autoComplete="off"
-              value={formData.title}
-              onChange={(e) => {
-                setFormData({ ...formData, title: e.target.value });
-                if (formError) setFormError(null);
-              }}
-              placeholder="Ej. Entrevista personal / Reunión de selección"
-              className="w-full px-4 py-3.5 text-base font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs placeholder:text-neutral-400"
-            />
-          </div>
-
-          {/* Categoría (Selector con código de colores) */}
-          <div>
-            <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2.5">
-              Categoría del Evento (Con código de color) *
-            </label>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {CALENDAR_CATEGORIES.map((cat) => {
-                const isSelected = formData.category === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setFormData({ ...formData, category: cat.id })}
-                    className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-center gap-2.5 ${
-                      isSelected
-                        ? `${cat.bgBadge} ${cat.borderBadge} shadow-xs ring-2 ring-blue-500 scale-101`
-                        : 'border-neutral-200 bg-white hover:bg-neutral-50'
-                    }`}
-                  >
-                    <span className={`w-3.5 h-3.5 rounded-full shrink-0 ${cat.dotColor}`} />
-                    <div className="min-w-0">
-                      <span className={`text-xs font-black block truncate ${isSelected ? cat.textBadge : 'text-neutral-900'}`}>
-                        {cat.label}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Fecha, Horas (08:00 - 20:00 h) y Todo el día */}
-          <div className="p-5 rounded-2xl bg-white border-2 border-neutral-200/90 space-y-4 shadow-2xs">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-neutral-100">
-              <span className="text-xs font-black text-neutral-800 uppercase tracking-wider flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-blue-600" />
-                <span>Horario y Programación (08:00 – 20:00 h)</span>
-              </span>
-              <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-neutral-700">
-                <input
-                  type="checkbox"
-                  checked={formData.allDay}
-                  onChange={(e) => setFormData({ ...formData, allDay: e.target.checked })}
-                  className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
-                />
-                <span>Evento de todo el día</span>
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-              <div className={formData.allDay ? 'sm:col-span-2' : 'sm:col-span-2'}>
-                <label className="block text-xs font-bold text-neutral-700 mb-1.5">
-                  Fecha *
-                </label>
-                <input
-                  type="date"
-                  required
-                  value={formData.date}
-                  onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                  className="w-full px-3 py-2.5 text-sm font-mono font-bold rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950"
-                />
-              </div>
-
-              {!formData.allDay && (
-                <>
-                  <div>
-                    <label className="block text-xs font-bold text-neutral-700 mb-1.5">
-                      Hora Inicio
-                    </label>
-                    <select
-                      value={formData.startTime || '09:00'}
-                      onChange={(e) => handleStartTimeChange(e.target.value)}
-                      className="w-full px-3 py-2.5 text-sm font-mono font-bold rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 cursor-pointer"
-                    >
-                      {startOptions.map((slot) => (
-                        <option key={slot} value={slot}>
-                          {slot} h
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-neutral-700 mb-1.5">
-                      Hora Fin
-                    </label>
-                    <select
-                      value={formData.endTime || '10:00'}
-                      onChange={(e) => setFormData({ ...formData, endTime: e.target.value })}
-                      className="w-full px-3 py-2.5 text-sm font-mono font-bold rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 cursor-pointer"
-                    >
-                      {endOptions.map((slot) => (
-                        <option key={slot} value={slot}>
-                          {slot} h
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Colegio de adscripción y Ubicación */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Form Body */}
+        <form id="event-form" onSubmit={handleSubmit} className="p-6 sm:p-8 overflow-y-auto space-y-6 flex-1 text-sm bg-neutral-50/30">
+          {/* Quick Presets for new events */}
+          {!eventToEdit && (
             <div>
-              <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                <Building className="w-3.5 h-3.5 text-blue-600" />
-                <span>Colegio / Centro *</span>
+              <label className="block text-xs font-black text-neutral-600 uppercase tracking-wider mb-2">
+                Plantillas rápidas de convocatoria
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {QUICK_EVENT_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handleApplyPreset(preset)}
+                    className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-xs font-bold transition-all shadow-2xs cursor-pointer flex items-center gap-1.5"
+                  >
+                    <CalendarPlus className="w-3.5 h-3.5 text-blue-600" />
+                    <span>{preset.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Title & Category */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">
+                Título del Evento / Entrevista *
+              </label>
+              <input
+                type="text"
+                required
+                autoComplete="off"
+                value={formData.title}
+                onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                placeholder="Ej. Entrevista personal de dirección — Rocío Sampedro"
+                className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">
+                Categoría
               </label>
               <select
-                value={formData.schoolCode}
-                onChange={(e) => handleSchoolChange(e.target.value)}
-                className="w-full px-3.5 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs"
+                value={formData.category}
+                onChange={(e) => setFormData({ ...formData, category: e.target.value as any })}
+                className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs cursor-pointer"
               >
-                <option value="ALL">Todos los Centros (Corporativo / Red)</option>
-                {schools.map((col) => (
-                  <option key={col.id || col.codigo} value={col.codigo}>
-                    {col.codigo} · {col.nombre} ({col.ciudad})
+                {CALENDAR_CATEGORIES.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Date & Times */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-blue-600" />
+                <span>Fecha *</span>
+              </label>
+              <input
+                type="date"
+                required
+                value={formData.date}
+                onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs cursor-pointer"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-blue-600" />
+                <span>Hora Inicio</span>
+              </label>
+              <select
+                value={formData.startTime}
+                onChange={(e) => {
+                  const nStart = e.target.value;
+                  const norm = normalizeStartEndTimes(nStart, formData.endTime);
+                  setFormData({ ...formData, startTime: norm.startTime, endTime: norm.endTime });
+                }}
+                className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs cursor-pointer"
+              >
+                {START_TIME_SLOTS.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
                   </option>
                 ))}
               </select>
             </div>
 
-            {/* Ubicación / Canal */}
+            <div>
+              <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5 text-blue-600" />
+                <span>Hora Fin</span>
+              </label>
+              <select
+                value={formData.endTime}
+                onChange={(e) => setFormData({ ...formData, endTime: e.target.value })}
+                className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs cursor-pointer"
+              >
+                {TIME_SLOTS_08_20.filter((t) => t > (formData.startTime || '09:00')).map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* School / Center selection */}
+          <div>
+            <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+              <Building className="w-3.5 h-3.5 text-blue-600" />
+              <span>Colegio / Sede de Referencia</span>
+            </label>
+            <select
+              value={formData.schoolCode}
+              onChange={(e) => {
+                const code = e.target.value;
+                if (code === 'ALL') {
+                  setFormData({ ...formData, schoolCode: 'ALL', schoolName: 'Todos los Centros (Corporativo / Red)' });
+                } else {
+                  const sch = schools.find((s) => s.codigo === code);
+                  setFormData({
+                    ...formData,
+                    schoolCode: code,
+                    schoolName: sch ? `${sch.nombre} (${sch.ciudad})` : code,
+                  });
+                }
+              }}
+              className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs cursor-pointer"
+            >
+              <option value="ALL">🌐 Todos los Centros (Corporativo / Red)</option>
+              {schools.map((sch) => (
+                <option key={sch.id} value={sch.codigo}>
+                  {sch.codigo} · {sch.nombre} ({sch.ciudad})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Location Type & Details / Meet URL */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-blue-600" />
-                <span>Ubicación o Formato *</span>
+                <span>Modalidad</span>
               </label>
-              <div className="flex gap-2">
-                <select
-                  value={formData.locationType}
-                  onChange={(e) => setFormData({ ...formData, locationType: e.target.value as any })}
-                  className="w-1/2 px-3 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs"
-                >
-                  <option value="presencial">Presencial</option>
-                  <option value="videollamada">Videollamada</option>
-                  <option value="interno">Trámite Interno</option>
-                </select>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { id: 'presencial', label: 'Presencial', icon: Building },
+                  { id: 'videollamada', label: 'Videollamada', icon: Video },
+                ].map((mod) => {
+                  const isSel = formData.locationType === mod.id;
+                  const Icon = mod.icon;
+                  return (
+                    <button
+                      key={mod.id}
+                      type="button"
+                      onClick={() => setFormData({ ...formData, locationType: mod.id as any })}
+                      className={`p-3 rounded-2xl border-2 text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        isSel
+                          ? 'border-blue-600 bg-blue-50/80 text-blue-950 shadow-xs'
+                          : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
+                      }`}
+                    >
+                      <Icon className={`w-4 h-4 ${isSel ? 'text-blue-600' : 'text-neutral-500'}`} />
+                      <span>{mod.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {formData.locationType === 'presencial' ? (
+              <div>
+                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">
+                  Ubicación / Despacho / Aula
+                </label>
                 <input
                   type="text"
                   autoComplete="off"
-                  value={formData.locationDetails}
+                  value={formData.locationDetails || ''}
                   onChange={(e) => setFormData({ ...formData, locationDetails: e.target.value })}
-                  placeholder="Ej. Despacho Dirección / Aula"
-                  className="w-1/2 px-3 py-3 text-xs font-semibold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs placeholder:text-neutral-400"
+                  placeholder="Ej. Despacho de Dirección / Sala de Juntas 2"
+                  className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs"
                 />
               </div>
-            </div>
-          </div>
-
-          {/* Enlace del Evento / Videollamada (siempre limpio y sin autocompletado) */}
-          <div className={`p-4 rounded-2xl border-2 space-y-2 ${
-            formData.locationType === 'videollamada'
-              ? 'bg-blue-50/70 border-blue-200'
-              : 'bg-white border-neutral-200/90'
-          }`}>
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="calendar-event-link-input"
-                className="text-xs font-black text-neutral-800 uppercase tracking-wider flex items-center gap-1.5"
-              >
-                {formData.locationType === 'videollamada' ? (
-                  <Video className="w-4 h-4 text-blue-600 shrink-0" />
-                ) : (
-                  <Link2 className="w-4 h-4 text-blue-600 shrink-0" />
-                )}
-                <span>
-                  {formData.locationType === 'videollamada'
-                    ? 'Enlace de Videollamada / Reunión'
-                    : 'Enlace del Evento (Opcional)'}
-                </span>
-              </label>
-
-              <div className="flex items-center gap-2">
-                {validMeetUrl && (
-                  <a
-                    href={validMeetUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 hover:text-blue-900 bg-blue-100/80 px-2.5 py-1 rounded-lg border border-blue-200"
-                  >
-                    <ExternalLink className="w-3 h-3" />
-                    <span>Abrir enlace</span>
-                  </a>
-                )}
-                {(formData.meetUrl || '').length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setFormData({ ...formData, meetUrl: '' })}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-neutral-500 hover:text-rose-600 px-2 py-1 rounded-lg hover:bg-neutral-100 cursor-pointer"
-                    title="Vaciar enlace"
-                  >
-                    <X className="w-3 h-3" />
-                    <span>Limpiar</span>
-                  </button>
-                )}
+            ) : (
+              <div>
+                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                  <Video className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Enlace de Videollamada (Meet / Teams)</span>
+                </label>
+                <input
+                  type="url"
+                  autoComplete="off"
+                  value={formData.meetUrl || ''}
+                  onChange={(e) => setFormData({ ...formData, meetUrl: e.target.value })}
+                  placeholder="https://meet.google.com/abc-defg-hij"
+                  className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs"
+                />
               </div>
-            </div>
-
-            <input
-              id="calendar-event-link-input"
-              name="calendar_event_link"
-              type="text"
-              inputMode="url"
-              autoComplete="off"
-              data-lpignore="true"
-              value={formData.meetUrl || ''}
-              onChange={(e) => setFormData({ ...formData, meetUrl: e.target.value })}
-              placeholder="Pega aquí el enlace del evento o reunión..."
-              className="w-full px-3.5 py-2.5 text-xs font-mono font-semibold rounded-xl border border-neutral-300 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 placeholder:text-neutral-400"
-            />
+            )}
           </div>
 
-          {/* Vinculación opcional: Candidato, Vacante, Empleado */}
-          <div className="p-5 rounded-2xl bg-white border-2 border-neutral-200/90 space-y-3.5 shadow-2xs">
-            <span className="text-xs font-black text-neutral-800 uppercase tracking-wider block">
-              Vinculación Opcional del Evento
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {(['ninguno', 'candidato', 'vacante', 'empleado'] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => handleLinkTypeChange(t)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold capitalize transition-all cursor-pointer ${
-                    formData.linkedType === t
-                      ? 'bg-neutral-900 text-white'
-                      : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-                  }`}
-                >
-                  {t === 'ninguno' ? 'Sin vincular' : t}
-                </button>
-              ))}
+          {/* Linking with Candidate or Vacancy */}
+          <div className="p-4 rounded-2xl bg-neutral-100/80 border-2 border-neutral-200 space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider flex items-center gap-1.5">
+                <Link2 className="w-3.5 h-3.5 text-blue-600" />
+                <span>Vincular con Candidato o Vacante</span>
+              </label>
+              <select
+                value={formData.linkedType}
+                onChange={(e) => {
+                  const val = e.target.value as any;
+                  setFormData({
+                    ...formData,
+                    linkedType: val,
+                    linkedId: '',
+                    linkedName: val === 'ninguno' || val === 'empleado' ? '' : formData.linkedName,
+                  });
+                }}
+                className="px-3 py-1.5 rounded-xl border border-neutral-300 bg-white text-xs font-bold text-neutral-900 cursor-pointer"
+              >
+                <option value="ninguno">— Sin vínculo específico —</option>
+                <option value="candidato">👤 Candidato / Aspirante</option>
+                <option value="vacante">💼 Vacante Abierta</option>
+                <option value="empleado">👥 Empleado / Docente</option>
+              </select>
             </div>
 
             {formData.linkedType === 'candidato' && (
               <div className="space-y-2">
-                <label className="block text-xs font-bold text-neutral-700">
-                  Seleccionar Candidato Postulante:
-                </label>
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    autoComplete="off"
-                    value={candidateSearch}
-                    onChange={(e) => setCandidateSearch(e.target.value)}
-                    placeholder="Buscar candidato por nombre, DNI o especialidad..."
-                    className="w-full pl-8 pr-3 py-2 text-xs font-semibold rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white focus:outline-none focus:border-blue-500 text-neutral-900"
-                  />
-                </div>
-                <select
-                  value={formData.linkedId || ''}
-                  onChange={(e) => {
-                    const cand = candidates.find((c) => c.id === e.target.value);
-                    setFormData({
-                      ...formData,
-                      linkedId: e.target.value,
-                      linkedName: cand ? cand.name : ''
-                    });
-                  }}
-                  className="w-full px-3.5 py-2.5 text-xs font-bold rounded-xl border-2 border-neutral-200 bg-white text-neutral-900"
-                >
-                  {filteredCandidates.length === 0 ? (
-                    <option value="">Sin coincidencias</option>
-                  ) : (
-                    filteredCandidates.map((cand) => (
-                      <option key={cand.id} value={cand.id}>
-                        {cand.name} — {cand.specialty} ({cand.education})
-                      </option>
-                    ))
+                <div className="flex items-center gap-2">
+                  <div className="relative flex-1">
+                    <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-3" />
+                    <input
+                      type="text"
+                      value={candidateSearch}
+                      onChange={(e) => setCandidateSearch(e.target.value)}
+                      placeholder="Buscar candidato por nombre, DNI o especialidad..."
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-neutral-300 bg-white text-xs font-bold text-neutral-900 focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                  {formData.linkedName && (
+                    <button
+                      type="button"
+                      onClick={() => setFormData({ ...formData, linkedId: '', linkedName: '' })}
+                      className="px-3 py-2.5 rounded-xl bg-white border border-neutral-300 hover:bg-neutral-50 text-xs font-bold text-neutral-700 shrink-0 cursor-pointer"
+                    >
+                      Quitar vínculo
+                    </button>
                   )}
-                </select>
+                </div>
+
+                <div className="p-3 rounded-xl bg-white border border-neutral-200 text-xs font-bold text-blue-900 flex items-center justify-between">
+                  <span>Candidato seleccionado: <strong>{formData.linkedName || 'Ninguno seleccionado'}</strong></span>
+                  {formData.linkedId && onOpenCandidateProfile && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (formData.linkedId) onOpenCandidateProfile(formData.linkedId);
+                      }}
+                      className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800 underline cursor-pointer"
+                    >
+                      <span>Ver ficha</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="max-h-44 overflow-y-auto divide-y divide-neutral-100 bg-white rounded-xl border border-neutral-200">
+                  {filteredCandidates.length === 0 ? (
+                    <p className="p-3 text-center text-xs text-neutral-400 font-medium">No se encontraron aspirantes</p>
+                  ) : (
+                    filteredCandidates.map((cand) => {
+                      const cName = cand.name;
+                      const isSel = formData.linkedId === cand.id;
+                      return (
+                        <div
+                          key={cand.id}
+                          onClick={() => setFormData({ ...formData, linkedId: cand.id, linkedName: cName })}
+                          className={`p-2.5 flex items-center justify-between cursor-pointer transition-colors ${
+                            isSel ? 'bg-blue-50 font-bold text-blue-950' : 'hover:bg-neutral-50 text-neutral-800'
+                          }`}
+                        >
+                          <div className="min-w-0 pr-2">
+                            <span className="font-bold text-xs truncate block">{cName}</span>
+                            <span className="text-[11px] text-neutral-500 truncate block">
+                              {cand.specialty || cand.department || 'Sin especialidad'} · {cand.email || '—'}
+                            </span>
+                          </div>
+                          {isSel && <CheckCircle className="w-4 h-4 text-blue-600 shrink-0" />}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
               </div>
             )}
 
             {formData.linkedType === 'vacante' && (
               <div className="space-y-2">
-                <label className="block text-xs font-bold text-neutral-700">
-                  Seleccionar Vacante Oficial:
-                </label>
-                {vacancies.length > 8 && (
-                  <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      autoComplete="off"
-                      value={vacancySearch}
-                      onChange={(e) => setVacancySearch(e.target.value)}
-                      placeholder="Filtrar vacante por registro, puesto o colegio..."
-                      className="w-full pl-8 pr-3 py-2 text-xs font-semibold rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white focus:outline-none focus:border-blue-500 text-neutral-900"
-                    />
-                  </div>
-                )}
+                <input
+                  type="text"
+                  value={vacancySearch}
+                  onChange={(e) => setVacancySearch(e.target.value)}
+                  placeholder="Buscar vacante por nº registro, puesto o colegio..."
+                  className="w-full px-3 py-2.5 rounded-xl border border-neutral-300 bg-white text-xs font-bold text-neutral-900 focus:outline-none focus:border-blue-600"
+                />
                 <select
-                  value={formData.linkedId || ''}
+                  value={formData.linkedId}
                   onChange={(e) => {
-                    const vac = vacancies.find((v) => v.id === e.target.value);
+                    const vId = e.target.value;
+                    const vac = vacanciesRef.current.find((v) => v.id === vId);
                     setFormData({
                       ...formData,
-                      linkedId: e.target.value,
-                      linkedName: vac ? `${vac.numRegistro} (${vac.puestoVacante})` : ''
+                      linkedId: vId,
+                      linkedName: vac ? `${vac.numRegistro} — ${vac.puestoVacante} (${vac.nombreColegio})` : '',
                     });
                   }}
-                  className="w-full px-3.5 py-2.5 text-xs font-bold rounded-xl border-2 border-neutral-200 bg-white text-neutral-900"
+                  className="w-full px-3 py-2.5 rounded-xl border border-neutral-300 bg-white text-xs font-bold text-neutral-900 cursor-pointer"
                 >
-                  {filteredVacancies.length === 0 ? (
-                    <option value="">No hay vacantes disponibles</option>
-                  ) : (
-                    filteredVacancies.map((vac) => (
-                      <option key={vac.id} value={vac.id}>
-                        {vac.numRegistro} · {vac.puestoVacante} ({vac.nombreColegio.split('(')[1]?.replace(')', '') || vac.codigoColegio})
-                      </option>
-                    ))
-                  )}
+                  <option value="">— Seleccionar vacante de la red —</option>
+                  {filteredVacancies.map((vac) => (
+                    <option key={vac.id} value={vac.id}>
+                      {vac.numRegistro} · {vac.puestoVacante} ({vac.nombreColegio})
+                    </option>
+                  ))}
                 </select>
               </div>
             )}
@@ -865,12 +784,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
               </span>
             </label>
             <div className="flex flex-wrap gap-2">
-              {Array.from(
-                new Set([
-                  ...configuredExaminers,
-                  ...(eventToEdit ? formData.interviewers : []),
-                ])
-              ).map((examinerName) => {
+              {configuredExaminers.map((examinerName) => {
                 const isSelected = formData.interviewers.includes(examinerName);
                 return (
                   <button
@@ -954,6 +868,148 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
               />
             </div>
           </div>
+
+          {/* Opciones de Notificación por Correo al Candidato / Entrevistador */}
+          <div className="p-4 rounded-2xl bg-blue-50/70 border-2 border-blue-200/80 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shrink-0">
+                  <Mail className="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 className="text-xs sm:text-sm font-black text-blue-950">
+                    Notificación de Convocatoria por Correo Electrónico
+                  </h4>
+                  <p className="text-[11px] text-blue-800">
+                    {formData.linkedType === 'candidato' && formData.linkedName
+                      ? `Se notificará automáticamente a ${formData.linkedName}`
+                      : 'Envío de fecha, hora y detalles de la cita al candidato o miembro del tribunal'}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setEmailPreviewOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-blue-100 text-blue-900 border border-blue-300 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                title="Previsualizar correo de convocatoria"
+              >
+                <span>Ver plantilla de correo</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+              {[
+                { id: 'automatico', title: 'Automático al guardar', desc: 'Envía invitación oficial por email al crear el evento' },
+                { id: 'manual', title: 'Revisar antes de enviar', desc: 'Muestra borrador interactivo antes de confirmar' },
+                { id: 'sin_correo', title: 'Solo registrar cita', desc: 'No enviar correo en este momento' },
+              ].map((opt) => {
+                const isSelected = emailNotificationMode === opt.id;
+                return (
+                  <div
+                    key={opt.id}
+                    onClick={() => setEmailNotificationMode(opt.id as any)}
+                    className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${
+                      isSelected
+                        ? 'border-blue-600 bg-white text-blue-950 shadow-xs ring-1 ring-blue-500/20'
+                        : 'border-blue-200/60 bg-blue-50/40 text-blue-900 hover:bg-blue-50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-bold text-xs">{opt.title}</span>
+                      {isSelected && <CheckCircle className="w-3.5 h-3.5 text-blue-600 shrink-0" />}
+                    </div>
+                    <span className="text-[10px] text-neutral-600 block leading-relaxed">{opt.desc}</span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {emailNotificationSent && (
+              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold flex items-center gap-2">
+                <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Correo de convocatoria enviado correctamente a la dirección del aspirante.</span>
+              </div>
+            )}
+          </div>
+
+          {/* Modal de Vista Previa de Plantilla de Correo */}
+          {emailPreviewOpen && (
+            <div className="fixed inset-0 z-60 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+              <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border-2 border-neutral-200 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+                <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
+                      <Mail className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-black uppercase text-blue-700">Fundación Educativa Colegios Consolación</span>
+                      <h3 className="text-base font-black text-neutral-950">Vista Previa · Convocatoria Oficial</h3>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEmailPreviewOpen(false)}
+                    className="p-1.5 text-neutral-400 hover:text-neutral-900 rounded-lg cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200 space-y-3 text-xs text-neutral-800">
+                  <div>
+                    <strong className="text-neutral-500 block text-[10px] uppercase">Asunto:</strong>
+                    <span className="font-bold text-neutral-950">
+                      Convocatoria oficial: {formData.title || 'Entrevista de selección'} · Colegios Consolación
+                    </span>
+                  </div>
+                  <div>
+                    <strong className="text-neutral-500 block text-[10px] uppercase">Destinatario:</strong>
+                    <span className="font-mono text-neutral-900">
+                      {selectedLinkedCandidate?.email || formData.linkedName ? `${formData.linkedName || 'Candidato'} <${selectedLinkedCandidate?.email || 'aspirante@colegiosconsolacion.com'}>` : 'candidato@colegiosconsolacion.com'}
+                    </span>
+                  </div>
+                  <div className="pt-2 border-t border-neutral-200 space-y-2 text-neutral-700 leading-relaxed">
+                    <p>Estimado/a aspirante,</p>
+                    <p>
+                      Nos ponemos en contacto desde la <strong>Fundación Educativa Colegios Consolación</strong> para convocarle oficialmente al proceso de selección del curso 2026/27.
+                    </p>
+                    <div className="p-3 rounded-xl bg-white border border-neutral-200 space-y-1 font-medium">
+                      <p>📅 <strong>Fecha:</strong> {formData.date}</p>
+                      <p>⏰ <strong>Hora:</strong> {formData.startTime} a {formData.endTime} (Hora peninsular)</p>
+                      <p>📍 <strong>Lugar / Centro:</strong> {formData.schoolName} {formData.locationDetails ? `(${formData.locationDetails})` : ''}</p>
+                      {formData.meetUrl && <p>💻 <strong>Videollamada:</strong> <a href={formData.meetUrl} target="_blank" rel="noreferrer" className="text-blue-600 underline">{formData.meetUrl}</a></p>}
+                    </div>
+                    {formData.notes && <p><strong>Instrucciones:</strong> {formData.notes}</p>}
+                    <p className="text-[11px] text-neutral-500 pt-1">
+                      Por favor, confirme su asistencia respondiendo a este mensaje o pulsando en el panel de su ficha. Atentamente, Departamento de Selección.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(`Asunto: Convocatoria ${formData.title}\nFecha: ${formData.date} a las ${formData.startTime}\nLugar: ${formData.schoolName}`);
+                      setEmailNotificationSent(true);
+                      setEmailPreviewOpen(false);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    Copiar texto del correo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEmailPreviewOpen(false)}
+                    className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    Aceptar y cerrar
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Notas u Observaciones */}
           <div>

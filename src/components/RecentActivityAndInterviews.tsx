@@ -31,6 +31,10 @@ export const RecentActivityAndInterviews: React.FC<RecentActivityAndInterviewsPr
   const [activeTab, setActiveTab] = useState<'entrevistas' | 'candidatos'>(
     interviews.length > 0 ? 'entrevistas' : 'candidatos'
   );
+  const topRecentCandidates = React.useMemo(
+    () => (activeTab === 'candidatos' ? sortCandidatesByRegistrationDateDesc(candidates).slice(0, 3) : []),
+    [activeTab, candidates]
+  );
 
   return (
     <div className="bg-gradient-to-br from-emerald-50/60 via-white to-teal-50/40 rounded-3xl p-6 sm:p-7 border border-emerald-200/80 shadow-xs mb-8">
@@ -180,7 +184,7 @@ export const RecentActivityAndInterviews: React.FC<RecentActivityAndInterviewsPr
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {sortCandidatesByRegistrationDateDesc(candidates).slice(0, 3).map((candidate) => (
+              {topRecentCandidates.map((candidate) => (
                 <div
                   key={candidate.id}
                   onClick={() => onOpenCandidateDetail(candidate)}

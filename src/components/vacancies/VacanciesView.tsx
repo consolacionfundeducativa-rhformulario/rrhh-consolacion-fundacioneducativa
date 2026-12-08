@@ -7,6 +7,7 @@ import {
   Building,
   School,
   Calendar,
+  CalendarPlus,
   Users,
   CheckCircle,
   Clock,
@@ -30,7 +31,7 @@ import {
   FileText,
   UserCog
 } from 'lucide-react';
-import { VacancyItem, VacancyStatus, VacancyEtapa, VacancyPriority, ThemeConfig, Candidate, CandidateDetailed, CribaReturnContext } from '../../types';
+import { VacancyItem, VacancyStatus, VacancyEtapa, VacancyPriority, ThemeConfig, Candidate, CandidateDetailed, CribaReturnContext, CalendarEvent } from '../../types';
 import { dedupeCandidatesById, sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
 import {
   VACANCY_STATUS_CONFIG,
@@ -42,7 +43,8 @@ import { getActiveDropdownOptions, getSchoolsSettings, resolveSchoolRecord } fro
 import { VacancyFormModal } from './VacancyFormModal';
 import { VacancyCandidateMatchModal } from './VacancyCandidateMatchModal';
 import { VacancyFichaPrintModal } from './VacancyFichaPrintModal';
-import { saveVacancy, deleteVacancy } from '../../services/supabaseData';
+import { EventDetailModal } from '../calendar/EventDetailModal';
+import { saveVacancy, deleteVacancy, saveEvent as saveCalendarEventRemote, deleteEvent as deleteCalendarEventRemote } from '../../services/supabaseData';
 import {
   buildVacancyRegistrationNumber,
   formatVacancyCourseCode,
@@ -69,9 +71,13 @@ interface VacanciesViewProps {
   candidates?: Candidate[];
   candidateDetailedMap?: Record<string, CandidateDetailed>;
   onCandidateDetailedUpdated?: (candidate: Candidate, updatedDetailed: CandidateDetailed) => Promise<void> | void;
+  onEnsureAllCandidateDetails?: () => Promise<Record<string, CandidateDetailed>>;
+  isLoadingAllDetails?: boolean;
   vacancies?: VacancyItem[];
   onUpdateVacancies?: (vacancies: VacancyItem[]) => void;
   academicYear?: string;
+  calendarEvents?: CalendarEvent[];
+  onSaveCalendarEvent?: (event: CalendarEvent) => Promise<void>;
 }
 
 export const VacanciesView: React.FC<VacanciesViewProps> = ({
@@ -85,9 +91,13 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
   candidates,
   candidateDetailedMap,
   onCandidateDetailedUpdated,
+  onEnsureAllCandidateDetails,
+  isLoadingAllDetails = false,
   vacancies: propVacancies,
   onUpdateVacancies,
   academicYear,
+  calendarEvents = [],
+  onSaveCalendarEvent,
 }) => {
   const candidatePool = React.useMemo(
     () => dedupeCandidatesById(candidates || []),
@@ -174,8 +184,47 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
   const [restoredMatchCribaState, setRestoredMatchCribaState] = useState<CribaReturnContext | null>(null);
   const [restoredFormCribaState, setRestoredFormCribaState] = useState<CribaReturnContext | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [candidateEventDraft, setCandidateEventDraft] = useState<{
+    editing: CalendarEvent | null;
+    preset: Partial<CalendarEvent> | null;
+  } | null>(null);
   const [isScanningDrivePdfs, setIsScanningDrivePdfs] = useState(false);
   const [driveScanMessage, setDriveScanMessage] = useState<string | null>(null);
+
+  const openScheduleEventForAssignedCandidate = (
+    cand: Candidate,
+    vacancyContext: {
+      numRegistro: string;
+      puestoVacante: string;
+      codigoColegio?: string;
+      nombreColegio?: string;
+      responsableSeleccion?: string;
+    }
+  ) => {
+    const resolvedSchool = resolveSchoolRecord(
+      vacancyContext.codigoColegio,
+      vacancyContext.nombreColegio,
+      getSchoolsSettings()
+    );
+    setCandidateEventDraft({
+      editing: null,
+      preset: {
+        category: 'entrevistas',
+        locationType: 'presencial',
+        title: `Entrevista · ${cand.name}`,
+        linkedType: 'candidato',
+        linkedId: cand.id,
+        linkedName: cand.name,
+        schoolCode: resolvedSchool?.codigo || vacancyContext.codigoColegio || '',
+        schoolName: resolvedSchool?.nombre || vacancyContext.nombreColegio || '',
+        interviewers: vacancyContext.responsableSeleccion
+          ? [vacancyContext.responsableSeleccion]
+          : [],
+        reminder: '24h',
+        notes: `Proceso vacante ${vacancyContext.numRegistro} · ${vacancyContext.puestoVacante}`,
+      },
+    });
+  };
 
   React.useEffect(() => {
     if (!resumeCribaContext) return;
@@ -196,18 +245,27 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
     onConsumeResumeCriba?.();
   }, [resumeCribaContext, vacancies, onConsumeResumeCriba, isNoDocenteMode]);
 
+  React.useEffect(() => {
+    if ((isModalOpen || selectedVacancyForMatching) && onEnsureAllCandidateDetails) {
+      void onEnsureAllCandidateDetails();
+    }
+  }, [isModalOpen, selectedVacancyForMatching, onEnsureAllCandidateDetails]);
+
   const handleScanDrivePdfs = async () => {
     if (isScanningDrivePdfs) return;
     setIsScanningDrivePdfs(true);
-    setDriveScanMessage('Conectando con Google Drive para leer CVs en PDF...');
+    setDriveScanMessage('Preparando expedientes y conectando con Google Drive para leer CVs en PDF...');
     try {
+      const hydratedMap = onEnsureAllCandidateDetails
+        ? await onEnsureAllCandidateDetails()
+        : candidateDetailedMap || {};
       let token = getWorkspaceAccessToken();
       if (!token) {
         token = await authenticateGoogleDrive();
       }
       const res = await indexCandidateDriveCvPdfs(
         candidatePool,
-        candidateDetailedMap || {},
+        hydratedMap,
         token,
         (current, total, candidateName) => {
           setDriveScanMessage(`Leyendo PDF (${current}/${total}): ${candidateName}...`);
@@ -218,7 +276,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
       if (onCandidateDetailedUpdated && entries.length > 0) {
         for (const [candId, info] of entries) {
           const cand = candidatePool.find((c) => c.id === candId);
-          const det = candidateDetailedMap?.[candId] || cand?.detailedData;
+          const det = hydratedMap?.[candId] || candidateDetailedMap?.[candId] || cand?.detailedData;
           if (!cand || !det) continue;
           const prevDocs = det.driveIndexedDocs || [];
           const nextDocs = [
@@ -1425,53 +1483,106 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                     </button>
                   </div>
                 ) : (
-                  linkedCandidates.map((cand) => (
-                    <div
-                      key={cand.id}
-                      className="p-4 rounded-2xl border border-neutral-200 hover:border-purple-400 hover:bg-purple-50/30 transition-all flex items-center justify-between gap-4"
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-600 text-white font-black text-sm flex items-center justify-center shadow-xs shrink-0">
-                          {cand.name.split(' ').map((n) => n[0]).slice(0, 2).join('')}
+                  linkedCandidates.map((cand) => {
+                    const candEvents = calendarEvents
+                      .filter((ev) => ev.linkedType === 'candidato' && ev.linkedId === cand.id)
+                      .sort((a, b) => a.date.localeCompare(b.date));
+
+                    return (
+                      <div
+                        key={cand.id}
+                        className="p-4 rounded-2xl border border-neutral-200 hover:border-purple-400 hover:bg-purple-50/30 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      >
+                        <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                          <div className="w-11 h-11 rounded-full bg-gradient-to-tr from-purple-600 to-indigo-600 text-white font-black text-sm flex items-center justify-center shadow-xs shrink-0">
+                            {cand.name.split(' ').map((n) => n[0]).slice(0, 2).join('')}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h4 className="font-black text-sm sm:text-base text-neutral-950 truncate">
+                                {cand.name}
+                              </h4>
+                              <span className="text-xs font-mono font-bold text-blue-700 tabular-nums">
+                                {cand.rating} ★
+                              </span>
+                            </div>
+                            <p className="text-xs text-neutral-600 font-medium mt-0.5 truncate">
+                              {cand.specialty} · {cand.education}
+                            </p>
+                            <div className="flex items-center gap-2 text-xs text-neutral-500 mt-1 flex-wrap">
+                              <span className="font-semibold text-emerald-700">
+                                {cand.stageLabel}
+                              </span>
+                              <span>·</span>
+                              <span>{cand.experienceYears} años exp.</span>
+                            </div>
+
+                            {candEvents.length > 0 && (
+                              <div className="mt-2 pt-2 border-t border-neutral-200/70 flex flex-wrap items-center gap-2">
+                                <span className="text-[11px] font-bold text-neutral-500">
+                                  Citas programadas:
+                                </span>
+                                {candEvents.map((ev) => (
+                                  <button
+                                    key={ev.id}
+                                    type="button"
+                                    onClick={() =>
+                                      setCandidateEventDraft({ editing: ev, preset: null })
+                                    }
+                                    className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-800 hover:text-indigo-950 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+                                    title="Ver o editar evento en calendario"
+                                  >
+                                    <Calendar className="w-3 h-3 shrink-0" />
+                                    <span className="font-mono">{ev.date}</span>
+                                    {!ev.allDay && ev.startTime && (
+                                      <span className="font-mono">{ev.startTime}</span>
+                                    )}
+                                    <span className="truncate max-w-[180px]">{ev.title}</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
                         </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h4 className="font-black text-sm sm:text-base text-neutral-950 truncate">
-                              {cand.name}
-                            </h4>
-                            <span className="text-xs font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
-                              {cand.rating} ★
-                            </span>
-                          </div>
-                          <p className="text-xs text-neutral-600 font-medium mt-0.5 truncate">
-                            {cand.specialty} · {cand.education}
-                          </p>
-                          <div className="flex items-center gap-2 text-xs text-neutral-500 mt-1">
-                            <span className="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
-                              {cand.stageLabel}
-                            </span>
-                            <span>·</span>
-                            <span>{cand.experienceYears} años exp.</span>
-                          </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openScheduleEventForAssignedCandidate(cand, {
+                                numRegistro: vac.numRegistro,
+                                puestoVacante: vac.puestoVacante,
+                                codigoColegio: vac.codigoColegio,
+                                nombreColegio: vac.nombreColegio,
+                                responsableSeleccion: vac.responsableSeleccion,
+                              })
+                            }
+                            className="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                            title="Crear entrevista, visita al colegio o reunión vinculada a este candidato"
+                          >
+                            <CalendarPlus className="w-3.5 h-3.5 text-indigo-600" />
+                            <span>Citar / Evento</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedVacancyForLinkedCandidates(null);
+                              if (onOpenCandidateProfile) {
+                                onOpenCandidateProfile(cand.id);
+                              } else if (onNavigateToCandidatesWithFilter) {
+                                onNavigateToCandidatesWithFilter(cand.name);
+                              }
+                            }}
+                            className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                          >
+                            <span>Ver Ficha</span>
+                            <ArrowUpRight className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </div>
-
-                      <button
-                        onClick={() => {
-                          setSelectedVacancyForLinkedCandidates(null);
-                          if (onOpenCandidateProfile) {
-                            onOpenCandidateProfile(cand.id);
-                          } else if (onNavigateToCandidatesWithFilter) {
-                            onNavigateToCandidatesWithFilter(cand.name);
-                          }
-                        }}
-                        className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 shrink-0 cursor-pointer"
-                      >
-                        <span>Ver Ficha</span>
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
 
@@ -1523,7 +1634,10 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
         availableCandidates={candidatePool}
         candidateDetailedMap={candidateDetailedMap}
         onCandidateDetailedUpdated={onCandidateDetailedUpdated}
+        onEnsureAllCandidateDetails={onEnsureAllCandidateDetails}
+        isLoadingAllDetails={isLoadingAllDetails}
         onOpenCandidateProfile={onOpenCandidateProfile}
+        onScheduleCandidateEvent={openScheduleEventForAssignedCandidate}
         initialCribaState={restoredFormCribaState}
       />
 
@@ -1539,6 +1653,8 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
           allCandidates={candidatePool}
           candidateDetailedMap={candidateDetailedMap}
           onCandidateDetailedUpdated={onCandidateDetailedUpdated}
+          onEnsureAllCandidateDetails={onEnsureAllCandidateDetails}
+          isLoadingAllDetails={isLoadingAllDetails}
           onAssignCandidate={handleAssignCandidateFromMatch}
           onAssignMultipleCandidates={handleAssignMultipleFromMatch}
           onOpenCandidateProfile={onOpenCandidateProfile}
@@ -1557,6 +1673,48 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
             (selectedVacancyForFicha.candidateIds || []).includes(c.id)
           )}
           theme={theme}
+        />
+      )}
+
+      {/* Modal para programar o editar entrevista/visita vinculado a un candidato asignado */}
+      {candidateEventDraft && (
+        <EventDetailModal
+          isOpen={true}
+          onClose={() => setCandidateEventDraft(null)}
+          onSave={async (evt) => {
+            try {
+              if (onSaveCalendarEvent) {
+                await onSaveCalendarEvent(evt);
+              } else {
+                await saveCalendarEventRemote(evt);
+              }
+              setToastMessage(`Evento "${evt.title}" guardado en el calendario.`);
+              setTimeout(() => setToastMessage(null), 3500);
+            } catch (error) {
+              console.error('[VacanciesView] Error guardando evento:', error);
+              setToastMessage('No se pudo guardar el evento en Supabase.');
+              setTimeout(() => setToastMessage(null), 3500);
+            }
+          }}
+          onDelete={async (eventId) => {
+            try {
+              await deleteCalendarEventRemote(eventId);
+              setToastMessage('Evento eliminado del calendario.');
+              setTimeout(() => setToastMessage(null), 3500);
+            } catch (error) {
+              console.error('[VacanciesView] Error eliminando evento:', error);
+            }
+          }}
+          eventToEdit={candidateEventDraft.editing}
+          initialPreset={candidateEventDraft.preset}
+          theme={theme}
+          candidates={candidatePool}
+          vacancies={allVacancies}
+          onOpenCandidateProfile={(cid) => {
+            setCandidateEventDraft(null);
+            setSelectedVacancyForLinkedCandidates(null);
+            onOpenCandidateProfile?.(cid);
+          }}
         />
       )}
 

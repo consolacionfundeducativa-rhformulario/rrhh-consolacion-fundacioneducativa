@@ -54,6 +54,8 @@ interface VacancyCandidateMatchModalProps {
   allCandidates: Candidate[];
   candidateDetailedMap?: Record<string, CandidateDetailed>;
   onCandidateDetailedUpdated?: (candidate: Candidate, updatedDetailed: CandidateDetailed) => Promise<void> | void;
+  onEnsureAllCandidateDetails?: () => Promise<Record<string, CandidateDetailed>>;
+  isLoadingAllDetails?: boolean;
   onAssignCandidate: (vacancyId: string, candidateId: string) => void;
   onAssignMultipleCandidates?: (vacancyId: string, candidateIds: string[]) => void;
   onOpenCandidateProfile?: (candidateId: string, cribaContext?: CribaReturnContext) => void;
@@ -68,6 +70,8 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
   allCandidates,
   candidateDetailedMap,
   onCandidateDetailedUpdated,
+  onEnsureAllCandidateDetails,
+  isLoadingAllDetails = false,
   onAssignCandidate,
   onAssignMultipleCandidates,
   onOpenCandidateProfile,
@@ -107,6 +111,9 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
 
   useEffect(() => {
     if (!isOpen) return;
+    if (onEnsureAllCandidateDetails) {
+      void onEnsureAllCandidateDetails();
+    }
     setLiveKeywordsCv(vacancy.keywordsCv || '');
     if (initialCribaState && (!initialCribaState.vacancyId || initialCribaState.vacancyId === vacancy.id)) {
       setSearchQuery(initialCribaState.searchQuery ?? '');
@@ -161,13 +168,16 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     [vacancy, selectedFilterSchool, isPasVacancy, liveKeywordsCv]
   );
 
+  const deferredVacancyForEval = React.useDeferredValue(effectiveVacancyForEval);
+
   const evaluations = useMemo(() => {
+    if (!isOpen) return [];
     const uniqueCandidates = dedupeCandidatesById(allCandidates);
     const list = uniqueCandidates.map((cand) =>
       evaluateCandidateForVacancy(
         cand,
         candidateDetailedMap?.[cand.id],
-        effectiveVacancyForEval,
+        deferredVacancyForEval,
         schools
       )
     );
@@ -178,16 +188,17 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     );
     return list;
   }, [
+    isOpen,
     allCandidates,
     candidateDetailedMap,
-    effectiveVacancyForEval,
+    deferredVacancyForEval,
     schools,
     cribaOptions.sortByResidenceProximity,
   ]);
 
   const funnelStats = useMemo(
-    () => computeCribaFunnelStats(evaluations, cribaOptions, schools),
-    [evaluations, cribaOptions, schools]
+    () => computeCribaFunnelStats(isOpen ? evaluations : [], cribaOptions, schools),
+    [isOpen, evaluations, cribaOptions, schools]
   );
 
   const vacancyEtapas = useMemo(() => getVacancyEtapas(vacancy), [vacancy]);
@@ -202,15 +213,18 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
   const handleScanDriveCvPdfs = async () => {
     if (isScanningPdfs) return;
     setIsScanningPdfs(true);
-    setPdfScanProgress('Conectando con Google Drive...');
+    setPdfScanProgress('Preparando expedientes y conectando con Google Drive...');
     try {
+      const hydratedMap = onEnsureAllCandidateDetails
+        ? await onEnsureAllCandidateDetails()
+        : candidateDetailedMap || {};
       let token = getWorkspaceAccessToken();
       if (!token) {
         token = await authenticateGoogleDrive();
       }
       const res = await indexCandidateDriveCvPdfs(
         allCandidates,
-        candidateDetailedMap || {},
+        hydratedMap,
         token,
         (current, total, candidateName) => {
           setPdfScanProgress(`Leyendo PDF ${current}/${total}: ${candidateName}`);
@@ -221,7 +235,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
       if (onCandidateDetailedUpdated && entries.length > 0) {
         for (const [candId, info] of entries) {
           const cand = allCandidates.find((c) => c.id === candId);
-          const det = candidateDetailedMap?.[candId] || cand?.detailedData;
+          const det = hydratedMap?.[candId] || candidateDetailedMap?.[candId] || cand?.detailedData;
           if (!cand || !det) continue;
           const prevDocs = det.driveIndexedDocs || [];
           const nextDocs = [
@@ -614,6 +628,11 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
               {isPasVacancy ? ' · No Docente' : vacancyEtapas.length > 0 ? ` · ${etapasDisplay}` : ''}
               {subjectDisplay !== 'Sin especificar' ? ` · ${subjectDisplay}` : ''}
             </p>
+            {isLoadingAllDetails && (
+              <p className="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1 inline-block mt-1">
+                Cargando expedientes detallados para completar la criba...
+              </p>
+            )}
           </div>
 
           <div className="flex items-center gap-2 flex-wrap shrink-0">

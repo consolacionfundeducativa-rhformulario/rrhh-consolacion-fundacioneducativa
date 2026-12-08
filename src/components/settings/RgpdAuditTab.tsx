@@ -15,6 +15,7 @@ import { MOTIVOS_CANDIDATOS_CONFIG } from '../../data/archiveMock';
 import { getCandidateDetails } from '../../data/candidateDetailsMock';
 import { getCandidateRegistrationMs } from '../../utils/candidateDateSort';
 import { saveArchivedCandidate, deleteCandidates } from '../../services/supabaseData';
+import { fetchCandidatesDetailedBatchFromSupabase } from '../../services/supabase';
 
 interface RgpdAuditTabProps {
   candidates: Candidate[];
@@ -23,6 +24,8 @@ interface RgpdAuditTabProps {
   onCandidatesArchived: (newRecords: ArchiveRecordCandidate[], idsToRemove: string[]) => void;
   showToast: (msg: string) => void;
   theme: ThemeConfig;
+  onEnsureAllCandidateDetails?: () => Promise<Record<string, CandidateDetailed>>;
+  isLoadingAllDetails?: boolean;
 }
 
 const ONE_YEAR_MS = 365.25 * 24 * 60 * 60 * 1000;
@@ -33,6 +36,8 @@ export const RgpdAuditTab: React.FC<RgpdAuditTabProps> = ({
   archivedCandidates = [],
   onCandidatesArchived,
   showToast,
+  onEnsureAllCandidateDetails,
+  isLoadingAllDetails = false,
 }) => {
   const [isExecuting, setIsExecuting] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -85,6 +90,16 @@ export const RgpdAuditTab: React.FC<RgpdAuditTabProps> = ({
     if (expiredList.length === 0 || isExecuting) return;
     setIsExecuting(true);
     try {
+      const missingIds = expiredList
+        .map((item) => item.candidate.id)
+        .filter((id) => !candidateDetailedMap[id]);
+      const hydratedBatch =
+        missingIds.length > 0
+          ? await fetchCandidatesDetailedBatchFromSupabase({ candidateIds: missingIds }).catch(
+              () => ({} as Record<string, CandidateDetailed>)
+            )
+          : {};
+
       const academicYear = '2026/27';
       const naturalYear = new Date().getFullYear();
       const motivo: MotivoArchivoCandidato = 'expiracion_rgpd';
@@ -97,7 +112,11 @@ export const RgpdAuditTab: React.FC<RgpdAuditTabProps> = ({
       const stamp = Date.now();
 
       const newArchiveRecords: ArchiveRecordCandidate[] = expiredList.map(({ candidate, detailed }, idx) => {
-        const det = detailed || candidateDetailedMap[candidate.id] || getCandidateDetails(candidate);
+        const det =
+          hydratedBatch[candidate.id] ||
+          candidateDetailedMap[candidate.id] ||
+          detailed ||
+          getCandidateDetails(candidate);
         const colegioPreferente =
           det.postulaA?.colegiosInteres?.[0] || candidate.city || 'Colegio Consolación';
         const etapaStr =
@@ -181,6 +200,11 @@ export const RgpdAuditTab: React.FC<RgpdAuditTabProps> = ({
             <p className="text-xs sm:text-sm text-neutral-600 font-medium">
               Controla y archiva automáticamente los currículums de la base de datos que superan 1 año desde su fecha de envío (Art. 5.1.e RGPD).
             </p>
+            {isLoadingAllDetails && (
+              <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1 inline-block mt-1">
+                Cargando expedientes completos para auditoría...
+              </p>
+            )}
           </div>
         </div>
 

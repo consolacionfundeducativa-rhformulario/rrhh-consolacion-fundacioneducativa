@@ -13,6 +13,7 @@ interface SearchModalProps {
   candidates?: Candidate[];
   detailedMap?: Record<string, CandidateDetailed>;
   vacancies?: VacancyItem[];
+  isLoadingAllDetails?: boolean;
 }
 
 export const SearchModal: React.FC<SearchModalProps> = ({
@@ -23,21 +24,25 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   candidates = [],
   detailedMap = {},
   vacancies = [],
+  isLoadingAllDetails = false,
 }) => {
   const [query, setQuery] = useState('');
+  const deferredQuery = React.useDeferredValue(query);
 
   const candidateMatches = useMemo(() => {
-    if (!query.trim()) {
-      return sortCandidatesByRegistrationDateDesc(candidates).slice(0, 12).map((c) => ({
+    if (!isOpen) return [];
+    if (!deferredQuery.trim()) {
+      return candidates.slice(0, 12).map((c) => ({
         candidate: c,
         matchedSections: [] as { label: string; snippet: string; tabId: 1 | 2 | 3 | 4 | 5; source: string }[],
       }));
     }
-    return searchCandidatesByKeywords(candidates, detailedMap, query);
-  }, [candidates, detailedMap, query]);
+    return searchCandidatesByKeywords(candidates, detailedMap, deferredQuery);
+  }, [isOpen, candidates, detailedMap, deferredQuery]);
 
   const filteredVacancies = useMemo(() => {
-    const q = normalizeSearchText(query);
+    if (!isOpen) return [];
+    const q = normalizeSearchText(deferredQuery);
     if (!q) return vacancies.slice(0, 5);
     return vacancies.filter((v) => {
       const vacEtapas =
@@ -73,7 +78,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
       );
       return searchable.includes(q);
     });
-  }, [vacancies, query]);
+  }, [isOpen, vacancies, deferredQuery]);
 
   if (!isOpen) return null;
 
@@ -123,6 +128,11 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                 <span>
                   Candidatos ({query.trim() ? candidateMatches.length.toLocaleString('es-ES') : `Últimos ${candidateMatches.length}`})
                 </span>
+                {isLoadingAllDetails && (
+                  <span className="normal-case font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">
+                    Indexando expedientes...
+                  </span>
+                )}
               </div>
 
               {query.trim() && onOpenFullSearch && (

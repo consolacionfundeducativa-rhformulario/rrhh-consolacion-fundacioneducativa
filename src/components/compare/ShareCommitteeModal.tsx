@@ -4,9 +4,7 @@ import {
   Share2,
   CheckCircle,
   Send,
-  Lock,
-  UserPlus,
-  Users
+  Lock
 } from 'lucide-react';
 import { getConfiguredExaminadores } from '../../utils/fundacionStorage';
 import { CandidateCompareData } from '../../data/compareMock';
@@ -42,8 +40,6 @@ export const ShareCommitteeModal: React.FC<ShareCommitteeModalProps> = ({
     const initial = getConfiguredExaminadores();
     return initial.length > 0 ? [initial[0]] : [];
   });
-  const [customRecipientInput, setCustomRecipientInput] = useState('');
-  const [customRecipients, setCustomRecipients] = useState<string[]>([]);
   const [message, setMessage] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -66,10 +62,8 @@ export const ShareCommitteeModal: React.FC<ShareCommitteeModalProps> = ({
     const latestExaminers = getConfiguredExaminadores();
     setConfiguredExaminers(latestExaminers);
     const knownNames = new Set(latestExaminers);
-    const preShared = report?.sharedWith || [];
-    const customFromReport = preShared.filter((r) => !knownNames.has(r));
+    const preShared = (report?.sharedWith || []).filter((r) => knownNames.has(r));
 
-    setCustomRecipients(customFromReport);
     setSelectedRecipients(
       preShared.length > 0
         ? preShared
@@ -90,7 +84,6 @@ export const ShareCommitteeModal: React.FC<ShareCommitteeModalProps> = ({
         ? `Comparto con el equipo ${contextLabel}. Conclusión preliminar: ${report.conclusion.trim()}`
         : `Adjunto ${contextLabel} para su revisión, notas y valoración conjunta en equipo.`
     );
-    setCustomRecipientInput('');
     setCopiedLink(false);
     setIsSubmitting(false);
   }, [isOpen, report, candidates.length, vacancyTitle]);
@@ -104,18 +97,6 @@ export const ShareCommitteeModal: React.FC<ShareCommitteeModalProps> = ({
       }
       return [...prev, label];
     });
-  };
-
-  const handleAddCustomRecipient = () => {
-    const val = customRecipientInput.trim();
-    if (!val) return;
-    if (!customRecipients.includes(val) && !configuredExaminers.includes(val)) {
-      setCustomRecipients((prev) => [...prev, val]);
-    }
-    if (!selectedRecipients.includes(val)) {
-      setSelectedRecipients((prev) => [...prev, val]);
-    }
-    setCustomRecipientInput('');
   };
 
   const shareUrl =
@@ -208,51 +189,6 @@ export const ShareCommitteeModal: React.FC<ShareCommitteeModalProps> = ({
                 );
               })}
 
-              {customRecipients.map((name) => {
-                const isChecked = selectedRecipients.includes(name);
-                return (
-                  <div
-                    key={name}
-                    onClick={() => toggleRecipient(name)}
-                    className={`p-3 rounded-2xl border-2 flex items-center justify-between cursor-pointer transition-all ${
-                      isChecked
-                        ? 'border-indigo-500 bg-indigo-50/70 text-indigo-950 shadow-2xs'
-                        : 'border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Users className="w-4 h-4 text-indigo-600 shrink-0" />
-                      <span className="font-bold text-sm truncate">{name}</span>
-                    </div>
-                    {isChecked && <CheckCircle className="w-4 h-4 text-indigo-600 shrink-0" />}
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Add custom teammate */}
-            <div className="mt-2.5 flex items-center gap-2">
-              <input
-                type="text"
-                value={customRecipientInput}
-                onChange={(e) => setCustomRecipientInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddCustomRecipient();
-                  }
-                }}
-                placeholder="Añadir dirección o compañero (nombre o email)..."
-                className="flex-1 px-3 py-2 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white text-xs text-neutral-900 focus:outline-none focus:border-indigo-600"
-              />
-              <button
-                type="button"
-                onClick={handleAddCustomRecipient}
-                className="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
-              >
-                <UserPlus className="w-3.5 h-3.5" />
-                <span>Añadir</span>
-              </button>
             </div>
           </div>
 

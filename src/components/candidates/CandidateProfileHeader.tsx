@@ -47,6 +47,8 @@ interface CandidateProfileHeaderProps {
   cribaReturnContext?: CribaReturnContext | null;
   onReturnToCriba?: () => void;
   onAssignToVacancy?: () => void;
+  onScheduleCalendarEvent?: () => void;
+  candidateEventsCount?: number;
   onOpenNextCourseTab?: () => void;
   onResolveNextCourseAlert?: () => void;
 }
@@ -65,6 +67,8 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
   cribaReturnContext,
   onReturnToCriba,
   onAssignToVacancy,
+  onScheduleCalendarEvent,
+  candidateEventsCount = 0,
   onOpenNextCourseTab,
   onResolveNextCourseAlert,
 }) => {
@@ -93,16 +97,19 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
     }
   }, [isSearchOpen]);
 
-  const filteredCandidates = orderedCandidates.filter((cand) => {
+  const filteredCandidates = React.useMemo(() => {
+    if (!isSearchOpen) return [];
     const q = candidateSearchQuery.toLowerCase().trim();
-    if (!q) return true;
-    return (
-      cand.name.toLowerCase().includes(q) ||
-      cand.specialty.toLowerCase().includes(q) ||
-      cand.department.toLowerCase().includes(q) ||
-      cand.education.toLowerCase().includes(q)
-    );
-  });
+    if (!q) return orderedCandidates;
+    return orderedCandidates.filter((cand) => {
+      return (
+        cand.name.toLowerCase().includes(q) ||
+        cand.specialty.toLowerCase().includes(q) ||
+        cand.department.toLowerCase().includes(q) ||
+        cand.education.toLowerCase().includes(q)
+      );
+    });
+  }, [isSearchOpen, orderedCandidates, candidateSearchQuery]);
 
   const statusConfig: Record<
     CandidateStatus,
@@ -161,9 +168,9 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
   const nextCourseSummary = getCandidateNextCourseSummary(detailedData);
 
   return (
-    <div className="bg-white rounded-2xl border border-neutral-200 p-5 sm:p-6 space-y-5">
+    <div className="bg-white rounded-2xl border border-neutral-200 p-5 sm:p-6 space-y-5 w-full min-w-0">
       {/* 1. Barra superior de navegación y acciones rápidas */}
-      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-neutral-100">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-neutral-100 min-w-0">
         <div className="flex flex-wrap items-center gap-2.5 text-xs">
           {cribaReturnContext && onReturnToCriba && (
             <button
@@ -320,8 +327,8 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
       </div>
 
       {/* 2. Identidad y resumen claro del aspirante */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
-        <div className="flex items-start sm:items-center gap-4">
+      <div className="space-y-4 min-w-0">
+        <div className="flex items-start sm:items-center gap-4 min-w-0">
           <div className="relative shrink-0">
             {detailedData.personal.fotoCarnetUrl ? (
               <img
@@ -337,7 +344,7 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
             )}
           </div>
 
-          <div className="min-w-0 space-y-1">
+          <div className="min-w-0 flex-1 space-y-1">
             <h2 className="text-xl sm:text-2xl font-bold text-neutral-950 tracking-tight truncate">
               {fullName}
             </h2>
@@ -347,7 +354,7 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
               <span aria-hidden="true" className="text-neutral-300">·</span>
               <span className="font-mono text-xs text-neutral-500">DNI {detailedData.personal.dni || '—'}</span>
               <span aria-hidden="true" className="text-neutral-300">·</span>
-              <span className="text-xs text-neutral-600 truncate max-w-[220px]">{detailedData.personal.email || '—'}</span>
+              <span className="text-xs text-neutral-600 truncate max-w-[260px]">{detailedData.personal.email || '—'}</span>
               {detailedData.personal.telefono && (
                 <>
                   <span aria-hidden="true" className="text-neutral-300">·</span>
@@ -405,9 +412,10 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
           </div>
         </div>
 
-        {/* Acciones: Drive, Imprimir y Fase Actual */}
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <div className="relative">
+        {/* Acciones: Drive, Imprimir, Vacante, Cita, Alerta, Archivar y Fase Actual */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3.5 border-t border-neutral-100 w-full min-w-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <div className="relative">
             <button
               type="button"
               onClick={handleOpenDrive}
@@ -448,6 +456,22 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
             </button>
           )}
 
+          {onScheduleCalendarEvent && (
+            <button
+              type="button"
+              onClick={onScheduleCalendarEvent}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-xs font-bold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+              title="Programar entrevista, visita al colegio o reunión en el calendario"
+            >
+              <Calendar className="w-4 h-4 text-indigo-600" />
+              <span>
+                {candidateEventsCount > 0
+                  ? `Citar / Evento (${candidateEventsCount})`
+                  : 'Citar / Evento'}
+              </span>
+            </button>
+          )}
+
           {onOpenNextCourseTab && (
             <button
               type="button"
@@ -485,8 +509,9 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
               <span>Archivar</span>
             </button>
           )}
+          </div>
 
-          <div className="relative">
+          <div className="relative shrink-0">
             <button
               type="button"
               onClick={() => setStatusDropdownOpen(!statusDropdownOpen)}

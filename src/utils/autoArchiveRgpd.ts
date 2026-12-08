@@ -2,7 +2,11 @@ import { Candidate, CandidateDetailed, ArchiveRecordCandidate, MotivoArchivoCand
 import { MOTIVOS_CANDIDATOS_CONFIG } from '../data/archiveMock';
 import { getCandidateDetails } from '../data/candidateDetailsMock';
 import { getCandidateRegistrationMs } from './candidateDateSort';
-import { saveArchivedCandidate, deleteCandidates } from '../services/supabaseData';
+import {
+  saveArchivedCandidate,
+  deleteCandidates,
+  fetchCandidatesDetailedBatchFromSupabase,
+} from '../services/supabaseData';
 
 const ONE_YEAR_MS = 365.25 * 24 * 60 * 60 * 1000;
 const AUTO_ARCHIVE_CHECKED_KEY = 'consolacion_auto_archive_checked_date_v1';
@@ -14,7 +18,7 @@ export async function runAutomatic1YearRgpdArchiving(
   onArchiveRecords: (newRecords: ArchiveRecordCandidate[], idsToRemove: string[]) => void,
   showToast?: (msg: string) => void
 ): Promise<void> {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || activeCandidates.length === 0) return;
   const todayStr = new Date().toISOString().split('T')[0];
   try {
     const lastChecked = window.localStorage?.getItem(AUTO_ARCHIVE_CHECKED_KEY);
@@ -29,31 +33,52 @@ export async function runAutomatic1YearRgpdArchiving(
   const nowMs = Date.now();
   const thresholdMs = nowMs - ONE_YEAR_MS;
 
-  // Already archived candidate IDs
+  // Already archived candidate IDs or candidates explicitly held in Bolsa de Reserva
   const archivedIds = new Set(archivedCandidates.map((a) => a.candidateId));
-  const itemsToArchive: Array<{ candidate: Candidate; detailed?: CandidateDetailed }> = [];
+  const bolsaArchivedMap = new Map(
+    archivedCandidates
+      .filter((a) => a.motivoArchivo === 'bolsa_reserva')
+      .map((a) => [a.candidateId, a])
+  );
+  const expiredCandidates: Candidate[] = [];
 
   for (const cand of activeCandidates) {
-    if (!cand || archivedIds.has(cand.id)) continue;
-    const detailed = candidateDetailedMap[cand.id] || getCandidateDetails(cand);
+    if (!cand) continue;
+    const bolsaArch = bolsaArchivedMap.get(cand.id);
+    if (archivedIds.has(cand.id) && !bolsaArch) continue;
 
-    // Skip candidates explicitly marked for bolsa or in active hiring state
+    const cachedDet = candidateDetailedMap[cand.id];
     const isBolsa = Boolean(
       cand.cursoEscolar ||
-      detailed.cursoEscolar ||
-      cand.tags?.some((t) => /bolsa|reserva|proximo curso/i.test(t))
+      cachedDet?.cursoEscolar ||
+      bolsaArch ||
+      cand.tags?.some((t) => /bolsa|reserva|proximo curso|renovado/i.test(t))
     );
     if (isBolsa) continue;
 
-    const regMs = getCandidateRegistrationMs(cand, detailed);
+    const regMs = getCandidateRegistrationMs(cand, cachedDet);
     if (regMs === -1) continue; // Undated candidates are preserved until manual review
 
     if (regMs <= thresholdMs) {
-      itemsToArchive.push({ candidate: cand, detailed });
+      expiredCandidates.push(cand);
     }
   }
 
-  if (itemsToArchive.length === 0) return;
+  if (expiredCandidates.length === 0) return;
+
+  // Hydrate full detailed records ONLY for the candidates about to be archived
+  const missingDetailIds = expiredCandidates
+    .map((c) => c.id)
+    .filter((id) => !candidateDetailedMap[id]);
+  let hydratedDetailsMap: Record<string, CandidateDetailed> = { ...candidateDetailedMap };
+  if (missingDetailIds.length > 0) {
+    try {
+      const batch = await fetchCandidatesDetailedBatchFromSupabase({ candidateIds: missingDetailIds });
+      hydratedDetailsMap = { ...hydratedDetailsMap, ...batch };
+    } catch (err) {
+      console.error('Error hydrating details before automatic RGPD archive:', err);
+    }
+  }
 
   const academicYear = '2026/27';
   const naturalYear = new Date().getFullYear();
@@ -66,8 +91,8 @@ export async function runAutomatic1YearRgpdArchiving(
   });
   const stamp = Date.now();
 
-  const newArchiveRecords: ArchiveRecordCandidate[] = itemsToArchive.map(({ candidate, detailed }, idx) => {
-    const det = detailed || candidateDetailedMap[candidate.id] || getCandidateDetails(candidate);
+  const newArchiveRecords: ArchiveRecordCandidate[] = expiredCandidates.map((candidate, idx) => {
+    const det = hydratedDetailsMap[candidate.id] || getCandidateDetails(candidate);
     const colegioPreferente =
       det.postulaA?.colegiosInteres?.[0] || candidate.city || 'Colegio Consolación';
     const etapaStr =
@@ -121,7 +146,7 @@ export async function runAutomatic1YearRgpdArchiving(
     };
   });
 
-  const idsToArchive = itemsToArchive.map((i) => i.candidate.id);
+  const idsToArchive = expiredCandidates.map((c) => c.id);
   onArchiveRecords(newArchiveRecords, idsToArchive);
 
   try {

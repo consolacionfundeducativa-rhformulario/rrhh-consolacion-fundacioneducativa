@@ -12,12 +12,41 @@ import {
 } from '../data/settingsMock';
 import { Candidate, CandidateDetailed, VacancyItem, CalendarEvent, ArchiveRecordCandidate, ArchiveRecordVacancy, ComparativeReport, GoogleFormSyncLog } from '../types';
 import {
-  getSupabaseClient, fetchCandidatesFromSupabase, fetchSchoolsFromSupabase, fetchVacanciesFromSupabase, invalidateCandidatesCache,
-  saveCandidateToSupabase, deleteMultipleCandidatesFromSupabase, batchUpsertCandidatesToSupabase,
-  saveVacancyToSupabase, deleteVacancyFromSupabase, saveSchoolToSupabase, deleteSchoolFromSupabase,
-  upsertSchoolsToSupabase, fetchAppRecords, upsertAppRecord, deleteAppRecord, deleteAppRecords, subscribeAppRecords,
-  fetchGoogleFormSyncLogsFromSupabase, upsertGoogleFormSyncLogsToSupabase, deleteGoogleFormSyncLogsFromSupabase, FetchSyncLogsResult,
+  getSupabaseClient,
+  fetchCandidatesFromSupabase,
+  fetchCandidateDetailedFromSupabase,
+  fetchCandidatesDetailedBatchFromSupabase,
+  fetchCandidateSummaryById,
+  getCachedCandidatesSummarySync,
+  mapSupabaseRowToCandidateSummary,
+  fetchSchoolsFromSupabase,
+  fetchVacanciesFromSupabase,
+  invalidateCandidatesCache,
+  saveCandidateToSupabase,
+  deleteMultipleCandidatesFromSupabase,
+  batchUpsertCandidatesToSupabase,
+  saveVacancyToSupabase,
+  deleteVacancyFromSupabase,
+  saveSchoolToSupabase,
+  deleteSchoolFromSupabase,
+  upsertSchoolsToSupabase,
+  fetchAppRecords,
+  upsertAppRecord,
+  deleteAppRecord,
+  deleteAppRecords,
+  subscribeAppRecords,
+  fetchGoogleFormSyncLogsFromSupabase,
+  upsertGoogleFormSyncLogsToSupabase,
+  deleteGoogleFormSyncLogsFromSupabase,
+  FetchSyncLogsResult,
 } from './supabase';
+
+export {
+  fetchCandidateDetailedFromSupabase,
+  fetchCandidatesDetailedBatchFromSupabase,
+  fetchCandidateSummaryById,
+  getCachedCandidatesSummarySync,
+};
 
 export interface BatchImportProgress {
   total: number;
@@ -51,6 +80,73 @@ export function subscribeSchools(callback: (schools: SchoolRecord[]) => void): (
 }
 export const saveSchool = saveSchoolToSupabase;
 export const deleteSchool = deleteSchoolFromSupabase;
+
+export interface CandidateRealtimePatch {
+  eventType: 'INSERT' | 'UPDATE' | 'DELETE';
+  candidateId: string;
+  summary?: Candidate | null;
+}
+
+export function subscribeCandidatesRealtime(handlers: {
+  onPatch: (patch: CandidateRealtimePatch) => void;
+  onFallbackRefresh?: () => void;
+}): () => void {
+  let active = true;
+  let fallbackTimer = 0;
+
+  const channel = getSupabaseClient()
+    ?.channel(`data-candidates-rt-${++tableChannelSeq}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'candidates' },
+      async (payload: any) => {
+        if (!active) return;
+        const eventType = payload?.eventType as 'INSERT' | 'UPDATE' | 'DELETE' | undefined;
+        const newRow = payload?.new;
+        const oldRow = payload?.old;
+        const candidateId: string | undefined = newRow?.id || oldRow?.id;
+
+        if (!candidateId || !eventType) {
+          window.clearTimeout(fallbackTimer);
+          fallbackTimer = window.setTimeout(() => {
+            if (!active) return;
+            invalidateCandidatesCache();
+            handlers.onFallbackRefresh?.();
+          }, 400);
+          return;
+        }
+
+        invalidateCandidatesCache([candidateId]);
+
+        if (eventType === 'DELETE') {
+          handlers.onPatch({ eventType: 'DELETE', candidateId });
+          return;
+        }
+
+        // If payload.new has summary columns, map directly; otherwise fetch single summary row
+        let summary: Candidate | null = null;
+        if (newRow && typeof newRow.name === 'string') {
+          summary = mapSupabaseRowToCandidateSummary(newRow);
+        } else {
+          summary = await fetchCandidateSummaryById(candidateId).catch(() => null);
+        }
+
+        if (!active) return;
+        if (summary) {
+          handlers.onPatch({ eventType, candidateId, summary });
+        } else {
+          handlers.onFallbackRefresh?.();
+        }
+      }
+    )
+    .subscribe();
+
+  return () => {
+    active = false;
+    window.clearTimeout(fallbackTimer);
+    if (channel) void getSupabaseClient()?.removeChannel(channel);
+  };
+}
 
 export function subscribeCandidates(callback: (candidates: Candidate[], detailed: Record<string, CandidateDetailed>) => void): () => void {
   const read = () => fetchCandidatesFromSupabase();

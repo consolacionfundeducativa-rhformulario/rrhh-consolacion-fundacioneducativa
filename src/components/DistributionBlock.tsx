@@ -19,35 +19,42 @@ export const DistributionBlock: React.FC<DistributionBlockProps> = ({
   const [viewMode, setViewMode] = useState<'stage' | 'source'>('stage');
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
-  // Compute live distributions
-  const stageCounts: Record<string, number> = {};
-  const sourceCounts: Record<string, number> = {};
+  // Compute live distributions with memoization
+  const { computedStageData, computedSourceData, totalCount } = React.useMemo(() => {
+    const stageCounts: Record<string, number> = {};
+    const sourceCounts: Record<string, number> = {};
 
-  candidates.forEach((c) => {
-    const s = c.stageLabel || c.stage || 'Revisión Curricular';
-    stageCounts[s] = (stageCounts[s] || 0) + 1;
-    const src = c.source || 'Portal Claustro';
-    sourceCounts[src] = (sourceCounts[src] || 0) + 1;
-  });
+    candidates.forEach((c) => {
+      const s = c.stageLabel || c.stage || 'Revisión Curricular';
+      stageCounts[s] = (stageCounts[s] || 0) + 1;
+      const src = c.source || 'Portal Claustro';
+      sourceCounts[src] = (sourceCounts[src] || 0) + 1;
+    });
 
-  const colors = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#64748b'];
+    const colors = ['#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#06b6d4', '#64748b'];
 
-  const computedStageData = Object.entries(stageCounts).map(([stage, count], idx) => ({
-    stage,
-    count,
-    percentage: candidates.length > 0 ? Number(((count / candidates.length) * 100).toFixed(1)) : 0,
-    color: colors[idx % colors.length],
-  }));
+    const stageData = Object.entries(stageCounts).map(([stage, count], idx) => ({
+      stage,
+      count,
+      percentage: candidates.length > 0 ? Number(((count / candidates.length) * 100).toFixed(1)) : 0,
+      color: colors[idx % colors.length],
+    }));
 
-  const computedSourceData = Object.entries(sourceCounts).map(([source, count], idx) => ({
-    source,
-    count,
-    percentage: candidates.length > 0 ? Number(((count / candidates.length) * 100).toFixed(1)) : 0,
-    color: colors[idx % colors.length],
-  }));
+    const sourceData = Object.entries(sourceCounts).map(([source, count], idx) => ({
+      source,
+      count,
+      percentage: candidates.length > 0 ? Number(((count / candidates.length) * 100).toFixed(1)) : 0,
+      color: colors[idx % colors.length],
+    }));
+
+    return {
+      computedStageData: stageData,
+      computedSourceData: sourceData,
+      totalCount: candidates.length,
+    };
+  }, [candidates]);
 
   const data = viewMode === 'stage' ? computedStageData : computedSourceData;
-  const totalCount = candidates.length;
 
   // SVG donut stroke offsets
   let cumulativePercentage = 0;

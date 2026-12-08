@@ -18,36 +18,76 @@ export const OpenVacancyMatchBanner: React.FC<OpenVacancyMatchBannerProps> = ({
   candidateDetailedMap = {},
   onOpenVacancyCandidates,
 }) => {
-  const openVacancies = vacancies.filter(
-    (v) => !['Cerrada', 'Descartada', 'Incorporación'].includes(v.estadoProceso)
+  const openVacancies = React.useMemo(
+    () =>
+      vacancies.filter(
+        (v) => !['Cerrada', 'Descartada', 'Incorporación'].includes(v.estadoProceso)
+      ),
+    [vacancies]
   );
 
-  if (openVacancies.length === 0 || candidates.length === 0) return null;
+  const [matches, setMatches] = React.useState<
+    Array<{ vacancy: VacancyItem; topCandidateName: string; matchCount: number }>
+  >([]);
 
-  const schools = getSchoolsSettings();
-  const matches: Array<{ vacancy: VacancyItem; topCandidateName: string; matchCount: number }> = [];
+  React.useEffect(() => {
+    if (openVacancies.length === 0 || candidates.length === 0) {
+      setMatches([]);
+      return;
+    }
 
-  for (const vac of openVacancies) {
-    let matchCount = 0;
-    let topName = '';
-    for (const cand of candidates) {
-      const detailed = candidateDetailedMap[cand.id];
-      const ev = evaluateCandidateForVacancy(cand, detailed, vac, schools);
-      if (ev.afinidad >= 70 || ev.passesAllCriba) {
-        matchCount += 1;
-        if (!topName) topName = cand.name;
+    let cancelled = false;
+    const schools = getSchoolsSettings();
+    const counts = new Array<number>(openVacancies.length).fill(0);
+    const topNames = new Array<string>(openVacancies.length).fill('');
+    let cursor = 0;
+    const CHUNK_SIZE = 180;
+    let timerId: number | null = null;
+
+    const processChunk = () => {
+      if (cancelled) return;
+      const end = Math.min(cursor + CHUNK_SIZE, candidates.length);
+      for (let i = cursor; i < end; i++) {
+        const cand = candidates[i];
+        const detailed = candidateDetailedMap[cand.id];
+        for (let vIdx = 0; vIdx < openVacancies.length; vIdx++) {
+          const ev = evaluateCandidateForVacancy(cand, detailed, openVacancies[vIdx], schools);
+          if (ev.afinidad >= 70 || ev.passesAllCriba) {
+            counts[vIdx] += 1;
+            if (!topNames[vIdx]) topNames[vIdx] = cand.name;
+          }
+        }
       }
-    }
-    if (matchCount > 0) {
-      matches.push({
-        vacancy: vac,
-        topCandidateName: topName,
-        matchCount,
-      });
-    }
-  }
+      cursor = end;
+      if (cursor < candidates.length) {
+        timerId = window.setTimeout(processChunk, 0);
+      } else if (!cancelled) {
+        const nextMatches: Array<{
+          vacancy: VacancyItem;
+          topCandidateName: string;
+          matchCount: number;
+        }> = [];
+        for (let vIdx = 0; vIdx < openVacancies.length; vIdx++) {
+          if (counts[vIdx] > 0) {
+            nextMatches.push({
+              vacancy: openVacancies[vIdx],
+              topCandidateName: topNames[vIdx],
+              matchCount: counts[vIdx],
+            });
+          }
+        }
+        setMatches(nextMatches);
+      }
+    };
 
-  if (matches.length === 0) return null;
+    timerId = window.setTimeout(processChunk, 60);
+    return () => {
+      cancelled = true;
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
+  }, [openVacancies, candidates, candidateDetailedMap]);
+
+  if (openVacancies.length === 0 || candidates.length === 0 || matches.length === 0) return null;
   const featured = matches.slice(0, 2);
 
   return (

@@ -367,6 +367,15 @@ export const DashboardPulseStats: React.FC<DashboardPulseStatsProps> = ({
                 {stats.topSchool.count} candidaturas interesadas
               </div>
             </div>
+          ) : candidates.length > 0 && Object.keys(candidateDetailedMap).length === 0 ? (
+            <div className="mt-2.5">
+              <div className="text-lg font-bold text-neutral-900">
+                Demanda bajo demanda
+              </div>
+              <div className="text-xs text-neutral-500 mt-0.5">
+                Pulsa para analizar {candidates.length.toLocaleString('es-ES')} fichas en Listados
+              </div>
+            </div>
           ) : (
             <div className="mt-2.5">
               <div className="text-lg font-bold text-neutral-900">

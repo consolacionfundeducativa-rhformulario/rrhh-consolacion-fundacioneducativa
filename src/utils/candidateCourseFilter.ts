@@ -12,6 +12,23 @@ export function normalizeAcademicYearLabel(course?: string): string {
   return raw;
 }
 
+export function buildArchivedByCandidateIdMap(
+  archivedCandidates: ArchiveRecordCandidate[] = []
+): Map<string, ArchiveRecordCandidate[]> {
+  const map = new Map<string, ArchiveRecordCandidate[]>();
+  if (!archivedCandidates || archivedCandidates.length === 0) return map;
+  for (const arch of archivedCandidates) {
+    if (!arch?.candidateId) continue;
+    const list = map.get(arch.candidateId);
+    if (list) {
+      list.push(arch);
+    } else {
+      map.set(arch.candidateId, [arch]);
+    }
+  }
+  return map;
+}
+
 /**
  * Determines whether a candidate should appear in active listings (Candidatos,
  * Listados e Informes, Criba de Vacantes, Comparador y Panel) for `currentCourse`.
@@ -27,19 +44,30 @@ export function isCandidateVisibleInCourse(
   candidate: Candidate,
   detailed: CandidateDetailed | undefined,
   currentCourse: string = DEFAULT_ACTIVE_ACADEMIC_YEAR,
-  archivedCandidates: ArchiveRecordCandidate[] = []
+  archivedCandidates: ArchiveRecordCandidate[] = [],
+  archivedMap?: Map<string, ArchiveRecordCandidate[]>
 ): boolean {
   const activeYear =
     normalizeAcademicYearLabel(currentCourse) || DEFAULT_ACTIVE_ACADEMIC_YEAR;
-  const candCourse = normalizeAcademicYearLabel(
+  let candCourse = normalizeAcademicYearLabel(
     candidate.cursoEscolar || detailed?.cursoEscolar
   );
 
-  if (archivedCandidates.length > 0) {
-    for (const arch of archivedCandidates) {
-      if (arch.candidateId !== candidate.id) continue;
+  const matchingArchives = archivedMap
+    ? archivedMap.get(candidate.id)
+    : archivedCandidates.length > 0
+    ? archivedCandidates.filter((arch) => arch.candidateId === candidate.id)
+    : undefined;
+
+  if (matchingArchives && matchingArchives.length > 0) {
+    for (const arch of matchingArchives) {
       if (arch.motivoArchivo !== 'bolsa_reserva') {
         return false;
+      }
+      if (!candCourse) {
+        candCourse = normalizeAcademicYearLabel(
+          arch.originalCandidate?.cursoEscolar || arch.originalDetailed?.cursoEscolar
+        );
       }
       const archSourceCourse = normalizeAcademicYearLabel(arch.cursoEscolar);
       if (!candCourse) {
