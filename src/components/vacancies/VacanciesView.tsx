@@ -29,7 +29,8 @@ import {
   BookOpen,
   GraduationCap,
   FileText,
-  UserCog
+  UserCog,
+  Archive
 } from 'lucide-react';
 import { VacancyItem, VacancyStatus, VacancyEtapa, VacancyPriority, ThemeConfig, Candidate, CandidateDetailed, CribaReturnContext, CalendarEvent } from '../../types';
 import { dedupeCandidatesById, sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
@@ -75,6 +76,7 @@ interface VacanciesViewProps {
   isLoadingAllDetails?: boolean;
   vacancies?: VacancyItem[];
   onUpdateVacancies?: (vacancies: VacancyItem[]) => void;
+  onArchiveVacancy?: (vac: VacancyItem) => Promise<void> | void;
   academicYear?: string;
   calendarEvents?: CalendarEvent[];
   onSaveCalendarEvent?: (event: CalendarEvent) => Promise<void>;
@@ -95,6 +97,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
   isLoadingAllDetails = false,
   vacancies: propVacancies,
   onUpdateVacancies,
+  onArchiveVacancy,
   academicYear,
   calendarEvents = [],
   onSaveCalendarEvent,
@@ -409,8 +412,24 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
     setIsModalOpen(true);
   };
 
+  const handleArchiveVacancyClick = async (vac: VacancyItem) => {
+    const closedVac: VacancyItem = { ...vac, estadoProceso: 'Cerrada' };
+    if (onArchiveVacancy) {
+      await onArchiveVacancy(closedVac);
+      showToast(`Convocatoria ${vac.numRegistro} movida a Archivo e Histórico.`);
+      return;
+    }
+    await handleSaveVacancy(closedVac);
+  };
+
   const handleSaveVacancy = async (savedItem: VacancyItem) => {
     const exists = allVacancies.some((v) => v.id === savedItem.id);
+    if (savedItem.estadoProceso === 'Cerrada' && onArchiveVacancy) {
+      await onArchiveVacancy(savedItem);
+      showToast(`Convocatoria ${savedItem.numRegistro} cerrada y movida a Archivo e Histórico.`);
+      return;
+    }
+
     applyAllVacanciesUpdate((full) =>
       exists ? full.map((v) => (v.id === savedItem.id ? savedItem : v)) : [savedItem, ...full]
     );
@@ -475,7 +494,9 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
 
     const matchesSearch = !searchQuery.trim() || matchesMultilingualQuery(searchable, searchQuery);
 
-    const matchesStatus = statusFilter === 'all' || v.estadoProceso === statusFilter;
+    const matchesStatus = statusFilter === 'all'
+      ? v.estadoProceso !== 'Cerrada'
+      : v.estadoProceso === statusFilter;
     const matchesColegio = colegioFilter === 'all' || effectiveCode === colegioFilter;
     const matchesEtapa =
       isNoDocenteMode || etapaFilter === 'all' || vacEtapas.includes(etapaFilter as VacancyEtapa);
@@ -1127,9 +1148,16 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                               <Edit className="w-4 h-4" />
                             </button>
                             <button
+                              onClick={() => handleArchiveVacancyClick(vac)}
+                              className="p-2 text-amber-700 hover:text-amber-950 rounded-xl hover:bg-amber-50 transition-colors cursor-pointer"
+                              title="Archivar vacante en Archivo e Histórico"
+                            >
+                              <Archive className="w-4 h-4" />
+                            </button>
+                            <button
                               onClick={() => handleDeleteVacancy(vac.id, vac.puestoVacante)}
                               className="p-2 text-neutral-400 hover:text-rose-600 rounded-xl hover:bg-rose-50 transition-colors cursor-pointer"
-                              title="Archivar vacante"
+                              title="Eliminar definitivamente"
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
@@ -1381,6 +1409,17 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                   </div>
 
                   <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void handleArchiveVacancyClick(vac);
+                      }}
+                      className="p-1.5 rounded-xl bg-neutral-100 hover:bg-amber-100 text-neutral-600 hover:text-amber-900 transition-colors cursor-pointer border border-neutral-200 hover:border-amber-300"
+                      title="Archivar vacante en Archivo e Histórico"
+                    >
+                      <Archive className="w-3.5 h-3.5" />
+                    </button>
                     <button
                       type="button"
                       onClick={(e) => {

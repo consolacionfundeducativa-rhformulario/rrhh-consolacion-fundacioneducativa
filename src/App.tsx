@@ -45,7 +45,11 @@ import {
   markUsersAccessSynced,
   mergeRemoteUsersAccessSettings,
 } from './utils/fundacionStorage';
-import { buildVacancyRegistrationNumber } from './utils/vacancyCode';
+import {
+  buildVacancyRegistrationNumber,
+  formatVacancyCourseCode,
+  getAcademicCourseLabelFromCode,
+} from './utils/vacancyCode';
 import {
   buildArchivedByCandidateIdMap,
   isCandidateVisibleInCourse,
@@ -245,6 +249,11 @@ export default function App() {
   candidateDetailedMapRef.current = candidateDetailedMap;
   const archivedCandidatesRef = React.useRef<ArchiveRecordCandidate[]>(archivedCandidates);
   archivedCandidatesRef.current = archivedCandidates;
+  const vacanciesRef = React.useRef<VacancyItem[]>(vacancies);
+  vacanciesRef.current = vacancies;
+  const archivedVacanciesRef = React.useRef<ArchiveRecordVacancy[]>(archivedVacancies);
+  archivedVacanciesRef.current = archivedVacancies;
+  const archivingVacancyIdsRef = React.useRef<Set<string>>(new Set());
   const loadedDetailedIdsRef = React.useRef<Set<string>>(new Set());
   const allDetailsLoadedRef = React.useRef<boolean>(false);
   const selectedProfileIdRef = React.useRef<string>('');
@@ -529,14 +538,59 @@ export default function App() {
       );
     };
 
+    let vacanciesLoaded = false;
+    let archivedVacanciesLoaded = false;
+
+    const resolveVacancyCourseAndYear = (vac: VacancyItem): { curso: string; anioNatural: number } => {
+      const codeMatch = (vac.numRegistro || '').match(/-(\d{4})-/);
+      const curso = codeMatch
+        ? getAcademicCourseLabelFromCode(codeMatch[1])
+        : vac.fechaRegistro
+        ? getAcademicCourseLabelFromCode(formatVacancyCourseCode(vac.fechaRegistro))
+        : academicYear || '2026/27';
+      const yearMatch = (vac.fechaRegistro || '').match(/^(\d{4})/);
+      const anioNatural = yearMatch ? Number(yearMatch[1]) : new Date().getFullYear();
+      return {
+        curso,
+        anioNatural: Number.isNaN(anioNatural) ? new Date().getFullYear() : anioNatural,
+      };
+    };
+
+    const maybeArchiveClosedVacancies = () => {
+      if (!active || !vacanciesLoaded || !archivedVacanciesLoaded) return;
+      const closedList = vacanciesRef.current.filter((v) => v.estadoProceso === 'Cerrada');
+      if (closedList.length === 0) return;
+      closedList.forEach((closedVac) => {
+        if (archivingVacancyIdsRef.current.has(closedVac.id)) return;
+        const { curso, anioNatural } = resolveVacancyCourseAndYear(closedVac);
+        void handleArchiveVacancyRecord(
+          closedVac,
+          curso,
+          'cubierta_cerrada',
+          'Vacante cerrada y archivada automáticamente.',
+          anioNatural
+        );
+      });
+    };
+
     // 1. Start lightweight data & realtime subscriptions IMMEDIATELY (do not wait for full candidate load)
-    const unsubVacancies = subscribeVacancies(setVacancies);
+    const unsubVacancies = subscribeVacancies((liveVacancies) => {
+      vacanciesRef.current = liveVacancies;
+      setVacancies(liveVacancies);
+      vacanciesLoaded = true;
+      maybeArchiveClosedVacancies();
+    });
     const unsubArchivedCandidates = subscribeArchivedCandidates((records) => {
       setArchivedCandidates(records);
       archivedLoaded = true;
       maybeRunAutoArchive();
     });
-    const unsubArchivedVacancies = subscribeArchivedVacancies(setArchivedVacancies);
+    const unsubArchivedVacancies = subscribeArchivedVacancies((records) => {
+      archivedVacanciesRef.current = records;
+      setArchivedVacancies(records);
+      archivedVacanciesLoaded = true;
+      maybeArchiveClosedVacancies();
+    });
     const unsubEvents = subscribeEvents(setCalendarEvents);
 
     void ensureSchoolsInitialized().catch((error) => {
@@ -887,38 +941,81 @@ export default function App() {
     observaciones: string,
     anioNatural = 2026
   ) => {
-    const motivoCfg = MOTIVOS_VACANTES_CONFIG[motivo];
-    const newRecord: ArchiveRecordVacancy = {
-      id: `arch-vac-${vac.id}-${Date.now()}`,
-      vacancyId: vac.id,
-      codigoConvocatoria: vac.numRegistro,
-      puestoVacante: vac.puestoVacante,
-      colegio: vac.nombreColegio,
-      etapa: vac.etapa,
-      asignatura: vac.nombreAsignatura,
-      cursoEscolar: curso,
-      anioNatural,
-      fechaArchivo: new Date().toLocaleDateString('es-ES', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-      }),
-      motivoArchivo: motivo,
-      motivoLabel: motivoCfg?.label || motivo,
-      postulantesHistoricos: vac.totalCandidatos || 0,
-      observaciones: observaciones.trim() || motivoCfg?.desc || 'Archivado desde Archivo e Histórico.',
-      originalVacancy: vac,
-    };
-
-    setVacancies((prev) => prev.filter((v) => v.id !== vac.id));
-    setArchivedVacancies((prev) => [newRecord, ...prev]);
+    if (archivingVacancyIdsRef.current.has(vac.id)) return;
+    archivingVacancyIdsRef.current.add(vac.id);
 
     try {
+      const existingArchive = archivedVacanciesRef.current.find(
+        (r) => r.vacancyId === vac.id || (vac.numRegistro && r.codigoConvocatoria === vac.numRegistro)
+      );
+
+      if (existingArchive) {
+        vacanciesRef.current = vacanciesRef.current.filter((v) => v.id !== vac.id);
+        setVacancies((prev) => prev.filter((v) => v.id !== vac.id));
+        try {
+          await deleteVacancy(vac.id);
+        } catch (err) {
+          console.error('Error al limpiar vacante ya archivada:', err);
+        }
+        return;
+      }
+
+      const motivoCfg = MOTIVOS_VACANTES_CONFIG[motivo];
+      const newRecord: ArchiveRecordVacancy = {
+        id: `arch-vac-${vac.id}`,
+        vacancyId: vac.id,
+        codigoConvocatoria: vac.numRegistro,
+        puestoVacante: vac.puestoVacante,
+        colegio: vac.nombreColegio,
+        etapa: vac.etapa,
+        asignatura: vac.nombreAsignatura,
+        cursoEscolar: curso,
+        anioNatural,
+        fechaArchivo: new Date().toLocaleDateString('es-ES', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+        }),
+        motivoArchivo: motivo,
+        motivoLabel: motivoCfg?.label || motivo,
+        postulantesHistoricos: vac.totalCandidatos || 0,
+        observaciones: observaciones.trim() || motivoCfg?.desc || 'Archivado desde Archivo e Histórico.',
+        originalVacancy: vac,
+      };
+
+      vacanciesRef.current = vacanciesRef.current.filter((v) => v.id !== vac.id);
+      archivedVacanciesRef.current = [newRecord, ...archivedVacanciesRef.current];
+      setVacancies((prev) => prev.filter((v) => v.id !== vac.id));
+      setArchivedVacancies((prev) =>
+        prev.some((r) => r.id === newRecord.id) ? prev : [newRecord, ...prev]
+      );
+
       await saveArchivedVacancy(newRecord);
       await deleteVacancy(vac.id);
     } catch (error) {
       console.error('Error al archivar vacante:', error);
       showToast('Error al guardar el archivo de la vacante.');
+    } finally {
+      archivingVacancyIdsRef.current.delete(vac.id);
+    }
+  };
+
+  const handleVacanciesUpdated = async (nextList: VacancyItem[]) => {
+    const closedVacancies = nextList.filter(
+      (v) => v.estadoProceso === 'Cerrada' && vacanciesRef.current.some((old) => old.id === v.id && old.estadoProceso !== 'Cerrada')
+    );
+
+    const activeOnly = nextList.filter((v) => !closedVacancies.some((c) => c.id === v.id));
+    vacanciesRef.current = activeOnly;
+    setVacancies(activeOnly);
+
+    for (const closedVac of closedVacancies) {
+      await handleArchiveVacancyRecord(
+        closedVac,
+        academicYear || '2026/27',
+        'cubierta_cerrada',
+        'Vacante cerrada y archivada automáticamente.'
+      );
     }
   };
 
@@ -1376,7 +1473,7 @@ export default function App() {
 
   const handleReactivateVacancyRecord = async (record: ArchiveRecordVacancy) => {
     const fallbackSchool = resolveSchoolRecord(undefined, record.colegio) || getSchoolsSettings()[0];
-    const restoredVac: VacancyItem = record.originalVacancy || {
+    const baseRestored: VacancyItem = record.originalVacancy || {
       id: record.vacancyId,
       numRegistro:
         record.codigoConvocatoria ||
@@ -1406,6 +1503,15 @@ export default function App() {
       candidateIds: [],
     };
 
+    const restoredVac: VacancyItem = {
+      ...baseRestored,
+      estadoProceso: baseRestored.estadoProceso === 'Cerrada' ? 'Abierta' : baseRestored.estadoProceso,
+    };
+
+    archivedVacanciesRef.current = archivedVacanciesRef.current.filter((r) => r.id !== record.id);
+    if (!vacanciesRef.current.some((v) => v.id === restoredVac.id)) {
+      vacanciesRef.current = [restoredVac, ...vacanciesRef.current];
+    }
     setArchivedVacancies((prev) => prev.filter((r) => r.id !== record.id));
     setVacancies((prev) =>
       prev.some((v) => v.id === restoredVac.id) ? prev : [restoredVac, ...prev]
@@ -1834,7 +1940,22 @@ export default function App() {
               isLoadingAllDetails={isLoadingAllDetails}
               vacancies={vacancies}
               academicYear={academicYear}
-              onUpdateVacancies={setVacancies}
+              onUpdateVacancies={handleVacanciesUpdated}
+              onArchiveVacancy={(vac) => {
+                const codeMatch = (vac.numRegistro || '').match(/-(\d{4})-/);
+                const curso = codeMatch
+                  ? getAcademicCourseLabelFromCode(codeMatch[1])
+                  : academicYear || '2026/27';
+                const yearMatch = (vac.fechaRegistro || '').match(/^(\d{4})/);
+                const anio = yearMatch ? Number(yearMatch[1]) : new Date().getFullYear();
+                return handleArchiveVacancyRecord(
+                  vac,
+                  curso,
+                  'cubierta_cerrada',
+                  'Vacante cerrada y archivada desde Gestión de Vacantes.',
+                  Number.isNaN(anio) ? new Date().getFullYear() : anio
+                );
+              }}
               onBackToPanel={() => setCurrentNav('panel')}
               onNavigateToCandidatesWithFilter={(vacancyTitle) => {
                 setPendingCribaReturn(null);
@@ -1863,7 +1984,22 @@ export default function App() {
               isLoadingAllDetails={isLoadingAllDetails}
               vacancies={vacancies}
               academicYear={academicYear}
-              onUpdateVacancies={setVacancies}
+              onUpdateVacancies={handleVacanciesUpdated}
+              onArchiveVacancy={(vac) => {
+                const codeMatch = (vac.numRegistro || '').match(/-(\d{4})-/);
+                const curso = codeMatch
+                  ? getAcademicCourseLabelFromCode(codeMatch[1])
+                  : academicYear || '2026/27';
+                const yearMatch = (vac.fechaRegistro || '').match(/^(\d{4})/);
+                const anio = yearMatch ? Number(yearMatch[1]) : new Date().getFullYear();
+                return handleArchiveVacancyRecord(
+                  vac,
+                  curso,
+                  'cubierta_cerrada',
+                  'Vacante no docente cerrada y archivada desde Gestión de Vacantes.',
+                  Number.isNaN(anio) ? new Date().getFullYear() : anio
+                );
+              }}
               onBackToPanel={() => setCurrentNav('panel')}
               onNavigateToCandidatesWithFilter={(vacancyTitle) => {
                 setPendingCribaReturn(null);

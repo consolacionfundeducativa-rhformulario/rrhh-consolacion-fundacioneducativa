@@ -214,6 +214,7 @@ export interface CandidateDetailed {
   fotoUrl?: string;
   driveFolderUrl: string;
   estadoGeneral: CandidateStatus;
+  tipoPerfil?: 'docente' | 'no_docente' | 'ambos' | 'pendiente_clasificar';
   personal: PersonalInfo;
   titulacion: TitulacionInfo;
   postulaA: PostulaAInfo;
@@ -274,6 +275,7 @@ export interface Candidate {
   phone: string;
   specialty: string;
   department: string;
+  tipoPerfil?: 'docente' | 'no_docente' | 'ambos' | 'pendiente_clasificar';
   stage: 'revision' | 'competencias' | 'entrevista' | 'simulacion' | 'oferta' | 'contratado' | 'descartado';
   stageLabel: string;
   source: 'Portal Claustro' | 'LinkedIn Educa' | 'Recomendación Claustro' | 'Máster Profesorado' | 'Colegio Oficial';

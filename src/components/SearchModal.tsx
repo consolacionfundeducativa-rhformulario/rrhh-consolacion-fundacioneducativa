@@ -4,6 +4,7 @@ import { Candidate, CandidateDetailed, VacancyEtapa, VacancyItem } from '../type
 import { normalizeSearchText, searchCandidatesByKeywords } from '../utils/candidateKeywordSearch';
 import { resolvePerfilMatchesFromTexts } from '../data/reportsMock';
 import { sortCandidatesByRegistrationDateDesc } from '../utils/candidateDateSort';
+import { matchesMultilingualQuery } from '../utils/multilingualMatch';
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -76,7 +77,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           ...matchedPerfiles.labels,
         ].join(' ')
       );
-      return searchable.includes(q);
+      return matchesMultilingualQuery(searchable, deferredQuery);
     });
   }, [isOpen, vacancies, deferredQuery]);
 

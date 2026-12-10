@@ -279,6 +279,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedZone, setSelectedZone] = useState<string>('todas');
   const [selectedDepartment, setSelectedDepartment] = useState<string>('todos');
+  const [profileRoleFilter, setProfileRoleFilter] = useState<'all' | 'docente' | 'no_docente' | 'pendiente_clasificar'>('all');
   const [selectedStage, setSelectedStage] = useState<string>('todas');
   const [nextCourseFilter, setNextCourseFilter] = useState<'todos' | 'con-alerta' | 'alertas-vencidas' | 'con-notas'>('todos');
   const [dateFrom, setDateFrom] = useState<string>('');
@@ -817,6 +818,17 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
   const deferredSearchQuery = React.useDeferredValue(searchQuery);
 
+  const getCandidateProfileRole = (c: Candidate, detailed?: CandidateDetailed): 'docente' | 'no_docente' | 'ambos' | 'pendiente_clasificar' => {
+    const raw = detailed || localDetailedEdits[c.id] || detailedMap?.[c.id] || getCandidateDetails(c);
+    const text = normalizeMultilingualText([c.department, c.specialty, c.education, ...(c.tags || []), raw?.postulaA?.nivelesEducativos?.join(' ') || '', raw?.postulaA?.comentarios || ''].join(' '));
+    const hasPas = /pas|administracion y servicios|personal de administracion|porteria|conserje|recepcion|mantenimiento|limpieza|cocina|comedor|vetllador|monitor/.test(text);
+    const hasDoc = /infantil|primaria|secundaria|bachillerato|orientacion|profesor|maestro|docente|master.*profesorado|magisterio|pedagogia/.test(text);
+    if (hasPas && hasDoc) return 'ambos';
+    if (hasPas) return 'no_docente';
+    if (hasDoc) return 'docente';
+    return 'pendiente_clasificar';
+  };
+
   const filteredCandidates = React.useMemo(() => {
     const trimmedQuery = deferredSearchQuery.trim();
     if (
@@ -825,6 +837,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       selectedDepartment === 'todos' &&
       selectedStage === 'todas' &&
       nextCourseFilter === 'todos' &&
+      profileRoleFilter === 'all' &&
       !hasDateRangeFilter
     ) {
       return candidatesList;
@@ -842,6 +855,15 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     return candidatesList.filter((c) => {
       if (selectedStage !== 'todas' && c.stage !== selectedStage) return false;
 
+      const candDetailed = localDetailedEdits[c.id] || detailedMap?.[c.id];
+
+      if (profileRoleFilter !== 'all') {
+        const role = getCandidateProfileRole(c, candDetailed);
+        if (profileRoleFilter === 'docente' && role !== 'docente' && role !== 'ambos') return false;
+        if (profileRoleFilter === 'no_docente' && role !== 'no_docente' && role !== 'ambos') return false;
+        if (profileRoleFilter === 'pendiente_clasificar' && role !== 'pendiente_clasificar') return false;
+      }
+
       if (hasDateRangeFilter) {
         const candMs = parseDateOnlyDayMs(getCandidateAppliedDate(c));
         if (candMs === -1) return false;
@@ -849,7 +871,6 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
         if (dateToMs !== -1 && candMs > dateToMs) return false;
       }
 
-      const candDetailed = localDetailedEdits[c.id] || detailedMap?.[c.id];
       const cleanSchools =
         selectedZone !== 'todas' || trimmedQuery.length > 0
           ? getCleanSchools(candDetailed?.postulaA?.colegiosInteres)
@@ -889,42 +910,37 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
             if (!matchesMultilingualQuery(extraFallback, rawPerfil)) return false;
           }
         } else {
-          const candDeptNorm = normStr(c.department);
-          let deptOk = candDeptNorm === selNorm;
-          if (!deptOk) {
-            if (selNorm.includes('infantil') && candDeptNorm.includes('infantil')) deptOk = true;
-            else if (selNorm.includes('primaria') && candDeptNorm.includes('primaria')) deptOk = true;
-            else if (
-              selNorm.includes('secundaria') &&
-              (candDeptNorm.includes('secundaria') ||
-                candDeptNorm.includes('bachillerato') ||
-                candDeptNorm.includes('batxillerat'))
-            )
-              deptOk = true;
-            else if (
-              (selNorm.includes('orientacion') || selNorm.includes('orientacio')) &&
-              (candDeptNorm.includes('orientacion') || candDeptNorm.includes('orientacio'))
-            )
-              deptOk = true;
-            else if (selNorm.includes('pas') && candDeptNorm.includes('pas')) deptOk = true;
-            else if (
-              selNorm.includes('stem') &&
-              (candDeptNorm.includes('stem') ||
-                candDeptNorm.includes('tecnologia') ||
-                candDeptNorm.includes('ciencias') ||
-                candDeptNorm.includes('ciencies'))
-            )
-              deptOk = true;
-            else if (
-              (selNorm.includes('idiomas') || selNorm.includes('idiomes')) &&
-              (candDeptNorm.includes('idiomas') ||
-                candDeptNorm.includes('idiomes') ||
-                candDeptNorm.includes('ingles') ||
-                candDeptNorm.includes('angles') ||
-                candDeptNorm.includes('frances'))
-            )
-              deptOk = true;
-            else if (candDeptNorm.includes(selNorm) || selNorm.includes(candDeptNorm)) deptOk = true;
+          const candTextFull = normStr(
+            [
+              c.department,
+              c.specialty,
+              c.education,
+              ...(c.tags || []),
+              candDetailed?.titulacion?.primeraTitulacion?.estudios || '',
+              candDetailed?.titulacion?.segundaTitulacion?.estudios || '',
+              ...(candDetailed?.postulaA?.nivelesEducativos || []),
+            ].join(' ')
+          );
+
+          let deptOk = false;
+          if (selNorm.includes('infantil') && selNorm.includes('primaria')) {
+            deptOk = candTextFull.includes('infantil') || candTextFull.includes('primaria') || candTextFull.includes('parvulari');
+          } else if (selNorm.includes('infantil')) {
+            deptOk = candTextFull.includes('infantil') || candTextFull.includes('parvulari');
+          } else if (selNorm.includes('primaria')) {
+            deptOk = candTextFull.includes('primaria');
+          } else if (selNorm.includes('secundaria') || selNorm.includes('bachillerato')) {
+            deptOk = candTextFull.includes('secundaria') || candTextFull.includes('bachillerato') || candTextFull.includes('batxillerat') || candTextFull.includes('eso');
+          } else if (selNorm.includes('orientacion') || selNorm.includes('orientacio')) {
+            deptOk = candTextFull.includes('orientacion') || candTextFull.includes('orientacio') || candTextFull.includes('psicopedagog');
+          } else if (selNorm.includes('pas')) {
+            deptOk = candTextFull.includes('pas') || candTextFull.includes('administracion y servicios');
+          } else if (selNorm.includes('stem')) {
+            deptOk = /stem|tecnologia|matematic|fisica|quimica|informatica|computacion|ingenier|enginyer|robotica|\bia\b/.test(candTextFull);
+          } else if (selNorm.includes('idiomas') || selNorm.includes('idiomes')) {
+            deptOk = /ingles|angles|english|frances|francais|catalan|valenciano|idiomas|idiomes|traduccion/.test(candTextFull);
+          } else {
+            deptOk = candTextFull.includes(selNorm) || selNorm.includes(candTextFull);
           }
           if (!deptOk) return false;
         }
@@ -1843,19 +1859,17 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                   <option value="Educación Primaria">Educación Primaria</option>
                   <option value="Secundaria y Bachillerato">Secundaria y Bachillerato</option>
                   <option value="Departamento de Orientación">Departamento de Orientación</option>
-                  <option value="PAS">PAS (Administración y Servicios)</option>
                   <option value="Área STEM & Nuevas Tecnologías">Área STEM & Nuevas Tecnologías</option>
                   <option value="Idiomas">Idiomas</option>
                 </optgroup>
-                {perfilesPasOptions.length > 0 && (
-                  <optgroup label="4. Perfiles y PAS">
-                    {perfilesPasOptions.map((perfil) => (
-                      <option key={perfil} value={`perfil:${perfil}`}>
-                        {perfil}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
+                <optgroup label="No Docentes / PAS">
+                  <option value="PAS">PAS (Administración y Servicios)</option>
+                  {perfilesPasOptions.map((perfil) => (
+                    <option key={perfil} value={`perfil:${perfil}`}>
+                      {perfil}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
 
               <select
@@ -1967,7 +1981,56 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               </span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {/* Píldoras de filtro rápido por perfil docente / no docente / por clasificar */}
+            <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-neutral-100 mt-3">
+              <span className="text-xs font-bold text-neutral-500 uppercase tracking-wider mr-1">Perfil candidato:</span>
+              <button
+                type="button"
+                onClick={() => setProfileRoleFilter('all')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                  profileRoleFilter === 'all'
+                    ? 'bg-slate-900 text-white shadow-xs'
+                    : 'bg-neutral-100 hover:bg-neutral-200 text-neutral-700'
+                }`}
+              >
+                Todos ({candidatesList.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setProfileRoleFilter('docente')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                  profileRoleFilter === 'docente'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'bg-blue-50 hover:bg-blue-100 text-blue-800'
+                }`}
+              >
+                Docentes
+              </button>
+              <button
+                type="button"
+                onClick={() => setProfileRoleFilter('no_docente')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                  profileRoleFilter === 'no_docente'
+                    ? 'bg-teal-600 text-white shadow-xs'
+                    : 'bg-teal-50 hover:bg-teal-100 text-teal-800'
+                }`}
+              >
+                No Docentes (PAS)
+              </button>
+              <button
+                type="button"
+                onClick={() => setProfileRoleFilter('pendiente_clasificar')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                  profileRoleFilter === 'pendiente_clasificar'
+                    ? 'bg-amber-600 text-white shadow-xs'
+                    : 'bg-amber-50 hover:bg-amber-100 text-amber-900'
+                }`}
+              >
+                Por clasificar
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0 pt-2">
               <button
                 type="button"
                 onClick={() => setIsNewCandidateModalOpen(true)}
@@ -2367,12 +2430,29 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                         </div>
                       </td>
                       <td className="py-3.5 pr-3">
-                        <p
-                          className="font-semibold text-[13px] text-neutral-900 line-clamp-2 whitespace-normal leading-snug max-w-[165px]"
-                          title={healedSummary.specialty}
-                        >
-                          {healedSummary.specialty}
-                        </p>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p
+                            className="font-semibold text-[13px] text-neutral-900 line-clamp-2 whitespace-normal leading-snug max-w-[165px]"
+                            title={healedSummary.specialty}
+                          >
+                            {healedSummary.specialty}
+                          </p>
+                          {(() => {
+                            const rType = getCandidateProfileRole(cand, healedDetailed);
+                            const b = rType === 'docente'
+                              ? { label: 'Docente', cls: 'bg-blue-50 text-blue-800 border-blue-200' }
+                              : rType === 'no_docente'
+                              ? { label: 'No Docente / PAS', cls: 'bg-teal-50 text-teal-800 border-teal-200' }
+                              : rType === 'ambos'
+                              ? { label: 'Ambos', cls: 'bg-indigo-50 text-indigo-800 border-indigo-200' }
+                              : { label: 'Por clasificar', cls: 'bg-amber-50 text-amber-900 border-amber-200' };
+                            return (
+                              <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold border whitespace-nowrap ${b.cls}`}>
+                                {b.label}
+                              </span>
+                            );
+                          })()}
+                        </div>
                         <p className="text-xs text-neutral-500 truncate max-w-[165px] mt-0.5" title={healedSummary.department}>
                           {healedSummary.department}
                         </p>

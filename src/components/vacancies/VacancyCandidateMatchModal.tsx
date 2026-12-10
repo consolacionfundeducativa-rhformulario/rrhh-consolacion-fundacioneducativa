@@ -286,10 +286,18 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
       const indexedDocsText = (candDet?.driveIndexedDocs || [])
         .map((d) => `${d.name || ''} ${d.textoExtraido || ''}`)
         .join(' ');
+      const reportesText = candDet?.valoracion?.reportes
+        ? [candDet.valoracion.reportes.informeRrhh, candDet.valoracion.reportes.informeTutor, candDet.valoracion.reportes.informeDireccion].filter(Boolean).join(' ')
+        : '';
       const searchable = [
         ev.candidate.name,
         ev.candidate.specialty,
         ev.candidate.department,
+        ev.candidate.email,
+        ev.candidate.phone,
+        candDet?.personal?.dni || '',
+        candDet?.postulaA?.comentarios || '',
+        reportesText,
         ev.candidateTitulacion,
         ev.masterLabel,
         ev.candidateResidence,

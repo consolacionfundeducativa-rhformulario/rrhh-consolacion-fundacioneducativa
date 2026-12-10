@@ -327,8 +327,8 @@ export function mapEtapaAndNiveles(rawEtapa: string, vacanteEspecifica = ''): {
         vacNorm
       ));
 
-  let department = 'Secundaria y Bachillerato';
-  let stageCode = 'SEC';
+  let department = 'Por clasificar';
+  let stageCode = 'PENDIENTE';
 
   if (isPasEtapa) {
     department = 'Personal de Administración y Servicios (PAS)';
@@ -352,17 +352,9 @@ export function mapEtapaAndNiveles(rawEtapa: string, vacanteEspecifica = ''): {
     department = 'Departamento de Orientación';
     stageCode = 'ORIENTACION';
     if (niveles.length === 0) niveles.push('Orientación');
-  } else if (norm === 'otros' || norm === 'otra' || norm === 'altres') {
-    department = 'Otros';
-    stageCode = 'OTROS';
-    if (niveles.length === 0) niveles.push('Otros');
-  } else if (!norm) {
-    department = 'Educación Primaria';
-    stageCode = 'PRIM';
-  }
-
-  if (niveles.length === 0) {
-    niveles.push('Secundaria');
+  } else if (norm === 'otros' || norm === 'otra' || norm === 'altres' || !norm) {
+    department = 'Por clasificar';
+    stageCode = 'PENDIENTE';
   }
 
   return { department, stageCode, niveles };

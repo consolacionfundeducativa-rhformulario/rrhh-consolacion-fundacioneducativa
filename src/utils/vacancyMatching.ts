@@ -322,15 +322,14 @@ function classifyCandidateRoleProfile(
       nivelesNorm
     );
 
-  // Regla estricta: todo candidato que opta a etapas educativas docentes queda excluido de PAS
-  if (explicitTeachingNiveles) {
+  const explicitPasNiveles =
+    /\bpas\b|administracion y servicios|administracio i serveis|personal de administracion|servicios generales|serveis generals|porteria|porter[oa]?|conserj|conserg|recepcion|recepcio|mantenimiento|manteniment|limpiez|neteja|netejador|cocin|cuin|comedor|menjador|hosteleria|hostaleria|secretaria|guarderia|escoleta|vetllador|vetlladora|monitores|monitors/.test(
+      nivelesNorm + ' ' + (detailed.postulaA?.vacanteEspecifica || '') + ' ' + (detailed.postulaA?.comentarios || '')
+    );
+
+  if (explicitTeachingNiveles && !explicitPasNiveles) {
     return { hasPasSignal: false, isPureDocente: true };
   }
-
-  const explicitPasNiveles =
-    /\bpas\b|administracion y servicios|administracio i serveis|personal de administracion|servicios generales|serveis generals|porteria|porter[oa]?|conserj|conserg|recepcion|recepcio|mantenimiento|manteniment|limpiez|neteja|netejador|cocin|cuin|comedor|menjador|hosteleria|hostaleria|secretaria|guarderia|escoleta/.test(
-      nivelesNorm
-    );
 
   const tit1 = detailed.titulacion?.primeraTitulacion?.estudios || '';
   const tit2 = detailed.titulacion?.segundaTitulacion?.estudios || '';
@@ -2203,10 +2202,12 @@ function passesZonaResidenciaCriteria(
   enforceZonaResidencia: boolean
 ): boolean {
   if (!enforceZonaResidencia) return true;
+  if (evalResult.zoneStatus === 'exact_school' || evalResult.zoneStatus === 'zone_match') return true;
+  if (evalResult.residenceProximityTier === 0) return true;
   if (options.filterZonaId && !options.filterSchoolId) {
-    return evalResult.residenceZonaIds.includes(options.filterZonaId);
+    return evalResult.residenceZonaIds.includes(options.filterZonaId) || evalResult.residenceProximityTier === 0;
   }
-  return evalResult.passesZonaResidencia;
+  return evalResult.passesZonaResidencia || evalResult.residenceProximityTier === 0;
 }
 
 export function matchesCribaOptions(

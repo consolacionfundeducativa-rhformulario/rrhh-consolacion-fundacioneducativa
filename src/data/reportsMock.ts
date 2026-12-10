@@ -371,10 +371,6 @@ export function resolveEtapasForCandidate(
     }
   }
 
-  if (etapas.size === 0) {
-    etapas.add('SEC');
-  }
-
   return Array.from(etapas);
 }
 
