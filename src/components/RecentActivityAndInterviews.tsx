@@ -55,7 +55,7 @@ export const RecentActivityAndInterviews: React.FC<RecentActivityAndInterviewsPr
               onClick={() => setActiveTab('entrevistas')}
               className={`px-4 py-2 rounded-xl transition-all flex items-center gap-2 ${
                 activeTab === 'entrevistas'
-                  ? 'bg-blue-600 text-white shadow-sm font-extrabold'
+                  ? 'bg-brand-600 text-white shadow-sm font-extrabold'
                   : 'text-neutral-600 hover:text-neutral-900'
               }`}
             >
@@ -66,7 +66,7 @@ export const RecentActivityAndInterviews: React.FC<RecentActivityAndInterviewsPr
               onClick={() => setActiveTab('candidatos')}
               className={`px-4 py-2 rounded-xl transition-all flex items-center gap-2 ${
                 activeTab === 'candidatos'
-                  ? 'bg-blue-600 text-white shadow-sm font-extrabold'
+                  ? 'bg-brand-600 text-white shadow-sm font-extrabold'
                   : 'text-neutral-600 hover:text-neutral-900'
               }`}
             >
@@ -108,12 +108,12 @@ export const RecentActivityAndInterviews: React.FC<RecentActivityAndInterviewsPr
                 return (
                   <div
                     key={interview.id}
-                    className="bg-neutral-50/70 hover:bg-neutral-50 border-2 border-neutral-200/90 rounded-2xl p-5 flex flex-col justify-between transition-all hover:border-blue-400 hover:shadow-sm group"
+                    className="bg-neutral-50/70 hover:bg-neutral-50 border-2 border-neutral-200/90 rounded-2xl p-5 flex flex-col justify-between transition-all hover:border-brand-400 hover:shadow-sm group"
                   >
                     <div>
                       <div className="flex items-center justify-between text-xs sm:text-sm">
                         <span className="font-mono font-bold text-neutral-900 flex items-center gap-1.5">
-                          <Clock className="w-4 h-4 text-blue-600" />
+                          <Clock className="w-4 h-4 text-brand-600" />
                           {interview.time}
                         </span>
                         <span
@@ -127,7 +127,7 @@ export const RecentActivityAndInterviews: React.FC<RecentActivityAndInterviewsPr
                         </span>
                       </div>
 
-                      <h4 className="font-bold text-base text-neutral-950 mt-3 group-hover:text-blue-600 transition-colors">
+                      <h4 className="font-bold text-base text-neutral-950 mt-3 group-hover:text-brand-600 transition-colors">
                         {interview.candidateName}
                       </h4>
                       <p className="text-xs sm:text-sm text-neutral-600 font-medium truncate mt-1">
@@ -137,7 +137,7 @@ export const RecentActivityAndInterviews: React.FC<RecentActivityAndInterviewsPr
                       {/* Interview Type Badge */}
                       <div className="mt-3.5 flex items-start gap-2 text-xs text-neutral-700 bg-white p-2.5 rounded-xl border border-neutral-200">
                         {isOnline ? (
-                          <Video className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                          <Video className="w-4 h-4 text-brand-600 shrink-0 mt-0.5" />
                         ) : isSimulation ? (
                           <BookOpen className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                         ) : (
@@ -157,7 +157,7 @@ export const RecentActivityAndInterviews: React.FC<RecentActivityAndInterviewsPr
                             onOpenCandidateDetail(matchingCandidate);
                           }
                         }}
-                        className="text-xs sm:text-sm font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 group-hover:translate-x-1 transition-transform"
+                        className="text-xs sm:text-sm font-bold text-brand-600 hover:text-brand-800 flex items-center gap-1 group-hover:translate-x-1 transition-transform"
                       >
                         <span>Ficha</span>
                         <ChevronRight className="w-4 h-4" />
@@ -188,12 +188,12 @@ export const RecentActivityAndInterviews: React.FC<RecentActivityAndInterviewsPr
                 <div
                   key={candidate.id}
                   onClick={() => onOpenCandidateDetail(candidate)}
-                  className="p-5 rounded-2xl border-2 border-neutral-200/90 hover:border-blue-400 bg-white hover:bg-neutral-50/70 transition-all cursor-pointer shadow-xs group flex flex-col justify-between"
+                  className="p-5 rounded-2xl border-2 border-neutral-200/90 hover:border-brand-400 bg-white hover:bg-neutral-50/70 transition-all cursor-pointer shadow-xs group flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <h4 className="font-bold text-base text-neutral-950 group-hover:text-blue-600 transition-colors">
+                        <h4 className="font-bold text-base text-neutral-950 group-hover:text-brand-600 transition-colors">
                           {candidate.name}
                         </h4>
                         <p className="text-xs sm:text-sm text-neutral-600 font-medium mt-0.5">
@@ -211,7 +211,7 @@ export const RecentActivityAndInterviews: React.FC<RecentActivityAndInterviewsPr
                         <strong className="font-bold text-neutral-900">Formación:</strong> {candidate.education}
                       </p>
                       {candidate.bilingualLevel && (
-                        <p className="truncate text-blue-800 font-medium">
+                        <p className="truncate text-brand-800 font-medium">
                           <strong className="font-bold text-neutral-900">Idiomas:</strong> {candidate.bilingualLevel}
                         </p>
                       )}
@@ -225,7 +225,7 @@ export const RecentActivityAndInterviews: React.FC<RecentActivityAndInterviewsPr
                     <span className="font-bold text-neutral-800 bg-neutral-100 px-3 py-1 rounded-lg">
                       {candidate.stageLabel}
                     </span>
-                    <span className="text-blue-600 font-bold group-hover:underline flex items-center gap-1">
+                    <span className="text-brand-600 font-bold group-hover:underline flex items-center gap-1">
                       Ver expediente completo
                       <ChevronRight className="w-4 h-4" />
                     </span>

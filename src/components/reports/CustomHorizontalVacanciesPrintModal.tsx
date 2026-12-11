@@ -56,7 +56,7 @@ export const VACANCY_AVAILABLE_FIELDS: VacancyFieldDefinition[] = [
     category: 'centro',
     defaultSelected: true,
     minWidth: '70px',
-    render: (v) => <span className="font-bold text-blue-900 text-[9px] bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">{v.etapa}</span>,
+    render: (v) => <span className="font-bold text-brand-900 text-[9px] bg-brand-50 px-1.5 py-0.5 rounded border border-brand-200">{v.etapa}</span>,
     toCsv: (v) => v.etapa
   },
   {
@@ -110,7 +110,7 @@ export const VACANCY_AVAILABLE_FIELDS: VacancyFieldDefinition[] = [
     defaultSelected: true,
     minWidth: '75px',
     render: (v) => (
-      <span className="font-mono font-black text-blue-900 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200 text-center block text-[10px]">
+      <span className="font-mono font-black text-brand-900 bg-brand-50 px-1.5 py-0.5 rounded border border-brand-200 text-center block text-[10px]">
         {v.candidatosTotal}
       </span>
     ),
@@ -143,7 +143,7 @@ export const VACANCY_AVAILABLE_FIELDS: VacancyFieldDefinition[] = [
       <span
         className={`px-1.5 py-0.5 rounded text-[9px] font-bold block text-center ${
           v.estado === 'Activa'
-            ? 'bg-blue-100 text-blue-900 border border-blue-200'
+            ? 'bg-brand-100 text-brand-900 border border-brand-200'
             : v.estado === 'Cubierta'
             ? 'bg-emerald-100 text-emerald-900 border border-emerald-200'
             : 'bg-neutral-100 text-neutral-700'
@@ -334,7 +334,7 @@ export const CustomHorizontalVacanciesPrintModal: React.FC<CustomHorizontalVacan
           {/* Top Bar Header */}
           <div className="px-6 py-4 bg-neutral-900 text-white flex flex-wrap items-center justify-between gap-3 shrink-0 no-print">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-xs">
+              <div className="w-10 h-10 rounded-2xl bg-brand-600 text-white flex items-center justify-center shadow-xs">
                 <Briefcase className="w-5 h-5" />
               </div>
               <div>
@@ -379,7 +379,7 @@ export const CustomHorizontalVacanciesPrintModal: React.FC<CustomHorizontalVacan
               <button
                 type="button"
                 onClick={handlePrintLandscape}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-all cursor-pointer shadow-xs active:scale-98"
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition-all cursor-pointer shadow-xs active:scale-98"
                 title="Lanzar diálogo de impresión de Windows/Mac en orientación apaisada"
               >
                 <Printer className="w-4 h-4" />
@@ -404,7 +404,7 @@ export const CustomHorizontalVacanciesPrintModal: React.FC<CustomHorizontalVacan
                 <span className="text-xs font-black uppercase tracking-wider text-neutral-700 font-mono">
                   Columnas a incluir en la tabla de vacantes:
                 </span>
-                <span className="text-xs font-black text-blue-700 bg-blue-100 px-2 py-0.5 rounded-full border border-blue-200">
+                <span className="text-xs font-black text-brand-700 bg-brand-100 px-2 py-0.5 rounded-full border border-brand-200">
                   {selectedFieldIds.length} de {VACANCY_AVAILABLE_FIELDS.length} columnas seleccionadas
                 </span>
               </div>
@@ -436,7 +436,7 @@ export const CustomHorizontalVacanciesPrintModal: React.FC<CustomHorizontalVacan
                 <button
                   type="button"
                   onClick={handleSelectAll}
-                  className="px-2.5 py-1 rounded-lg bg-blue-100 border border-blue-300 text-blue-900 font-black hover:bg-blue-200 transition-colors cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-brand-100 border border-brand-300 text-brand-900 font-black hover:bg-brand-200 transition-colors cursor-pointer"
                 >
                   Seleccionar Todas
                 </button>
@@ -454,7 +454,7 @@ export const CustomHorizontalVacanciesPrintModal: React.FC<CustomHorizontalVacan
                     onClick={() => handleToggleField(field.id)}
                     className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${
                       isChecked
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+                        ? 'bg-brand-600 text-white border-brand-600 shadow-2xs'
                         : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-400'
                     }`}
                   >
@@ -488,20 +488,20 @@ export const CustomHorizontalVacanciesPrintModal: React.FC<CustomHorizontalVacan
               
               <div>
                 {/* 1. Institutional Header */}
-                <div className="flex items-start justify-between border-b-2 border-blue-900 pb-4 mb-4 gap-4">
+                <div className="flex items-start justify-between border-b-2 border-brand-900 pb-4 mb-4 gap-4">
                   <div className="flex items-center gap-3">
                     {fundacion.logoUrl ? (
                       <img src={fundacion.logoUrl} alt="Logo Fundación" className="w-12 h-12 object-contain shrink-0" />
                     ) : (
-                      <div className="w-11 h-11 rounded-xl bg-blue-900 text-white flex items-center justify-center p-1.5 shadow-sm shrink-0">
+                      <div className="w-11 h-11 rounded-xl bg-brand-900 text-white flex items-center justify-center p-1.5 shadow-sm shrink-0">
                         <ConsolacionEmblem className="w-8 h-8" />
                       </div>
                     )}
                     <div>
-                      <h1 className="font-serif text-base font-black text-blue-950 tracking-tight leading-tight">
+                      <h1 className="font-serif text-base font-black text-brand-950 tracking-tight leading-tight">
                         {fundacion.nombreFundacion}
                       </h1>
-                      <p className="text-[11px] font-bold text-blue-800 uppercase tracking-wider">
+                      <p className="text-[11px] font-bold text-brand-800 uppercase tracking-wider">
                         Fundación Educativa · Departamento de Selección y Talento Docente
                       </p>
                       <p className="text-[10px] text-neutral-500 mt-0.5">
@@ -517,7 +517,7 @@ export const CustomHorizontalVacanciesPrintModal: React.FC<CustomHorizontalVacan
                     <p className="text-xs text-neutral-600 font-semibold mt-1">
                       Fecha: {new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })}
                     </p>
-                    <p className="text-[10px] text-blue-800 font-bold bg-blue-50 px-2 py-0.5 rounded border border-blue-200 mt-0.5 inline-block">
+                    <p className="text-[10px] text-brand-800 font-bold bg-brand-50 px-2 py-0.5 rounded border border-brand-200 mt-0.5 inline-block">
                       Formato Apaisado (Landscape A4)
                     </p>
                   </div>
@@ -542,12 +542,12 @@ export const CustomHorizontalVacanciesPrintModal: React.FC<CustomHorizontalVacan
                 <div className="overflow-x-auto border border-neutral-300 rounded-xl">
                   <table className="w-full text-left text-[10px] border-collapse">
                     <thead>
-                      <tr className="bg-blue-900 text-white uppercase text-[9px] font-black tracking-wider">
+                      <tr className="bg-brand-900 text-white uppercase text-[9px] font-black tracking-wider">
                         {activeFields.map((f) => (
                           <th
                             key={f.id}
                             style={{ minWidth: f.minWidth }}
-                            className="py-1.5 px-2 border-r border-blue-800 last:border-none whitespace-nowrap"
+                            className="py-1.5 px-2 border-r border-brand-800 last:border-none whitespace-nowrap"
                           >
                             {f.label}
                           </th>

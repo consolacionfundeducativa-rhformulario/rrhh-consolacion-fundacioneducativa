@@ -689,10 +689,10 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       label: '1. Personal',
       icon: <User className="w-4 h-4 shrink-0" />,
       sub: 'Datos de contacto y CV',
-      activeDot: 'bg-blue-600',
-      activeBtn: 'bg-blue-600 text-white border-blue-600 shadow-xs',
-      idleBtn: 'bg-blue-50/50 hover:bg-blue-50 text-blue-900 border-blue-200/80',
-      idleIcon: 'text-blue-600',
+      activeDot: 'bg-brand-600',
+      activeBtn: 'bg-brand-600 text-white border-brand-600 shadow-xs',
+      idleBtn: 'bg-brand-50/50 hover:bg-brand-50 text-brand-900 border-brand-200/80',
+      idleIcon: 'text-brand-600',
     },
     {
       id: 2 as const,
@@ -751,7 +751,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       case 'Contratado':
         return 'bg-emerald-50 text-emerald-800 border-emerald-200';
       case 'Apto':
-        return 'bg-blue-50 text-blue-800 border-blue-200';
+        return 'bg-brand-50 text-brand-800 border-brand-200';
       case 'Entrevistado':
         return 'bg-amber-50 text-amber-800 border-amber-200';
       case 'Descartado':
@@ -1727,8 +1727,8 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               · Curso {academicYear || '2026/27'} · {candidatesList.length.toLocaleString('es-ES')} aspirantes
             </span>
             {(isLoadingCandidatesInitial || isStreamingMoreCandidates || isLoadingAllDetails) && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-brand-50 text-brand-700 border border-brand-200">
+                <span className="w-1.5 h-1.5 rounded-full bg-brand-600 animate-pulse" />
                 {isLoadingCandidatesInitial
                   ? 'Cargando candidatos...'
                   : isLoadingAllDetails
@@ -1765,13 +1765,13 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
             onClick={() => setViewMode('profile')}
             className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 border ${
               viewMode === 'profile'
-                ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                : 'bg-blue-50 hover:bg-blue-100 text-blue-800 border-blue-200'
+                ? 'bg-brand-600 text-white border-brand-600 shadow-xs'
+                : 'bg-brand-50 hover:bg-brand-100 text-brand-800 border-brand-200'
             }`}
           >
-            <UserCheck className={`w-4 h-4 shrink-0 ${viewMode === 'profile' ? 'text-white' : 'text-blue-600'}`} />
+            <UserCheck className={`w-4 h-4 shrink-0 ${viewMode === 'profile' ? 'text-white' : 'text-brand-600'}`} />
             <span>Ficha del aspirante</span>
-            <span className={`text-xs max-w-[110px] truncate hidden sm:inline ${viewMode === 'profile' ? 'text-blue-100' : 'text-blue-600'}`}>
+            <span className={`text-xs max-w-[110px] truncate hidden sm:inline ${viewMode === 'profile' ? 'text-brand-100' : 'text-brand-600'}`}>
               · {currentDetailed.personal.nombre.split(' ')[0]}
             </span>
           </button>
@@ -1810,7 +1810,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                   placeholder="Buscar por nombre, perfil, especialidad, colegio o DNI..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-3.5 py-2 text-sm rounded-xl border border-neutral-200 bg-neutral-50/50 focus:bg-white focus:outline-none focus:border-blue-600 text-neutral-900"
+                  className="w-full pl-10 pr-3.5 py-2 text-sm rounded-xl border border-neutral-200 bg-neutral-50/50 focus:bg-white focus:outline-none focus:border-brand-600 text-neutral-900"
                 />
               </div>
 
@@ -1818,9 +1818,9 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 aria-label="Filtrar por zona"
                 value={selectedZone}
                 onChange={(e) => setSelectedZone(e.target.value)}
-                className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border focus:outline-none focus:border-blue-600 cursor-pointer ${
+                className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border focus:outline-none focus:border-brand-600 cursor-pointer ${
                   selectedZone !== 'todas'
-                    ? 'bg-blue-50 text-blue-900 border-blue-300'
+                    ? 'bg-brand-50 text-brand-900 border-brand-300'
                     : 'bg-white text-neutral-800 border-neutral-200'
                 }`}
               >
@@ -1835,7 +1835,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 aria-label="Filtrar por departamento o perfil"
                 value={selectedDepartment}
                 onChange={(e) => setSelectedDepartment(e.target.value)}
-                className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border focus:outline-none focus:border-blue-600 cursor-pointer ${
+                className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border focus:outline-none focus:border-brand-600 cursor-pointer ${
                   selectedDepartment !== 'todos'
                     ? 'bg-cyan-50 text-cyan-950 border-cyan-300'
                     : 'bg-white text-neutral-800 border-neutral-200'
@@ -1865,7 +1865,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 aria-label="Filtrar por fase"
                 value={selectedStage}
                 onChange={(e) => setSelectedStage(e.target.value)}
-                className="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white text-neutral-800 border border-neutral-200 focus:outline-none focus:border-blue-600 cursor-pointer"
+                className="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white text-neutral-800 border border-neutral-200 focus:outline-none focus:border-brand-600 cursor-pointer"
               >
                 <option value="todas">Todas las fases</option>
                 <option value="revision">Revisión Curricular</option>
@@ -1907,7 +1907,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 aria-label="Ordenar por fecha de entrada"
                 value={dateSortOrder}
                 onChange={(e) => setDateSortOrder(e.target.value as 'default' | 'desc' | 'asc')}
-                className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border focus:outline-none focus:border-blue-600 cursor-pointer ${
+                className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border focus:outline-none focus:border-brand-600 cursor-pointer ${
                   dateSortOrder !== 'default'
                     ? 'bg-indigo-50 text-indigo-900 border-indigo-300'
                     : 'bg-white text-neutral-800 border-neutral-200'
@@ -1922,11 +1922,11 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               <div
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs ${
                   hasDateRangeFilter
-                    ? 'bg-blue-50 border-blue-300 text-blue-950'
+                    ? 'bg-brand-50 border-brand-300 text-brand-950'
                     : 'bg-white border-neutral-200 text-neutral-700'
                 }`}
               >
-                <Calendar className={`w-3.5 h-3.5 shrink-0 ${hasDateRangeFilter ? 'text-blue-600' : 'text-neutral-400'}`} />
+                <Calendar className={`w-3.5 h-3.5 shrink-0 ${hasDateRangeFilter ? 'text-brand-600' : 'text-neutral-400'}`} />
                 <label className="text-[11px] font-semibold text-neutral-500" htmlFor="cand-date-from">
                   Desde
                 </label>
@@ -1989,8 +1989,8 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 onClick={() => setProfileRoleFilter('docente')}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                   profileRoleFilter === 'docente'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'bg-blue-50 hover:bg-blue-100 text-blue-800'
+                    ? 'bg-brand-600 text-white shadow-xs'
+                    : 'bg-brand-50 hover:bg-brand-100 text-brand-800'
                 }`}
               >
                 Docentes
@@ -2023,7 +2023,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsNewCandidateModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
                 title="Registrar un nuevo candidato manualmente"
               >
                 <UserPlus className="w-4 h-4 shrink-0" />
@@ -2162,9 +2162,9 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
           {/* Barra rápida de selección y archivo masivo cuando hay filtro de fecha */}
           {hasDateRangeFilter && (
-            <div className="mb-4 px-4 py-3 rounded-2xl bg-blue-50/80 border border-blue-200 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 text-xs sm:text-sm text-blue-950">
-                <Calendar className="w-4 h-4 text-blue-600 shrink-0" />
+            <div className="mb-4 px-4 py-3 rounded-2xl bg-brand-50/80 border border-brand-200 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-xs sm:text-sm text-brand-950">
+                <Calendar className="w-4 h-4 text-brand-600 shrink-0" />
                 <span>
                   Filtro de fecha
                   {dateFrom ? ` desde ${formatInputDateEs(dateFrom)}` : ''}
@@ -2181,7 +2181,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                     <button
                       type="button"
                       onClick={handleSelectAllFiltered}
-                      className="px-3 py-1.5 rounded-xl bg-white hover:bg-blue-100 text-blue-800 border border-blue-300 text-xs font-semibold transition-colors cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl bg-white hover:bg-brand-100 text-brand-800 border border-brand-300 text-xs font-semibold transition-colors cursor-pointer"
                     >
                       Seleccionar todos ({sortedCandidates.length.toLocaleString('es-ES')})
                     </button>
@@ -2243,7 +2243,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
           {selectedCandidateIds.length > 0 && (
             <div className="mb-5 p-3.5 rounded-2xl bg-neutral-900 text-white flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <span className="w-7 h-7 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center tabular-nums">
+                <span className="w-7 h-7 rounded-lg bg-brand-600 text-white font-bold text-xs flex items-center justify-center tabular-nums">
                   {selectedCandidateIds.length}
                 </span>
                 <div className="flex items-center gap-3">
@@ -2301,7 +2301,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                     setCandidateIdsToAssign(selectedCandidateIds);
                     setIsAssignModalOpen(true);
                   }}
-                  className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
                   title="Asignar aspirantes seleccionados a una vacante concreta"
                 >
                   <Briefcase className="w-3.5 h-3.5" />
@@ -2329,7 +2329,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                       type="checkbox"
                       checked={paginatedCandidates.length > 0 && allCurrentPageSelected}
                       onChange={handleToggleSelectAll}
-                      className="w-4 h-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                      className="w-4 h-4 rounded border-neutral-300 text-brand-600 focus:ring-brand-500 cursor-pointer"
                       title={allCurrentPageSelected ? 'Deseleccionar aspirantes de esta página' : 'Seleccionar aspirantes de esta página'}
                     />
                   </th>
@@ -2391,7 +2391,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                         setViewMode('profile');
                       }}
                       className={`transition-colors cursor-pointer group ${
-                        isSelected ? 'bg-blue-50/70' : 'hover:bg-neutral-50/90'
+                        isSelected ? 'bg-brand-50/70' : 'hover:bg-neutral-50/90'
                       }`}
                     >
                       <td className="py-3.5 pl-2.5 text-center" onClick={(e) => e.stopPropagation()}>
@@ -2399,7 +2399,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => handleToggleSelectCandidate(cand.id)}
-                          className="w-4 h-4 rounded border-neutral-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                          className="w-4 h-4 rounded border-neutral-300 text-brand-600 focus:ring-brand-500 cursor-pointer"
                         />
                       </td>
                       <td className="py-3.5 pl-1.5 pr-3">
@@ -2409,7 +2409,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                             {healedSummary.name.split(' ')[1]?.[0] || ''}
                           </div>
                           <div className="min-w-0">
-                            <p className="font-semibold text-sm text-neutral-950 group-hover:text-blue-700 transition-colors truncate max-w-[175px]">
+                            <p className="font-semibold text-sm text-neutral-950 group-hover:text-brand-700 transition-colors truncate max-w-[175px]">
                               {healedSummary.name}
                             </p>
                             <p className="text-xs text-neutral-500 tabular-nums mt-0.5 truncate max-w-[175px]">
@@ -2429,7 +2429,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                           {(() => {
                             const rType = getCandidateProfileRole(cand, healedDetailed);
                             const b = rType === 'docente'
-                              ? { label: 'Docente', cls: 'bg-blue-50 text-blue-800 border-blue-200' }
+                              ? { label: 'Docente', cls: 'bg-brand-50 text-brand-800 border-brand-200' }
                               : rType === 'no_docente'
                               ? { label: 'No Docente / PAS', cls: 'bg-teal-50 text-teal-800 border-teal-200' }
                               : rType === 'ambos'
@@ -2468,7 +2468,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                       <td className="py-3.5 pr-3 whitespace-nowrap">
                         {healedSummary.appliedDate ? (
                           <span className="inline-flex items-center gap-1 text-xs font-mono font-semibold text-neutral-700 tabular-nums">
-                            <Calendar className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                            <Calendar className="w-3.5 h-3.5 text-brand-600 shrink-0" />
                             <span>{healedSummary.appliedDate}</span>
                           </span>
                         ) : (
@@ -2558,10 +2558,10 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                               setCandidateIdsToAssign([cand.id]);
                               setIsAssignModalOpen(true);
                             }}
-                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold bg-brand-50 hover:bg-brand-100 text-brand-800 border border-brand-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                             title="Asignar candidato a una vacante"
                           >
-                            <Briefcase className="w-3.5 h-3.5 text-blue-600" />
+                            <Briefcase className="w-3.5 h-3.5 text-brand-600" />
                             <span>Asignar</span>
                           </button>
                           <button
@@ -2596,7 +2596,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                               setCurrentCandidateId(cand.id);
                               setViewMode('profile');
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
                           >
                             <span>Ver ficha</span>
                             <ChevronRight className="w-3.5 h-3.5" />
@@ -2612,7 +2612,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
           {/* Quick notice when current page is selected to allow selecting entire database */}
           {allCurrentPageSelected && filteredCandidates.length > paginatedCandidates.length && (
-            <div className="mt-3 py-2 px-4 bg-blue-50 border border-blue-200 rounded-xl text-xs flex items-center justify-between text-blue-900 animate-in fade-in">
+            <div className="mt-3 py-2 px-4 bg-brand-50 border border-brand-200 rounded-xl text-xs flex items-center justify-between text-brand-900 animate-in fade-in">
               <span>
                 Están seleccionados los <strong>{paginatedCandidates.length}</strong> aspirantes de esta página.
               </span>
@@ -2620,7 +2620,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 <button
                   type="button"
                   onClick={handleSelectAllFiltered}
-                  className="font-black underline hover:text-blue-700 cursor-pointer ml-3"
+                  className="font-black underline hover:text-brand-700 cursor-pointer ml-3"
                 >
                   Seleccionar los {filteredCandidates.length.toLocaleString()} aspirantes filtrados
                 </button>
@@ -2654,7 +2654,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                       setPageSize(Number(e.target.value));
                       setCurrentPage(1);
                     }}
-                    className="px-2 py-1.5 rounded-lg border border-neutral-300 text-xs font-bold bg-white text-neutral-800 focus:outline-none focus:border-blue-600 cursor-pointer"
+                    className="px-2 py-1.5 rounded-lg border border-neutral-300 text-xs font-bold bg-white text-neutral-800 focus:outline-none focus:border-brand-600 cursor-pointer"
                   >
                     <option value={25}>25</option>
                     <option value={50}>50</option>
@@ -2713,7 +2713,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
         </div>
       ) : candidatesList.length === 0 ? (
         <div className="bg-white rounded-3xl border border-neutral-200/90 shadow-sm p-10 sm:p-14 text-center max-w-2xl mx-auto space-y-5 my-6">
-          <div className="w-16 h-16 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center mx-auto shadow-inner">
+          <div className="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto shadow-inner">
             <Users className="w-8 h-8" />
           </div>
           <div className="space-y-2">
@@ -2736,7 +2736,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
             <button
               type="button"
               onClick={() => setIsNewCandidateModalOpen(true)}
-              className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-blue-600/20 cursor-pointer transition-all"
+              className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-brand-600/20 cursor-pointer transition-all"
             >
               <UserPlus className="w-4 h-4" />
               <span>Nuevo Candidato Manual</span>
@@ -2747,8 +2747,8 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
         /* VISTA DE EXPEDIENTE DEL ASPIRANTE (5 MÓDULOS CLAROS) */
         <div className="space-y-5">
           {isLoadingCurrentCandidateProfile && (
-            <div className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-blue-50 border border-blue-200 text-xs sm:text-sm font-semibold text-blue-900">
-              <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
+            <div className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-brand-50 border border-brand-200 text-xs sm:text-sm font-semibold text-brand-900">
+              <span className="w-2 h-2 rounded-full bg-brand-600 animate-pulse" />
               <span>Cargando expediente detallado de {activeCand?.name || 'candidato'} desde Supabase...</span>
             </div>
           )}

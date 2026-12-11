@@ -86,7 +86,7 @@ export const RemindersDrawerModal: React.FC<RemindersDrawerModalProps> = ({
         {/* Header */}
         <div className="px-6 py-5 border-b border-neutral-200 flex items-center justify-between gap-3 bg-neutral-50 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0">
               <BellRing className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -110,19 +110,19 @@ export const RemindersDrawerModal: React.FC<RemindersDrawerModalProps> = ({
         </div>
 
         {/* Location hint & Browser Notification Permission */}
-        <div className="px-6 py-3.5 bg-blue-50/70 border-b border-blue-100 flex flex-col gap-2.5 shrink-0">
-          <p className="text-xs text-blue-950 leading-relaxed">
+        <div className="px-6 py-3.5 bg-brand-50/70 border-b border-brand-100 flex flex-col gap-2.5 shrink-0">
+          <p className="text-xs text-brand-950 leading-relaxed">
             Los avisos también aparecen en <strong>Calendario → Notificaciones y Alertas</strong> y en los avisos de la ventana cuando llega la hora de cada recordatorio ({activeCount} activos ahora · {allReminders.length} próximos).
           </p>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1 p-1 bg-white rounded-lg border border-blue-200">
+            <div className="flex items-center gap-1 p-1 bg-white rounded-lg border border-brand-200">
               <button
                 type="button"
                 onClick={() => setFilterTab('activos')}
                 className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   filterTab === 'activos'
-                    ? 'bg-blue-600 text-white'
+                    ? 'bg-brand-600 text-white'
                     : 'text-neutral-600 hover:text-neutral-900'
                 }`}
               >
@@ -133,7 +133,7 @@ export const RemindersDrawerModal: React.FC<RemindersDrawerModalProps> = ({
                 onClick={() => setFilterTab('todos')}
                 className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   filterTab === 'todos'
-                    ? 'bg-blue-600 text-white'
+                    ? 'bg-brand-600 text-white'
                     : 'text-neutral-600 hover:text-neutral-900'
                 }`}
               >
@@ -146,7 +146,7 @@ export const RemindersDrawerModal: React.FC<RemindersDrawerModalProps> = ({
                 <button
                   type="button"
                   onClick={handleRequestBrowserNotifs}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-neutral-50 border border-blue-300 text-blue-800 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-neutral-50 border border-brand-300 text-brand-800 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Bell className="w-3.5 h-3.5" />
                   <span>Activar avisos PC</span>
@@ -162,7 +162,7 @@ export const RemindersDrawerModal: React.FC<RemindersDrawerModalProps> = ({
           </div>
 
           {notifFeedback && (
-            <p className="text-[11px] font-semibold text-blue-900">{notifFeedback}</p>
+            <p className="text-[11px] font-semibold text-brand-900">{notifFeedback}</p>
           )}
         </div>
 
@@ -185,12 +185,12 @@ export const RemindersDrawerModal: React.FC<RemindersDrawerModalProps> = ({
                 className={`p-4 rounded-2xl border transition-colors space-y-2.5 ${
                   item.isDueNow
                     ? 'bg-amber-50/60 border-amber-300'
-                    : 'bg-white border-neutral-200 hover:border-blue-300'
+                    : 'bg-white border-neutral-200 hover:border-brand-300'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-neutral-700">
-                    <Clock className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                    <Clock className="w-3.5 h-3.5 text-brand-600 shrink-0" />
                     <span className="font-mono tabular-nums">{item.date}</span>
                     <span aria-hidden="true">·</span>
                     <span>{item.reminderLabel}</span>
@@ -216,7 +216,7 @@ export const RemindersDrawerModal: React.FC<RemindersDrawerModalProps> = ({
                           onClose();
                           onEditEvent(item.event!);
                         }}
-                        className="font-bold text-blue-700 hover:text-blue-900 inline-flex items-center gap-1 cursor-pointer"
+                        className="font-bold text-brand-700 hover:text-brand-900 inline-flex items-center gap-1 cursor-pointer"
                       >
                         <span>Ver / editar evento</span>
                         <ChevronRight className="w-3.5 h-3.5" />
@@ -254,7 +254,7 @@ export const RemindersDrawerModal: React.FC<RemindersDrawerModalProps> = ({
               onClose();
               onOpenCalendar();
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-colors cursor-pointer"
           >
             <Calendar className="w-4 h-4" />
             <span>Ir al Calendario completo</span>

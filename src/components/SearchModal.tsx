@@ -130,7 +130,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                   Candidatos ({query.trim() ? candidateMatches.length.toLocaleString('es-ES') : `Últimos ${candidateMatches.length}`})
                 </span>
                 {isLoadingAllDetails && (
-                  <span className="normal-case font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">
+                  <span className="normal-case font-semibold text-brand-700 bg-brand-50 px-1.5 py-0.5 rounded">
                     Indexando expedientes...
                   </span>
                 )}
@@ -143,7 +143,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     onOpenFullSearch(query);
                     onClose();
                   }}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-900 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900 cursor-pointer"
                 >
                   <span>Abrir listado completo ({candidateMatches.length})</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -176,7 +176,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                             {cand.specialty} · {cand.department}
                           </p>
                         </div>
-                        <span className="text-blue-600 font-semibold flex items-center gap-1 shrink-0">
+                        <span className="text-brand-600 font-semibold flex items-center gap-1 shrink-0">
                           {cand.stageLabel}
                           <ChevronRight className="w-3.5 h-3.5" />
                         </span>
@@ -205,7 +205,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                       onOpenFullSearch(query);
                       onClose();
                     }}
-                    className="w-full text-center py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50 rounded-xl cursor-pointer transition-colors"
+                    className="w-full text-center py-2 text-xs font-semibold text-brand-700 hover:bg-brand-50 rounded-xl cursor-pointer transition-colors"
                   >
                     Ver los {candidateMatches.length.toLocaleString('es-ES')} candidatos coincidentes en listado completo →
                   </button>

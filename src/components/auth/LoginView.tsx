@@ -271,7 +271,7 @@ export const LoginView: React.FC = () => {
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-blue-400" />
+                        <span className="w-2 h-2 rounded-full bg-brand-400" />
                         <p className="text-xs font-bold text-white group-hover:text-amber-300 transition-colors">
                           Recursos Humanos
                         </p>

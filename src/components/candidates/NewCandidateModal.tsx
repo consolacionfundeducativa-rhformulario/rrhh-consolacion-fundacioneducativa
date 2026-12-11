@@ -123,7 +123,7 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
         {/* Header */}
         <div className="px-6 py-5 bg-neutral-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-black shadow-xs">
+            <div className="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center font-black shadow-xs">
               <UserPlus className="w-5 h-5" />
             </div>
             <div>
@@ -208,7 +208,7 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
                 placeholder="Ej. Ana María"
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 font-bold text-neutral-900"
+                className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 font-bold text-neutral-900"
               />
             </div>
 
@@ -222,7 +222,7 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
                 placeholder="Ej. García López"
                 value={apellidos}
                 onChange={(e) => setApellidos(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 font-bold text-neutral-900"
+                className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 font-bold text-neutral-900"
               />
             </div>
           </div>
@@ -237,7 +237,7 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
                 placeholder="Ej. 12345678X"
                 value={dni}
                 onChange={(e) => setDni(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 font-medium text-neutral-900"
+                className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 font-medium text-neutral-900"
               />
             </div>
 
@@ -250,7 +250,7 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
                 placeholder="correo@ejemplo.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 font-medium text-neutral-900"
+                className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 font-medium text-neutral-900"
               />
             </div>
 
@@ -263,7 +263,7 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
                 placeholder="600000000"
                 value={telefono}
                 onChange={(e) => setTelefono(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 font-medium text-neutral-900"
+                className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 font-medium text-neutral-900"
               />
             </div>
           </div>
@@ -276,7 +276,7 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
               <select
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 font-bold text-neutral-900 bg-neutral-50 cursor-pointer"
+                className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 font-bold text-neutral-900 bg-neutral-50 cursor-pointer"
               >
                 <option value="Secundaria y Bachillerato">Secundaria y Bachillerato</option>
                 <option value="Educación Primaria">Educación Primaria</option>
@@ -297,7 +297,7 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
                 placeholder="Ej. Matemáticas, Inglés, Educación Infantil..."
                 value={specialty}
                 onChange={(e) => setSpecialty(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 font-bold text-neutral-900"
+                className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 font-bold text-neutral-900"
               />
             </div>
           </div>
@@ -311,7 +311,7 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
               placeholder="Ej. Grado en Filología Inglesa + Máster del Profesorado"
               value={education}
               onChange={(e) => setEducation(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 font-medium text-neutral-900"
+              className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 font-medium text-neutral-900"
             />
           </div>
 
@@ -323,7 +323,7 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
               <select
                 value={bilingualLevel}
                 onChange={(e) => setBilingualLevel(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 font-bold text-neutral-900 bg-neutral-50 cursor-pointer"
+                className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 font-bold text-neutral-900 bg-neutral-50 cursor-pointer"
               >
                 <option value="A2">A2 (Básico)</option>
                 <option value="B1">B1 (Intermedio)</option>
@@ -340,7 +340,7 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
               <select
                 value={deca ? 'si' : 'no'}
                 onChange={(e) => setDeca(e.target.value === 'si')}
-                className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 font-bold text-neutral-900 bg-neutral-50 cursor-pointer"
+                className="w-full px-3.5 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 font-bold text-neutral-900 bg-neutral-50 cursor-pointer"
               >
                 <option value="si">Sí (Posee DECA)</option>
                 <option value="no">No posee DECA</option>
@@ -357,7 +357,7 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
                   placeholder="Ciudad"
                   value={ciudad}
                   onChange={(e) => setCiudad(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 text-neutral-900 font-medium"
+                  className="w-full px-3 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 text-neutral-900 font-medium"
                 />
               </div>
               <div>
@@ -369,7 +369,7 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
                   placeholder="Provincia"
                   value={provincia}
                   onChange={(e) => setProvincia(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 text-neutral-900 font-medium"
+                  className="w-full px-3 py-2.5 rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 text-neutral-900 font-medium"
                 />
               </div>
             </div>
@@ -386,7 +386,7 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs transition-all shadow-md shadow-blue-500/20 cursor-pointer flex items-center gap-2 active:scale-98"
+              className="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-black text-xs transition-all shadow-md shadow-brand-500/20 cursor-pointer flex items-center gap-2 active:scale-98"
             >
               <UserPlus className="w-4 h-4" />
               <span>Guardar y Registrar Candidato</span>

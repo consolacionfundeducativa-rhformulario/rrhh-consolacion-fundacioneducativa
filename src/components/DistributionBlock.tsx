@@ -62,12 +62,12 @@ export const DistributionBlock: React.FC<DistributionBlockProps> = ({
   const circumference = 2 * Math.PI * radius;
 
   return (
-    <div className="bg-gradient-to-br from-blue-50/65 via-white to-indigo-50/45 rounded-3xl p-6 sm:p-7 border border-blue-200/80 shadow-xs flex flex-col justify-between h-full">
+    <div className="bg-gradient-to-br from-brand-50/65 via-white to-indigo-50/45 rounded-3xl p-6 sm:p-7 border border-brand-200/80 shadow-xs flex flex-col justify-between h-full">
       <div>
         {/* Block Header with Segmented Filter */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-blue-100/80">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-brand-100/80">
           <div>
-            <span className="text-xs font-black uppercase tracking-wider text-blue-600 block">
+            <span className="text-xs font-black uppercase tracking-wider text-brand-600 block">
               DISTRIBUCIÓN
             </span>
             <h3 className="text-lg sm:text-xl font-black text-neutral-900 mt-0.5">
@@ -84,7 +84,7 @@ export const DistributionBlock: React.FC<DistributionBlockProps> = ({
               }}
               className={`px-4 py-2 rounded-xl transition-all ${
                 viewMode === 'stage'
-                  ? 'bg-blue-600 text-white shadow-sm font-extrabold'
+                  ? 'bg-brand-600 text-white shadow-sm font-extrabold'
                   : 'text-neutral-600 hover:text-neutral-900'
               }`}
             >
@@ -97,7 +97,7 @@ export const DistributionBlock: React.FC<DistributionBlockProps> = ({
               }}
               className={`px-4 py-2 rounded-xl transition-all ${
                 viewMode === 'source'
-                  ? 'bg-blue-600 text-white shadow-sm font-extrabold'
+                  ? 'bg-brand-600 text-white shadow-sm font-extrabold'
                   : 'text-neutral-600 hover:text-neutral-900'
               }`}
             >
@@ -115,7 +115,7 @@ export const DistributionBlock: React.FC<DistributionBlockProps> = ({
             </p>
             <button
               onClick={onViewAllCandidates}
-              className="mt-4 text-xs font-bold px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors inline-flex items-center gap-1.5 shadow-xs"
+              className="mt-4 text-xs font-bold px-4 py-2 bg-brand-600 text-white rounded-xl hover:bg-brand-700 transition-colors inline-flex items-center gap-1.5 shadow-xs"
             >
               <span>Ir a Candidatos</span>
             </button>
@@ -244,13 +244,13 @@ export const DistributionBlock: React.FC<DistributionBlockProps> = ({
       </div>
 
       {/* Footer Link with larger text */}
-      <div className="mt-6 pt-4 border-t border-blue-100/80 flex items-center justify-between text-xs sm:text-sm">
+      <div className="mt-6 pt-4 border-t border-brand-100/80 flex items-center justify-between text-xs sm:text-sm">
         <span className="text-neutral-500 font-medium">
           Última baremación: hoy a las 08:30
         </span>
         <button
           onClick={onViewAllCandidates}
-          className="font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1.5 transition-colors group"
+          className="font-bold text-brand-600 hover:text-brand-800 flex items-center gap-1.5 transition-colors group"
         >
           <span>Ver todos los candidatos</span>
           <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />

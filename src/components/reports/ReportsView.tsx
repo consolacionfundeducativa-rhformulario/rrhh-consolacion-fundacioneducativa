@@ -790,7 +790,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   onClick={() => setActiveMode(tab.id)}
                   className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                     isSelected
-                      ? 'bg-blue-600 text-white shadow-xs'
+                      ? 'bg-brand-600 text-white shadow-xs'
                       : 'text-neutral-700 hover:text-neutral-950 hover:bg-neutral-200/60'
                   }`}
                 >
@@ -850,10 +850,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             {/* Enviar Reporte por Email */}
             <button
               onClick={() => setIsScheduleModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-800 border border-brand-200 text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0"
               title="Configurar envío periódico por correo a Dirección"
             >
-              <Mail className="w-3.5 h-3.5 text-blue-700 shrink-0" />
+              <Mail className="w-3.5 h-3.5 text-brand-700 shrink-0" />
               <span>Programar</span>
             </button>
           </div>
@@ -867,7 +867,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         {/* Cabecera superior de alto contraste */}
         <div className="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-xs shrink-0">
               <SlidersHorizontal className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -884,7 +884,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 {totalActiveFilterCount > 0 && (
                   <>
                     <span aria-hidden="true" className="text-slate-300 font-bold">·</span>
-                    <span className="text-xs font-bold text-blue-700 tabular-nums">
+                    <span className="text-xs font-bold text-brand-700 tabular-nums">
                       {totalActiveFilterCount} {totalActiveFilterCount === 1 ? 'filtro activo' : 'filtros activos'}
                     </span>
                   </>
@@ -921,7 +921,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <button
               type="button"
               onClick={() => setIsFiltersExpanded(!isFiltersExpanded)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 shadow-2xs transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600"
             >
               <Filter className="w-3.5 h-3.5 text-slate-600 shrink-0" />
               <span>{isFiltersExpanded ? 'Ocultar panel de filtros' : 'Mostrar panel de filtros'}</span>
@@ -945,7 +945,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 }
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-11 pl-10 pr-10 text-sm font-medium rounded-xl border border-slate-300 hover:border-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 text-slate-900 bg-white placeholder:text-slate-500 transition-colors"
+                className="w-full h-11 pl-10 pr-10 text-sm font-medium rounded-xl border border-slate-300 hover:border-slate-400 focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 text-slate-900 bg-white placeholder:text-slate-500 transition-colors"
               />
               {searchQuery && (
                 <button
@@ -963,7 +963,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             <div className="lg:col-span-3 relative flex items-center">
               <Building
                 className={`w-4 h-4 absolute left-3.5 pointer-events-none ${
-                  selectedColegioId ? 'text-blue-700' : 'text-slate-500'
+                  selectedColegioId ? 'text-brand-700' : 'text-slate-500'
                 }`}
               />
               <select
@@ -973,9 +973,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   setActiveTemplateId(null);
                   setSelectedColegioId(e.target.value);
                 }}
-                className={`w-full h-11 pl-9 pr-3 text-sm font-semibold rounded-xl border focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 cursor-pointer transition-colors truncate ${
+                className={`w-full h-11 pl-9 pr-3 text-sm font-semibold rounded-xl border focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 cursor-pointer transition-colors truncate ${
                   selectedColegioId
-                    ? 'border-blue-500 bg-blue-50/50 text-blue-950'
+                    ? 'border-brand-500 bg-brand-50/50 text-brand-950'
                     : 'border-slate-300 hover:border-slate-400 bg-white text-slate-800'
                 }`}
               >
@@ -1001,7 +1001,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   if (found) handleApplyTemplate(found);
                   else if (!e.target.value) setActiveTemplateId(null);
                 }}
-                className="w-full h-11 px-3.5 text-sm font-semibold rounded-xl border border-slate-300 hover:border-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/15 bg-white text-slate-800 cursor-pointer transition-colors"
+                className="w-full h-11 px-3.5 text-sm font-semibold rounded-xl border border-slate-300 hover:border-slate-400 focus:outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 bg-white text-slate-800 cursor-pointer transition-colors"
               >
                 <option value="">Plantillas rápidas de filtro...</option>
                 {savedTemplates.map((t) => (
@@ -1016,7 +1016,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsSaveTemplateModalOpen(true)}
-                className="w-full h-11 flex items-center justify-center gap-2 px-4 rounded-xl border border-blue-700 bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-[13px] font-bold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1"
+                className="w-full h-11 flex items-center justify-center gap-2 px-4 rounded-xl border border-brand-700 bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-[13px] font-bold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 focus-visible:ring-offset-1"
               >
                 <Bookmark className="w-4 h-4 shrink-0" />
                 <span>Guardar filtro</span>
@@ -1063,10 +1063,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     type="button"
                     key={`chip-z-${id}`}
                     onClick={() => toggleTaxonomy('zona', id)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-300 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-900 border border-brand-300 text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap"
                   >
                     <span>Zona: {getFilterLabel(item.id, item.name)}</span>
-                    <X className="w-3.5 h-3.5 text-blue-700" />
+                    <X className="w-3.5 h-3.5 text-brand-700" />
                   </button>
                 );
               })}
@@ -1197,7 +1197,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         {cat.count > 0 && (
                           <span
                             className={`text-[11px] font-bold tabular-nums ${
-                              isTabActive ? 'text-blue-700' : 'text-blue-600'
+                              isTabActive ? 'text-brand-700' : 'text-brand-600'
                             }`}
                           >
                             ({cat.count})
@@ -1219,12 +1219,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   <div className="py-4 first:pt-1 last:pb-1 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <MapPin className="w-4 h-4 text-blue-600 shrink-0" />
+                        <MapPin className="w-4 h-4 text-brand-600 shrink-0" />
                         <span className="text-[13px] font-bold text-slate-900">
                           Zonas y sedes
                         </span>
                         {selectedZonas.length > 0 && (
-                          <span className="text-xs font-semibold text-blue-700 tabular-nums">
+                          <span className="text-xs font-semibold text-brand-700 tabular-nums">
                             · {selectedZonas.length} {selectedZonas.length === 1 ? 'seleccionada' : 'seleccionadas'}
                           </span>
                         )}
@@ -1236,7 +1236,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                             setActiveTemplateId(null);
                             setSelectedZonas([]);
                           }}
-                          className="text-xs text-blue-700 hover:text-blue-900 hover:underline font-semibold cursor-pointer whitespace-nowrap"
+                          className="text-xs text-brand-700 hover:text-brand-900 hover:underline font-semibold cursor-pointer whitespace-nowrap"
                         >
                           Limpiar zonas
                         </button>
@@ -1253,10 +1253,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                             key={tag.id}
                             title={tag.name}
                             onClick={() => toggleTaxonomy('zona', tag.id)}
-                            className={`min-h-[40px] px-3 py-2 rounded-xl border text-[13px] transition-all cursor-pointer flex items-center justify-between gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                            className={`min-h-[40px] px-3 py-2 rounded-xl border text-[13px] transition-all cursor-pointer flex items-center justify-between gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 ${
                               active
-                                ? 'bg-blue-600 border-blue-700 text-white font-semibold shadow-xs'
-                                : `bg-white border-slate-300 text-slate-800 hover:border-blue-500 hover:bg-blue-50/40 font-medium ${
+                                ? 'bg-brand-600 border-brand-700 text-white font-semibold shadow-xs'
+                                : `bg-white border-slate-300 text-slate-800 hover:border-brand-500 hover:bg-brand-50/40 font-medium ${
                                     count === 0 ? 'opacity-60' : ''
                                   }`
                             }`}
@@ -1267,7 +1267,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                             </span>
                             <span
                               className={`text-xs font-semibold tabular-nums shrink-0 ${
-                                active ? 'text-blue-100' : 'text-slate-500'
+                                active ? 'text-brand-100' : 'text-slate-500'
                               }`}
                             >
                               {count.toLocaleString('es-ES')}
@@ -1641,16 +1641,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         <div className="space-y-4">
           {/* Floating Batch Actions Bar when candidates are selected */}
           {selectedCandidateIds.length > 0 && (
-            <div className="p-4 rounded-2xl bg-blue-900 text-white flex flex-wrap items-center justify-between gap-4 shadow-lg animate-in fade-in slide-in-from-top-2">
+            <div className="p-4 rounded-2xl bg-brand-900 text-white flex flex-wrap items-center justify-between gap-4 shadow-lg animate-in fade-in slide-in-from-top-2">
               <div className="flex items-center gap-3">
-                <span className="w-8 h-8 rounded-xl bg-blue-800 flex items-center justify-center font-mono font-black text-sm">
+                <span className="w-8 h-8 rounded-xl bg-brand-800 flex items-center justify-center font-mono font-black text-sm">
                   {selectedCandidateIds.length}
                 </span>
                 <div>
                   <span className="font-black text-sm block">
                     {selectedCandidateIds.length === 1 ? '1 candidato seleccionado' : `${selectedCandidateIds.length} candidatos seleccionados`}
                   </span>
-                  <span className="text-xs text-blue-200 font-medium">
+                  <span className="text-xs text-brand-200 font-medium">
                     Listos para procesar acciones en lote y generar dossier conjunto
                   </span>
                 </div>
@@ -1678,7 +1678,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
                 <button
                   onClick={handleExportCsv}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-600 text-white text-xs font-bold transition-colors cursor-pointer"
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-700 hover:bg-brand-600 text-white text-xs font-bold transition-colors cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
                   <span>Exportar Selección</span>
@@ -1686,7 +1686,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
                 <button
                   onClick={() => setSelectedCandidateIds([])}
-                  className="text-xs font-bold text-blue-300 hover:text-white underline cursor-pointer"
+                  className="text-xs font-bold text-brand-300 hover:text-white underline cursor-pointer"
                 >
                   Desmarcar todos
                 </button>
@@ -1707,7 +1707,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         className="cursor-pointer"
                       >
                         {selectedCandidateIds.length === filteredCandidates.length && filteredCandidates.length > 0 ? (
-                          <CheckSquare className="w-3.5 h-3.5 text-blue-600" />
+                          <CheckSquare className="w-3.5 h-3.5 text-brand-600" />
                         ) : (
                           <Square className="w-3.5 h-3.5 text-neutral-400" />
                         )}
@@ -1739,8 +1739,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       return (
                         <tr
                           key={cand.id}
-                          className={`hover:bg-blue-50/40 transition-colors cursor-pointer ${
-                            isSelected ? 'bg-blue-50/60' : ''
+                          className={`hover:bg-brand-50/40 transition-colors cursor-pointer ${
+                            isSelected ? 'bg-brand-50/60' : ''
                           }`}
                           onClick={() => handleToggleSelectCandidate(cand.id)}
                         >
@@ -1752,7 +1752,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                               className="cursor-pointer"
                             >
                               {isSelected ? (
-                                <CheckSquare className="w-3.5 h-3.5 text-blue-600" />
+                                <CheckSquare className="w-3.5 h-3.5 text-brand-600" />
                               ) : (
                                 <Square className="w-3.5 h-3.5 text-neutral-400" />
                               )}
@@ -1762,7 +1762,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                           {/* Ref & Nombre */}
                           <td className="py-2 px-3">
                             <div className="flex items-center gap-2">
-                              <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-blue-700 to-indigo-600 text-white font-black text-[10px] flex items-center justify-center shrink-0">
+                              <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-brand-700 to-indigo-600 text-white font-black text-[10px] flex items-center justify-center shrink-0">
                                 {cand.nombre.split(' ').map((n) => n[0]).slice(0, 2).join('')}
                               </div>
                               <div className="min-w-0">
@@ -1905,14 +1905,14 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                                 className="px-2 py-0.5 rounded-lg border border-neutral-300 hover:bg-neutral-100 text-neutral-700 text-[10px] font-bold transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
                                 title="Configurar e imprimir Dossier A4 individual"
                               >
-                                <Printer className="w-3 h-3 text-blue-600" />
+                                <Printer className="w-3 h-3 text-brand-600" />
                                 <span>Dossier</span>
                               </button>
 
                               <button
                                 type="button"
                                 onClick={() => onOpenCandidateProfile && onOpenCandidateProfile(cand.id)}
-                                className="p-1 text-neutral-500 hover:text-blue-600 rounded hover:bg-neutral-100 transition-colors cursor-pointer"
+                                className="p-1 text-neutral-500 hover:text-brand-600 rounded hover:bg-neutral-100 transition-colors cursor-pointer"
                                 title="Abrir ficha completa"
                               >
                                 <ArrowUpRight className="w-3.5 h-3.5" />
@@ -1952,7 +1952,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   <span>
                     Mostrando <strong className="text-neutral-950">{pageStart + 1}</strong>–
                     <strong className="text-neutral-950">{pageEnd}</strong> de{' '}
-                    <strong className="text-blue-700">{filteredCandidates.length.toLocaleString()}</strong> aspirantes filtrados
+                    <strong className="text-brand-700">{filteredCandidates.length.toLocaleString()}</strong> aspirantes filtrados
                   </span>
                   <select
                     value={pageSize}
@@ -2037,7 +2037,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   <SlidersHorizontal className="w-3.5 h-3.5 text-purple-700" />
                   <span>Vacantes (Horizontal)</span>
                 </button>
-                <span className="text-xs font-mono font-bold text-blue-900 bg-blue-50 px-2.5 py-1 rounded-xl border border-blue-200">
+                <span className="text-xs font-mono font-bold text-brand-900 bg-brand-50 px-2.5 py-1 rounded-xl border border-brand-200">
                   {filteredVacancies.length} Convocatorias
                 </span>
               </div>
@@ -2105,8 +2105,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                             {vac.diasAbierta} d
                           </span>
                         </td>
-                        <td className="py-2 px-2 text-center font-mono font-bold text-xs text-blue-900 whitespace-nowrap">
-                          <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 font-bold text-[11px]">
+                        <td className="py-2 px-2 text-center font-mono font-bold text-xs text-brand-900 whitespace-nowrap">
+                          <span className="px-1.5 py-0.5 rounded bg-brand-50 text-brand-800 font-bold text-[11px]">
                             {vac.candidatosTotal}
                           </span>
                         </td>
@@ -2133,7 +2133,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                               className="px-2 py-0.5 rounded-lg border border-neutral-300 hover:bg-neutral-100 text-[10px] font-bold transition-colors cursor-pointer flex items-center gap-1 shadow-2xs"
                               title="Imprimir informe de vacante"
                             >
-                              <Printer className="w-3 h-3 text-blue-600" />
+                              <Printer className="w-3 h-3 text-brand-600" />
                               <span>Imprimir</span>
                             </button>
 
@@ -2182,13 +2182,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         ).length;
 
         const dynamicFunnel = totalFilt > 0 ? [
-          { stage: '1. Candidaturas Filtradas', count: totalFilt, pct: 100, color: 'bg-blue-600', text: `${totalFilt.toLocaleString()} CVs` },
+          { stage: '1. Candidaturas Filtradas', count: totalFilt, pct: 100, color: 'bg-brand-600', text: `${totalFilt.toLocaleString()} CVs` },
           { stage: '2. Con Inglés B2/C1/C2 Acreditado', count: countBiling, pct: Math.round((countBiling / pctBase) * 100), color: 'bg-indigo-600', text: `${countBiling.toLocaleString()} Docentes (${Math.round((countBiling / pctBase) * 100)}%)` },
           { stage: '3. Con Acreditación DECA', count: countDeca, pct: Math.round((countDeca / pctBase) * 100), color: 'bg-amber-500', text: `${countDeca.toLocaleString()} Con DECA (${Math.round((countDeca / pctBase) * 100)}%)` },
           { stage: '4. Entrevistados y En Valoración', count: countEntrev + countApto, pct: Math.round(((countEntrev + countApto) / pctBase) * 100), color: 'bg-purple-600', text: `${(countEntrev + countApto).toLocaleString()} Evaluados (${Math.round(((countEntrev + countApto) / pctBase) * 100)}%)` },
           { stage: '5. Incorporados / Contratados', count: countContrat, pct: Math.round((countContrat / pctBase) * 100), color: 'bg-emerald-600', text: `${countContrat.toLocaleString()} Incorporados` },
         ] : [
-          { stage: '1. Candidaturas Recibidas', count: FUNNEL_STATS.candidaturasRecibidas, pct: 100, color: 'bg-blue-600', text: '0 CVs' },
+          { stage: '1. Candidaturas Recibidas', count: FUNNEL_STATS.candidaturasRecibidas, pct: 100, color: 'bg-brand-600', text: '0 CVs' },
         ];
 
         return (
@@ -2207,7 +2207,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   {countProceso.toLocaleString()} en proceso · {filteredVacancies.length} vacantes
                 </span>
               </div>
-              <div className="w-13 h-13 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center">
+              <div className="w-13 h-13 rounded-2xl bg-brand-100 text-brand-700 flex items-center justify-center">
                 <Clock className="w-6 h-6" />
               </div>
             </div>
@@ -2220,7 +2220,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 <span className="text-3xl sm:text-4xl font-black text-neutral-950 block mt-1 font-sans">
                   {totalFilt > 0 ? `${Math.round((countBiling / pctBase) * 100)}%` : '0%'}
                 </span>
-                <span className="text-xs font-bold text-blue-700">
+                <span className="text-xs font-bold text-brand-700">
                   {countBiling.toLocaleString()} aspirantes acreditados
                 </span>
               </div>
@@ -2259,7 +2259,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     Calculado dinámicamente según los filtros y taxonomías activos
                   </p>
                 </div>
-                <span className="text-xs font-mono font-black text-blue-700 bg-blue-100 px-2.5 py-1 rounded-lg">
+                <span className="text-xs font-mono font-black text-brand-700 bg-brand-100 px-2.5 py-1 rounded-lg">
                   {totalFilt.toLocaleString()} Total
                 </span>
               </div>
@@ -2296,7 +2296,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     Causas laborales de apertura de plazas en la red escolar
                   </p>
                 </div>
-                <PieIcon className="w-5 h-5 text-blue-600" />
+                <PieIcon className="w-5 h-5 text-brand-600" />
               </div>
 
               {/* Donut representation & Legend */}
@@ -2399,7 +2399,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                     Recuento en tiempo real de candidatos disponibles según la zona geográfica seleccionada
                   </p>
                 </div>
-                <Building className="w-5 h-5 text-blue-600" />
+                <Building className="w-5 h-5 text-brand-600" />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
@@ -2415,13 +2415,13 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         toggleTaxonomy('zona', z.id);
                         setActiveMode('candidatos');
                       }}
-                      className="text-left p-4 rounded-2xl border-2 border-neutral-200 hover:border-blue-400 bg-neutral-50/60 hover:bg-blue-50/30 transition-all space-y-2 cursor-pointer"
+                      className="text-left p-4 rounded-2xl border-2 border-neutral-200 hover:border-brand-400 bg-neutral-50/60 hover:bg-brand-50/30 transition-all space-y-2 cursor-pointer"
                     >
                       <h5 className="font-black text-xs text-neutral-950 truncate" title={z.name}>
                         {z.name.split('(')[0].trim()}
                       </h5>
                       <div className="flex items-baseline gap-1.5">
-                        <span className="text-2xl font-black text-blue-900 font-sans">
+                        <span className="text-2xl font-black text-brand-900 font-sans">
                           {zoneCands.toLocaleString()}
                         </span>
                         <span className="text-[11px] text-neutral-500 font-bold">aspirantes</span>
@@ -2446,7 +2446,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-2 border-neutral-200 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-200">
               <div className="flex items-center gap-2">
-                <BookmarkCheck className="w-5 h-5 text-blue-600" />
+                <BookmarkCheck className="w-5 h-5 text-brand-600" />
                 <h4 className="font-black text-base text-neutral-950">
                   Guardar Filtros como Plantilla
                 </h4>
@@ -2470,7 +2470,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   placeholder="Ej. Primaria Bilingüe - Zona Levante"
                   value={newTemplateName}
                   onChange={(e) => setNewTemplateName(e.target.value)}
-                  className="w-full px-3.5 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950"
+                  className="w-full px-3.5 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950"
                 />
               </div>
 
@@ -2488,7 +2488,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-all cursor-pointer shadow-xs"
+                  className="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition-all cursor-pointer shadow-xs"
                 >
                   Guardar Plantilla
                 </button>

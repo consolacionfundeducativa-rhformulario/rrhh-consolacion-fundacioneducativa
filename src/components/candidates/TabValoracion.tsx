@@ -382,14 +382,14 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
             onClick={() => setActiveTabMode('baremo-auto')}
             className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all cursor-pointer text-left ${
               activeTabMode === 'baremo-auto'
-                ? 'bg-white text-neutral-950 shadow-xs border border-blue-200'
+                ? 'bg-white text-neutral-950 shadow-xs border border-brand-200'
                 : 'text-neutral-600 hover:text-neutral-900 hover:bg-white/60'
             }`}
           >
             <div
               className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
                 activeTabMode === 'baremo-auto'
-                  ? 'bg-blue-600 text-white'
+                  ? 'bg-brand-600 text-white'
                   : 'bg-neutral-200 text-neutral-600'
               }`}
             >
@@ -413,7 +413,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
           {/* 1. Convocatoria y dictamen */}
           <div className="space-y-4 pb-6 border-b border-neutral-100">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-brand-50 border border-brand-200 flex items-center justify-center text-brand-700 shrink-0">
                 <Calendar className="w-4 h-4" />
               </div>
               <div>
@@ -440,7 +440,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
                       entrevista: { ...valoracion.entrevista, fecha: e.target.value },
                     })
                   }
-                  className="w-full px-3.5 py-2 text-sm font-mono font-semibold rounded-xl border border-neutral-300 focus:outline-none focus:border-blue-600 bg-white text-neutral-950"
+                  className="w-full px-3.5 py-2 text-sm font-mono font-semibold rounded-xl border border-neutral-300 focus:outline-none focus:border-brand-600 bg-white text-neutral-950"
                 />
               </div>
 
@@ -459,7 +459,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
                       },
                     })
                   }
-                  className="w-full px-3.5 py-2 text-sm font-semibold rounded-xl border border-neutral-300 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 cursor-pointer"
+                  className="w-full px-3.5 py-2 text-sm font-semibold rounded-xl border border-neutral-300 focus:outline-none focus:border-brand-600 bg-white text-neutral-950 cursor-pointer"
                 >
                   <option value="En Proceso">En Proceso</option>
                   <option value="Entrevistado">Entrevistado</option>
@@ -479,13 +479,13 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
                   {valoracion.entrevista.entrevistadores.map((entrevistador, i) => (
                     <span
                       key={i}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-medium bg-blue-50 text-blue-900 border border-blue-200"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-medium bg-brand-50 text-brand-900 border border-brand-200"
                     >
                       <span className="truncate max-w-[160px]">{entrevistador}</span>
                       <button
                         type="button"
                         onClick={() => handleRemoveInterviewer(i)}
-                        className="text-blue-600 hover:text-blue-900 font-bold cursor-pointer"
+                        className="text-brand-600 hover:text-brand-900 font-bold cursor-pointer"
                       >
                         ×
                       </button>
@@ -751,7 +751,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
                 onClick={() => handleSwitchTipoPuesto('docente')}
                 className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   tipoPuesto === 'docente'
-                    ? 'bg-blue-600 text-white shadow-2xs'
+                    ? 'bg-brand-600 text-white shadow-2xs'
                     : 'text-neutral-700 hover:text-neutral-950'
                 }`}
               >
@@ -807,8 +807,8 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
           </div>
 
           {/* Resumen de idoneidad (claro y legible) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 p-5 rounded-2xl bg-blue-50/50 border border-blue-200">
-            <div className="lg:col-span-4 flex flex-col items-center justify-center p-5 bg-white rounded-xl border border-blue-100 text-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 p-5 rounded-2xl bg-brand-50/50 border border-brand-200">
+            <div className="lg:col-span-4 flex flex-col items-center justify-center p-5 bg-white rounded-xl border border-brand-100 text-center">
               <span className="text-xs font-semibold text-neutral-500">
                 Puntuación global estimada
               </span>
@@ -834,8 +834,8 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-blue-200/60 text-xs">
-                <div className="p-3 rounded-xl bg-white border border-blue-100">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-brand-200/60 text-xs">
+                <div className="p-3 rounded-xl bg-white border border-brand-100">
                   <strong className="text-emerald-800 block font-semibold mb-1">
                     Puntos fuertes
                   </strong>
@@ -846,7 +846,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
                   </ul>
                 </div>
 
-                <div className="p-3 rounded-xl bg-white border border-blue-100">
+                <div className="p-3 rounded-xl bg-white border border-brand-100">
                   <strong className="text-amber-800 block font-semibold mb-1">
                     Aspectos a verificar
                   </strong>
@@ -863,7 +863,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
           {/* Lista de criterios */}
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-blue-600" />
+              <Sliders className="w-4 h-4 text-brand-600" />
               <h4 className="text-sm font-bold text-neutral-950">
                 {tipoPuesto === 'docente'
                   ? 'Criterios evaluados para perfil Docente'
@@ -912,7 +912,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
                               e.target.value as PrioridadCriterio
                             )
                           }
-                          className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:border-blue-600 cursor-pointer"
+                          className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:border-brand-600 cursor-pointer"
                         >
                           <option value="indispensable">Indispensable (x1.6)</option>
                           <option value="alta">Alta (x1.3)</option>
@@ -933,7 +933,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
                       <div className="md:col-span-4 space-y-1">
                         <div className="flex items-center justify-between text-xs font-semibold">
                           <span className="text-neutral-600">Puntuación</span>
-                          <span className="font-mono text-blue-800 tabular-nums">
+                          <span className="font-mono text-brand-800 tabular-nums">
                             {criterio.puntuacionObtenida} / {criterio.puntuacionMaxima} ({pct}%)
                           </span>
                         </div>
@@ -946,7 +946,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
                           onChange={(e) =>
                             handleUpdateCriteriaScore(criterio.id, parseFloat(e.target.value))
                           }
-                          className="w-full accent-blue-600 cursor-pointer"
+                          className="w-full accent-brand-600 cursor-pointer"
                         />
                       </div>
                     </div>

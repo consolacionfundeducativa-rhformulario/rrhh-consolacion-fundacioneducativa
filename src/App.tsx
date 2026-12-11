@@ -132,6 +132,9 @@ function lazyNamed<M extends Record<K, React.ComponentType<any>>, K extends keyo
   return React.lazy(() => loader().then((module) => ({ default: module[key] })));
 }
 
+/** Tema de color elegido en Ajustes (se guarda en este navegador). */
+const THEME_STORAGE_KEY = 'consolacion_theme_v1';
+
 const loadCandidatesView = () => import('./components/candidates/CandidatesView');
 const loadVacanciesView = () => import('./components/vacancies/VacanciesView');
 const loadCalendarView = () => import('./components/calendar/CalendarView');
@@ -169,7 +172,7 @@ function ViewLoadingFallback() {
   return (
     <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-live="polite">
       <div className="flex items-center gap-3 text-sm font-medium text-neutral-500">
-        <span className="h-4 w-4 animate-spin rounded-full border-2 border-neutral-300 border-t-blue-600" />
+        <span className="h-4 w-4 animate-spin rounded-full border-2 border-neutral-300 border-t-brand-600" />
         Cargando…
       </div>
     </div>
@@ -179,7 +182,24 @@ function ViewLoadingFallback() {
 export default function App() {
   const { user, isAuthorized, loading: authLoading, logout } = useAuth();
   const [currentNav, setCurrentNav] = useState<NavItemId>('panel');
-  const [themeId, setThemeId] = useState<ThemeId>('academic-blue');
+  const [themeId, setThemeId] = useState<ThemeId>(() => {
+    try {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved && THEME_OPTIONS.some((t) => t.id === saved)) return saved as ThemeId;
+    } catch {
+      // Sin acceso a localStorage: tema por defecto
+    }
+    return 'academic-blue';
+  });
+  // El tema colorea toda la aplicación a través de las variables --brand-* (src/index.css)
+  React.useEffect(() => {
+    document.documentElement.dataset.theme = themeId;
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, themeId);
+    } catch {
+      // Sin acceso a localStorage: el tema dura lo que la sesión
+    }
+  }, [themeId]);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [academicYear, setAcademicYear] = useState('2026/27');
 
@@ -1723,7 +1743,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-100/70 text-neutral-900 font-sans selection:bg-blue-200">
+    <div className="min-h-screen bg-neutral-100/70 text-neutral-900 font-sans selection:bg-brand-200">
       {/* Fixed Left Sidebar */}
       {(() => {
         const { todayCalendarEventsCount, activeRemindersCount } = sidebarReminderCounts;

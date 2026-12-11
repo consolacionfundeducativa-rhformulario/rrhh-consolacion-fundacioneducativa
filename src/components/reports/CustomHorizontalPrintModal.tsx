@@ -130,7 +130,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     render: (c) => (
       <div className="flex flex-wrap gap-0.5">
         {c.idiomas.map((i) => (
-          <span key={i} className="px-1 py-0.2 rounded text-[9px] font-bold bg-blue-50 text-blue-800 border border-blue-200">
+          <span key={i} className="px-1 py-0.2 rounded text-[9px] font-bold bg-brand-50 text-brand-800 border border-brand-200">
             {i}
           </span>
         ))}
@@ -144,7 +144,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     category: 'destino',
     defaultSelected: true,
     minWidth: '85px',
-    render: (c) => <span className="text-[10px] font-black text-blue-900">{c.etapaLabel}</span>,
+    render: (c) => <span className="text-[10px] font-black text-brand-900">{c.etapaLabel}</span>,
     toCsv: (c) => c.etapaLabel
   },
   {
@@ -181,7 +181,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     defaultSelected: true,
     minWidth: '65px',
     render: (c) => (
-      <span className="font-mono font-black text-[10px] text-blue-900 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
+      <span className="font-mono font-black text-[10px] text-brand-900 bg-brand-50 px-1.5 py-0.5 rounded border border-brand-200">
         {c.puntuacion}★
       </span>
     ),
@@ -418,7 +418,7 @@ export const CustomHorizontalPrintModal: React.FC<CustomHorizontalPrintModalProp
               <button
                 type="button"
                 onClick={handlePrintLandscape}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer active:scale-98"
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer active:scale-98"
                 title="Lanzar diálogo de impresión de Windows/Mac en orientación apaisada"
               >
                 <Printer className="w-4 h-4" />
@@ -493,7 +493,7 @@ export const CustomHorizontalPrintModal: React.FC<CustomHorizontalPrintModalProp
                     onClick={() => handleToggleField(field.id)}
                     className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${
                       isChecked
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-2xs'
+                        ? 'bg-brand-600 text-white border-brand-600 shadow-2xs'
                         : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-400'
                     }`}
                   >
@@ -527,20 +527,20 @@ export const CustomHorizontalPrintModal: React.FC<CustomHorizontalPrintModalProp
               
               <div>
                 {/* 1. Institutional Header */}
-                <div className="flex items-start justify-between border-b-2 border-blue-900 pb-4 mb-4 gap-4">
+                <div className="flex items-start justify-between border-b-2 border-brand-900 pb-4 mb-4 gap-4">
                   <div className="flex items-center gap-3">
                     {fundacion.logoUrl ? (
                       <img src={fundacion.logoUrl} alt="Logo Fundación" className="w-12 h-12 object-contain shrink-0" />
                     ) : (
-                      <div className="w-11 h-11 rounded-xl bg-blue-900 text-white flex items-center justify-center p-1.5 shadow-sm shrink-0">
+                      <div className="w-11 h-11 rounded-xl bg-brand-900 text-white flex items-center justify-center p-1.5 shadow-sm shrink-0">
                         <ConsolacionEmblem className="w-8 h-8" />
                       </div>
                     )}
                     <div>
-                      <h1 className="font-serif text-base font-black text-blue-950 tracking-tight leading-tight">
+                      <h1 className="font-serif text-base font-black text-brand-950 tracking-tight leading-tight">
                         {fundacion.nombreFundacion}
                       </h1>
-                      <p className="text-[11px] font-bold text-blue-800 uppercase tracking-wider">
+                      <p className="text-[11px] font-bold text-brand-800 uppercase tracking-wider">
                         Fundación Educativa · Departamento de Selección y Talento Docente
                       </p>
                       <p className="text-[10px] text-neutral-500 mt-0.5">
@@ -581,12 +581,12 @@ export const CustomHorizontalPrintModal: React.FC<CustomHorizontalPrintModalProp
                 <div className="overflow-x-auto border border-neutral-300 rounded-xl">
                   <table className="w-full text-left text-[10px] border-collapse">
                     <thead>
-                      <tr className="bg-blue-900 text-white uppercase text-[9px] font-black tracking-wider">
+                      <tr className="bg-brand-900 text-white uppercase text-[9px] font-black tracking-wider">
                         {activeFields.map((f) => (
                           <th
                             key={f.id}
                             style={{ minWidth: f.minWidth }}
-                            className="py-1.5 px-2 border-r border-blue-800 last:border-none whitespace-nowrap"
+                            className="py-1.5 px-2 border-r border-brand-800 last:border-none whitespace-nowrap"
                           >
                             {f.label}
                           </th>

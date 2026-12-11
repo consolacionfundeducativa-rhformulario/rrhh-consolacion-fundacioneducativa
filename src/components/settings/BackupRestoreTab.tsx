@@ -285,7 +285,7 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
               <Database className="w-3.5 h-3.5" />
               COPIAS DE SEGURIDAD & RESTORE
             </span>
-            <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200 flex items-center gap-1">
+            <span className="text-xs font-bold text-brand-700 bg-brand-50 px-2.5 py-0.5 rounded-full border border-brand-200 flex items-center gap-1">
               <ShieldCheck className="w-3.5 h-3.5" />
               Protección Local & Nube
             </span>
@@ -315,8 +315,8 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
            ========================================================================= */}
         <div className="bg-white rounded-3xl p-6 sm:p-7 border-2 border-neutral-200/90 shadow-xs flex flex-col justify-between space-y-5">
           <div>
-            <div className="w-12 h-12 rounded-2xl bg-blue-100 text-blue-800 flex items-center justify-center font-bold mb-4 shadow-2xs">
-              <Download className="w-6 h-6 text-blue-700" />
+            <div className="w-12 h-12 rounded-2xl bg-brand-100 text-brand-800 flex items-center justify-center font-bold mb-4 shadow-2xs">
+              <Download className="w-6 h-6 text-brand-700" />
             </div>
 
             <h4 className="text-lg font-black text-neutral-950">
@@ -330,10 +330,10 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
               <button
                 type="button"
                 onClick={handleExportFullJson}
-                className="w-full px-4 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-all cursor-pointer shadow-xs flex items-center justify-between active:scale-98"
+                className="w-full px-4 py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition-all cursor-pointer shadow-xs flex items-center justify-between active:scale-98"
               >
                 <div className="flex items-center gap-2.5">
-                  <Database className="w-4 h-4 text-blue-200" />
+                  <Database className="w-4 h-4 text-brand-200" />
                   <span>Base de Datos Completa (JSON)</span>
                 </div>
                 <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded font-mono">.json</span>
@@ -545,7 +545,7 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
                 <tr key={snap.id} className="hover:bg-neutral-50/80 transition-colors">
                   <td className="py-4 pl-4 font-bold text-neutral-950">
                     <div className="flex items-center gap-2.5">
-                      <Database className="w-4 h-4 text-blue-600 shrink-0" />
+                      <Database className="w-4 h-4 text-brand-600 shrink-0" />
                       <span>{snap.name}</span>
                     </div>
                   </td>
@@ -559,7 +559,7 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
                     <span
                       className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${
                         snap.type === 'manual'
-                          ? 'bg-blue-100 text-blue-900 border border-blue-200'
+                          ? 'bg-brand-100 text-brand-900 border border-brand-200'
                           : 'bg-neutral-100 text-neutral-700 border border-neutral-300'
                       }`}
                     >

@@ -160,7 +160,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
           {/* Top Control Bar (Never Printed) */}
           <div className="px-5 sm:px-6 py-4 bg-neutral-950 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 border-b border-neutral-800 no-print">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-xs shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold shadow-xs shrink-0">
                 <Printer className="w-5 h-5 text-amber-300" />
               </div>
               <div>
@@ -182,7 +182,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
               <button
                 type="button"
                 onClick={handlePrint}
-                className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer active:scale-98 shrink-0"
+                className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer active:scale-98 shrink-0"
               >
                 <Printer className="w-4 h-4" />
                 <span>Imprimir Listado</span>
@@ -257,7 +257,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
                 type="checkbox"
                 checked={includeDni}
                 onChange={(e) => setIncludeDni(e.target.checked)}
-                className="rounded text-blue-600"
+                className="rounded text-brand-600"
               />
               <span>DNI</span>
             </label>
@@ -266,7 +266,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
                 type="checkbox"
                 checked={includeContact}
                 onChange={(e) => setIncludeContact(e.target.checked)}
-                className="rounded text-blue-600"
+                className="rounded text-brand-600"
               />
               <span>Contacto</span>
             </label>
@@ -275,7 +275,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
                 type="checkbox"
                 checked={includeTitulacion}
                 onChange={(e) => setIncludeTitulacion(e.target.checked)}
-                className="rounded text-blue-600"
+                className="rounded text-brand-600"
               />
               <span>Titulación & DECA</span>
             </label>
@@ -284,7 +284,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
                 type="checkbox"
                 checked={includeIdiomas}
                 onChange={(e) => setIncludeIdiomas(e.target.checked)}
-                className="rounded text-blue-600"
+                className="rounded text-brand-600"
               />
               <span>Idiomas</span>
             </label>
@@ -293,7 +293,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
                 type="checkbox"
                 checked={includeRating}
                 onChange={(e) => setIncludeRating(e.target.checked)}
-                className="rounded text-blue-600"
+                className="rounded text-brand-600"
               />
               <span>Baremo</span>
             </label>
@@ -302,7 +302,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
                 type="checkbox"
                 checked={includeFirma}
                 onChange={(e) => setIncludeFirma(e.target.checked)}
-                className="rounded text-blue-600"
+                className="rounded text-brand-600"
               />
               <span>Bloque Firmas</span>
             </label>
@@ -330,20 +330,20 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
           >
             <div>
               {/* 1. Official Header & Letterhead */}
-              <div className="flex items-start justify-between border-b-2 border-blue-900 pb-5 mb-5 gap-4">
+              <div className="flex items-start justify-between border-b-2 border-brand-900 pb-5 mb-5 gap-4">
                 <div className="flex items-center gap-3.5">
                   {fundacion.logoUrl ? (
                     <img src={fundacion.logoUrl} alt="Logo" className="w-14 h-14 object-contain shrink-0" />
                   ) : (
-                    <div className="w-12 h-12 rounded-xl bg-blue-900 text-white flex items-center justify-center font-black text-sm shrink-0">
+                    <div className="w-12 h-12 rounded-xl bg-brand-900 text-white flex items-center justify-center font-black text-sm shrink-0">
                       C
                     </div>
                   )}
                   <div>
-                    <h1 className="font-serif text-lg sm:text-xl font-black text-blue-950 tracking-tight leading-tight">
+                    <h1 className="font-serif text-lg sm:text-xl font-black text-brand-950 tracking-tight leading-tight">
                       {fundacion.nombreFundacion}
                     </h1>
-                    <p className="text-xs font-bold text-blue-800 uppercase tracking-wider mt-0.5">
+                    <p className="text-xs font-bold text-brand-800 uppercase tracking-wider mt-0.5">
                       {fundacion.subtituloFundacion}
                     </p>
                     <p className="text-[10px] sm:text-[11px] text-neutral-500 mt-0.5">
@@ -377,7 +377,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
                     </p>
                   </div>
                   <div className="text-left sm:text-right shrink-0">
-                    <span className="inline-block px-3 py-1 rounded-full text-xs font-black bg-blue-100 text-blue-900 border border-blue-200">
+                    <span className="inline-block px-3 py-1 rounded-full text-xs font-black bg-brand-100 text-brand-900 border border-brand-200">
                       {candidates.length} Aspirantes en este Listado
                     </span>
                   </div>
@@ -463,7 +463,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
                             </td>
                           )}
                           {includeIdiomas && (
-                            <td className="py-2 px-2 border-r border-neutral-200 text-center font-bold text-blue-900 text-[10px]">
+                            <td className="py-2 px-2 border-r border-neutral-200 text-center font-bold text-brand-900 text-[10px]">
                               {cand.bilingualLevel?.replace('Cambridge ', '') || 'B2 First'}
                             </td>
                           )}
@@ -537,7 +537,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
         {/* Bottom Control Bar - Always Visible */}
         <div className="px-6 py-3.5 bg-neutral-900 border-t border-neutral-800 text-white flex flex-wrap items-center justify-between gap-3 shrink-0 no-print">
           <div className="flex items-center gap-2 text-xs text-neutral-300">
-            <span className="w-2 h-2 rounded-full bg-blue-400"></span>
+            <span className="w-2 h-2 rounded-full bg-brand-400"></span>
             <span>Listado de {candidates.length} candidatos listos para impresión oficial</span>
           </div>
 
@@ -545,7 +545,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
             <button
               type="button"
               onClick={handlePrint}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-xs transition-all cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black shadow-xs transition-all cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               <span>Imprimir</span>

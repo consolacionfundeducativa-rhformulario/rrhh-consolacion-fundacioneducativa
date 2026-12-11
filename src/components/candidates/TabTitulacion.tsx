@@ -172,7 +172,7 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
     {
       key: 'cv',
       badge: 'Currículum Vitae',
-      badgeColor: 'text-blue-700 bg-blue-50 border-blue-200',
+      badgeColor: 'text-brand-700 bg-brand-50 border-brand-200',
       title: cvFileName,
       subtitle: 'Documento principal aportado en la inscripción',
       status: hasDriveLink ? 'Enlazado en Drive' : 'Registrado',
@@ -549,14 +549,14 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
                 }
                 className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-left text-xs font-semibold transition-all cursor-pointer ${
                   titulacion.especialidades.infantil
-                    ? 'bg-blue-50 border-blue-400 text-blue-900'
+                    ? 'bg-brand-50 border-brand-400 text-brand-900'
                     : 'bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-50'
                 }`}
               >
                 <span
                   className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
                     titulacion.especialidades.infantil
-                      ? 'bg-blue-600 border-blue-600 text-white'
+                      ? 'bg-brand-600 border-brand-600 text-white'
                       : 'border-neutral-300 bg-white'
                   }`}
                 >
@@ -600,7 +600,7 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
         {/* Columna derecha: Máster y 2ª Titulación */}
         <div className="space-y-5">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-brand-50 border border-brand-200 flex items-center justify-center text-brand-700 shrink-0">
               <BookOpen className="w-4 h-4" />
             </div>
             <div>
@@ -629,7 +629,7 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
                     })
                   }
                   placeholder="Ej. Máster en Formación del Profesorado"
-                  className="w-full px-3.5 py-2 text-sm font-medium rounded-xl border border-neutral-300 focus:outline-none focus:border-blue-600 bg-white"
+                  className="w-full px-3.5 py-2 text-sm font-medium rounded-xl border border-neutral-300 focus:outline-none focus:border-brand-600 bg-white"
                 />
               </div>
 
@@ -647,7 +647,7 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
                         master: { ...titulacion.master, universidad: e.target.value },
                       })
                     }
-                    className="w-full px-3.5 py-2 text-sm font-medium rounded-xl border border-neutral-300 focus:outline-none focus:border-blue-600 bg-white"
+                    className="w-full px-3.5 py-2 text-sm font-medium rounded-xl border border-neutral-300 focus:outline-none focus:border-brand-600 bg-white"
                   />
                 </div>
                 <div>
@@ -666,7 +666,7 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
                         },
                       })
                     }
-                    className="w-full px-3.5 py-2 text-sm font-medium rounded-xl border border-neutral-300 focus:outline-none focus:border-blue-600 bg-white tabular-nums"
+                    className="w-full px-3.5 py-2 text-sm font-medium rounded-xl border border-neutral-300 focus:outline-none focus:border-brand-600 bg-white tabular-nums"
                   />
                 </div>
               </div>
@@ -691,7 +691,7 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
                     })
                   }
                   placeholder="Indica segunda carrera si aplica..."
-                  className="w-full px-3.5 py-2 text-sm font-medium rounded-xl border border-neutral-300 focus:outline-none focus:border-blue-600 bg-white"
+                  className="w-full px-3.5 py-2 text-sm font-medium rounded-xl border border-neutral-300 focus:outline-none focus:border-brand-600 bg-white"
                 />
               </div>
             </div>
@@ -1007,7 +1007,7 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
                   onClick={doc.onView}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg bg-white hover:bg-neutral-100 border border-neutral-200 text-xs font-semibold text-neutral-800 transition-colors cursor-pointer"
                 >
-                  <Eye className="w-3.5 h-3.5 text-blue-600" />
+                  <Eye className="w-3.5 h-3.5 text-brand-600" />
                   <span>Ver ficha</span>
                 </button>
 
@@ -1050,7 +1050,7 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl border border-neutral-200">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-200">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="p-2 rounded-xl bg-blue-50 text-blue-700 shrink-0">
+                <div className="p-2 rounded-xl bg-brand-50 text-brand-700 shrink-0">
                   <FileText className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
@@ -1076,7 +1076,7 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
                 Información del expediente
               </span>
               <p className="text-sm font-bold text-neutral-900">
-                Aspirante: <span className="text-blue-700">{candName}</span>
+                Aspirante: <span className="text-brand-700">{candName}</span>
               </p>
               <p className="text-xs text-neutral-600">
                 Tipo: {previewDoc.type}
@@ -1101,7 +1101,7 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
                   href={previewDoc.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition-colors"
                 >
                   <ExternalLink className="w-4 h-4" />
                   <span>Abrir en Google Drive</span>

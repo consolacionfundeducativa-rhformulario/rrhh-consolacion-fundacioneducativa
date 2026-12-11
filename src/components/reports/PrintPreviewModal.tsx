@@ -155,7 +155,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
           {/* Modal Top Control Bar */}
           <div className="px-5 sm:px-6 py-4 bg-neutral-950 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 border-b border-neutral-800 no-print">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold shrink-0">
                 <Printer className="w-5 h-5" />
               </div>
               <div>
@@ -183,7 +183,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               <button
                 type="button"
                 onClick={handlePrint}
-                className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer active:scale-98 shrink-0"
+                className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer active:scale-98 shrink-0"
               >
                 <Printer className="w-4 h-4" />
                 <span>Imprimir</span>
@@ -243,7 +243,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                   type="checkbox"
                   checked={includePersonal}
                   onChange={(e) => setIncludePersonal(e.target.checked)}
-                  className="rounded text-blue-600"
+                  className="rounded text-brand-600"
                 />
                 <span>Personal</span>
               </label>
@@ -252,7 +252,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                   type="checkbox"
                   checked={includeTitulacion}
                   onChange={(e) => setIncludeTitulacion(e.target.checked)}
-                  className="rounded text-blue-600"
+                  className="rounded text-brand-600"
                 />
                 <span>Titulación</span>
               </label>
@@ -261,7 +261,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                   type="checkbox"
                   checked={includePostula}
                   onChange={(e) => setIncludePostula(e.target.checked)}
-                  className="rounded text-blue-600"
+                  className="rounded text-brand-600"
                 />
                 <span>Postula a / Sedes</span>
               </label>
@@ -270,7 +270,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                   type="checkbox"
                   checked={includeValoracion}
                   onChange={(e) => setIncludeValoracion(e.target.checked)}
-                  className="rounded text-blue-600"
+                  className="rounded text-brand-600"
                 />
                 <span>Baremo / Valoración</span>
               </label>
@@ -298,20 +298,20 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               {(() => {
                 const fundacion = getFundacionSettings();
                 return (
-                  <div className="flex items-start justify-between border-b-2 border-blue-900 pb-5 mb-6 gap-4">
+                  <div className="flex items-start justify-between border-b-2 border-brand-900 pb-5 mb-6 gap-4">
                     <div className="flex items-center gap-3.5">
                       {fundacion.logoUrl ? (
                         <img src={fundacion.logoUrl} alt="Logo Fundación" className="w-14 h-14 object-contain shrink-0" />
                       ) : (
-                        <div className="w-12 h-12 rounded-xl bg-blue-900 text-white flex items-center justify-center p-2 shadow-sm shrink-0">
+                        <div className="w-12 h-12 rounded-xl bg-brand-900 text-white flex items-center justify-center p-2 shadow-sm shrink-0">
                           <ConsolacionEmblem className="w-8 h-8" />
                         </div>
                       )}
                       <div>
-                        <h1 className="font-serif text-xl font-black text-blue-950 tracking-tight leading-none">
+                        <h1 className="font-serif text-xl font-black text-brand-950 tracking-tight leading-none">
                           {fundacion.nombreFundacion}
                         </h1>
-                        <p className="text-xs font-bold text-blue-800 uppercase tracking-wider mt-0.5">
+                        <p className="text-xs font-bold text-brand-800 uppercase tracking-wider mt-0.5">
                           Fundación Educativa · Selección y Claustro Docente
                         </p>
                         <p className="text-[11px] text-neutral-500 mt-0.5">
@@ -367,7 +367,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                 <div className="space-y-4">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
-                      <tr className="bg-blue-900 text-white uppercase text-[10px] font-black">
+                      <tr className="bg-brand-900 text-white uppercase text-[10px] font-black">
                         <th className="py-2.5 px-3">Código</th>
                         <th className="py-2.5 px-3">Centro Docente</th>
                         <th className="py-2.5 px-3">Etapa</th>
@@ -382,7 +382,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                         <tr key={v.id} className={i % 2 === 0 ? 'bg-white' : 'bg-neutral-50'}>
                           <td className="py-2.5 px-3 font-mono font-bold">{v.codigo}</td>
                           <td className="py-2.5 px-3 font-semibold">{v.colegio.split('(')[0]}</td>
-                          <td className="py-2.5 px-3 font-black text-blue-900">{v.etapa}</td>
+                          <td className="py-2.5 px-3 font-black text-brand-900">{v.etapa}</td>
                           <td className="py-2.5 px-3 font-bold">{v.puesto}</td>
                           <td className="py-2.5 px-3 font-mono">{v.diasAbierta} días</td>
                           <td className="py-2.5 px-3 font-bold text-center">{v.candidatosTotal}</td>
@@ -401,7 +401,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                       <div key={cand.id} className="p-4 rounded-xl border border-neutral-300 bg-neutral-50/50 space-y-3 break-inside-avoid">
                         <div className="flex items-start justify-between border-b border-neutral-200 pb-2">
                           <div className="flex items-center gap-3">
-                            <span className="w-7 h-7 rounded-full bg-blue-900 text-white font-black text-xs flex items-center justify-center shrink-0">
+                            <span className="w-7 h-7 rounded-full bg-brand-900 text-white font-black text-xs flex items-center justify-center shrink-0">
                               {idx + 1}
                             </span>
                             <div>
@@ -415,7 +415,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                           </div>
 
                           <div className="text-right shrink-0">
-                            <span className="text-xs font-mono font-black text-blue-900 bg-blue-100 px-2.5 py-0.5 rounded border border-blue-200">
+                            <span className="text-xs font-mono font-black text-brand-900 bg-brand-100 px-2.5 py-0.5 rounded border border-brand-200">
                               Baremo: {cand.puntuacion} ★
                             </span>
                           </div>
@@ -485,7 +485,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                 <div className="space-y-4">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
-                      <tr className="bg-blue-900 text-white uppercase text-[10px] font-black">
+                      <tr className="bg-brand-900 text-white uppercase text-[10px] font-black">
                         <th className="py-2.5 px-3">Ref</th>
                         <th className="py-2.5 px-3">Candidato/a</th>
                         <th className="py-2.5 px-3">Etapa / Área</th>
@@ -502,7 +502,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                           <td className="py-2.5 px-3 font-bold text-neutral-950">
                             {anonymousMode ? `Aspirante #${c.refId.replace('Ref: ', '')}` : c.nombre}
                           </td>
-                          <td className="py-2.5 px-3 font-black text-blue-900">{c.etapa}</td>
+                          <td className="py-2.5 px-3 font-black text-brand-900">{c.etapa}</td>
                           <td className="py-2.5 px-3">{c.asignatura}</td>
                           <td className="py-2.5 px-3 font-mono font-bold text-neutral-900">{c.puntuacion} ★</td>
                           <td className="py-2.5 px-3 font-semibold">{c.idiomas.join(', ')}</td>
@@ -540,7 +540,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             <button
               type="button"
               onClick={handlePrint}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-xs transition-all cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black shadow-xs transition-all cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               <span>Imprimir</span>

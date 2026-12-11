@@ -333,9 +333,9 @@ export const FormImportView: React.FC<FormImportViewProps> = ({
             href="https://docs.google.com/forms/d/e/1FAIpQLScPYWfrofk6dOukbfV5HwpxKlsgcU7eCdRV0l1nUFadED5xvA/viewform?usp=publish-editor"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 border-2 border-blue-200 text-xs font-black transition-all cursor-pointer shadow-2xs"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-900 border-2 border-brand-200 text-xs font-black transition-all cursor-pointer shadow-2xs"
           >
-            <ExternalLink className="w-4 h-4 text-blue-700" />
+            <ExternalLink className="w-4 h-4 text-brand-700" />
             <span>Abrir Google Form</span>
           </a>
         </div>
@@ -353,7 +353,7 @@ export const FormImportView: React.FC<FormImportViewProps> = ({
             href="https://drive.google.com/drive/folders/12Of2Jo3kHKBzmPlZYHid67f7_vRIFd4y?usp=sharing"
             target="_blank"
             rel="noreferrer"
-            className="text-xs font-bold text-blue-700 hover:text-blue-900 flex items-center gap-1.5 underline underline-offset-2"
+            className="text-xs font-bold text-brand-700 hover:text-brand-900 flex items-center gap-1.5 underline underline-offset-2"
           >
             <FolderOpen className="w-4 h-4" />
             <span>Carpeta Raíz en Drive (12Of2Jo...)</span>
@@ -387,7 +387,7 @@ export const FormImportView: React.FC<FormImportViewProps> = ({
             disabled={selectedIds.length === 0}
             className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer shadow-xs ${
               selectedIds.length > 0
-                ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                ? 'bg-brand-600 hover:bg-brand-700 text-white'
                 : 'bg-neutral-200 text-neutral-400 cursor-not-allowed'
             }`}
           >
@@ -408,7 +408,7 @@ export const FormImportView: React.FC<FormImportViewProps> = ({
                     type="checkbox"
                     onChange={handleSelectAll}
                     checked={pendingSubmissions.length > 0 && selectedIds.length === pendingSubmissions.length}
-                    className="rounded text-blue-600 w-4 h-4 cursor-pointer"
+                    className="rounded text-brand-600 w-4 h-4 cursor-pointer"
                   />
                 </th>
                 <th className="py-4">Fecha / Hora</th>
@@ -436,7 +436,7 @@ export const FormImportView: React.FC<FormImportViewProps> = ({
                           type="checkbox"
                           checked={isChecked}
                           onChange={() => handleToggleSelect(sub.id)}
-                          className="rounded text-blue-600 w-4 h-4 cursor-pointer"
+                          className="rounded text-brand-600 w-4 h-4 cursor-pointer"
                         />
                       </td>
                       <td className="py-4 font-mono text-xs text-neutral-600 font-bold">
@@ -453,7 +453,7 @@ export const FormImportView: React.FC<FormImportViewProps> = ({
                       </td>
                       <td className="py-4">
                         <span className="font-bold text-neutral-900 block">{sub.titulacion}</span>
-                        <span className="text-[11px] text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 inline-block mt-0.5">
+                        <span className="text-[11px] text-brand-700 bg-brand-50 px-2 py-0.5 rounded border border-brand-200 inline-block mt-0.5">
                           {sub.etapaInteres}
                         </span>
                       </td>
@@ -547,7 +547,7 @@ export const FormImportView: React.FC<FormImportViewProps> = ({
 
               <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200 sm:col-span-2">
                 <span className="font-black text-neutral-500 uppercase text-[10px]">Etapa de Interés</span>
-                <p className="font-bold text-blue-900 mt-0.5">{selectedPreview.etapaInteres}</p>
+                <p className="font-bold text-brand-900 mt-0.5">{selectedPreview.etapaInteres}</p>
               </div>
 
               <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 sm:col-span-2 flex items-center justify-between">
@@ -581,7 +581,7 @@ export const FormImportView: React.FC<FormImportViewProps> = ({
                   handleApproveSingle(selectedPreview);
                   setSelectedPreview(null);
                 }}
-                className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs flex items-center gap-2 shadow-sm"
+                className="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-black text-xs flex items-center gap-2 shadow-sm"
               >
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Aprobar e Importar</span>
@@ -708,7 +708,7 @@ export const FormImportView: React.FC<FormImportViewProps> = ({
               <button
                 type="button"
                 onClick={handleCopyScript}
-                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs flex items-center gap-2 shadow-sm"
+                className="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-black text-xs flex items-center gap-2 shadow-sm"
               >
                 {copiedScript ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                 <span>{copiedScript ? 'Copiado' : 'Copiar Código'}</span>

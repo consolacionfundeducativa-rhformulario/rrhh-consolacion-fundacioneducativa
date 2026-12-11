@@ -31,7 +31,7 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
 
   const statusSummary = [
     { label: 'Abiertas', count: abiertasCount, bg: 'bg-emerald-50 border-emerald-200 text-emerald-950', dot: 'bg-emerald-500' },
-    { label: 'En Selección', count: seleccionCount, bg: 'bg-blue-50 border-blue-200 text-blue-950', dot: 'bg-blue-600' },
+    { label: 'En Selección', count: seleccionCount, bg: 'bg-brand-50 border-brand-200 text-brand-950', dot: 'bg-brand-600' },
     { label: 'Descartadas', count: descartadasCount, bg: 'bg-amber-50 border-amber-200 text-amber-950', dot: 'bg-amber-500' },
     { label: 'Cubiertas', count: cubiertasCount, bg: 'bg-purple-50 border-purple-200 text-purple-950', dot: 'bg-purple-600' },
   ];
@@ -54,7 +54,7 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
             onClick={onNewVacancy}
             className="text-xs sm:text-sm font-bold text-neutral-800 hover:text-neutral-950 px-4 py-2 rounded-xl border border-neutral-300 hover:bg-neutral-50 transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer"
           >
-            <Plus className="w-4 h-4 text-blue-600" />
+            <Plus className="w-4 h-4 text-brand-600" />
             <span>Añadir Vacante</span>
           </button>
         </div>
@@ -93,7 +93,7 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
               </p>
               <button
                 onClick={onNewVacancy}
-                className="mt-4 text-xs font-bold px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
+                className="mt-4 text-xs font-bold px-4 py-2 bg-brand-600 text-white rounded-xl hover:bg-brand-700 transition-colors inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Crear Primera Vacante</span>
@@ -132,7 +132,7 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
                     <div className="w-full bg-neutral-100 rounded-full h-2 overflow-hidden flex">
                       <div
                         className={`h-full rounded-full transition-all duration-700 ${
-                          isCovered ? 'bg-emerald-500 w-full' : 'bg-blue-600 w-1/2'
+                          isCovered ? 'bg-emerald-500 w-full' : 'bg-brand-600 w-1/2'
                         }`}
                       />
                     </div>
@@ -157,7 +157,7 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
         </span>
         <button
           onClick={onViewAllVacancies}
-          className="font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1.5 transition-colors group"
+          className="font-bold text-brand-600 hover:text-brand-800 flex items-center gap-1.5 transition-colors group"
         >
           <span>Gestionar vacantes</span>
           <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />

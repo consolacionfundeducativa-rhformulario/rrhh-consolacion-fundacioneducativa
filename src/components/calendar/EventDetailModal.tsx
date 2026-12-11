@@ -394,11 +394,11 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
         {/* Header */}
         <div className="px-6 py-4.5 bg-neutral-900 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-md shadow-blue-600/40">
+            <div className="w-10 h-10 rounded-2xl bg-brand-600 text-white flex items-center justify-center font-bold shadow-md shadow-brand-600/40">
               <Calendar className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-[10px] font-black uppercase tracking-wider text-blue-400 block">
+              <span className="text-[10px] font-black uppercase tracking-wider text-brand-400 block">
                 Agenda Institucional · Colegios Consolación
               </span>
               <h3 className="text-base sm:text-lg font-black tracking-tight text-white">
@@ -430,9 +430,9 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                     key={preset.id}
                     type="button"
                     onClick={() => handleApplyPreset(preset)}
-                    className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-xs font-bold transition-all shadow-2xs cursor-pointer flex items-center gap-1.5"
+                    className="px-3.5 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-900 border border-brand-200 text-xs font-bold transition-all shadow-2xs cursor-pointer flex items-center gap-1.5"
                   >
-                    <CalendarPlus className="w-3.5 h-3.5 text-blue-600" />
+                    <CalendarPlus className="w-3.5 h-3.5 text-brand-600" />
                     <span>{preset.label}</span>
                   </button>
                 ))}
@@ -453,7 +453,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                 placeholder="Ej. Entrevista personal de dirección — Rocío Sampedro"
-                className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs"
+                className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950 shadow-2xs"
               />
             </div>
 
@@ -464,7 +464,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
               <select
                 value={formData.category}
                 onChange={(e) => setFormData({ ...formData, category: e.target.value as any })}
-                className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs cursor-pointer"
+                className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950 shadow-2xs cursor-pointer"
               >
                 {CALENDAR_CATEGORIES.map((cat) => (
                   <option key={cat.id} value={cat.id}>
@@ -479,7 +479,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-blue-600" />
+                <Calendar className="w-3.5 h-3.5 text-brand-600" />
                 <span>Fecha *</span>
               </label>
               <input
@@ -487,13 +487,13 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                 required
                 value={formData.date}
                 onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-                className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs cursor-pointer"
+                className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950 shadow-2xs cursor-pointer"
               />
             </div>
 
             <div>
               <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-blue-600" />
+                <Clock className="w-3.5 h-3.5 text-brand-600" />
                 <span>Hora Inicio</span>
               </label>
               <select
@@ -503,7 +503,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                   const norm = normalizeStartEndTimes(nStart, formData.endTime);
                   setFormData({ ...formData, startTime: norm.startTime, endTime: norm.endTime });
                 }}
-                className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs cursor-pointer"
+                className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950 shadow-2xs cursor-pointer"
               >
                 {START_TIME_SLOTS.map((t) => (
                   <option key={t} value={t}>
@@ -515,13 +515,13 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
 
             <div>
               <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-blue-600" />
+                <Clock className="w-3.5 h-3.5 text-brand-600" />
                 <span>Hora Fin</span>
               </label>
               <select
                 value={formData.endTime}
                 onChange={(e) => setFormData({ ...formData, endTime: e.target.value })}
-                className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs cursor-pointer"
+                className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950 shadow-2xs cursor-pointer"
               >
                 {TIME_SLOTS_08_20.filter((t) => t > (formData.startTime || '09:00')).map((t) => (
                   <option key={t} value={t}>
@@ -535,7 +535,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
           {/* School / Center selection */}
           <div>
             <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-              <Building className="w-3.5 h-3.5 text-blue-600" />
+              <Building className="w-3.5 h-3.5 text-brand-600" />
               <span>Colegio / Sede de Referencia</span>
             </label>
             <select
@@ -553,7 +553,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                   });
                 }
               }}
-              className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs cursor-pointer"
+              className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950 shadow-2xs cursor-pointer"
             >
               <option value="ALL">🌐 Todos los Centros (Corporativo / Red)</option>
               {schools.map((sch) => (
@@ -568,7 +568,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-blue-600" />
+                <MapPin className="w-3.5 h-3.5 text-brand-600" />
                 <span>Modalidad</span>
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -585,11 +585,11 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                       onClick={() => setFormData({ ...formData, locationType: mod.id as any })}
                       className={`p-3 rounded-2xl border-2 text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                         isSel
-                          ? 'border-blue-600 bg-blue-50/80 text-blue-950 shadow-xs'
+                          ? 'border-brand-600 bg-brand-50/80 text-brand-950 shadow-xs'
                           : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
                       }`}
                     >
-                      <Icon className={`w-4 h-4 ${isSel ? 'text-blue-600' : 'text-neutral-500'}`} />
+                      <Icon className={`w-4 h-4 ${isSel ? 'text-brand-600' : 'text-neutral-500'}`} />
                       <span>{mod.label}</span>
                     </button>
                   );
@@ -608,13 +608,13 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                   value={formData.locationDetails || ''}
                   onChange={(e) => setFormData({ ...formData, locationDetails: e.target.value })}
                   placeholder="Ej. Despacho de Dirección / Sala de Juntas 2"
-                  className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs"
+                  className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950 shadow-2xs"
                 />
               </div>
             ) : (
               <div>
                 <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                  <Video className="w-3.5 h-3.5 text-blue-600" />
+                  <Video className="w-3.5 h-3.5 text-brand-600" />
                   <span>Enlace de Videollamada (Meet / Teams)</span>
                 </label>
                 <input
@@ -623,7 +623,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                   value={formData.meetUrl || ''}
                   onChange={(e) => setFormData({ ...formData, meetUrl: e.target.value })}
                   placeholder="https://meet.google.com/abc-defg-hij"
-                  className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs"
+                  className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950 shadow-2xs"
                 />
               </div>
             )}
@@ -633,7 +633,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
           <div className="p-4 rounded-2xl bg-neutral-100/80 border-2 border-neutral-200 space-y-3">
             <div className="flex items-center justify-between">
               <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider flex items-center gap-1.5">
-                <Link2 className="w-3.5 h-3.5 text-blue-600" />
+                <Link2 className="w-3.5 h-3.5 text-brand-600" />
                 <span>Vincular con Candidato o Vacante</span>
               </label>
               <select
@@ -666,7 +666,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                       value={candidateSearch}
                       onChange={(e) => setCandidateSearch(e.target.value)}
                       placeholder="Buscar candidato por nombre, DNI o especialidad..."
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-neutral-300 bg-white text-xs font-bold text-neutral-900 focus:outline-none focus:border-blue-600"
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-neutral-300 bg-white text-xs font-bold text-neutral-900 focus:outline-none focus:border-brand-600"
                     />
                   </div>
                   {formData.linkedName && (
@@ -680,7 +680,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                   )}
                 </div>
 
-                <div className="p-3 rounded-xl bg-white border border-neutral-200 text-xs font-bold text-blue-900 flex items-center justify-between">
+                <div className="p-3 rounded-xl bg-white border border-neutral-200 text-xs font-bold text-brand-900 flex items-center justify-between">
                   <span>Candidato seleccionado: <strong>{formData.linkedName || 'Ninguno seleccionado'}</strong></span>
                   {formData.linkedId && onOpenCandidateProfile && (
                     <button
@@ -688,7 +688,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                       onClick={() => {
                         if (formData.linkedId) onOpenCandidateProfile(formData.linkedId);
                       }}
-                      className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-800 underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-brand-600 hover:text-brand-800 underline cursor-pointer"
                     >
                       <span>Ver ficha</span>
                       <ExternalLink className="w-3 h-3" />
@@ -708,7 +708,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                           key={cand.id}
                           onClick={() => setFormData({ ...formData, linkedId: cand.id, linkedName: cName })}
                           className={`p-2.5 flex items-center justify-between cursor-pointer transition-colors ${
-                            isSel ? 'bg-blue-50 font-bold text-blue-950' : 'hover:bg-neutral-50 text-neutral-800'
+                            isSel ? 'bg-brand-50 font-bold text-brand-950' : 'hover:bg-neutral-50 text-neutral-800'
                           }`}
                         >
                           <div className="min-w-0 pr-2">
@@ -717,7 +717,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                               {cand.specialty || cand.department || 'Sin especialidad'} · {cand.email || '—'}
                             </span>
                           </div>
-                          {isSel && <CheckCircle className="w-4 h-4 text-blue-600 shrink-0" />}
+                          {isSel && <CheckCircle className="w-4 h-4 text-brand-600 shrink-0" />}
                         </div>
                       );
                     })
@@ -733,7 +733,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                   value={vacancySearch}
                   onChange={(e) => setVacancySearch(e.target.value)}
                   placeholder="Buscar vacante por nº registro, puesto o colegio..."
-                  className="w-full px-3 py-2.5 rounded-xl border border-neutral-300 bg-white text-xs font-bold text-neutral-900 focus:outline-none focus:border-blue-600"
+                  className="w-full px-3 py-2.5 rounded-xl border border-neutral-300 bg-white text-xs font-bold text-neutral-900 focus:outline-none focus:border-brand-600"
                 />
                 <select
                   value={formData.linkedId}
@@ -778,7 +778,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
           {/* Entrevistadores / Examinadores configurados */}
           <div>
             <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-              <Users className="w-3.5 h-3.5 text-blue-600" />
+              <Users className="w-3.5 h-3.5 text-brand-600" />
               <span>
                 Entrevistadores / Examinadores ({configuredExaminers.length})
               </span>
@@ -793,8 +793,8 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                     onClick={() => handleToggleInterviewer(examinerName)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
                       isSelected
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                        : 'bg-white text-neutral-700 border-neutral-200 hover:border-blue-300'
+                        ? 'bg-brand-600 text-white border-brand-600 shadow-xs'
+                        : 'bg-white text-neutral-700 border-neutral-200 hover:border-brand-300'
                     }`}
                   >
                     <span>{examinerName}</span>
@@ -814,13 +814,13 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                <CheckCircle className="w-3.5 h-3.5 text-blue-600" />
+                <CheckCircle className="w-3.5 h-3.5 text-brand-600" />
                 <span>Estado del Evento</span>
               </label>
               <select
                 value={formData.status}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value as CalendarEvent['status'] })}
-                className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs"
+                className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950 shadow-2xs"
               >
                 <option value="pendiente">Pendiente</option>
                 <option value="completado">Completado</option>
@@ -830,13 +830,13 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
 
             <div>
               <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                <Bell className="w-3.5 h-3.5 text-blue-600" />
+                <Bell className="w-3.5 h-3.5 text-brand-600" />
                 <span>Recordatorio</span>
               </label>
               <select
                 value={formData.reminder}
                 onChange={(e) => setFormData({ ...formData, reminder: e.target.value as any })}
-                className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs"
+                className="w-full px-3.5 py-3 text-xs font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950 shadow-2xs"
               >
                 <option value="15m">15 minutos antes</option>
                 <option value="1h">1 hora antes</option>
@@ -849,7 +849,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
             {/* Documentos adjuntos */}
             <div>
               <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                <Paperclip className="w-3.5 h-3.5 text-blue-600" />
+                <Paperclip className="w-3.5 h-3.5 text-brand-600" />
                 <span>Documentación Adjunta</span>
               </label>
               <input
@@ -870,17 +870,17 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
           </div>
 
           {/* Opciones de Notificación por Correo al Candidato / Entrevistador */}
-          <div className="p-4 rounded-2xl bg-blue-50/70 border-2 border-blue-200/80 space-y-3.5">
+          <div className="p-4 rounded-2xl bg-brand-50/70 border-2 border-brand-200/80 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shrink-0">
+                <div className="w-8 h-8 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold shrink-0">
                   <Mail className="w-4 h-4" />
                 </div>
                 <div>
-                  <h4 className="text-xs sm:text-sm font-black text-blue-950">
+                  <h4 className="text-xs sm:text-sm font-black text-brand-950">
                     Notificación de Convocatoria por Correo Electrónico
                   </h4>
-                  <p className="text-[11px] text-blue-800">
+                  <p className="text-[11px] text-brand-800">
                     {formData.linkedType === 'candidato' && formData.linkedName
                       ? `Se notificará automáticamente a ${formData.linkedName}`
                       : 'Envío de fecha, hora y detalles de la cita al candidato o miembro del tribunal'}
@@ -891,7 +891,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
               <button
                 type="button"
                 onClick={() => setEmailPreviewOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-blue-100 text-blue-900 border border-blue-300 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-brand-100 text-brand-900 border border-brand-300 text-xs font-bold transition-colors cursor-pointer shadow-2xs"
                 title="Previsualizar correo de convocatoria"
               >
                 <span>Ver plantilla de correo</span>
@@ -911,13 +911,13 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                     onClick={() => setEmailNotificationMode(opt.id as any)}
                     className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${
                       isSelected
-                        ? 'border-blue-600 bg-white text-blue-950 shadow-xs ring-1 ring-blue-500/20'
-                        : 'border-blue-200/60 bg-blue-50/40 text-blue-900 hover:bg-blue-50'
+                        ? 'border-brand-600 bg-white text-brand-950 shadow-xs ring-1 ring-brand-500/20'
+                        : 'border-brand-200/60 bg-brand-50/40 text-brand-900 hover:bg-brand-50'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
                       <span className="font-bold text-xs">{opt.title}</span>
-                      {isSelected && <CheckCircle className="w-3.5 h-3.5 text-blue-600 shrink-0" />}
+                      {isSelected && <CheckCircle className="w-3.5 h-3.5 text-brand-600 shrink-0" />}
                     </div>
                     <span className="text-[10px] text-neutral-600 block leading-relaxed">{opt.desc}</span>
                   </div>
@@ -939,11 +939,11 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
               <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border-2 border-neutral-200 space-y-4 animate-in fade-in zoom-in-95 duration-150">
                 <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
+                    <div className="w-9 h-9 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center font-bold">
                       <Mail className="w-5 h-5" />
                     </div>
                     <div>
-                      <span className="text-[10px] font-black uppercase text-blue-700">Fundación Educativa Colegios Consolación</span>
+                      <span className="text-[10px] font-black uppercase text-brand-700">Fundación Educativa Colegios Consolación</span>
                       <h3 className="text-base font-black text-neutral-950">Vista Previa · Convocatoria Oficial</h3>
                     </div>
                   </div>
@@ -978,7 +978,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                       <p>📅 <strong>Fecha:</strong> {formData.date}</p>
                       <p>⏰ <strong>Hora:</strong> {formData.startTime} a {formData.endTime} (Hora peninsular)</p>
                       <p>📍 <strong>Lugar / Centro:</strong> {formData.schoolName} {formData.locationDetails ? `(${formData.locationDetails})` : ''}</p>
-                      {formData.meetUrl && <p>💻 <strong>Videollamada:</strong> <a href={formData.meetUrl} target="_blank" rel="noreferrer" className="text-blue-600 underline">{formData.meetUrl}</a></p>}
+                      {formData.meetUrl && <p>💻 <strong>Videollamada:</strong> <a href={formData.meetUrl} target="_blank" rel="noreferrer" className="text-brand-600 underline">{formData.meetUrl}</a></p>}
                     </div>
                     {formData.notes && <p><strong>Instrucciones:</strong> {formData.notes}</p>}
                     <p className="text-[11px] text-neutral-500 pt-1">
@@ -995,14 +995,14 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                       setEmailNotificationSent(true);
                       setEmailPreviewOpen(false);
                     }}
-                    className="px-4 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-xs font-bold transition-colors cursor-pointer"
+                    className="px-4 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-900 border border-brand-200 text-xs font-bold transition-colors cursor-pointer"
                   >
                     Copiar texto del correo
                   </button>
                   <button
                     type="button"
                     onClick={() => setEmailPreviewOpen(false)}
-                    className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                    className="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-colors cursor-pointer"
                   >
                     Aceptar y cerrar
                   </button>
@@ -1022,7 +1022,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
               value={formData.notes || ''}
               onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
               placeholder="Instrucciones para el tribunal, aspectos a evaluar u observaciones del evento..."
-              className="w-full px-4 py-3 text-xs sm:text-sm font-medium rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950 shadow-2xs placeholder:text-neutral-400"
+              className="w-full px-4 py-3 text-xs sm:text-sm font-medium rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950 shadow-2xs placeholder:text-neutral-400"
             />
           </div>
 
@@ -1084,7 +1084,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
             <button
               type="submit"
               form="event-form"
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-black transition-all shadow-md shadow-blue-600/30 active:scale-98 cursor-pointer"
+              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-black transition-all shadow-md shadow-brand-600/30 active:scale-98 cursor-pointer"
             >
               <Save className="w-4 h-4" />
               <span>{eventToEdit ? 'Actualizar Evento' : 'Guardar Evento'}</span>

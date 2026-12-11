@@ -65,7 +65,7 @@ export const NewVacancyModal: React.FC<NewVacancyModalProps> = ({
               placeholder="Ej. Profesor/a de Biología y Geología (Bilingüe)"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-neutral-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+              className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-neutral-200 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
             />
           </div>
 
@@ -77,7 +77,7 @@ export const NewVacancyModal: React.FC<NewVacancyModalProps> = ({
               <select
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-neutral-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 bg-white"
+                className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-neutral-200 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 bg-white"
               >
                 <option value="Infantil">Educación Infantil</option>
                 <option value="Primaria">Educación Primaria</option>
@@ -97,7 +97,7 @@ export const NewVacancyModal: React.FC<NewVacancyModalProps> = ({
                 max="10"
                 value={positions}
                 onChange={(e) => setPositions(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-neutral-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+                className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-neutral-200 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
               />
             </div>
           </div>

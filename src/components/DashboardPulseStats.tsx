@@ -232,7 +232,7 @@ export const DashboardPulseStats: React.FC<DashboardPulseStatsProps> = ({
             <span className="text-xs font-semibold text-neutral-500">
               Registros del día
             </span>
-            <UserPlus className="w-4 h-4 text-blue-600 shrink-0" />
+            <UserPlus className="w-4 h-4 text-brand-600 shrink-0" />
           </div>
 
           <div className="mt-2.5 flex items-baseline gap-2.5">
@@ -251,7 +251,7 @@ export const DashboardPulseStats: React.FC<DashboardPulseStatsProps> = ({
             <span aria-hidden="true"> · </span>
             Mes: <strong className="text-neutral-900">{stats.thisMonthCount}</strong>
           </span>
-          <ChevronRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+          <ChevronRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-brand-600 group-hover:translate-x-0.5 transition-all shrink-0" />
         </div>
       </button>
 
@@ -333,7 +333,7 @@ export const DashboardPulseStats: React.FC<DashboardPulseStatsProps> = ({
 
           <div className="mt-2.5 h-1.5 w-full rounded-full bg-neutral-100 overflow-hidden flex">
             <div
-              className="h-full bg-blue-600 transition-all duration-300"
+              className="h-full bg-brand-600 transition-all duration-300"
               style={{ width: `${stats.docentePct}%` }}
             />
             <div

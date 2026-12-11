@@ -1239,7 +1239,7 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
                             <button
                               type="button"
                               onClick={() => onOpenCandidateDetail(entry.candidate!)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 hover:border-blue-300 hover:bg-blue-50/60 text-neutral-800 hover:text-blue-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 hover:border-brand-300 hover:bg-brand-50/60 text-neutral-800 hover:text-brand-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                             >
                               <span>Ver ficha</span>
                               <ChevronRight className="w-3.5 h-3.5" />
@@ -1292,7 +1292,7 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
                                 href={entry.cvUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-blue-700 hover:text-blue-900 font-semibold whitespace-nowrap shrink-0"
+                                className="inline-flex items-center gap-1 text-brand-700 hover:text-brand-900 font-semibold whitespace-nowrap shrink-0"
                               >
                                 <span>Abrir CV en Drive</span>
                                 <ExternalLink className="w-3.5 h-3.5" />
@@ -1368,7 +1368,7 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
               <button
                 type="button"
                 onClick={onOpenGoogleFormsSettings}
-                className="text-xs font-semibold text-blue-700 hover:text-blue-900 transition-colors cursor-pointer"
+                className="text-xs font-semibold text-brand-700 hover:text-brand-900 transition-colors cursor-pointer"
               >
                 Ver historial completo en Ajustes
               </button>

@@ -164,7 +164,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
           {/* Top bar */}
           <div className="px-5 sm:px-6 py-4 bg-neutral-950 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 border-b border-neutral-800 no-print">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold shrink-0">
               <Printer className="w-5 h-5" />
             </div>
             <div>
@@ -186,7 +186,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
             <button
               type="button"
               onClick={handlePrint}
-              className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer active:scale-98 shrink-0"
+              className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer active:scale-98 shrink-0"
             >
               <Printer className="w-4 h-4" />
               <span>Imprimir A4</span>
@@ -221,20 +221,20 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
             className="compare-print-sheet bg-white w-full max-w-[297mm] min-h-[210mm] h-auto shrink-0 p-6 sm:p-[12mm] shadow-2xl border border-neutral-300 text-neutral-900 rounded-lg space-y-6 flex flex-col justify-between print:min-h-0 print:rounded-none print:shadow-none print:border-none print:p-0"
           >
             {/* 1. Formal Institutional Header */}
-            <div className="flex items-start justify-between border-b-2 border-blue-900 pb-4 gap-4">
+            <div className="flex items-start justify-between border-b-2 border-brand-900 pb-4 gap-4">
               <div className="flex items-center gap-3.5">
                 {fundacion.logoUrl ? (
                   <img src={fundacion.logoUrl} alt="Logo" className="w-12 h-12 object-contain shrink-0" />
                 ) : (
-                  <div className="w-11 h-11 rounded-xl bg-blue-900 text-white flex items-center justify-center font-black text-base shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-brand-900 text-white flex items-center justify-center font-black text-base shrink-0">
                     C
                   </div>
                 )}
                 <div>
-                  <h1 className="font-serif text-xl sm:text-2xl font-black text-blue-950 tracking-tight leading-none">
+                  <h1 className="font-serif text-xl sm:text-2xl font-black text-brand-950 tracking-tight leading-none">
                     {fundacion.nombreFundacion}
                   </h1>
-                  <p className="text-xs font-black text-blue-800 uppercase tracking-widest mt-1">
+                  <p className="text-xs font-black text-brand-800 uppercase tracking-widest mt-1">
                     {activeReport?.title || 'Claustro · Informe Técnico Comparativo de Selección'}
                   </p>
                   <p className="text-[11px] text-neutral-600 mt-0.5">
@@ -263,7 +263,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
             {/* 2. Bloque 1: Matriz Comparativa Integral (Perfil, Méritos, Etapas y Destino) */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <h2 className="text-xs font-black uppercase tracking-wider text-blue-950">
+                <h2 className="text-xs font-black uppercase tracking-wider text-brand-950">
                   1. Matriz Comparativa Integral: Encaje, Formación, Idiomas y Destino ({candidates.length} aspirantes)
                 </h2>
                 <span className="text-[10px] text-neutral-500 font-semibold">
@@ -320,7 +320,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
                       return (
                         <td key={c.id} className="py-1.5 px-2.5 text-center border-l border-neutral-200">
                           <span className="font-bold text-neutral-900 mr-2">{c.score} / 5.0 ★</span>
-                          <span className="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 font-black text-blue-900">
+                          <span className="px-2 py-0.5 rounded bg-brand-50 border border-brand-200 font-black text-brand-900">
                             {mScore}% encaje
                           </span>
                         </td>
@@ -699,7 +699,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
             <button
               type="button"
               onClick={handlePrint}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-xs transition-all cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black shadow-xs transition-all cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               <span>Imprimir A4</span>

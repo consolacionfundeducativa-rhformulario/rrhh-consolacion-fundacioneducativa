@@ -407,11 +407,11 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                   </span>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-blue-50 border border-blue-200">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-blue-700 block">
+                <div className="p-3.5 rounded-2xl bg-brand-50 border border-brand-200">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-brand-700 block">
                     Con Idiomas B2/C1
                   </span>
-                  <span className="text-2xl font-black text-blue-900 font-mono mt-0.5 block">
+                  <span className="text-2xl font-black text-brand-900 font-mono mt-0.5 block">
                     {parsedCandidates.filter((c) => c.summary.bilingualLevel && !['B1', 'No especificado'].includes(c.summary.bilingualLevel)).length.toLocaleString()}
                   </span>
                 </div>
@@ -440,7 +440,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                     <span className="px-2.5 py-1 rounded-lg bg-white border border-sky-200 font-bold text-emerald-800">
                       {dedupePreviewStats.newCount.toLocaleString()} nuevos
                     </span>
-                    <span className="px-2.5 py-1 rounded-lg bg-white border border-sky-200 font-bold text-blue-800">
+                    <span className="px-2.5 py-1 rounded-lg bg-white border border-sky-200 font-bold text-brand-800">
                       {dedupePreviewStats.updatedExistingCount.toLocaleString()} fusionados con BD
                     </span>
                     {dedupePreviewStats.mergedWithinFileCount > 0 && (
@@ -497,7 +497,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                               <span className="text-neutral-400 text-[10px]">No</span>
                             )}
                           </td>
-                          <td className="py-2 px-2 text-blue-700 font-bold">
+                          <td className="py-2 px-2 text-brand-700 font-bold">
                             {cand.summary.bilingualLevel || 'B2'}
                           </td>
                           <td className="py-2 px-3 text-neutral-600 truncate max-w-xs">

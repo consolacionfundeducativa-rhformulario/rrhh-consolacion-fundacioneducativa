@@ -80,7 +80,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: 'Candidatos',
       icon: <Users className="w-5 h-5" />,
       badge: candidatesCount > 0 ? String(candidatesCount) : undefined,
-      badgeColor: 'bg-blue-400/25 text-white font-bold'
+      badgeColor: 'bg-brand-400/25 text-white font-bold'
     },
     {
       id: 'vacantes',
@@ -108,7 +108,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: 'Listados e Informes',
       icon: <FileSpreadsheet className="w-5 h-5" />,
       badge: 'PDF / Excel',
-      badgeColor: 'bg-blue-400/25 text-blue-200 font-bold'
+      badgeColor: 'bg-brand-400/25 text-brand-200 font-bold'
     },
     {
       id: 'comparar',
@@ -204,8 +204,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <Search
                   className={`w-4 h-4 ml-2.5 shrink-0 pointer-events-none transition-colors ${
                     currentNav === 'busqueda'
-                      ? 'text-blue-600'
-                      : 'text-amber-300 group-focus-within:text-blue-600'
+                      ? 'text-brand-600'
+                      : 'text-amber-300 group-focus-within:text-brand-600'
                   }`}
                 />
                 <input
@@ -241,8 +241,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   type="submit"
                   className={`mr-1.5 px-2 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer shrink-0 ${
                     currentNav === 'busqueda'
-                      ? 'bg-blue-600 text-white hover:bg-blue-700'
-                      : 'bg-white/15 hover:bg-white/25 text-white group-focus-within:bg-blue-600 group-focus-within:text-white'
+                      ? 'bg-brand-600 text-white hover:bg-brand-700'
+                      : 'bg-white/15 hover:bg-white/25 text-white group-focus-within:bg-brand-600 group-focus-within:text-white'
                   }`}
                   title="Buscar en ficha, PDF y documentos"
                 >

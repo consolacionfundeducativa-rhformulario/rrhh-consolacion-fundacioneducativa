@@ -534,7 +534,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
   const etapaColorBadge: Record<VacancyEtapa, { bg: string; text: string }> = {
     INF: { bg: 'bg-amber-100 border-amber-300', text: 'text-amber-900' },
     PRIM: { bg: 'bg-emerald-100 border-emerald-300', text: 'text-emerald-900' },
-    SEC: { bg: 'bg-blue-100 border-blue-300', text: 'text-blue-900' },
+    SEC: { bg: 'bg-brand-100 border-brand-300', text: 'text-brand-900' },
     BACH: { bg: 'bg-purple-100 border-purple-300', text: 'text-purple-900' },
     PAS: { bg: 'bg-teal-100 border-teal-300', text: 'text-teal-900' },
     CFGM: { bg: 'bg-orange-100 border-orange-300', text: 'text-orange-900' },
@@ -606,7 +606,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
             className={`flex items-center gap-3 px-6 sm:px-7 py-3.5 sm:py-4 rounded-2xl text-white text-base font-black transition-all shadow-lg active:scale-98 cursor-pointer ${
               isNoDocenteMode
                 ? 'bg-teal-600 hover:bg-teal-700 shadow-teal-600/30'
-                : 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/30'
+                : 'bg-brand-600 hover:bg-brand-700 shadow-brand-600/30'
             }`}
           >
             <Plus className="w-5 h-5 stroke-[3]" />
@@ -647,17 +647,17 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
           </div>
         </div>
 
-        <div className="bg-white rounded-3xl p-5 sm:p-6 border-2 border-blue-200/90 shadow-xs flex items-center justify-between">
+        <div className="bg-white rounded-3xl p-5 sm:p-6 border-2 border-brand-200/90 shadow-xs flex items-center justify-between">
           <div>
-            <span className="text-xs font-black uppercase tracking-wider text-blue-800 block">
+            <span className="text-xs font-black uppercase tracking-wider text-brand-800 block">
               En Selección / Entrevistas
             </span>
-            <span className="text-3xl sm:text-4xl font-black text-blue-950 font-sans tabular-nums mt-1 block">
+            <span className="text-3xl sm:text-4xl font-black text-brand-950 font-sans tabular-nums mt-1 block">
               {enSeleccionCount}
             </span>
-            <span className="text-xs text-blue-700 font-bold">Tribunal pedagógico</span>
+            <span className="text-xs text-brand-700 font-bold">Tribunal pedagógico</span>
           </div>
-          <div className="w-13 h-13 rounded-2xl bg-blue-100 text-blue-800 flex items-center justify-center">
+          <div className="w-13 h-13 rounded-2xl bg-brand-100 text-brand-800 flex items-center justify-center">
             <Users className="w-6 h-6" />
           </div>
         </div>
@@ -693,7 +693,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
               }
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-12 pr-4 py-3.5 text-sm sm:text-base font-semibold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 text-neutral-900 bg-neutral-50/60 shadow-2xs placeholder:text-neutral-400"
+              className="w-full pl-12 pr-4 py-3.5 text-sm sm:text-base font-semibold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 text-neutral-900 bg-neutral-50/60 shadow-2xs placeholder:text-neutral-400"
             />
           </div>
 
@@ -702,7 +702,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full px-4 py-3.5 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900 shadow-2xs cursor-pointer"
+              className="w-full px-4 py-3.5 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-900 shadow-2xs cursor-pointer"
             >
               <option value="all">Todos los Estados (10 Fases)</option>
               {(Object.keys(VACANCY_STATUS_CONFIG) as VacancyStatus[]).map((st) => (
@@ -718,7 +718,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
             <select
               value={colegioFilter}
               onChange={(e) => setColegioFilter(e.target.value)}
-              className="w-full px-4 py-3.5 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900 shadow-2xs cursor-pointer"
+              className="w-full px-4 py-3.5 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-900 shadow-2xs cursor-pointer"
             >
               <option value="all">Todos los Colegios Consolación</option>
               {schools.map((col) => (
@@ -735,7 +735,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
               <select
                 value={etapaFilter}
                 onChange={(e) => setEtapaFilter(e.target.value)}
-                className="w-full px-3 py-3.5 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900 shadow-2xs cursor-pointer"
+                className="w-full px-3 py-3.5 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-900 shadow-2xs cursor-pointer"
               >
                 <option value="all">Todas Etapas</option>
                 <option value="AULA_03">Aula Infantil (0-3)</option>
@@ -753,7 +753,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
               <button
                 onClick={() => setDisplayMode('table')}
                 className={`p-2 rounded-xl transition-all cursor-pointer ${
-                  displayMode === 'table' ? 'bg-white text-blue-600 shadow-xs' : 'text-neutral-500 hover:text-neutral-900'
+                  displayMode === 'table' ? 'bg-white text-brand-600 shadow-xs' : 'text-neutral-500 hover:text-neutral-900'
                 }`}
                 title="Vista de Tabla"
               >
@@ -762,7 +762,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
               <button
                 onClick={() => setDisplayMode('cards')}
                 className={`p-2 rounded-xl transition-all cursor-pointer ${
-                  displayMode === 'cards' ? 'bg-white text-blue-600 shadow-xs' : 'text-neutral-500 hover:text-neutral-900'
+                  displayMode === 'cards' ? 'bg-white text-brand-600 shadow-xs' : 'text-neutral-500 hover:text-neutral-900'
                 }`}
                 title="Vista de Tarjetas"
               >
@@ -825,7 +825,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                   setPriorityFilter('all');
                   setSearchQuery('');
                 }}
-                className="font-black text-blue-600 hover:underline cursor-pointer"
+                className="font-black text-brand-600 hover:underline cursor-pointer"
               >
                 Restablecer filtros
               </button>
@@ -881,7 +881,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                     return (
                       <tr
                         key={vac.id}
-                        className="hover:bg-blue-50/40 transition-colors group cursor-pointer"
+                        className="hover:bg-brand-50/40 transition-colors group cursor-pointer"
                         onClick={() => handleOpenEditModal(vac)}
                       >
                         {/* Nº Registro & Puesto */}
@@ -891,7 +891,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                               {vac.numRegistro || '—'}
                             </span>
                             <div className="space-y-1">
-                              <p className="font-black text-base text-neutral-950 group-hover:text-blue-600 transition-colors leading-snug">
+                              <p className="font-black text-base text-neutral-950 group-hover:text-brand-600 transition-colors leading-snug">
                                 {vac.puestoVacante || 'Sin denominación'}
                               </p>
                               <div className="flex items-center gap-2 text-xs text-neutral-500 flex-wrap">
@@ -927,8 +927,8 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                             return (
                               <div className="space-y-1">
                                 <p className="font-black text-sm text-neutral-950 flex items-center gap-1.5">
-                                  <Building className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                                  <span className="font-mono text-[11px] font-black px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 shrink-0">
+                                  <Building className="w-3.5 h-3.5 text-brand-600 shrink-0" />
+                                  <span className="font-mono text-[11px] font-black px-1.5 py-0.5 rounded bg-brand-50 text-brand-800 border border-brand-200 shrink-0">
                                     {displayCode}
                                   </span>
                                   <span>{displayName}</span>
@@ -1142,7 +1142,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                             </button>
                             <button
                               onClick={() => handleOpenEditModal(vac)}
-                              className="p-2 text-neutral-600 hover:text-blue-600 rounded-xl hover:bg-neutral-100 transition-colors cursor-pointer"
+                              className="p-2 text-neutral-600 hover:text-brand-600 rounded-xl hover:bg-neutral-100 transition-colors cursor-pointer"
                               title="Editar vacante"
                             >
                               <Edit className="w-4 h-4" />
@@ -1199,7 +1199,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
               <div
                 key={vac.id}
                 onClick={() => handleOpenEditModal(vac)}
-                className="bg-white rounded-3xl p-6 sm:p-7 border-2 border-neutral-200/90 hover:border-blue-400 transition-all shadow-sm hover:shadow-md cursor-pointer flex flex-col justify-between group space-y-5"
+                className="bg-white rounded-3xl p-6 sm:p-7 border-2 border-neutral-200/90 hover:border-brand-400 transition-all shadow-sm hover:shadow-md cursor-pointer flex flex-col justify-between group space-y-5"
               >
                 <div className="space-y-4">
                   {/* Fila superior: Ref + Prioridad + Estado */}
@@ -1229,7 +1229,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
 
                   {/* Título y Motivo */}
                   <div>
-                    <h3 className="font-black text-lg sm:text-xl text-neutral-950 group-hover:text-blue-600 transition-colors leading-snug">
+                    <h3 className="font-black text-lg sm:text-xl text-neutral-950 group-hover:text-brand-600 transition-colors leading-snug">
                       {vac.puestoVacante || 'Sin denominación'}
                     </h3>
                     <p className="text-xs text-neutral-500 font-semibold mt-1">
@@ -1251,8 +1251,8 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                     return (
                       <div className="p-3 rounded-2xl bg-neutral-50 border border-neutral-200/80 space-y-1">
                         <p className="text-xs sm:text-sm font-bold text-neutral-900 flex items-center gap-1.5">
-                          <Building className="w-4 h-4 text-blue-600 shrink-0" />
-                          <span className="font-mono text-[11px] font-black px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 shrink-0">
+                          <Building className="w-4 h-4 text-brand-600 shrink-0" />
+                          <span className="font-mono text-[11px] font-black px-1.5 py-0.5 rounded bg-brand-50 text-brand-800 border border-brand-200 shrink-0">
                             {displayCode}
                           </span>
                           <span>{displayName}</span>
@@ -1541,7 +1541,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                               <h4 className="font-black text-sm sm:text-base text-neutral-950 truncate">
                                 {cand.name}
                               </h4>
-                              <span className="text-xs font-mono font-bold text-blue-700 tabular-nums">
+                              <span className="text-xs font-mono font-bold text-brand-700 tabular-nums">
                                 {cand.rating} ★
                               </span>
                             </div>
@@ -1613,7 +1613,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                                 onNavigateToCandidatesWithFilter(cand.name);
                               }
                             }}
-                            className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                            className="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                           >
                             <span>Ver Ficha</span>
                             <ArrowUpRight className="w-3.5 h-3.5" />

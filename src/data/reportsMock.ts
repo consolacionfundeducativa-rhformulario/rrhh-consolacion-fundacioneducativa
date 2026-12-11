@@ -16,7 +16,7 @@ export interface TaxonomyTag {
 export const TAXONOMY_ZONAS: TaxonomyTag[] = [
   { id: 'zona-levante', name: 'Levante (incluye Provincia Castellón)', category: 'zona', colorBg: 'bg-amber-100', colorText: 'text-amber-900', colorBorder: 'border-amber-300' },
   { id: 'zona-murcia', name: 'MURCIA (incluye Caravaca y Espinardo)', category: 'zona', colorBg: 'bg-emerald-100', colorText: 'text-emerald-900', colorBorder: 'border-emerald-300' },
-  { id: 'zona-centro', name: 'ZONA CENTRO (incluye Madrid, Quintanar y Villacañas)', category: 'zona', colorBg: 'bg-blue-100', colorText: 'text-blue-900', colorBorder: 'border-blue-300' },
+  { id: 'zona-centro', name: 'ZONA CENTRO (incluye Madrid, Quintanar y Villacañas)', category: 'zona', colorBg: 'bg-brand-100', colorText: 'text-brand-900', colorBorder: 'border-brand-300' },
   { id: 'zona-sede', name: 'SEDE Fundación Educativa', category: 'zona', colorBg: 'bg-indigo-100', colorText: 'text-indigo-900', colorBorder: 'border-indigo-300' },
   { id: 'zona-zaragoza', name: 'ZARAGOZA', category: 'zona', colorBg: 'bg-violet-100', colorText: 'text-violet-900', colorBorder: 'border-violet-300' },
   { id: 'zona-menorca', name: 'MENORCA', category: 'zona', colorBg: 'bg-cyan-100', colorText: 'text-cyan-900', colorBorder: 'border-cyan-300' },
@@ -37,7 +37,7 @@ export const TAXONOMY_ETAPAS: TaxonomyTag[] = [
 
 export const TAXONOMY_MATERIAS: TaxonomyTag[] = [
   { id: 'asig-infantil-primaria', name: 'Infantil y Primaria (Tutoría)', category: 'materia', colorBg: 'bg-teal-100', colorText: 'text-teal-900', colorBorder: 'border-teal-300' },
-  { id: 'asig-matematicas', name: 'Matemáticas y Matemáticas Aplicadas', category: 'materia', colorBg: 'bg-blue-100', colorText: 'text-blue-900', colorBorder: 'border-blue-300' },
+  { id: 'asig-matematicas', name: 'Matemáticas y Matemáticas Aplicadas', category: 'materia', colorBg: 'bg-brand-100', colorText: 'text-brand-900', colorBorder: 'border-brand-300' },
   { id: 'asig-lengua', name: 'Lengua Castellana y Literatura', category: 'materia', colorBg: 'bg-amber-100', colorText: 'text-amber-900', colorBorder: 'border-amber-300' },
   { id: 'asig-fisica-quimica', name: 'Física y Química', category: 'materia', colorBg: 'bg-sky-100', colorText: 'text-sky-900', colorBorder: 'border-sky-300' },
   { id: 'asig-biologia-geologia', name: 'Biología y Geología', category: 'materia', colorBg: 'bg-emerald-100', colorText: 'text-emerald-900', colorBorder: 'border-emerald-300' },
@@ -59,7 +59,7 @@ export const TAXONOMY_MATERIAS: TaxonomyTag[] = [
 ];
 
 export const TAXONOMY_IDIOMAS: TaxonomyTag[] = [
-  { id: 'B2', name: 'Inglés B2 First', category: 'idioma', colorBg: 'bg-blue-100', colorText: 'text-blue-900', colorBorder: 'border-blue-300' },
+  { id: 'B2', name: 'Inglés B2 First', category: 'idioma', colorBg: 'bg-brand-100', colorText: 'text-brand-900', colorBorder: 'border-brand-300' },
   { id: 'C1', name: 'Inglés C1 Advanced', category: 'idioma', colorBg: 'bg-emerald-100', colorText: 'text-emerald-900', colorBorder: 'border-emerald-300' },
   { id: 'C2', name: 'Inglés C2 Proficiency', category: 'idioma', colorBg: 'bg-purple-100', colorText: 'text-purple-900', colorBorder: 'border-purple-300' },
   { id: 'FRANCES', name: 'Francés Acreditado', category: 'idioma', colorBg: 'bg-indigo-100', colorText: 'text-indigo-900', colorBorder: 'border-indigo-300' },
@@ -67,7 +67,7 @@ export const TAXONOMY_IDIOMAS: TaxonomyTag[] = [
 ];
 
 export const TAXONOMY_ESTADOS: TaxonomyTag[] = [
-  { id: 'En Proceso', name: 'En Proceso', category: 'estado', colorBg: 'bg-blue-100', colorText: 'text-blue-900', colorBorder: 'border-blue-300' },
+  { id: 'En Proceso', name: 'En Proceso', category: 'estado', colorBg: 'bg-brand-100', colorText: 'text-brand-900', colorBorder: 'border-brand-300' },
   { id: 'Entrevistado', name: 'Entrevistado', category: 'estado', colorBg: 'bg-amber-100', colorText: 'text-amber-900', colorBorder: 'border-amber-300' },
   { id: 'Apto', name: 'Apto (Bolsa)', category: 'estado', colorBg: 'bg-purple-100', colorText: 'text-purple-900', colorBorder: 'border-purple-300' },
   { id: 'Contratado', name: 'Contratado', category: 'estado', colorBg: 'bg-emerald-100', colorText: 'text-emerald-900', colorBorder: 'border-emerald-300' },

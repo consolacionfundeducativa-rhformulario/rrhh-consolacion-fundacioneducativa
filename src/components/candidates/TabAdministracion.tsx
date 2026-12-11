@@ -214,7 +214,7 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
       desc: 'Copia legible por ambas caras para el alta contractual.',
       doc: administracion.dniEscaneado,
       icon: CreditCard,
-      iconTone: 'bg-blue-50 text-blue-700 border-blue-200',
+      iconTone: 'bg-brand-50 text-brand-700 border-brand-200',
       buttonText: 'Subir copia DNI / NIE',
       ref: fileRefDni,
       hasDate: false,
@@ -499,7 +499,7 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
                         <button
                           type="button"
                           onClick={() => setPreviewDocName(item.doc.archivo!)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 border border-neutral-200 text-blue-700 text-xs font-semibold transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-brand-50 border border-neutral-200 text-brand-700 text-xs font-semibold transition-colors cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           <span>Ver</span>

@@ -84,7 +84,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
       {/* Header */}
       <div className="pb-4 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <span className="text-xs font-semibold text-blue-700">
+          <span className="text-xs font-semibold text-brand-700">
             Paso 1 de 5 · Datos personales y CV
           </span>
           <h3 className="text-xl font-bold text-neutral-950 mt-0.5">
@@ -97,8 +97,8 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
 
         <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
           {appliedDate && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 text-blue-900 border border-blue-200">
-              <Calendar className="w-3.5 h-3.5 text-blue-600" />
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-50 text-brand-900 border border-brand-200">
+              <Calendar className="w-3.5 h-3.5 text-brand-600" />
               <span>Fecha de envío / registro: <strong className="font-mono">{appliedDate}</strong></span>
             </span>
           )}
@@ -110,9 +110,9 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
       </div>
 
       {/* BLOQUE DESTACADO: SUBIDA DE FOTO CARNET Y SUBIDA DE CV */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 p-5 sm:p-6 rounded-3xl bg-blue-50/40 border-2 border-blue-100">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 p-5 sm:p-6 rounded-3xl bg-brand-50/40 border-2 border-brand-100">
         {/* Subir Foto Carnet (Col span 4) */}
-        <div className="md:col-span-4 bg-white p-5 rounded-2xl border-2 border-blue-200/80 shadow-2xs flex flex-col items-center text-center space-y-3">
+        <div className="md:col-span-4 bg-white p-5 rounded-2xl border-2 border-brand-200/80 shadow-2xs flex flex-col items-center text-center space-y-3">
           <span className="text-xs font-black text-neutral-900 uppercase tracking-wider block">
             Foto Carnet Oficial
           </span>
@@ -122,10 +122,10 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
               <img
                 src={personal.fotoCarnetUrl}
                 alt={`${personal.nombre} ${personal.apellidos}`}
-                className="w-28 h-36 rounded-2xl object-cover border-2 border-blue-300 shadow-sm"
+                className="w-28 h-36 rounded-2xl object-cover border-2 border-brand-300 shadow-sm"
               />
             ) : (
-              <div className="w-28 h-36 rounded-2xl bg-gradient-to-tr from-blue-900 to-indigo-700 text-amber-300 font-black text-3xl flex items-center justify-center border-2 border-blue-300 shadow-sm">
+              <div className="w-28 h-36 rounded-2xl bg-gradient-to-tr from-brand-900 to-indigo-700 text-amber-300 font-black text-3xl flex items-center justify-center border-2 border-brand-300 shadow-sm">
                 {personal.nombre ? personal.nombre[0] : 'U'}
                 {personal.apellidos ? personal.apellidos[0] : ''}
               </div>
@@ -153,7 +153,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
             <button
               type="button"
               onClick={() => photoInputRef.current?.click()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer active:scale-98"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer active:scale-98"
             >
               <Camera className="w-3.5 h-3.5" />
               <span>{personal.fotoCarnetUrl ? 'Cambiar Foto' : 'Subir Foto Carnet'}</span>
@@ -177,11 +177,11 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
         </div>
 
         {/* Subir Curriculum Vitae (Col span 8) */}
-        <div className="md:col-span-8 bg-white p-5 rounded-2xl border-2 border-blue-200/80 shadow-2xs flex flex-col justify-between space-y-4">
+        <div className="md:col-span-8 bg-white p-5 rounded-2xl border-2 border-brand-200/80 shadow-2xs flex flex-col justify-between space-y-4">
           <div>
             <div className="flex items-center justify-between">
               <span className="text-xs font-black text-neutral-900 uppercase tracking-wider flex items-center gap-2">
-                <FileText className="w-4 h-4 text-blue-600" />
+                <FileText className="w-4 h-4 text-brand-600" />
                 <span>Curriculum Vitae Actualizado (PDF)</span>
               </span>
               <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded border border-emerald-200">
@@ -213,7 +213,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
                     setCvNotice(`Vista previa lista para "${name}". Puedes abrir el archivo original desde Carpeta Drive.`);
                     setTimeout(() => setCvNotice(null), 4000);
                   }}
-                  className="p-2 text-neutral-600 hover:text-blue-600 rounded-lg hover:bg-white border border-neutral-200 transition-colors cursor-pointer"
+                  className="p-2 text-neutral-600 hover:text-brand-600 rounded-lg hover:bg-white border border-neutral-200 transition-colors cursor-pointer"
                   title="Ver documento"
                 >
                   <Eye className="w-4 h-4" />
@@ -225,7 +225,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
                     setCvNotice(`Descarga preparada para "${name}".`);
                     setTimeout(() => setCvNotice(null), 4000);
                   }}
-                  className="p-2 text-neutral-600 hover:text-blue-600 rounded-lg hover:bg-white border border-neutral-200 transition-colors cursor-pointer"
+                  className="p-2 text-neutral-600 hover:text-brand-600 rounded-lg hover:bg-white border border-neutral-200 transition-colors cursor-pointer"
                   title="Descargar documento"
                 >
                   <Download className="w-4 h-4" />
@@ -233,7 +233,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
               </div>
             </div>
             {cvNotice && (
-              <p className="mt-2 text-xs font-medium text-blue-800 bg-blue-50 px-3 py-2 rounded-xl border border-blue-200">
+              <p className="mt-2 text-xs font-medium text-brand-800 bg-brand-50 px-3 py-2 rounded-xl border border-brand-200">
                 {cvNotice}
               </p>
             )}
@@ -255,7 +255,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
             <button
               type="button"
               onClick={() => cvInputRef.current?.click()}
-              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer active:scale-98 shrink-0"
+              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer active:scale-98 shrink-0"
             >
               <Upload className="w-4 h-4" />
               <span>Subir / Reemplazar CV</span>
@@ -272,7 +272,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
             DNI / NIE *
           </label>
           <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-blue-600">
+            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-brand-600">
               <CreditCard className="w-5 h-5" />
             </div>
             <input
@@ -280,7 +280,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
               value={personal.dni}
               onChange={(e) => onChange('dni', e.target.value.toUpperCase())}
               placeholder="Ej. 12345678Z"
-              className="w-full pl-12 pr-4 py-3 text-sm sm:text-base font-mono font-black rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 transition-all text-neutral-950 bg-neutral-50/50"
+              className="w-full pl-12 pr-4 py-3 text-sm sm:text-base font-mono font-black rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-500/10 transition-all text-neutral-950 bg-neutral-50/50"
             />
           </div>
           <p className="text-xs text-neutral-500 font-medium mt-1.5">
@@ -294,7 +294,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
             Nombre *
           </label>
           <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-blue-600">
+            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-brand-600">
               <User className="w-5 h-5" />
             </div>
             <input
@@ -302,7 +302,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
               value={personal.nombre}
               onChange={(e) => onChange('nombre', e.target.value)}
               placeholder="Nombre de pila"
-              className="w-full pl-12 pr-4 py-3 text-sm sm:text-base font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 transition-all text-neutral-950"
+              className="w-full pl-12 pr-4 py-3 text-sm sm:text-base font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-500/10 transition-all text-neutral-950"
             />
           </div>
         </div>
@@ -313,7 +313,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
             Apellidos *
           </label>
           <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-blue-600">
+            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-brand-600">
               <User className="w-5 h-5" />
             </div>
             <input
@@ -321,7 +321,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
               value={personal.apellidos}
               onChange={(e) => onChange('apellidos', e.target.value)}
               placeholder="Primer y segundo apellido"
-              className="w-full pl-12 pr-4 py-3 text-sm sm:text-base font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 transition-all text-neutral-950"
+              className="w-full pl-12 pr-4 py-3 text-sm sm:text-base font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-500/10 transition-all text-neutral-950"
             />
           </div>
         </div>
@@ -332,14 +332,14 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
             Fecha de nacimiento *
           </label>
           <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-blue-600">
+            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-brand-600">
               <Calendar className="w-5 h-5" />
             </div>
             <input
               type="date"
               value={normalizeDateInput(personal.fechaNacimiento)}
               onChange={(e) => onChange('fechaNacimiento', e.target.value)}
-              className="w-full pl-12 pr-4 py-3 text-sm sm:text-base font-mono font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 transition-all text-neutral-950 bg-white"
+              className="w-full pl-12 pr-4 py-3 text-sm sm:text-base font-mono font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-500/10 transition-all text-neutral-950 bg-white"
             />
           </div>
           <p className="text-xs text-neutral-500 font-medium mt-1.5">
@@ -353,7 +353,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
             Teléfono de contacto *
           </label>
           <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-blue-600">
+            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-brand-600">
               <Phone className="w-5 h-5" />
             </div>
             <input
@@ -361,7 +361,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
               value={personal.telefono}
               onChange={(e) => onChange('telefono', e.target.value)}
               placeholder="+34 600 000 000"
-              className="w-full pl-12 pr-4 py-3 text-sm sm:text-base font-mono font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 transition-all text-neutral-950"
+              className="w-full pl-12 pr-4 py-3 text-sm sm:text-base font-mono font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-500/10 transition-all text-neutral-950"
             />
           </div>
         </div>
@@ -372,7 +372,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
             Email de contacto *
           </label>
           <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-blue-600">
+            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-brand-600">
               <Mail className="w-5 h-5" />
             </div>
             <input
@@ -380,7 +380,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
               value={personal.email}
               onChange={(e) => onChange('email', e.target.value)}
               placeholder="docente@ejemplo.com"
-              className="w-full pl-12 pr-4 py-3 text-sm sm:text-base font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 transition-all text-neutral-950"
+              className="w-full pl-12 pr-4 py-3 text-sm sm:text-base font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-500/10 transition-all text-neutral-950"
             />
           </div>
           <p className="text-xs text-neutral-500 font-medium mt-1.5">
@@ -394,7 +394,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
             Ciudad de residencia *
           </label>
           <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-blue-600">
+            <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-brand-600">
               <MapPin className="w-5 h-5" />
             </div>
             <input
@@ -402,7 +402,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
               value={personal.ciudad}
               onChange={(e) => onChange('ciudad', e.target.value)}
               placeholder="Ej. Madrid, Castellón, Valencia..."
-              className="w-full pl-12 pr-4 py-3 text-sm sm:text-base font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 transition-all text-neutral-950"
+              className="w-full pl-12 pr-4 py-3 text-sm sm:text-base font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-500/10 transition-all text-neutral-950"
             />
           </div>
         </div>
@@ -416,7 +416,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, appliedDate,
             <select
               value={personal.provincia}
               onChange={(e) => onChange('provincia', e.target.value)}
-              className="w-full px-4 py-3 text-sm sm:text-base font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 transition-all text-neutral-950 bg-white"
+              className="w-full px-4 py-3 text-sm sm:text-base font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-500/10 transition-all text-neutral-950 bg-white"
             >
               <option value="">Selecciona provincia</option>
               {PROVINCIAS_ESPANA.map((prov) => (

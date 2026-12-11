@@ -43,7 +43,7 @@ export const PlaceholderView: React.FC<PlaceholderViewProps> = ({
     candidatos: {
       title: 'Candidatos',
       subtitle: 'Base de datos curricular y baremación de aspirantes docentes',
-      icon: <Users className="w-8 h-8 text-blue-600" />,
+      icon: <Users className="w-8 h-8 text-brand-600" />,
       specs: [
         'Filtro por especialidad docente (Infantil, Primaria, Secundaria, Bachillerato)',
         'Búsqueda por titulación, máster de profesorado y nivel C1/C2 de idiomas',

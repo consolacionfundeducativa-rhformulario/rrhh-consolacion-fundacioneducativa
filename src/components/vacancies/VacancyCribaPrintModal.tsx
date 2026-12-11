@@ -294,7 +294,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
               <button
                 type="button"
                 onClick={handlePrint}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm cursor-pointer transition-colors"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs shadow-sm cursor-pointer transition-colors"
               >
                 <Printer className="w-4 h-4" />
                 <span>Imprimir DIN A4</span>
@@ -334,7 +334,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                   type="checkbox"
                   checked={includeContact}
                   onChange={(e) => setIncludeContact(e.target.checked)}
-                  className="rounded border-neutral-300 text-blue-600"
+                  className="rounded border-neutral-300 text-brand-600"
                 />
                 <span>Incluir teléfono y email</span>
               </label>
@@ -343,7 +343,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                   type="checkbox"
                   checked={includeInterests}
                   onChange={(e) => setIncludeInterests(e.target.checked)}
-                  className="rounded border-neutral-300 text-blue-600"
+                  className="rounded border-neutral-300 text-brand-600"
                 />
                 <span>Incluir colegios de interés</span>
               </label>
@@ -352,7 +352,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                   type="checkbox"
                   checked={includeFirma}
                   onChange={(e) => setIncludeFirma(e.target.checked)}
-                  className="rounded border-neutral-300 text-blue-600"
+                  className="rounded border-neutral-300 text-brand-600"
                 />
                 <span>Bloque de firma</span>
               </label>
@@ -389,9 +389,9 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
               }`}
             >
               {/* Membrete institucional */}
-              <div className="flex items-start justify-between gap-4 pb-4 border-b-2 border-blue-900">
+              <div className="flex items-start justify-between gap-4 pb-4 border-b-2 border-brand-900">
                 <div className="space-y-1">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-blue-800">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-brand-800">
                     {fundacion.nombreFundacion || 'Consolación Fundación Educativa'} · Selección y RRHH
                   </p>
                   <h1 className="text-lg sm:text-xl font-black text-neutral-950">
@@ -437,23 +437,23 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-[11px]">
                   <thead>
-                    <tr className="bg-blue-950 text-white">
-                      <th className="py-2 px-2 font-bold border border-blue-900 text-center w-8">#</th>
-                      <th className="py-2 px-2.5 font-bold border border-blue-900">Candidato/a</th>
-                      <th className="py-2 px-2.5 font-bold border border-blue-900">Residencia y proximidad</th>
+                    <tr className="bg-brand-950 text-white">
+                      <th className="py-2 px-2 font-bold border border-brand-900 text-center w-8">#</th>
+                      <th className="py-2 px-2.5 font-bold border border-brand-900">Candidato/a</th>
+                      <th className="py-2 px-2.5 font-bold border border-brand-900">Residencia y proximidad</th>
                       {includeContact && (
-                        <th className="py-2 px-2.5 font-bold border border-blue-900">Contacto</th>
+                        <th className="py-2 px-2.5 font-bold border border-brand-900">Contacto</th>
                       )}
-                      <th className="py-2 px-2.5 font-bold border border-blue-900">
+                      <th className="py-2 px-2.5 font-bold border border-brand-900">
                         {isPasVacancy ? 'CV (PDF) y Exp.' : 'Titulación y Exp.'}
                       </th>
-                      <th className="py-2 px-2.5 font-bold border border-blue-900">
+                      <th className="py-2 px-2.5 font-bold border border-brand-900">
                         {isPasVacancy ? 'Criba No Docente (Zona / PDF)' : 'Criba 1→6 e Idiomas'}
                       </th>
                       {includeInterests && (
-                        <th className="py-2 px-2.5 font-bold border border-blue-900">Colegios de interés</th>
+                        <th className="py-2 px-2.5 font-bold border border-brand-900">Colegios de interés</th>
                       )}
-                      <th className="py-2 px-2 font-bold border border-blue-900 text-center">Afinidad</th>
+                      <th className="py-2 px-2 font-bold border border-brand-900 text-center">Afinidad</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -496,7 +496,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                             </td>
                             <td className="py-2 px-2.5 border border-neutral-200 align-top">
                               <span className="inline-flex items-start gap-1 text-neutral-800 font-medium">
-                                <MapPin className="w-3 h-3 text-blue-700 shrink-0 mt-0.5" />
+                                <MapPin className="w-3 h-3 text-brand-700 shrink-0 mt-0.5" />
                                 <span>{ev.candidateResidence || 'No especificada'}</span>
                               </span>
                               {ev.residenceProximityTier > 0 && (

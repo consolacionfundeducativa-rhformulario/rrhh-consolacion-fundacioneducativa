@@ -142,7 +142,7 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               <span>Imprimir</span>
@@ -182,20 +182,20 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
           >
             <div className="space-y-6">
             {/* Header */}
-            <div className="flex items-start justify-between border-b-2 border-blue-900 pb-4 gap-4">
+            <div className="flex items-start justify-between border-b-2 border-brand-900 pb-4 gap-4">
               <div className="flex items-center gap-3">
                 {fundacion.logoUrl ? (
                   <img src={fundacion.logoUrl} alt="Logo" className="w-12 h-12 object-contain shrink-0" />
                 ) : (
-                  <div className="w-11 h-11 rounded-xl bg-blue-900 text-white flex items-center justify-center p-2 shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-brand-900 text-white flex items-center justify-center p-2 shrink-0">
                     <ConsolacionEmblem className="w-7 h-7" />
                   </div>
                 )}
                 <div>
-                  <h1 className="font-serif text-lg font-bold text-blue-950 leading-tight">
+                  <h1 className="font-serif text-lg font-bold text-brand-950 leading-tight">
                     {fundacion.nombreFundacion}
                   </h1>
-                  <p className="text-xs font-semibold text-blue-800">
+                  <p className="text-xs font-semibold text-brand-800">
                     Ficha Oficial de Vacante y Convocatoria
                   </p>
                   <p className="text-[11px] text-slate-500">
@@ -215,7 +215,7 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
 
             {/* Bloque 1: Identificación y Ubicación */}
             <section className="space-y-2.5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-blue-900 border-b border-slate-200 pb-1">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-brand-900 border-b border-slate-200 pb-1">
                 1. Identificación y Centro de Destino
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -238,7 +238,7 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
 
             {/* Bloque 2: Etapa, Especialidad y Requisitos (o Palabras CV para No Docentes) */}
             <section className="space-y-2.5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-blue-900 border-b border-slate-200 pb-1">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-brand-900 border-b border-slate-200 pb-1">
                 {isPasVacancy ? '2. Área No Docente, Búsqueda en CV (PDF) y Experiencia' : '2. Etapa, Especialidad y Requisitos'}
               </h2>
               {isPasVacancy ? (
@@ -336,7 +336,7 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
 
             {/* Bloque 3: Gestión, Prioridad, Estado y Responsable */}
             <section className="space-y-2.5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-blue-900 border-b border-slate-200 pb-1">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-brand-900 border-b border-slate-200 pb-1">
                 3. Estado, Prioridad, Motivos y Responsable
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
@@ -371,7 +371,7 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
 
             {/* Bloque 4: Candidatos Asignados y Observaciones */}
             <section className="space-y-2.5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-blue-900 border-b border-slate-200 pb-1">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-brand-900 border-b border-slate-200 pb-1">
                 4. Candidatos Vinculados ({assignedCandidates.length}) y Observaciones
               </h2>
               {assignedCandidates.length > 0 ? (

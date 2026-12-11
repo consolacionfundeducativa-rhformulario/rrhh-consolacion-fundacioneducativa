@@ -19,12 +19,12 @@ export const CALENDAR_CATEGORIES: CalendarCategoryConfig[] = [
     label: 'Entrevistas y Selección',
     description: 'Entrevistas a candidatos, pruebas didácticas, tribunales y comités de selección.',
     colorName: 'Azul',
-    bgBadge: 'bg-blue-100',
-    textBadge: 'text-blue-900',
-    borderBadge: 'border-blue-300',
-    dotColor: 'bg-blue-600',
-    calendarBarColor: 'bg-blue-600 text-white hover:bg-blue-700',
-    iconBg: 'bg-blue-100 text-blue-700'
+    bgBadge: 'bg-brand-100',
+    textBadge: 'text-brand-900',
+    borderBadge: 'border-brand-300',
+    dotColor: 'bg-brand-600',
+    calendarBarColor: 'bg-brand-600 text-white hover:bg-brand-700',
+    iconBg: 'bg-brand-100 text-brand-700'
   },
   {
     id: 'contratos',

@@ -244,7 +244,7 @@ export const KeywordSearchView: React.FC<KeywordSearchViewProps> = ({
 
           <div className="text-xs text-neutral-500 flex items-center gap-2 shrink-0 tabular-nums flex-wrap">
             {isLoadingAllDetails && (
-              <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-semibold">
+              <span className="px-2 py-0.5 rounded-md bg-brand-50 text-brand-700 border border-brand-200 font-semibold">
                 Indexando expedientes completos...
               </span>
             )}
@@ -271,7 +271,7 @@ export const KeywordSearchView: React.FC<KeywordSearchViewProps> = ({
               value={query}
               onChange={(e) => onQueryChange(e.target.value)}
               placeholder="Escribe una o varias palabras (ej. deca valenciano, administración, secretaría, mantenimiento)..."
-              className="w-full pl-10 pr-10 py-3 rounded-xl border border-neutral-300 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-blue-600 text-sm text-neutral-950 font-medium"
+              className="w-full pl-10 pr-10 py-3 rounded-xl border border-neutral-300 bg-neutral-50/70 focus:bg-white focus:outline-none focus:border-brand-600 text-sm text-neutral-950 font-medium"
             />
             {query && (
               <button
@@ -292,9 +292,9 @@ export const KeywordSearchView: React.FC<KeywordSearchViewProps> = ({
             className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-neutral-300 bg-white hover:bg-neutral-50 disabled:opacity-50 text-xs sm:text-sm font-semibold text-neutral-800 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             {driveSearching ? (
-              <RefreshCw className="w-4 h-4 animate-spin text-blue-600" />
+              <RefreshCw className="w-4 h-4 animate-spin text-brand-600" />
             ) : (
-              <Cloud className={`w-4 h-4 ${hasDriveToken ? 'text-emerald-600' : 'text-blue-600'}`} />
+              <Cloud className={`w-4 h-4 ${hasDriveToken ? 'text-emerald-600' : 'text-brand-600'}`} />
             )}
             <span>
               {driveSearching
@@ -397,7 +397,7 @@ export const KeywordSearchView: React.FC<KeywordSearchViewProps> = ({
               aria-label="Filtrar resultados por fase"
               value={stageFilter}
               onChange={(e) => setStageFilter(e.target.value)}
-              className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white text-neutral-800 border border-neutral-200 focus:outline-none focus:border-blue-600 cursor-pointer"
+              className="px-3 py-1.5 rounded-xl text-xs font-medium bg-white text-neutral-800 border border-neutral-200 focus:outline-none focus:border-brand-600 cursor-pointer"
             >
               <option value="todas">Todas las fases</option>
               <option value="revision">Revisión Curricular</option>
@@ -477,7 +477,7 @@ export const KeywordSearchView: React.FC<KeywordSearchViewProps> = ({
                 type="button"
                 onClick={handleSearchInGoogleDrive}
                 disabled={driveSearching}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold cursor-pointer"
               >
                 <Cloud className="w-4 h-4" />
                 <span>Buscar en archivos de Google Drive</span>
@@ -507,7 +507,7 @@ export const KeywordSearchView: React.FC<KeywordSearchViewProps> = ({
                         onClick={() =>
                           onOpenCandidateProfile(cand.id, matchedSections[0]?.tabId || 1)
                         }
-                        className="text-base font-bold text-neutral-950 hover:text-blue-700 text-left cursor-pointer"
+                        className="text-base font-bold text-neutral-950 hover:text-brand-700 text-left cursor-pointer"
                       >
                         <HighlightedText text={cand.name} query={effectiveQuery} />
                       </button>
@@ -571,7 +571,7 @@ export const KeywordSearchView: React.FC<KeywordSearchViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenCandidateProfile(cand.id, sec.tabId)}
-                        className="inline-flex items-center gap-1.5 font-semibold text-blue-800 hover:underline shrink-0 text-left cursor-pointer"
+                        className="inline-flex items-center gap-1.5 font-semibold text-brand-800 hover:underline shrink-0 text-left cursor-pointer"
                       >
                         {sec.source === 'documento_cv' ||
                         sec.source === 'documento_adjunto' ||
@@ -595,7 +595,7 @@ export const KeywordSearchView: React.FC<KeywordSearchViewProps> = ({
                           href={sec.driveUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 hover:underline shrink-0"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 hover:underline shrink-0"
                         >
                           <span>Abrir archivo</span>
                           <ExternalLink className="w-3 h-3" />

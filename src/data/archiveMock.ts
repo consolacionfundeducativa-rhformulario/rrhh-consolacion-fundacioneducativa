@@ -79,7 +79,7 @@ export const MOTIVOS_CANDIDATOS_CONFIG: Record<
   no_supero_entrevista: {
     label: 'Proceso No Superado',
     categoria: 'descartada',
-    badgeClass: 'bg-blue-100 text-blue-900 border-blue-300',
+    badgeClass: 'bg-brand-100 text-brand-900 border-brand-300',
     desc: 'Participó en entrevista pedagógica pero no fue seleccionado para oferta.'
   },
   baja_voluntaria: {

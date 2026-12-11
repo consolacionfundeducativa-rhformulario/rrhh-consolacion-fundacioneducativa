@@ -82,11 +82,11 @@ export const AddDropdownItemModal: React.FC<AddDropdownItemModalProps> = ({
       <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-2 border-neutral-200 space-y-4 animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
+            <div className="w-10 h-10 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center font-bold">
               <ListFilter className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-[11px] font-black uppercase text-blue-700">
+              <span className="text-[11px] font-black uppercase text-brand-700">
                 {categoryLabel}
               </span>
               <h3 className="text-base font-black text-neutral-950">
@@ -118,7 +118,7 @@ export const AddDropdownItemModal: React.FC<AddDropdownItemModalProps> = ({
               }
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-xs font-bold rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-950"
+              className="w-full px-3.5 py-2.5 text-xs font-bold rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950"
             />
           </div>
 
@@ -175,7 +175,7 @@ export const AddDropdownItemModal: React.FC<AddDropdownItemModalProps> = ({
                     }}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all border-2 cursor-pointer ${
                       etapasIds.includes(stage.id)
-                        ? 'bg-blue-600 text-white border-blue-600'
+                        ? 'bg-brand-600 text-white border-brand-600'
                         : 'bg-neutral-50 text-neutral-700 border-neutral-200'
                     }`}
                   >
@@ -210,7 +210,7 @@ export const AddDropdownItemModal: React.FC<AddDropdownItemModalProps> = ({
             <button
               type="submit"
               disabled={isSaving || !name.trim()}
-              className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-black shadow-xs cursor-pointer active:scale-98"
+              className="flex items-center gap-1.5 px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white font-black shadow-xs cursor-pointer active:scale-98"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{isSaving ? 'Guardando...' : 'Guardar Opción'}</span>

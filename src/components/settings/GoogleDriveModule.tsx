@@ -711,7 +711,7 @@ export const GoogleDriveModule: React.FC<GoogleDriveModuleProps> = ({
                       type="checkbox"
                       checked={includeInformeDoc}
                       onChange={(e) => setIncludeInformeDoc(e.target.checked)}
-                      className="w-4 h-4 rounded border-neutral-300 text-blue-600"
+                      className="w-4 h-4 rounded border-neutral-300 text-brand-600"
                     />
                     <span className="font-bold text-neutral-900">Informe Word (.doc)</span>
                   </label>

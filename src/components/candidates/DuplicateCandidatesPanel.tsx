@@ -521,7 +521,7 @@ export const DuplicateCandidatesPanel: React.FC<DuplicateCandidatesPanelProps> =
                                 </span>
                               )}
                               {isRecommended && !isSelectedMaster && (
-                                <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 text-[10px] font-bold">
+                                <span className="px-2 py-0.5 rounded-md bg-brand-100 text-brand-800 text-[10px] font-bold">
                                   Recomendada
                                 </span>
                               )}
@@ -577,7 +577,7 @@ export const DuplicateCandidatesPanel: React.FC<DuplicateCandidatesPanelProps> =
                               </span>
                             )}
                             {member.hasDocuments && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-100 text-blue-900 text-[10px] font-bold">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand-100 text-brand-900 text-[10px] font-bold">
                                 <FileCheck className="w-3 h-3" />
                                 Docs admin.
                               </span>
@@ -605,7 +605,7 @@ export const DuplicateCandidatesPanel: React.FC<DuplicateCandidatesPanelProps> =
                                 e.stopPropagation();
                                 onOpenCandidateProfile(member.candidate.id);
                               }}
-                              className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-700 hover:text-blue-900 cursor-pointer"
+                              className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:text-brand-900 cursor-pointer"
                             >
                               <span>Ver ficha</span>
                               <ExternalLink className="w-3 h-3" />

@@ -34,7 +34,7 @@ export const ThemeSettingsTab: React.FC<ThemeSettingsTabProps> = ({
   return (
     <div className="space-y-6">
       {/* Informative Header Banner */}
-      <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-purple-950 p-6 sm:p-8 rounded-3xl text-white shadow-sm border border-neutral-200">
+      <div className="bg-gradient-to-r from-brand-900 via-indigo-900 to-purple-950 p-6 sm:p-8 rounded-3xl text-white shadow-sm border border-neutral-200">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md text-amber-300 flex items-center justify-center shrink-0 border border-white/20">
@@ -45,12 +45,12 @@ export const ThemeSettingsTab: React.FC<ThemeSettingsTabProps> = ({
                 <span className="text-[10px] font-black uppercase tracking-wider text-amber-300 bg-white/10 px-2.5 py-0.5 rounded-full">
                   IDENTIDAD VISUAL Y ERGONOMÍA
                 </span>
-                <span className="text-xs text-blue-200 font-bold">4 Propuestas Exclusivas</span>
+                <span className="text-xs text-brand-200 font-bold">4 Propuestas Exclusivas</span>
               </div>
               <h3 className="text-xl sm:text-2xl font-black text-white mt-1">
                 Propuestas de Color, Tipografía y Ambiente
               </h3>
-              <p className="text-xs sm:text-sm text-blue-100 max-w-2xl mt-1 leading-relaxed">
+              <p className="text-xs sm:text-sm text-brand-100 max-w-2xl mt-1 leading-relaxed">
                 Selecciona la atmósfera visual que mejor responda al momento institucional. Cada propuesta ha sido formulada para ofrecer descanso ocular en jornadas prolongadas de selección, alto contraste y calidez vocacional.
               </p>
             </div>
@@ -76,7 +76,7 @@ export const ThemeSettingsTab: React.FC<ThemeSettingsTabProps> = ({
               key={themeOption.id}
               className={`bg-white rounded-3xl p-6 sm:p-7 border-2 transition-all flex flex-col justify-between shadow-xs ${
                 isActive
-                  ? 'border-blue-600 ring-4 ring-blue-600/15 shadow-md'
+                  ? 'border-brand-600 ring-4 ring-brand-600/15 shadow-md'
                   : 'border-neutral-200/90 hover:border-neutral-300 hover:shadow-sm'
               }`}
             >
@@ -101,8 +101,8 @@ export const ThemeSettingsTab: React.FC<ThemeSettingsTabProps> = ({
                   </div>
 
                   {isActive ? (
-                    <span className="px-3 py-1 rounded-full text-xs font-black bg-blue-100 text-blue-800 border border-blue-200 flex items-center gap-1.5 shrink-0 shadow-2xs">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-blue-600" />
+                    <span className="px-3 py-1 rounded-full text-xs font-black bg-brand-100 text-brand-800 border border-brand-200 flex items-center gap-1.5 shrink-0 shadow-2xs">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-brand-600" />
                       <span>Activa</span>
                     </span>
                   ) : (
@@ -179,7 +179,7 @@ export const ThemeSettingsTab: React.FC<ThemeSettingsTabProps> = ({
                   </div>
                   <div className="p-3 bg-white flex items-center justify-between gap-2 border-t border-neutral-100">
                     <span className="text-[11px] text-neutral-600 font-medium">Bolsa Docente 2026/27</span>
-                    <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-blue-50 text-blue-900 border border-blue-200">
+                    <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-brand-50 text-brand-900 border border-brand-200">
                       10 Aspirantes
                     </span>
                   </div>

@@ -45,7 +45,7 @@ export const GoogleFormPreviewModal: React.FC<GoogleFormPreviewModalProps> = ({
     <div className="fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
       <div className="bg-white rounded-3xl max-w-3xl w-full my-6 shadow-2xl border-2 border-neutral-200 animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[92vh] overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-5 bg-gradient-to-r from-purple-800 via-indigo-700 to-blue-800 text-white flex items-center justify-between shrink-0">
+        <div className="px-6 py-5 bg-gradient-to-r from-purple-800 via-indigo-700 to-brand-800 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center font-bold text-white border border-white/20">
               <FileText className="w-5 h-5" />
@@ -92,7 +92,7 @@ export const GoogleFormPreviewModal: React.FC<GoogleFormPreviewModalProps> = ({
               <button
                 type="button"
                 onClick={handleCopy}
-                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer shrink-0"
+                className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-all shadow-xs cursor-pointer shrink-0"
               >
                 {copied ? <CheckCircle className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
                 <span>{copied ? '¡Copiado!' : 'Copiar'}</span>
@@ -134,7 +134,7 @@ export const GoogleFormPreviewModal: React.FC<GoogleFormPreviewModalProps> = ({
                   <span className="font-bold text-neutral-800 block">1. Datos Personales y Contacto *</span>
                   <span className="text-[11px] text-neutral-500">Nombre, Apellidos, DNI/NIE, Fecha de Nacimiento, Teléfono y Correo electrónico</span>
                 </div>
-                <span className="font-mono text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">➔ Pestaña 1: Personal</span>
+                <span className="font-mono text-[10px] font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded">➔ Pestaña 1: Personal</span>
               </div>
 
               <div className="p-3 rounded-xl bg-neutral-50 border border-neutral-200 flex items-center justify-between">
@@ -172,12 +172,12 @@ export const GoogleFormPreviewModal: React.FC<GoogleFormPreviewModalProps> = ({
           </div>
 
           {/* Quick Simulation Trigger */}
-          <div className="p-4 rounded-2xl bg-blue-50 border-2 border-blue-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="p-4 rounded-2xl bg-brand-50 border-2 border-brand-200 flex flex-col sm:flex-row items-center justify-between gap-3">
             <div>
-              <span className="font-black text-xs text-blue-950 block">
+              <span className="font-black text-xs text-brand-950 block">
                 ¿Deseas probar la recogida y colocación automática?
               </span>
-              <span className="text-[11px] text-blue-800 font-medium">
+              <span className="text-[11px] text-brand-800 font-medium">
                 Ejecuta una simulación para ver cómo los datos viajan desde el formulario hasta la ficha del candidato en Claustro.
               </span>
             </div>
@@ -188,7 +188,7 @@ export const GoogleFormPreviewModal: React.FC<GoogleFormPreviewModalProps> = ({
                 onClose();
                 onSimulateIngestion();
               }}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer shrink-0 active:scale-98"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer shrink-0 active:scale-98"
             >
               <Sparkles className="w-4 h-4 text-amber-300" />
               <span>Simular Ingesta en Vivo</span>

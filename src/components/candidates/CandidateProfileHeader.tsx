@@ -116,10 +116,10 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
     { bg: string; text: string; border: string; icon: React.ReactNode }
   > = {
     'En Proceso': {
-      bg: 'bg-blue-100',
-      text: 'text-blue-900',
-      border: 'border-blue-300',
-      icon: <Clock className="w-4 h-4 text-blue-700" />,
+      bg: 'bg-brand-100',
+      text: 'text-brand-900',
+      border: 'border-brand-300',
+      icon: <Clock className="w-4 h-4 text-brand-700" />,
     },
     'Entrevistado': {
       bg: 'bg-amber-100',
@@ -221,7 +221,7 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
               <div className="absolute right-0 top-11 z-40 bg-white rounded-2xl shadow-xl border border-neutral-200 p-3 w-80 sm:w-96 text-xs">
                 <div className="flex items-center justify-between pb-2 mb-2 border-b border-neutral-100">
                   <span className="font-bold text-neutral-900 flex items-center gap-1.5">
-                    <Search className="w-3.5 h-3.5 text-blue-600" />
+                    <Search className="w-3.5 h-3.5 text-brand-600" />
                     <span>Seleccionar aspirante ({allCandidates.length.toLocaleString()})</span>
                   </span>
                   <button
@@ -244,7 +244,7 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
                     value={candidateSearchQuery}
                     onChange={(e) => setCandidateSearchQuery(e.target.value)}
                     placeholder="Nombre, especialidad o titulación..."
-                    className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-neutral-200 text-xs text-neutral-900 focus:outline-none focus:border-blue-600 bg-neutral-50"
+                    className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-neutral-200 text-xs text-neutral-900 focus:outline-none focus:border-brand-600 bg-neutral-50"
                   />
                 </div>
 
@@ -262,8 +262,8 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
                             setIsSearchOpen(false);
                             setCandidateSearchQuery('');
                           }}
-                          className={`w-full text-left p-2 rounded-xl hover:bg-blue-50/80 transition-colors flex items-center justify-between gap-2 cursor-pointer ${
-                            cand.id === detailedData.id ? 'bg-blue-50 font-bold text-blue-900' : 'text-neutral-800'
+                          className={`w-full text-left p-2 rounded-xl hover:bg-brand-50/80 transition-colors flex items-center justify-between gap-2 cursor-pointer ${
+                            cand.id === detailedData.id ? 'bg-brand-50 font-bold text-brand-900' : 'text-neutral-800'
                           }`}
                         >
                           <div className="min-w-0">
@@ -350,7 +350,7 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
             </h2>
 
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-neutral-600">
-              <span className="font-semibold text-blue-800">{preferredSchool || 'Sin sede seleccionada'}</span>
+              <span className="font-semibold text-brand-800">{preferredSchool || 'Sin sede seleccionada'}</span>
               <span aria-hidden="true" className="text-neutral-300">·</span>
               <span className="font-mono text-xs text-neutral-500">DNI {detailedData.personal.dni || '—'}</span>
               <span aria-hidden="true" className="text-neutral-300">·</span>
@@ -376,7 +376,7 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
                 <>
                   <span aria-hidden="true" className="text-neutral-300">·</span>
                   <span className="inline-flex items-center gap-1 font-medium text-neutral-700">
-                    <Calendar className="w-3.5 h-3.5 text-blue-600" />
+                    <Calendar className="w-3.5 h-3.5 text-brand-600" />
                     <span>Registro formulario: <strong className="font-mono">{appliedDate}</strong></span>
                   </span>
                 </>
@@ -448,7 +448,7 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
             <button
               type="button"
               onClick={onAssignToVacancy}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
               title="Asignar candidato a una vacante concreta"
             >
               <Briefcase className="w-4 h-4 text-amber-200" />
