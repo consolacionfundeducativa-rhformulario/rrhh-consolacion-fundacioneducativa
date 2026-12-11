@@ -318,10 +318,7 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
       {/* Cabecera */}
       <div className="pb-5 border-b border-neutral-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <span className="text-xs font-semibold text-teal-700">
-            Paso 4 de 5 · Documentación y Google Drive
-          </span>
-          <div className="flex items-center gap-3 flex-wrap mt-0.5">
+          <div className="flex items-center gap-3 flex-wrap">
             <h3 className="text-xl font-bold text-neutral-950">
               Administración y contratación
             </h3>

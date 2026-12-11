@@ -1,10 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  User,
-  GraduationCap,
   Briefcase,
-  FolderLock,
-  Award,
   ChevronRight,
   UserPlus,
   Save,
@@ -22,7 +18,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Dialog } from '../ui/Dialog';
 import { FIELD_CLASSES, SearchField, Select, TEXTAREA_CLASSES } from '../ui/Field';
 import { Switch } from '../ui/Switch';
-import { StatusLabel, type StatusTone } from '../ui/StatusLabel';
+import { StatusLabel } from '../ui/StatusLabel';
 import { formatCount } from '../panel/panelDates';
 import { displayProperName, joinEs } from '../../utils/displayText';
 import { schoolShortName } from '../../utils/schoolDisplay';
@@ -63,7 +59,8 @@ import {
   CURSOS_ESCOLARES,
   ANIOS_NATURALES
 } from '../../data/archiveMock';
-import { CandidateProfileHeader } from './CandidateProfileHeader';
+import { CandidateProfileHeader, type ProfilePosition } from './CandidateProfileHeader';
+import { CANDIDATE_STATUS_LABEL, CANDIDATE_STATUS_OPTIONS, CANDIDATE_STATUS_TONE, languageLevel } from './candidateStatus';
 import { TabPersonal } from './TabPersonal';
 import { TabTitulacion } from './TabTitulacion';
 import { TabPostulaA } from './TabPostulaA';
@@ -140,25 +137,22 @@ interface CandidatesViewProps {
   isStreamingMoreCandidates?: boolean;
   calendarEvents?: CalendarEvent[];
   onSaveCalendarEvent?: (event: CalendarEvent) => Promise<void>;
+  /** Avisa de si alguna ficha tiene cambios sin guardar, para preguntar antes de salir de Candidatos. */
+  onUnsavedChangesChange?: (hasUnsaved: boolean) => void;
 }
 
-const CANDIDATE_STATUS_OPTIONS: CandidateStatus[] = ['En Proceso', 'Entrevistado', 'Apto', 'Contratado', 'Descartado'];
+type ProfileTabId = 1 | 2 | 3 | 4 | 5 | 6;
+type PrintSection = 'all' | 'personal' | 'titulacion' | 'postulaA' | 'administracion' | 'valoracion';
 
-const CANDIDATE_STATUS_LABEL: Record<CandidateStatus, string> = {
-  'En Proceso': 'En proceso',
-  Entrevistado: 'Entrevistado',
-  Apto: 'Apto',
-  Contratado: 'Contratado',
-  Descartado: 'Descartado',
-};
-
-const CANDIDATE_STATUS_TONE: Record<CandidateStatus, StatusTone> = {
-  'En Proceso': 'neutral',
-  Entrevistado: 'brand',
-  Apto: 'brand',
-  Contratado: 'success',
-  Descartado: 'muted',
-};
+/** Pestañas de la ficha. `printLabel` completa «Imprimir solo …». */
+const PROFILE_TABS: Array<{ id: ProfileTabId; label: string; print?: PrintSection; printLabel?: string }> = [
+  { id: 1, label: 'Datos personales', print: 'personal', printLabel: 'los datos personales' },
+  { id: 2, label: 'Titulación', print: 'titulacion', printLabel: 'la titulación' },
+  { id: 3, label: 'Candidatura', print: 'postulaA', printLabel: 'la candidatura' },
+  { id: 4, label: 'Documentación', print: 'administracion', printLabel: 'la documentación' },
+  { id: 5, label: 'Valoración', print: 'valoracion', printLabel: 'la valoración' },
+  { id: 6, label: 'Próximo curso' },
+];
 
 /** Etapas y áreas docentes del filtro «Etapa o perfil» (el valor es el que entiende el filtro). */
 const DEPARTMENT_FILTER_OPTIONS = [
@@ -241,6 +235,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   isStreamingMoreCandidates,
   calendarEvents = [],
   onSaveCalendarEvent,
+  onUnsavedChangesChange,
 }) => {
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false);
   const [candidateIdsToAssign, setCandidateIdsToAssign] = useState<string[]>([]);
@@ -338,7 +333,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const [currentCandidateId, setCurrentCandidateId] = useState<string>(
     selectedCandidateId || candidates[0]?.id || ''
   );
-  const [activeTab, setActiveTab] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
+  const [activeTab, setActiveTab] = useState<ProfileTabId>(1);
   const [viewMode, setViewMode] = useState<'profile' | 'directory' | 'forms-inbox'>(
     selectedCandidateId ? 'profile' : 'directory'
   );
@@ -395,6 +390,47 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       localDetailedEdits[candId] || detailedMap?.[candId],
     [localDetailedEdits, detailedMap]
   );
+
+  /**
+   * Fichas con cambios sin guardar. De cada una se apunta cómo estaba antes del primer cambio
+   * (null si aún no se había cargado), para poder descartarlos.
+   */
+  const [unsavedDrafts, setUnsavedDrafts] = useState<Record<string, CandidateDetailed | null>>({});
+  const hasUnsavedProfiles = Object.keys(unsavedDrafts).length > 0;
+  const localEditsRef = React.useRef(localDetailedEdits);
+  useEffect(() => {
+    localEditsRef.current = localDetailedEdits;
+  }, [localDetailedEdits]);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [isSavingStatus, setIsSavingStatus] = useState(false);
+  const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false);
+  const pendingLeaveRef = React.useRef<(() => void) | null>(null);
+
+  const forgetUnsaved = React.useCallback((ids: Iterable<string>) => {
+    const drop = new Set(ids);
+    setUnsavedDrafts((prev) => {
+      if (!Object.keys(prev).some((id) => drop.has(id))) return prev;
+      const next = { ...prev };
+      drop.forEach((id) => delete next[id]);
+      return next;
+    });
+  }, []);
+
+  // Cerrar o recargar la pestaña con cambios sin guardar: el navegador pregunta.
+  useEffect(() => {
+    if (!hasUnsavedProfiles) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [hasUnsavedProfiles]);
+
+  useEffect(() => {
+    onUnsavedChangesChange?.(hasUnsavedProfiles);
+  }, [hasUnsavedProfiles, onUnsavedChangesChange]);
+  useEffect(() => () => onUnsavedChangesChange?.(false), [onUnsavedChangesChange]);
 
   useEffect(() => {
     setCandidatesList(courseVisibleCandidates);
@@ -573,138 +609,189 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     );
   };
 
-  const handleUpdatePersonal = (field: keyof PersonalInfo, value: string) => {
-    setDetailedStore((prev) => {
-      const base = prev[currentCandidateId] || currentDetailed;
-      return {
-        ...prev,
-        [currentCandidateId]: {
-          ...base,
-          personal: {
-            ...base.personal,
-            [field]: value,
-          },
-        },
-      };
-    });
+  const isCurrentProfileDirty =
+    viewMode === 'profile' && Boolean(currentCandidateId) && currentCandidateId in unsavedDrafts;
+
+  /** Apunta que la ficha abierta tiene cambios sin guardar (la primera vez, con cómo estaba). */
+  const markProfileDirty = () => {
+    const id = currentCandidateId;
+    if (!id) return;
+    setUnsavedDrafts((prev) =>
+      id in prev ? prev : { ...prev, [id]: localDetailedEdits[id] ?? detailedMap?.[id] ?? null }
+    );
   };
 
-  const handleUpdateTitulacion = (updated: TitulacionInfo) => {
-    setDetailedStore((prev) => {
-      const base = prev[currentCandidateId] || currentDetailed;
-      return {
-        ...prev,
-        [currentCandidateId]: {
-          ...base,
-          titulacion: updated,
-        },
-      };
-    });
+  /** Cambia una parte de la ficha abierta sin guardarla todavía. */
+  const updateCurrentDraft = (apply: (base: CandidateDetailed) => CandidateDetailed) => {
+    markProfileDirty();
+    setDetailedStore((prev) => ({
+      ...prev,
+      [currentCandidateId]: apply(prev[currentCandidateId] || currentDetailed),
+    }));
   };
 
-  const handleUpdatePostulaA = (updated: PostulaAInfo) => {
+  const handleUpdatePersonal = (field: keyof PersonalInfo, value: string) =>
+    updateCurrentDraft((base) => ({ ...base, personal: { ...base.personal, [field]: value } }));
+  const handleUpdateTitulacion = (updated: TitulacionInfo) =>
+    updateCurrentDraft((base) => ({ ...base, titulacion: updated }));
+  const handleUpdatePostulaA = (updated: PostulaAInfo) =>
+    updateCurrentDraft((base) => ({ ...base, postulaA: updated }));
+  const handleUpdateAdministracion = (updated: AdministracionInfo) =>
+    updateCurrentDraft((base) => ({ ...base, administracion: updated }));
+  const handleUpdateValoracion = (updated: ValoracionInfo) =>
+    updateCurrentDraft((base) => ({ ...base, valoracion: updated }));
+
+  /** Vuelve la ficha a como estaba antes de los cambios sin guardar. */
+  const discardUnsavedChanges = (id: string) => {
+    if (!(id in unsavedDrafts)) return;
+    const before = unsavedDrafts[id];
     setDetailedStore((prev) => {
-      const base = prev[currentCandidateId] || currentDetailed;
-      return {
-        ...prev,
-        [currentCandidateId]: {
-          ...base,
-          postulaA: updated,
-        },
-      };
+      const next = { ...prev };
+      if (before) next[id] = before;
+      else delete next[id];
+      return next;
     });
+    forgetUnsaved([id]);
   };
 
-  const handleUpdateAdministracion = (updated: AdministracionInfo) => {
-    setDetailedStore((prev) => {
-      const base = prev[currentCandidateId] || currentDetailed;
-      return {
-        ...prev,
-        [currentCandidateId]: {
-          ...base,
-          administracion: updated,
-        },
-      };
-    });
+  /** Sale de la ficha abierta; si tiene cambios sin guardar, antes pregunta. */
+  const leaveProfile = (action: () => void) => {
+    if (isCurrentProfileDirty) {
+      pendingLeaveRef.current = action;
+      setIsLeaveConfirmOpen(true);
+      return;
+    }
+    action();
   };
 
-  const handleUpdateValoracion = (updated: ValoracionInfo) => {
-    setDetailedStore((prev) => {
-      const base = prev[currentCandidateId] || currentDetailed;
+  /**
+   * El resumen que se guarda con la ficha: el de la lista, con el nombre y el contacto al día
+   * si se han cambiado en la ficha (si no, el directorio seguiría mostrando los de antes).
+   */
+  const buildSummaryForSave = (id: string, detailed: CandidateDetailed): Candidate => {
+    const personal = detailed.personal;
+    const fullName = `${personal.nombre || ''} ${personal.apellidos || ''}`.replace(/\s+/g, ' ').trim();
+    const existing = candidatesList.find((c) => c.id === id);
+    if (!existing) {
       return {
-        ...prev,
-        [currentCandidateId]: {
-          ...base,
-          valoracion: updated,
-        },
+        id,
+        name: fullName || 'Sin nombre',
+        email: personal.email || '',
+        phone: personal.telefono || '',
+        city: personal.ciudad || undefined,
+        province: personal.provincia || undefined,
+        department: detailed.postulaA?.nivelesEducativos?.[0] || '',
+        specialty: detailed.titulacion?.primeraTitulacion?.estudios || '',
+        stage: 'revision',
+        stageLabel: 'Revisión Curricular',
+        source: 'Portal Claustro',
+        experienceYears: 0,
+        education: detailed.titulacion?.primeraTitulacion?.estudios || '',
+        bilingualLevel: languageLevel(detailed.titulacion?.idiomas?.ingles),
+        rating: 0,
+        appliedDate: new Date().toLocaleDateString('es-ES'),
+        tags: [],
       };
-    });
+    }
+    const saved = detailedMap?.[id];
+    const before = saved ? autoHealCandidate(existing, saved).healedDetailed.personal : undefined;
+    const changed = (field: 'nombre' | 'apellidos' | 'email' | 'telefono' | 'ciudad' | 'provincia') =>
+      Boolean(before) && (personal[field] || '').trim() !== (before?.[field] || '').trim();
+    const value = (field: 'email' | 'telefono' | 'ciudad' | 'provincia') => (personal[field] || '').trim();
+    return {
+      ...existing,
+      name: fullName && (changed('nombre') || changed('apellidos')) ? fullName : existing.name,
+      email: changed('email') && value('email') ? value('email') : existing.email,
+      phone: changed('telefono') && value('telefono') ? value('telefono') : existing.phone,
+      city: changed('ciudad') && value('ciudad') ? value('ciudad') : existing.city,
+      province: changed('provincia') && value('provincia') ? value('provincia') : existing.province,
+    };
+  };
+
+  const handleSaveData = async () => {
+    const id = currentCandidateId;
+    if (!id || isSavingProfile) return;
+    if (isLoadingCurrentCandidateProfile) {
+      showFeedback('Espera un momento: la ficha aún se está cargando.');
+      return;
+    }
+    const savedLocal = localDetailedEdits[id];
+    const detailedToSave = currentDetailed;
+    setIsSavingProfile(true);
+    try {
+      const summary = buildSummaryForSave(id, detailedToSave);
+      if (onCandidateDetailedUpdated) {
+        await onCandidateDetailedUpdated(summary, detailedToSave);
+      } else {
+        await saveCandidate(summary, detailedToSave);
+      }
+      if (localEditsRef.current[id] === savedLocal) {
+        forgetUnsaved([id]);
+      } else {
+        // Hubo más cambios mientras se guardaba: siguen pendientes sobre lo ya guardado.
+        setUnsavedDrafts((prev) => (id in prev ? { ...prev, [id]: savedLocal ?? null } : prev));
+      }
+      showFeedback('Cambios guardados.');
+    } catch (e) {
+      console.error(e);
+      showFeedback('No se han podido guardar los cambios. Revisa la conexión e inténtalo de nuevo.');
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
+
+  /**
+   * Guarda al momento un cambio puntual (el estado, un aviso del próximo curso) sobre la versión
+   * guardada de la ficha. Los cambios a medio hacer no se guardan con él: siguen pendientes.
+   */
+  const saveProfileChangeNow = async (
+    change: Partial<CandidateDetailed>,
+    messages: { done: string; failed: string }
+  ): Promise<boolean> => {
+    const id = currentCandidateId;
+    const cand = candidatesList.find((c) => c.id === id);
+    if (!id || !cand) return false;
+    const savedRaw = detailedMap?.[id] || (onEnsureCandidateDetail ? await onEnsureCandidateDetail(id) : undefined);
+    const savedBase = savedRaw ? autoHealCandidate(cand, savedRaw).healedDetailed : currentDetailed;
+    const keys = Object.keys(change) as Array<keyof CandidateDetailed>;
+    const shown = localEditsRef.current[id] || savedBase;
+    const previous = Object.fromEntries(keys.map((key) => [key, shown[key]])) as Partial<CandidateDetailed>;
+    const patch = (values: Partial<CandidateDetailed>) => {
+      setDetailedStore((prev) => ({ ...prev, [id]: { ...(prev[id] || savedBase), ...values } }));
+      setUnsavedDrafts((prev) => {
+        const draft = prev[id];
+        return draft ? { ...prev, [id]: { ...draft, ...values } } : prev;
+      });
+    };
+    patch(change);
+    try {
+      const detailedToSave = { ...savedBase, ...change };
+      await saveCandidate(cand, detailedToSave);
+      window.dispatchEvent(new CustomEvent('supabase_candidates_updated'));
+      showFeedback(messages.done);
+      return true;
+    } catch (e) {
+      console.error(e);
+      patch(previous);
+      showFeedback(messages.failed);
+      return false;
+    }
   };
 
   const handleUpdateGeneralStatus = async (newStatus: CandidateStatus) => {
     if (isLoadingCurrentCandidateProfile) {
-      showFeedback('Espera un instante a que termine de cargarse la ficha completa.');
+      showFeedback('Espera un momento: la ficha aún se está cargando.');
       return;
     }
-    const baseDet =
-      !detailedMap?.[currentCandidateId] && onEnsureCandidateDetail
-        ? (await onEnsureCandidateDetail(currentCandidateId)) || currentDetailed
-        : currentDetailed;
-    const updated = {
-      ...baseDet,
-      estadoGeneral: newStatus,
-    };
-    setDetailedStore((prev) => ({
-      ...prev,
-      [currentCandidateId]: updated,
-    }));
-    const cand = candidatesList.find((c) => c.id === currentCandidateId);
-    if (cand) {
-      try {
-        await saveCandidate(cand, updated);
-        window.dispatchEvent(new CustomEvent('supabase_candidates_updated'));
-      } catch (e) {
-        console.error(e);
+    setIsSavingStatus(true);
+    await saveProfileChangeNow(
+      { estadoGeneral: newStatus },
+      {
+        done: `Estado cambiado a ${CANDIDATE_STATUS_LABEL[newStatus] || newStatus}.`,
+        failed: 'No se ha podido cambiar el estado. Revisa la conexión e inténtalo de nuevo.',
       }
-    }
-    showFeedback(`Estado de ${updated.personal.nombre} actualizado a: ${newStatus}`);
-  };
-
-  const handleSaveData = async () => {
-    if (isLoadingCurrentCandidateProfile) {
-      showFeedback('Espera a que termine de cargar el expediente antes de guardar.');
-      return;
-    }
-    const existingCand = candidatesList.find((c) => c.id === currentCandidateId);
-    const summaryCand: Candidate = existingCand || {
-      id: currentCandidateId,
-      name: `${currentDetailed.personal.nombre} ${currentDetailed.personal.apellidos}`.trim() || 'Aspirante Docente',
-      email: currentDetailed.personal.email,
-      phone: currentDetailed.personal.telefono,
-      department: currentDetailed.postulaA?.nivelesEducativos?.[0] || 'Secundaria y Bachillerato',
-      specialty: currentDetailed.titulacion?.primeraTitulacion?.estudios || 'Docente',
-      stage: 'revision',
-      stageLabel: 'Revisión Curricular',
-      source: 'Portal Claustro',
-      experienceYears: 2,
-      education: currentDetailed.titulacion?.primeraTitulacion?.estudios || 'Grado',
-      bilingualLevel: currentDetailed.titulacion?.idiomas?.ingles || 'B2',
-      rating: 4.8,
-      appliedDate: new Date().toLocaleDateString('es-ES'),
-      tags: ['Guardado', currentDetailed.titulacion?.master?.deca ? 'DECA' : 'Sin DECA']
-    };
-
-    try {
-      if (onCandidateDetailedUpdated) {
-        await onCandidateDetailedUpdated(summaryCand, currentDetailed);
-      } else {
-        await saveCandidate(summaryCand, currentDetailed);
-      }
-      showFeedback('Ficha del docente guardada correctamente en Supabase.');
-    } catch (e) {
-      console.error(e);
-      showFeedback('No se pudo guardar la ficha en Supabase.');
-    }
+    );
+    setIsSavingStatus(false);
   };
 
   const handleUpdateNextCourseData = async (
@@ -712,130 +799,13 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     notas: CandidateNextCourseNote[],
     feedbackMsg: string
   ) => {
-    const baseDet =
-      !detailedMap?.[currentCandidateId] && onEnsureCandidateDetail
-        ? (await onEnsureCandidateDetail(currentCandidateId)) || currentDetailed
-        : currentDetailed;
-    const updatedDetailed: CandidateDetailed = {
-      ...baseDet,
-      alertaProximoCurso: alerta,
-      notasProximoCurso: notas,
-    };
-    setDetailedStore((prev) => ({
-      ...prev,
-      [currentCandidateId]: updatedDetailed,
-    }));
-
-    const existingCand = candidatesList.find((c) => c.id === currentCandidateId);
-    const summaryCand: Candidate = existingCand || {
-      id: currentCandidateId,
-      name: `${updatedDetailed.personal.nombre} ${updatedDetailed.personal.apellidos}`.trim() || 'Aspirante',
-      email: updatedDetailed.personal.email,
-      phone: updatedDetailed.personal.telefono,
-      department: updatedDetailed.postulaA?.nivelesEducativos?.[0] || 'Secundaria y Bachillerato',
-      specialty: updatedDetailed.titulacion?.primeraTitulacion?.estudios || 'Docente',
-      stage: 'revision',
-      stageLabel: 'Revisión Curricular',
-      source: 'Portal Claustro',
-      experienceYears: 2,
-      education: updatedDetailed.titulacion?.primeraTitulacion?.estudios || 'Grado',
-      bilingualLevel: updatedDetailed.titulacion?.idiomas?.ingles || 'B2',
-      rating: 4.8,
-      appliedDate: new Date().toLocaleDateString('es-ES'),
-      tags: ['Guardado'],
-    };
-
-    try {
-      if (onCandidateDetailedUpdated) {
-        await onCandidateDetailedUpdated(summaryCand, updatedDetailed);
-      } else {
-        await saveCandidate(summaryCand, updatedDetailed);
+    await saveProfileChangeNow(
+      { alertaProximoCurso: alerta, notasProximoCurso: notas },
+      {
+        done: feedbackMsg,
+        failed: 'No se ha podido guardar el seguimiento. Revisa la conexión e inténtalo de nuevo.',
       }
-      showFeedback(feedbackMsg);
-    } catch (e) {
-      console.error('Error guardando nota/alerta de próximo curso:', e);
-      showFeedback('No se pudo guardar la nota/alerta en Supabase.');
-    }
-  };
-
-  // 6 módulos del expediente
-  const tabsConfig = [
-    {
-      id: 1 as const,
-      label: '1. Personal',
-      icon: <User className="w-4 h-4 shrink-0" />,
-      sub: 'Datos de contacto y CV',
-      activeDot: 'bg-brand-600',
-      activeBtn: 'bg-brand-600 text-white border-brand-600 shadow-xs',
-      idleBtn: 'bg-brand-50/50 hover:bg-brand-50 text-brand-900 border-brand-200/80',
-      idleIcon: 'text-brand-600',
-    },
-    {
-      id: 2 as const,
-      label: '2. Titulación',
-      icon: <GraduationCap className="w-4 h-4 shrink-0" />,
-      sub: 'Estudios, máster, DECA e idiomas',
-      activeDot: 'bg-emerald-600',
-      activeBtn: 'bg-emerald-600 text-white border-emerald-600 shadow-xs',
-      idleBtn: 'bg-emerald-50/50 hover:bg-emerald-50 text-emerald-900 border-emerald-200/80',
-      idleIcon: 'text-emerald-600',
-    },
-    {
-      id: 3 as const,
-      label: '3. Postula a',
-      icon: <Briefcase className="w-4 h-4 shrink-0" />,
-      sub: 'Etapas y colegios de interés',
-      activeDot: 'bg-amber-600',
-      activeBtn: 'bg-amber-600 text-white border-amber-600 shadow-xs',
-      idleBtn: 'bg-amber-50/50 hover:bg-amber-50 text-amber-900 border-amber-200/80',
-      idleIcon: 'text-amber-600',
-    },
-    {
-      id: 4 as const,
-      label: '4. Administración',
-      icon: <FolderLock className="w-4 h-4 shrink-0" />,
-      sub: 'Documentación y Google Drive',
-      activeDot: 'bg-cyan-600',
-      activeBtn: 'bg-cyan-600 text-white border-cyan-600 shadow-xs',
-      idleBtn: 'bg-cyan-50/50 hover:bg-cyan-50 text-cyan-900 border-cyan-200/80',
-      idleIcon: 'text-cyan-600',
-    },
-    {
-      id: 5 as const,
-      label: '5. Valoración',
-      icon: <Award className="w-4 h-4 shrink-0" />,
-      sub: 'Entrevistas y baremación',
-      activeDot: 'bg-purple-600',
-      activeBtn: 'bg-purple-600 text-white border-purple-600 shadow-xs',
-      idleBtn: 'bg-purple-50/50 hover:bg-purple-50 text-purple-900 border-purple-200/80',
-      idleIcon: 'text-purple-600',
-    },
-    {
-      id: 6 as const,
-      label: '6. Próx. Curso / Bolsa',
-      icon: <CalendarPlus className="w-4 h-4 shrink-0" />,
-      sub: 'Notas, alertas para próximo curso/año y Bolsa de Reserva',
-      activeDot: 'bg-teal-600',
-      activeBtn: 'bg-teal-600 text-white border-teal-600 shadow-xs',
-      idleBtn: 'bg-teal-50/70 hover:bg-teal-50 text-teal-900 border-teal-200/90',
-      idleIcon: 'text-teal-700',
-    },
-  ];
-
-  const getStatusBadgeClasses = (estado: CandidateStatus) => {
-    switch (estado) {
-      case 'Contratado':
-        return 'bg-emerald-50 text-emerald-800 border-emerald-200';
-      case 'Apto':
-        return 'bg-brand-50 text-brand-800 border-brand-200';
-      case 'Entrevistado':
-        return 'bg-amber-50 text-amber-800 border-amber-200';
-      case 'Descartado':
-        return 'bg-rose-50 text-rose-800 border-rose-200';
-      case 'En Proceso':
-      default:
-        return 'bg-neutral-100 text-neutral-800 border-neutral-200';
-    }
+    );
   };
 
   const getCleanSchools = (rawSchools?: string[]) => {
@@ -1184,6 +1154,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     const removed = candidatesList.filter((c) => removeSet.has(c.id));
     setCandidatesList((prev) => prev.filter((c) => !removeSet.has(c.id)));
     setSelectedCandidateIds((prev) => prev.filter((id) => !removeSet.has(id)));
+    forgetUnsaved(removeSet);
     setIsDeleteModalOpen(false);
     setCandidatesToDelete([]);
     try {
@@ -1284,6 +1255,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       const remaining = candidatesList.filter((c) => !movedIds.has(c.id));
       setCandidatesList(remaining);
       setSelectedCandidateIds((prev) => prev.filter((id) => !movedIds.has(id)));
+      forgetUnsaved(movedIds);
       if (movedIds.has(currentCandidateId)) {
         setCurrentCandidateId(remaining[0]?.id || '');
         if (viewMode === 'profile') {
@@ -1409,6 +1381,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     const remaining = candidatesList.filter((c) => !archivedIds.has(c.id));
     setCandidatesList(remaining);
     setSelectedCandidateIds((prev) => prev.filter((id) => !archivedIds.has(id)));
+    forgetUnsaved(archivedIds);
 
     if (archivedIds.has(currentCandidateId)) {
       setCurrentCandidateId(remaining[0]?.id || '');
@@ -1928,6 +1901,62 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const archiveMovesToNextCourse = archiveMotivo === 'bolsa_reserva' && archiveKeepActiveIfBolsa;
   const bolsaCount = candidatesForBolsa.length;
 
+  // Ficha abierta: el mismo nombre, puesto y colegios que su fila del directorio.
+  const profileSummary = activeCand ? autoHealCandidate(activeCand, rawDetailed).healedSummary : undefined;
+  const profileName = displayProperName(profileSummary?.name || '');
+  const profileSchools = getCleanSchools(currentDetailed.postulaA?.colegiosInteres)
+    .map(getSchoolLabel)
+    .filter((label, index, list) => label && list.indexOf(label) === index);
+  const activeProfileTab = PROFILE_TABS.find((tab) => tab.id === activeTab);
+
+  // Anterior y siguiente: los de la lista del directorio, con sus filtros y su orden.
+  // Si la ficha no está en ella (se abrió desde la búsqueda), todas por fecha de registro.
+  const profileNeighbours = React.useMemo(() => {
+    if (viewMode !== 'profile' || !currentCandidateId) return null;
+    let list = sortedCandidates;
+    let index = list.findIndex((c) => c.id === currentCandidateId);
+    if (index === -1) {
+      list = sortCandidatesByRegistrationDateDesc(candidatesList);
+      index = list.findIndex((c) => c.id === currentCandidateId);
+    }
+    if (index === -1) return null;
+    return { index, total: list.length, previous: list[index - 1], next: list[index + 1] };
+  }, [viewMode, currentCandidateId, sortedCandidates, candidatesList]);
+  const profilePosition: ProfilePosition | null = profileNeighbours
+    ? {
+        index: profileNeighbours.index,
+        total: profileNeighbours.total,
+        previous: profileNeighbours.previous
+          ? { id: profileNeighbours.previous.id, name: candidateDisplayName(profileNeighbours.previous) }
+          : undefined,
+        next: profileNeighbours.next
+          ? { id: profileNeighbours.next.id, name: candidateDisplayName(profileNeighbours.next) }
+          : undefined,
+      }
+    : null;
+
+  const profileTabsId = React.useId();
+  /** Flechas, Inicio y Fin cambian de pestaña, como en cualquier lista de pestañas. */
+  const handleProfileTabsKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const index = PROFILE_TABS.findIndex((tab) => tab.id === activeTab);
+    const last = PROFILE_TABS.length - 1;
+    const target =
+      event.key === 'ArrowRight'
+        ? (index + 1) % PROFILE_TABS.length
+        : event.key === 'ArrowLeft'
+        ? (index - 1 + PROFILE_TABS.length) % PROFILE_TABS.length
+        : event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+        ? last
+        : -1;
+    if (target < 0) return;
+    event.preventDefault();
+    const id = PROFILE_TABS[target].id;
+    setActiveTab(id);
+    document.getElementById(`${profileTabsId}-tab-${id}`)?.focus();
+  };
+
   return (
     <div className="space-y-5 w-full min-w-0">
       <PageHeader
@@ -1954,7 +1983,11 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               ariaLabel="Vista de candidatos"
               size="md"
               value={viewMode}
-              onChange={setViewMode}
+              onChange={(mode) => {
+                if (mode === viewMode) return;
+                if (viewMode === 'profile') leaveProfile(() => setViewMode(mode));
+                else setViewMode(mode);
+              }}
               options={[
                 { value: 'directory', label: 'Directorio' },
                 { value: 'profile', label: 'Ficha' },
@@ -1973,7 +2006,11 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 ]}
               />
             ) : null}
-            <Button variant="primary" icon={<UserPlus aria-hidden="true" />} onClick={() => setIsNewCandidateModalOpen(true)}>
+            <Button
+              variant={viewMode === 'profile' ? 'secondary' : 'primary'}
+              icon={<UserPlus aria-hidden="true" />}
+              onClick={() => setIsNewCandidateModalOpen(true)}
+            >
               Nuevo candidato
             </Button>
           </>
@@ -2497,27 +2534,33 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
           </Button>
         </section>
       ) : (
-        /* VISTA DE EXPEDIENTE DEL ASPIRANTE (5 MÓDULOS CLAROS) */
+        /* FICHA DEL ASPIRANTE */
         <div className="space-y-5">
           {isLoadingCurrentCandidateProfile && (
             <p role="status" className="text-sm text-neutral-500">
-              Cargando el expediente de {activeCand?.name || 'este aspirante'}…
+              Cargando la ficha de {profileName || 'este aspirante'}…
             </p>
           )}
-          {/* 1. CABECERA EJECUTIVA */}
           <CandidateProfileHeader
             detailedData={currentDetailed}
-            theme={theme}
-            allCandidates={candidatesList}
-            appliedDate={activeCand ? autoHealCandidate(activeCand, rawDetailed).healedSummary.appliedDate : ''}
-            onSelectCandidateById={(id) => setCurrentCandidateId(id)}
-            onBackToList={() => setViewMode('directory')}
-            onUpdateStatus={handleUpdateGeneralStatus}
-            onSaveData={handleSaveData}
-            onOpenPrintModal={openPrintForSection}
-            onArchiveCandidate={() => activeCand && openArchiveModal([activeCand])}
-            cribaReturnContext={cribaReturnContext}
-            onReturnToCriba={onReturnToCriba}
+            name={profileName}
+            specialty={profileSummary?.specialty}
+            schools={profileSchools}
+            appliedDate={profileSummary?.appliedDate}
+            calendarEventsCount={
+              calendarEvents.filter((ev) => ev.linkedType === 'candidato' && ev.linkedId === currentDetailed.id).length
+            }
+            position={profilePosition}
+            onNavigate={(id) => leaveProfile(() => setCurrentCandidateId(id))}
+            backLabel={cribaReturnContext && onReturnToCriba ? 'Volver a la criba' : 'Volver al directorio'}
+            onBack={() =>
+              leaveProfile(() => {
+                if (cribaReturnContext && onReturnToCriba) onReturnToCriba();
+                else setViewMode('directory');
+              })
+            }
+            onUpdateStatus={(status) => void handleUpdateGeneralStatus(status)}
+            statusDisabled={isSavingStatus || isLoadingCurrentCandidateProfile}
             onAssignToVacancy={() => {
               setCandidateIdsToAssign([currentDetailed.id]);
               setIsAssignModalOpen(true);
@@ -2526,11 +2569,13 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               setCandidateEventEditing(null);
               setIsCandidateEventModalOpen(true);
             }}
-            candidateEventsCount={
-              calendarEvents.filter(
-                (ev) => ev.linkedType === 'candidato' && ev.linkedId === currentDetailed.id
-              ).length
+            onPrintAll={() => openPrintForSection('all')}
+            printSection={
+              activeProfileTab?.print && activeProfileTab.printLabel
+                ? { label: activeProfileTab.printLabel, onSelect: () => openPrintForSection(activeProfileTab.print) }
+                : null
             }
+            onArchive={() => activeCand && openArchiveModal([activeCand])}
             onOpenNextCourseTab={() => setActiveTab(6)}
             onResolveNextCourseAlert={() => {
               const existingAlert = currentDetailed.alertaProximoCurso;
@@ -2545,69 +2590,47 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               void handleUpdateNextCourseData(
                 resolvedAlert,
                 currentDetailed.notasProximoCurso || [],
-                'Alerta de próximo curso marcada como atendida.'
+                'Aviso marcado como atendido.'
               );
             }}
           />
 
-          {/* 2. BARRA LIMPIA CON COLORES DE LOS 6 MÓDULOS DEL EXPEDIENTE */}
-          <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs p-3 sm:p-4 space-y-3">
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-              {tabsConfig.map((tab) => {
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-left transition cursor-pointer border ${
-                      isActive ? tab.activeBtn : tab.idleBtn
-                    }`}
-                  >
-                    <span className={isActive ? 'text-white' : tab.idleIcon}>
-                      {tab.icon}
-                    </span>
-                    <div className="min-w-0">
-                      <span className="text-xs sm:text-sm font-semibold block truncate">
-                        {tab.label}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-100 px-1 text-xs text-neutral-500">
-              <span>
-                {tabsConfig.find((t) => t.id === activeTab)?.sub}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  const sectionMap: Record<number, 'all' | 'personal' | 'titulacion' | 'postulaA' | 'administracion' | 'valoracion'> = {
-                    1: 'personal',
-                    2: 'titulacion',
-                    3: 'postulaA',
-                    4: 'administracion',
-                    5: 'valoracion',
-                    6: 'all'
-                  };
-                  openPrintForSection(sectionMap[activeTab] || 'all');
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-xs font-semibold text-amber-900 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-              >
-                <Printer className="w-3.5 h-3.5 text-amber-700" />
-                <span>{activeTab === 6 ? 'Imprimir ficha completa' : 'Imprimir o PDF de esta sección'}</span>
-              </button>
-            </div>
+          <div
+            role="tablist"
+            aria-label="Partes de la ficha"
+            onKeyDown={handleProfileTabsKeyDown}
+            className="flex gap-1 overflow-x-auto border-b border-neutral-200"
+          >
+            {PROFILE_TABS.map((tab) => {
+              const selected = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  id={`${profileTabsId}-tab-${tab.id}`}
+                  aria-selected={selected}
+                  aria-controls={`${profileTabsId}-panel`}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={cx(
+                    'shrink-0 border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors',
+                    selected
+                      ? 'border-brand-600 text-neutral-950'
+                      : 'border-transparent text-neutral-500 hover:border-neutral-300 hover:text-neutral-800'
+                  )}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
 
-          {/* 3. CONTENIDO DEL MÓDULO ACTIVO (SIN TARJETAS ANIDADAS) */}
-          <div className="transition duration-200">
+          <div role="tabpanel" id={`${profileTabsId}-panel`} aria-labelledby={`${profileTabsId}-tab-${activeTab}`}>
             {activeTab === 1 && (
               <TabPersonal
                 personal={currentDetailed.personal}
-                appliedDate={activeCand ? autoHealCandidate(activeCand, rawDetailed).healedSummary.appliedDate : ''}
+                driveUrl={currentDetailed.driveFolderUrl}
                 onChange={handleUpdatePersonal}
               />
             )}
@@ -2636,18 +2659,9 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 candidateApellidos={currentDetailed.personal.apellidos}
                 candidateName={`${currentDetailed.personal.nombre} ${currentDetailed.personal.apellidos}`.trim() || activeCand?.name}
                 driveFolderUrl={currentDetailed.driveFolderUrl}
-                onDriveFolderLinked={(folderUrl) => {
-                  setDetailedStore((prev) => {
-                    const base = prev[currentCandidateId] || currentDetailed;
-                    return {
-                      ...prev,
-                      [currentCandidateId]: {
-                        ...base,
-                        driveFolderUrl: folderUrl,
-                      },
-                    };
-                  });
-                }}
+                onDriveFolderLinked={(folderUrl) =>
+                  updateCurrentDraft((base) => ({ ...base, driveFolderUrl: folderUrl }))
+                }
                 onChange={handleUpdateAdministracion}
               />
             )}
@@ -2676,25 +2690,32 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
             )}
           </div>
 
-          {/* Barra inferior única de guardado */}
-          <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs px-5 py-4 flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h4 className="font-semibold text-sm text-neutral-900">
-                Guardar cambios del expediente
-              </h4>
-              <p className="text-xs text-neutral-500">
-                Actualiza la ficha de {currentDetailed.personal.nombre} {currentDetailed.personal.apellidos} en la base de datos.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={handleSaveData}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
+          {isCurrentProfileDirty ? (
+            <div
+              role="region"
+              aria-label="Cambios sin guardar"
+              className="sticky bottom-4 z-30 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-200 bg-white px-4 py-3 shadow-lg sm:px-5"
             >
-              <Save className="w-4 h-4 shrink-0" />
-              <span>Guardar cambios</span>
-            </button>
-          </div>
+              <p className="text-sm text-neutral-800">Hay cambios sin guardar en esta ficha.</p>
+              <div className="flex gap-2">
+                <Button
+                  variant="ghost"
+                  disabled={isSavingProfile}
+                  onClick={() => discardUnsavedChanges(currentCandidateId)}
+                >
+                  Descartar
+                </Button>
+                <Button
+                  variant="primary"
+                  icon={<Save aria-hidden="true" />}
+                  disabled={isSavingProfile}
+                  onClick={() => void handleSaveData()}
+                >
+                  {isSavingProfile ? 'Guardando…' : 'Guardar cambios'}
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </div>
       )}
 
@@ -2744,6 +2765,26 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       )}
 
       {/* Eliminar fichas (una o varias) */}
+      <ConfirmDialog
+        open={isLeaveConfirmOpen}
+        tone="danger"
+        title="¿Salir sin guardar?"
+        description={`Los cambios de la ficha de ${profileName || 'este aspirante'} se perderán.`}
+        confirmLabel="Salir sin guardar"
+        cancelLabel="Seguir editando"
+        onCancel={() => {
+          pendingLeaveRef.current = null;
+          setIsLeaveConfirmOpen(false);
+        }}
+        onConfirm={() => {
+          const action = pendingLeaveRef.current;
+          pendingLeaveRef.current = null;
+          setIsLeaveConfirmOpen(false);
+          discardUnsavedChanges(currentCandidateId);
+          action?.();
+        }}
+      />
+
       <ConfirmDialog
         open={isDeleteModalOpen}
         tone="danger"
@@ -3240,7 +3281,13 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       })()}
 
       {/* Aviso flotante: la región existe siempre para que los lectores de pantalla lo anuncien */}
-      <div aria-live="polite" className="pointer-events-none fixed right-4 bottom-4 z-[60] sm:right-6 sm:bottom-6">
+      <div
+        aria-live="polite"
+        className={cx(
+          'pointer-events-none fixed right-4 z-[60] sm:right-6',
+          isCurrentProfileDirty ? 'bottom-32 sm:bottom-24' : 'bottom-4 sm:bottom-6'
+        )}
+      >
         {toastMessage ? (
           <div className="max-w-sm rounded-xl bg-neutral-900 px-4 py-3 text-sm text-white shadow-lg animate-rise-in">
             {toastMessage}

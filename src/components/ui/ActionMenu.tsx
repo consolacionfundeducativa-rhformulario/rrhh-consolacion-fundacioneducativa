@@ -1,6 +1,6 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, MoreHorizontal } from 'lucide-react';
+import { Check, ChevronDown, MoreHorizontal } from 'lucide-react';
 import { buttonClasses } from './Button';
 import { cx } from './cx';
 
@@ -11,6 +11,8 @@ export interface ActionMenuItem {
   /** "danger" para borrar: va el último y en rojo. */
   tone?: 'default' | 'danger';
   disabled?: boolean;
+  /** Para elegir una opción entre varias (un estado): marca la elegida. */
+  checked?: boolean;
 }
 
 interface ActionMenuProps {
@@ -19,11 +21,14 @@ interface ActionMenuProps {
   label: string;
   /** Texto del botón, p. ej. «Más». Sin él, el botón es «⋯» (acciones de una fila). */
   buttonText?: string;
+  /** Algo delante del texto del botón, p. ej. el punto de color de un estado. */
+  buttonIcon?: React.ReactNode;
   className?: string;
 }
 
 const MENU_WIDTH = 224;
 const ITEM_HEIGHT = 36;
+const ITEM_SELECTOR = '[role="menuitem"]:not([disabled]), [role="menuitemradio"]:not([disabled])';
 
 type MenuPosition = { left: number; top?: number; bottom?: number };
 
@@ -32,7 +37,7 @@ type MenuPosition = { left: number; top?: number; bottom?: number };
  * no lo recorte el scroll de la tabla; se abre hacia arriba si abajo no cabe. Teclado:
  * flechas, Inicio, Fin y Escape.
  */
-export const ActionMenu: React.FC<ActionMenuProps> = ({ items, label, buttonText, className }) => {
+export const ActionMenu: React.FC<ActionMenuProps> = ({ items, label, buttonText, buttonIcon, className }) => {
   const [open, setOpen] = React.useState(false);
   const [position, setPosition] = React.useState<MenuPosition | null>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
@@ -61,7 +66,9 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, label, buttonText
 
   React.useEffect(() => {
     if (!open || !position) return;
-    menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not([disabled])')?.focus();
+    const menu = menuRef.current;
+    (menu?.querySelector<HTMLButtonElement>('[aria-checked="true"]:not([disabled])') ||
+      menu?.querySelector<HTMLButtonElement>(ITEM_SELECTOR))?.focus();
   }, [open, position]);
 
   React.useEffect(() => {
@@ -92,7 +99,7 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, label, buttonText
 
   const onMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const enabled = Array.from(
-      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not([disabled])') || []
+      menuRef.current?.querySelectorAll<HTMLButtonElement>(ITEM_SELECTOR) || []
     );
     if (enabled.length === 0) return;
     const index = enabled.indexOf(document.activeElement as HTMLButtonElement);
@@ -147,6 +154,7 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, label, buttonText
       >
         {buttonText ? (
           <>
+            {buttonIcon}
             {buttonText}
             <ChevronDown aria-hidden="true" />
           </>
@@ -173,7 +181,8 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, label, buttonText
                 <button
                   key={item.label}
                   type="button"
-                  role="menuitem"
+                  role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+                  aria-checked={item.checked === undefined ? undefined : item.checked}
                   disabled={item.disabled}
                   onClick={(event) => {
                     event.stopPropagation();
@@ -192,7 +201,8 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, label, buttonText
                       {item.icon}
                     </span>
                   ) : null}
-                  <span className="min-w-0 truncate">{item.label}</span>
+                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  {item.checked ? <Check className="text-brand-600" aria-hidden="true" /> : null}
                 </button>
               ))}
             </div>,

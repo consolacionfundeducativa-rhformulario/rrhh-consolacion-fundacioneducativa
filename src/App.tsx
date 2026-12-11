@@ -160,6 +160,7 @@ const RemindersDrawerModal = lazyNamed(
 );
 const EventDetailModal = lazyNamed(() => import('./components/calendar/EventDetailModal'), 'EventDetailModal');
 const LoginView = lazyNamed(() => import('./components/auth/LoginView'), 'LoginView');
+const ConfirmDialog = lazyNamed(() => import('./components/ui/ConfirmDialog'), 'ConfirmDialog');
 
 /** Vistas que se precargan cuando el navegador está libre, para que abrirlas sea inmediato. */
 const PRELOADED_VIEWS = [loadCandidatesView, loadVacanciesView, loadSearchModal, loadCalendarView];
@@ -178,6 +179,21 @@ function ViewLoadingFallback() {
 export default function App() {
   const { user, isAuthorized, loading: authLoading, logout } = useAuth();
   const [currentNav, setCurrentNav] = useState<NavItemId>('panel');
+  // Candidatos avisa si alguna ficha tiene cambios sin guardar: antes de salir, se pregunta.
+  const candidatesUnsavedRef = React.useRef(false);
+  const handleCandidatesUnsavedChange = React.useCallback((hasUnsaved: boolean) => {
+    candidatesUnsavedRef.current = hasUnsaved;
+  }, []);
+  const [isUnsavedLeaveOpen, setIsUnsavedLeaveOpen] = useState(false);
+  const pendingNavRef = React.useRef<(() => void) | null>(null);
+  const guardCandidatesExit = (action: () => void) => {
+    if (currentNav === 'candidatos' && candidatesUnsavedRef.current) {
+      pendingNavRef.current = action;
+      setIsUnsavedLeaveOpen(true);
+      return;
+    }
+    action();
+  };
   const [themeId, setThemeId] = useState<ThemeId>(() => {
     try {
       const saved = localStorage.getItem(THEME_STORAGE_KEY);
@@ -908,6 +924,8 @@ export default function App() {
     updatedCand: Candidate,
     updatedDet: CandidateDetailed
   ) => {
+    // Primero se guarda; solo si se ha guardado, el resto de pantallas lo dan por bueno.
+    await saveCandidate(updatedCand, updatedDet);
     loadedDetailedIdsRef.current.add(updatedCand.id);
     setCandidates((prev) =>
       prev.map((c) => (c.id === updatedCand.id ? updatedCand : c))
@@ -916,7 +934,6 @@ export default function App() {
       ...prev,
       [updatedCand.id]: updatedDet,
     }));
-    await saveCandidate(updatedCand, updatedDet);
   };
 
   const handleArchiveCandidatesList = async (
@@ -1738,15 +1755,19 @@ export default function App() {
             <Sidebar
               currentNav={currentNav}
               onSelectNav={(id) => {
-                if (id !== 'candidatos') {
-                  setPendingCribaReturn(null);
-                }
-                if (id !== 'ajustes') {
-                  setInitialSettingsTab(undefined);
-                }
-                React.startTransition(() => {
-                  setCurrentNav(id);
-                });
+                const go = () => {
+                  if (id !== 'candidatos') {
+                    setPendingCribaReturn(null);
+                  }
+                  if (id !== 'ajustes') {
+                    setInitialSettingsTab(undefined);
+                  }
+                  React.startTransition(() => {
+                    setCurrentNav(id);
+                  });
+                };
+                if (id === 'candidatos') go();
+                else guardCandidatesExit(go);
               }}
               theme={currentTheme}
               isOpenMobile={isMobileMenuOpen}
@@ -1761,7 +1782,9 @@ export default function App() {
               keywordSearchQuery={keywordSearchQuery}
               onKeywordSearchChange={(nextQuery) => {
                 setKeywordSearchQuery(nextQuery);
-                if (nextQuery.trim().length >= 2 && currentNav !== 'busqueda') {
+                // Con una ficha a medio guardar no se salta a la búsqueda al escribir: con Intro, sí (y pregunta).
+                const holdForUnsaved = currentNav === 'candidatos' && candidatesUnsavedRef.current;
+                if (nextQuery.trim().length >= 2 && currentNav !== 'busqueda' && !holdForUnsaved) {
                   setPendingCribaReturn(null);
                   React.startTransition(() => {
                     setCurrentNav('busqueda');
@@ -1770,9 +1793,11 @@ export default function App() {
               }}
               onKeywordSearchSubmit={(submittedQuery) => {
                 setKeywordSearchQuery(submittedQuery);
-                setPendingCribaReturn(null);
-                React.startTransition(() => {
-                  setCurrentNav('busqueda');
+                guardCandidatesExit(() => {
+                  setPendingCribaReturn(null);
+                  React.startTransition(() => {
+                    setCurrentNav('busqueda');
+                  });
                 });
               }}
             />
@@ -1984,6 +2009,7 @@ export default function App() {
               isStreamingMoreCandidates={isStreamingMoreCandidates}
               calendarEvents={calendarEvents}
               onSaveCalendarEvent={handleSaveCalendarEvent}
+              onUnsavedChangesChange={handleCandidatesUnsavedChange}
             />
           ) : currentNav === 'vacantes' ? (
             /* Componente Completo para el Menú VACANTES DOCENTES */
@@ -2268,6 +2294,30 @@ export default function App() {
         }}
       />
 
+      {isUnsavedLeaveOpen ? (
+        <React.Suspense fallback={null}>
+          <ConfirmDialog
+            open
+            tone="danger"
+            title="¿Salir sin guardar?"
+            description="Hay cambios en una ficha de Candidatos que no se han guardado. Si sales ahora, se perderán."
+            confirmLabel="Salir sin guardar"
+            cancelLabel="Seguir editando"
+            onCancel={() => {
+              pendingNavRef.current = null;
+              setIsUnsavedLeaveOpen(false);
+            }}
+            onConfirm={() => {
+              const action = pendingNavRef.current;
+              pendingNavRef.current = null;
+              setIsUnsavedLeaveOpen(false);
+              candidatesUnsavedRef.current = false;
+              action?.();
+            }}
+          />
+        </React.Suspense>
+      ) : null}
+
       {/* Search Modal */}
       {isSearchOpen && (
       <React.Suspense fallback={null}>
@@ -2277,7 +2327,7 @@ export default function App() {
         onSelectCandidate={(cand, tabId) => handleOpenCandidateFullProfile(cand, tabId)}
         onOpenFullSearch={(q) => {
           setKeywordSearchQuery(q);
-          setCurrentNav('busqueda');
+          guardCandidatesExit(() => setCurrentNav('busqueda'));
         }}
         candidates={activeCandidatesForCourse}
         detailedMap={candidateDetailedMap}
