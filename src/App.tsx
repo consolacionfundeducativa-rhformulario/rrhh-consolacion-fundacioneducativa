@@ -1797,12 +1797,8 @@ export default function App() {
                     />
                   </div>
                   <div className="text-left">
-                    <span className="font-black text-base text-neutral-900 block leading-tight">
-                      Consolación
-                    </span>
-                    <span className="text-2xs font-extrabold tracking-wider text-neutral-500 uppercase">
-                      Fundación Educativa
-                    </span>
+                    <span className="block text-sm leading-tight font-semibold text-neutral-900">Consolación</span>
+                    <span className="block text-xs leading-tight text-neutral-500">Fundación Educativa</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-1">
@@ -1815,7 +1811,7 @@ export default function App() {
                   >
                     <Bell className="w-5 h-5" />
                     {activeRemindersCount > 0 && (
-                      <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-2xs font-mono font-bold flex items-center justify-center tabular-nums">
+                      <span className="absolute top-0.5 right-0.5 min-w-4 h-4 px-1 rounded-full bg-rose-600 text-white text-2xs font-semibold flex items-center justify-center tabular-nums">
                         {activeRemindersCount}
                       </span>
                     )}
