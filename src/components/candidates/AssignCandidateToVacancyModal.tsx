@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Briefcase, CheckCircle, Sparkles, Building, MapPin } from 'lucide-react';
 import { VacancyItem } from '../../types';
 import { isNonTeachingVacancy } from '../../utils/vacancyMatching';
+import { isVacancyActive } from '../../utils/vacancyStatus';
 
 interface AssignCandidateToVacancyModalProps {
   isOpen: boolean;
@@ -18,12 +19,14 @@ export const AssignCandidateToVacancyModal: React.FC<AssignCandidateToVacancyMod
   vacancies,
   onConfirmAssign,
 }) => {
-  const [selectedVacancyId, setSelectedVacancyId] = useState<string>(vacancies[0]?.id || '');
+  const activeVacancies = vacancies.filter(isVacancyActive);
+  // La selección inicial sale de la misma lista que se muestra: antes podía quedar
+  // elegida una vacante cerrada que no aparecía en el desplegable.
+  const [selectedVacancyId, setSelectedVacancyId] = useState<string>(activeVacancies[0]?.id || '');
   const [loading, setLoading] = useState(false);
 
   if (!isOpen) return null;
 
-  const activeVacancies = vacancies.filter((v) => v.estadoProceso !== 'Cerrada');
   const targetVacancy = vacancies.find((v) => v.id === selectedVacancyId);
   const targetIsNoDocente = targetVacancy ? isNonTeachingVacancy(targetVacancy) : false;
 
