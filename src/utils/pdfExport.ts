@@ -373,7 +373,7 @@ export function printElementCleanly(
 
     doc.open();
     doc.write(`<!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="${document.documentElement.dataset.theme || ''}">
 <head>
   <meta charset="utf-8" />
   <base href="${baseHref}" />

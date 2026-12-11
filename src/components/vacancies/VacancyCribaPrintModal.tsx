@@ -273,16 +273,16 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
       `}</style>
 
       <div
-        className="fixed inset-0 z-[60] bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static"
+        className="fixed inset-0 z-[60] bg-neutral-950/75 flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
       >
-        <div className="bg-white rounded-3xl max-w-[96vw] w-full my-2 shadow-2xl border-2 border-neutral-300 flex flex-col overflow-hidden max-h-[96vh]">
+        <div className="bg-white rounded-2xl max-w-[96vw] w-full my-2 shadow-2xl border-2 border-neutral-300 flex flex-col overflow-hidden max-h-[96vh]">
           {/* Barra superior de control (no imprimible) */}
           <div className="px-5 sm:px-6 py-4 bg-neutral-950 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0 border-b border-neutral-800 no-print">
             <div>
-              <span className="text-[10px] font-black uppercase tracking-wider text-amber-300 bg-white/10 px-2 py-0.5 rounded-md">
+              <span className="text-2xs font-black uppercase tracking-wider text-amber-300 bg-white/10 px-2 py-0.5 rounded-lg">
                 INFORME OFICIAL DIN A4 · CRIBA DE CANDIDATOS AFINES
               </span>
               <h3 className="text-sm sm:text-base font-black text-white mt-1">
@@ -294,7 +294,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
               <button
                 type="button"
                 onClick={handlePrint}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm cursor-pointer transition-colors"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs shadow-sm cursor-pointer transition-colors"
               >
                 <Printer className="w-4 h-4" />
                 <span>Imprimir DIN A4</span>
@@ -334,7 +334,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                   type="checkbox"
                   checked={includeContact}
                   onChange={(e) => setIncludeContact(e.target.checked)}
-                  className="rounded border-neutral-300 text-blue-600"
+                  className="rounded border-neutral-300 text-brand-600"
                 />
                 <span>Incluir teléfono y email</span>
               </label>
@@ -343,7 +343,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                   type="checkbox"
                   checked={includeInterests}
                   onChange={(e) => setIncludeInterests(e.target.checked)}
-                  className="rounded border-neutral-300 text-blue-600"
+                  className="rounded border-neutral-300 text-brand-600"
                 />
                 <span>Incluir colegios de interés</span>
               </label>
@@ -352,7 +352,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                   type="checkbox"
                   checked={includeFirma}
                   onChange={(e) => setIncludeFirma(e.target.checked)}
-                  className="rounded border-neutral-300 text-blue-600"
+                  className="rounded border-neutral-300 text-brand-600"
                 />
                 <span>Bloque de firma</span>
               </label>
@@ -389,9 +389,9 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
               }`}
             >
               {/* Membrete institucional */}
-              <div className="flex items-start justify-between gap-4 pb-4 border-b-2 border-blue-900">
+              <div className="flex items-start justify-between gap-4 pb-4 border-b-2 border-brand-900">
                 <div className="space-y-1">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-blue-800">
+                  <p className="text-2xs font-bold uppercase tracking-wider text-brand-800">
                     {fundacion.nombreFundacion || 'Consolación Fundación Educativa'} · Selección y RRHH
                   </p>
                   <h1 className="text-lg sm:text-xl font-black text-neutral-950">
@@ -417,7 +417,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                     {zoneLabel ? ` · Zona ${zoneLabel}` : ''}
                   </p>
                 </div>
-                <div className="text-right text-[11px] text-neutral-600 shrink-0 tabular-nums">
+                <div className="text-right text-2xs text-neutral-600 shrink-0 tabular-nums">
                   <p className="font-bold text-neutral-900">Emitido: {emissionDate}</p>
                   <p>Resultados filtrados: {evaluations.length}</p>
                 </div>
@@ -435,25 +435,25 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
 
               {/* Tabla de candidatos */}
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-[11px]">
+                <table className="w-full text-left border-collapse text-2xs">
                   <thead>
-                    <tr className="bg-blue-950 text-white">
-                      <th className="py-2 px-2 font-bold border border-blue-900 text-center w-8">#</th>
-                      <th className="py-2 px-2.5 font-bold border border-blue-900">Candidato/a</th>
-                      <th className="py-2 px-2.5 font-bold border border-blue-900">Residencia y proximidad</th>
+                    <tr className="bg-brand-950 text-white">
+                      <th className="py-2 px-2 font-bold border border-brand-900 text-center w-8">#</th>
+                      <th className="py-2 px-2.5 font-bold border border-brand-900">Candidato/a</th>
+                      <th className="py-2 px-2.5 font-bold border border-brand-900">Residencia y proximidad</th>
                       {includeContact && (
-                        <th className="py-2 px-2.5 font-bold border border-blue-900">Contacto</th>
+                        <th className="py-2 px-2.5 font-bold border border-brand-900">Contacto</th>
                       )}
-                      <th className="py-2 px-2.5 font-bold border border-blue-900">
+                      <th className="py-2 px-2.5 font-bold border border-brand-900">
                         {isPasVacancy ? 'CV (PDF) y Exp.' : 'Titulación y Exp.'}
                       </th>
-                      <th className="py-2 px-2.5 font-bold border border-blue-900">
+                      <th className="py-2 px-2.5 font-bold border border-brand-900">
                         {isPasVacancy ? 'Criba No Docente (Zona / PDF)' : 'Criba 1→6 e Idiomas'}
                       </th>
                       {includeInterests && (
-                        <th className="py-2 px-2.5 font-bold border border-blue-900">Colegios de interés</th>
+                        <th className="py-2 px-2.5 font-bold border border-brand-900">Colegios de interés</th>
                       )}
-                      <th className="py-2 px-2 font-bold border border-blue-900 text-center">Afinidad</th>
+                      <th className="py-2 px-2 font-bold border border-brand-900 text-center">Afinidad</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -489,18 +489,18 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                             <td className="py-2 px-2.5 border border-neutral-200 align-top">
                               <p className="font-bold text-neutral-950">{ev.candidate.name}</p>
                               {isAssigned && (
-                                <span className="inline-block mt-0.5 text-[10px] font-bold text-purple-800 bg-purple-100 px-1.5 py-0.5 rounded">
+                                <span className="inline-block mt-0.5 text-2xs font-bold text-purple-800 bg-purple-100 px-1.5 py-0.5 rounded">
                                   Asignado a vacante
                                 </span>
                               )}
                             </td>
                             <td className="py-2 px-2.5 border border-neutral-200 align-top">
                               <span className="inline-flex items-start gap-1 text-neutral-800 font-medium">
-                                <MapPin className="w-3 h-3 text-blue-700 shrink-0 mt-0.5" />
+                                <MapPin className="w-3 h-3 text-brand-700 shrink-0 mt-0.5" />
                                 <span>{ev.candidateResidence || 'No especificada'}</span>
                               </span>
                               {ev.residenceProximityTier > 0 && (
-                                <p className="text-[10px] font-bold text-teal-800 mt-0.5 pl-4">
+                                <p className="text-2xs font-bold text-teal-800 mt-0.5 pl-4">
                                   {ev.residenceProximityLabel}
                                 </p>
                               )}
@@ -508,7 +508,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                             {includeContact && (
                               <td className="py-2 px-2.5 border border-neutral-200 align-top text-neutral-700">
                                 <p className="font-mono">{phone}</p>
-                                <p className="break-all text-[10px] text-neutral-600">{email}</p>
+                                <p className="break-all text-2xs text-neutral-600">{email}</p>
                               </td>
                             )}
                             <td className="py-2 px-2.5 border border-neutral-200 align-top">
@@ -517,7 +517,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                                   ? ev.cvKeywordSnippet || ev.candidateTitulacion
                                   : ev.candidateTitulacion}
                               </p>
-                              <p className="text-[10px] text-neutral-600">
+                              <p className="text-2xs text-neutral-600">
                                 {ev.candidateExperienceYears} años exp.
                                 {!isPasVacancy ? ` · ${ev.candidateEtapas.join(', ') || 'Sin etapa'}` : ''}
                               </p>
@@ -525,7 +525,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                             <td className="py-2 px-2.5 border border-neutral-200 align-top space-y-0.5">
                               {isPasVacancy ? (
                                 <>
-                                  <p className="text-[10px] font-semibold text-neutral-800">
+                                  <p className="text-2xs font-semibold text-neutral-800">
                                     {ev.passesZona ? '✓' : '✕'} 1. Zona ·{' '}
                                     {ev.passesPasRole
                                       ? ev.hasPasProfileSignal
@@ -547,7 +547,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                                   </p>
                                 </>
                               ) : (
-                                <p className="text-[10px] font-semibold text-neutral-800">
+                                <p className="text-2xs font-semibold text-neutral-800">
                                   {ev.passesZona ? '✓' : '✕'} 1. Col. ·{' '}
                                   {ev.passesZonaResidencia ? '✓' : '✕'} 2. Z.Res. ·{' '}
                                   {ev.etapaMatch ? '✓' : '✕'} 3. Etapa ·{' '}
@@ -557,11 +557,11 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                                 </p>
                               )}
                               {!isPasVacancy && idiomasDesc && (
-                                <p className="text-[10px] text-emerald-800 font-medium">{idiomasDesc}</p>
+                                <p className="text-2xs text-emerald-800 font-medium">{idiomasDesc}</p>
                               )}
                             </td>
                             {includeInterests && (
-                              <td className="py-2 px-2.5 border border-neutral-200 align-top text-[10px] text-neutral-700">
+                              <td className="py-2 px-2.5 border border-neutral-200 align-top text-2xs text-neutral-700">
                                 {ev.candidateInterestSchools.slice(0, 4).join(', ') || 'Sin centros declarados'}
                                 {ev.candidateInterestSchools.length > 4
                                   ? ` (+${ev.candidateInterestSchools.length - 4})`
@@ -591,20 +591,20 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                 <div className="pt-4 grid grid-cols-2 gap-8 text-xs text-neutral-700 border-t border-neutral-200">
                   <div>
                     <p className="font-bold text-neutral-900 mb-8">Responsable de Selección / RRHH:</p>
-                    <div className="border-t border-neutral-400 pt-1 text-[11px]">
+                    <div className="border-t border-neutral-400 pt-1 text-2xs">
                       Firma y fecha ({emissionDate})
                     </div>
                   </div>
                   <div>
                     <p className="font-bold text-neutral-900 mb-8">Vº Bº Dirección del Centro:</p>
-                    <div className="border-t border-neutral-400 pt-1 text-[11px]">
+                    <div className="border-t border-neutral-400 pt-1 text-2xs">
                       Firma y sello ({schoolLabel || 'Colegio Consolación'})
                     </div>
                   </div>
                 </div>
               )}
 
-              <div className="pt-2 border-t border-neutral-200 flex items-center justify-between text-[10px] text-neutral-500">
+              <div className="pt-2 border-t border-neutral-200 flex items-center justify-between text-2xs text-neutral-500">
                 <span className="inline-flex items-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
                   Documentación confidencial RGPD · {fundacion.nombreFundacion || 'Consolación Fundación Educativa'}

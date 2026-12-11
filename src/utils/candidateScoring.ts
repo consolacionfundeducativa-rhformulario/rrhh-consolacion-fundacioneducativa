@@ -23,7 +23,7 @@ export const PRIORITY_LABELS: Record<PrioridadCriterio, { label: string; badge: 
   },
   media: {
     label: 'Prioridad Estándar',
-    badge: 'bg-blue-100 text-blue-900 border-blue-300',
+    badge: 'bg-brand-100 text-brand-900 border-brand-300',
     desc: 'Criterio habitual de baremación (peso x1.0)'
   },
   baja: {

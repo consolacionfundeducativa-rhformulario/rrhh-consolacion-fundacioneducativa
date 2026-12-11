@@ -46,7 +46,7 @@ export const COLEGIOS_ZONAS: ColegiosZonaConfig[] = [
     nombre: 'ZONA CENTRO',
     descripcion: 'ZONA CENTRO (incluye Madrid, Quintanar de la Orden y Villacañas)',
     incluye: 'Madrid (Chamartín), Quintanar de la Orden y Villacañas',
-    badgeClass: 'bg-blue-100 text-blue-900 border-blue-300'
+    badgeClass: 'bg-brand-100 text-brand-900 border-brand-300'
   },
   {
     id: 'Sede',
@@ -529,7 +529,7 @@ export const INITIAL_TAXONOMY_COLORS: TaxonomyColorSetting[] = [
   { id: 'tax-pas', name: 'Personal de Servicios (PAS)', type: 'etapa', hex: '#0d9488', bgClass: 'bg-teal-100', textClass: 'text-teal-900', borderClass: 'border-teal-300' },
 
   // Estados
-  { id: 'tax-est-proceso', name: 'En Proceso / Abierto', type: 'estado', hex: '#3b82f6', bgClass: 'bg-blue-100', textClass: 'text-blue-900', borderClass: 'border-blue-300' },
+  { id: 'tax-est-proceso', name: 'En Proceso / Abierto', type: 'estado', hex: '#3b82f6', bgClass: 'bg-brand-100', textClass: 'text-brand-900', borderClass: 'border-brand-300' },
   { id: 'tax-est-entrevista', name: 'Entrevistado / Pruebas', type: 'estado', hex: '#f59e0b', bgClass: 'bg-amber-100', textClass: 'text-amber-900', borderClass: 'border-amber-300' },
   { id: 'tax-est-apto', name: 'Apto (Bolsa de Claustro)', type: 'estado', hex: '#8b5cf6', bgClass: 'bg-purple-100', textClass: 'text-purple-900', borderClass: 'border-purple-300' },
   { id: 'tax-est-contratado', name: 'Contratado / Incorporado', type: 'estado', hex: '#16a34a', bgClass: 'bg-emerald-100', textClass: 'text-emerald-900', borderClass: 'border-emerald-300' },
@@ -598,7 +598,7 @@ export const USER_ROLE_DEFINITIONS: UserRoleDefinition[] = [
     rol: 'Gestor Selección',
     shortDesc: 'Gestión integral de candidatos, vacantes, cribas e informes.',
     scopeSummary: 'Candidatos, Vacantes, Informes y Búsqueda avanzada',
-    badgeClass: 'bg-blue-50 text-blue-900 border-blue-200',
+    badgeClass: 'bg-brand-50 text-brand-900 border-brand-200',
   },
   {
     rol: 'Director Pedagógico',

@@ -30,7 +30,7 @@ export const NewVacancyModal: React.FC<NewVacancyModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-neutral-200 animate-in fade-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
           <div className="flex items-center gap-2.5">
@@ -65,7 +65,7 @@ export const NewVacancyModal: React.FC<NewVacancyModalProps> = ({
               placeholder="Ej. Profesor/a de Biología y Geología (Bilingüe)"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-neutral-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+              className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-neutral-200 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
             />
           </div>
 
@@ -77,7 +77,7 @@ export const NewVacancyModal: React.FC<NewVacancyModalProps> = ({
               <select
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-neutral-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 bg-white"
+                className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-neutral-200 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 bg-white"
               >
                 <option value="Infantil">Educación Infantil</option>
                 <option value="Primaria">Educación Primaria</option>
@@ -97,7 +97,7 @@ export const NewVacancyModal: React.FC<NewVacancyModalProps> = ({
                 max="10"
                 value={positions}
                 onChange={(e) => setPositions(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-neutral-200 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500"
+                className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-neutral-200 focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
               />
             </div>
           </div>
@@ -112,7 +112,7 @@ export const NewVacancyModal: React.FC<NewVacancyModalProps> = ({
                   type="button"
                   key={p}
                   onClick={() => setPriority(p)}
-                  className={`flex-1 py-2 text-xs font-semibold rounded-lg capitalize border transition-all ${
+                  className={`flex-1 py-2 text-xs font-semibold rounded-lg capitalize border transition ${
                     priority === p
                       ? p === 'alta'
                         ? 'bg-rose-50 text-rose-700 border-rose-300'
@@ -138,7 +138,7 @@ export const NewVacancyModal: React.FC<NewVacancyModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs transition-colors"
+              className="px-4 py-2 bg-neutral-900 hover:bg-neutral-800 text-white font-bold text-xs rounded-xl shadow-xs transition-colors"
             >
               Publicar Convocatoria
             </button>

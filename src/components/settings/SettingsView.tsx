@@ -43,7 +43,16 @@ import {
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { downscaleImageDataUrl } from '../../utils/imageResize';
-import { ArchiveRecordCandidate, Candidate, CandidateDetailed, ThemeConfig, ThemeId, VacancyItem } from '../../types';
+import {
+  ArchiveRecordCandidate,
+  ArchiveRecordVacancy,
+  CalendarEvent,
+  Candidate,
+  CandidateDetailed,
+  ThemeConfig,
+  ThemeId,
+  VacancyItem,
+} from '../../types';
 import { setConfiguredDriveRootFolderId } from '../../services/googleDrive';
 import { DEFAULT_SYSTEM_LOGO_URL } from '../ConsolacionLogo';
 import { GoogleFormPreviewModal } from './GoogleFormPreviewModal';
@@ -123,6 +132,8 @@ interface SettingsViewProps {
   candidateDetailedMap?: Record<string, CandidateDetailed>;
   vacancies?: VacancyItem[];
   archivedCandidates?: ArchiveRecordCandidate[];
+  archivedVacancies?: ArchiveRecordVacancy[];
+  calendarEvents?: CalendarEvent[];
   onCandidateUpdated?: (candidate: Candidate, detailed: CandidateDetailed) => Promise<void>;
   onMergeDuplicateCluster?: (payload: MergeClusterPayload) => Promise<void>;
   onMergeDuplicateBatch?: (payloads: MergeClusterPayload[]) => Promise<void>;
@@ -156,11 +167,11 @@ const MODULE_COLOR_STYLES: Record<
   }
 > = {
   blue: {
-    activeCard: 'bg-blue-50/90 border-blue-500 text-blue-950 ring-1 ring-blue-500/20',
-    activeIcon: 'bg-blue-600 text-white',
-    inactiveIcon: 'bg-blue-50 text-blue-700 border border-blue-100',
-    activeBadge: 'bg-blue-600 text-white',
-    hoverBorder: 'hover:border-blue-300'
+    activeCard: 'bg-brand-50/90 border-brand-500 text-brand-950 ring-1 ring-brand-500/20',
+    activeIcon: 'bg-brand-600 text-white',
+    inactiveIcon: 'bg-brand-50 text-brand-700 border border-brand-100',
+    activeBadge: 'bg-brand-600 text-white',
+    hoverBorder: 'hover:border-brand-300'
   },
   emerald: {
     activeCard: 'bg-emerald-50/90 border-emerald-500 text-emerald-950 ring-1 ring-emerald-500/20',
@@ -220,6 +231,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   candidateDetailedMap = {},
   vacancies = [],
   archivedCandidates = [],
+  archivedVacancies = [],
+  calendarEvents = [],
   onCandidateUpdated,
   onMergeDuplicateCluster,
   onMergeDuplicateBatch,
@@ -851,7 +864,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     { name: 'Rosa Fresa', hex: '#f43f5e', bg: 'bg-rose-100', text: 'text-rose-900', border: 'border-rose-300' },
     { name: 'Esmeralda', hex: '#10b981', bg: 'bg-emerald-100', text: 'text-emerald-900', border: 'border-emerald-300' },
     { name: 'Azul Océano', hex: '#0284c7', bg: 'bg-sky-100', text: 'text-sky-950', border: 'border-sky-300' },
-    { name: 'Azul Real', hex: '#2563eb', bg: 'bg-blue-100', text: 'text-blue-900', border: 'border-blue-300' },
+    { name: 'Azul Real', hex: '#2563eb', bg: 'bg-brand-100', text: 'text-brand-900', border: 'border-brand-300' },
     { name: 'Índigo', hex: '#6366f1', bg: 'bg-indigo-100', text: 'text-indigo-900', border: 'border-indigo-300' },
     { name: 'Púrpura Real', hex: '#9333ea', bg: 'bg-purple-100', text: 'text-purple-900', border: 'border-purple-300' },
     { name: 'Teal / Verde Azulado', hex: '#0d9488', bg: 'bg-teal-100', text: 'text-teal-900', border: 'border-teal-300' },
@@ -1049,9 +1062,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {
           id: 'backup',
           label: 'Copias de Seguridad',
-          desc: 'Exportar y restaurar',
+          desc: 'Descargar una copia',
           icon: Database,
-          badge: 'JSON / ZIP',
+          badge: 'JSON y CSV',
           color: 'amber'
         }
       ]
@@ -1109,7 +1122,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 Organiza los colegios, la Sede, listas maestras, colores, integraciones y copias de seguridad desde un único lugar.
               </p>
               {isLoadingAllDetails && (
-                <p className="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1 inline-block mt-1.5">
+                <p className="text-xs font-semibold text-brand-700 bg-brand-50 border border-brand-200 rounded-lg px-2.5 py-1 inline-block mt-1.5">
                   Cargando expedientes detallados para auditoría y detección de duplicados...
                 </p>
               )}
@@ -1118,11 +1131,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           {/* Resumen rápido y acceso a PostgreSQL */}
           <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-            <div className="px-3.5 py-2 rounded-xl bg-blue-50 border border-blue-200 text-center">
-              <span className="font-bold text-base text-blue-950 block tabular-nums leading-tight">
+            <div className="px-3.5 py-2 rounded-xl bg-brand-50 border border-brand-200 text-center">
+              <span className="font-bold text-base text-brand-950 block tabular-nums leading-tight">
                 {sedeCount > 0 ? `${colegiosCount} + ${sedeCount}` : colegiosCount}
               </span>
-              <span className="text-xs font-medium text-blue-700">
+              <span className="text-xs font-medium text-brand-700">
                 {sedeCount > 0 ? 'Colegios y Sede' : 'Colegios'}
               </span>
             </div>
@@ -1173,7 +1186,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       key={tab.id}
                       type="button"
                       onClick={() => setActiveTab(tab.id)}
-                      className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-xl border text-left transition cursor-pointer ${
                         isSelected
                           ? palette.activeCard
                           : `bg-white border-neutral-200 text-neutral-800 ${palette.hoverBorder}`
@@ -1197,7 +1210,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         </div>
                       </div>
                       <span
-                        className={`text-xs font-semibold px-2 py-0.5 rounded-md whitespace-nowrap shrink-0 tabular-nums ${
+                        className={`text-xs font-semibold px-2 py-0.5 rounded-lg whitespace-nowrap shrink-0 tabular-nums ${
                           isSelected
                             ? palette.activeBadge
                             : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
@@ -1223,7 +1236,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="bg-white p-5 rounded-2xl border border-neutral-200 shadow-2xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-neutral-100">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-brand-50 border border-brand-200 text-brand-700 flex items-center justify-center shrink-0">
                   <Building className="w-5 h-5" />
                 </div>
                 <div>
@@ -1237,7 +1250,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
 
               <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-                <span className="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-xs font-semibold text-blue-900 tabular-nums">
+                <span className="px-3 py-1.5 rounded-lg bg-brand-50 border border-brand-200 text-xs font-semibold text-brand-900 tabular-nums">
                   {colegiosCount} colegios
                 </span>
                 {sedeCount > 0 && (
@@ -1262,7 +1275,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   onClick={() => setSelectedZoneFilter('ALL')}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     selectedZoneFilter === 'ALL'
-                      ? 'bg-blue-600 text-white'
+                      ? 'bg-brand-600 text-white'
                       : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200 border border-neutral-200'
                   }`}
                 >
@@ -1278,7 +1291,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       onClick={() => setSelectedZoneFilter(z.id)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                         isSelected
-                          ? 'bg-blue-600 text-white'
+                          ? 'bg-brand-600 text-white'
                           : `${z.badgeClass} hover:opacity-90 border`
                       }`}
                       title={z.incluye}
@@ -1304,7 +1317,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   placeholder="Buscar por código, nombre o municipio..."
                   value={schoolSearch}
                   onChange={(e) => setSchoolSearch(e.target.value)}
-                  className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm rounded-xl border border-neutral-200 bg-neutral-50/70 focus:outline-none focus:border-blue-600 text-neutral-900"
+                  className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm rounded-xl border border-neutral-200 bg-neutral-50/70 focus:outline-none focus:border-brand-600 text-neutral-900"
                 />
                 {schoolSearch && (
                   <button
@@ -1320,7 +1333,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <select
                 value={selectedZoneFilter}
                 onChange={(e) => setSelectedZoneFilter(e.target.value)}
-                className="px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-neutral-200 bg-white text-neutral-900 cursor-pointer focus:outline-none focus:border-blue-600"
+                className="px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-neutral-200 bg-white text-neutral-900 cursor-pointer focus:outline-none focus:border-brand-600"
               >
                 <option value="ALL">Todas las Zonas ({schools.length})</option>
                 {COLEGIOS_ZONAS.map((z) => {
@@ -1340,7 +1353,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   type="button"
                   onClick={() => setSchoolViewMode('grid')}
                   className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                    schoolViewMode === 'grid' ? 'bg-white shadow-2xs text-blue-700' : 'text-neutral-500'
+                    schoolViewMode === 'grid' ? 'bg-white shadow-2xs text-brand-700' : 'text-neutral-500'
                   }`}
                   title="Vista en tarjetas"
                 >
@@ -1350,7 +1363,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   type="button"
                   onClick={() => setSchoolViewMode('table')}
                   className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                    schoolViewMode === 'table' ? 'bg-white shadow-2xs text-blue-700' : 'text-neutral-500'
+                    schoolViewMode === 'table' ? 'bg-white shadow-2xs text-brand-700' : 'text-neutral-500'
                   }`}
                   title="Vista en tabla"
                 >
@@ -1379,9 +1392,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={handleRestoreOfficialSchools}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-800 border border-brand-200 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <RefreshCw className="w-4 h-4 text-blue-600" />
+                <RefreshCw className="w-4 h-4 text-brand-600" />
                 <span>Restaurar Oficiales</span>
               </button>
 
@@ -1400,7 +1413,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   setSelectedSchoolForEdit(null);
                   setIsSchoolModalOpen(true);
                 }}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus className="w-4 h-4" />
                 <span>Nuevo Colegio</span>
@@ -1438,7 +1451,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={handleRestoreOfficialSchools}
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs transition-colors cursor-pointer flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs transition-colors cursor-pointer flex items-center gap-1.5"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Restaurar datos oficiales (17 colegios + Sede)</span>
@@ -1450,12 +1463,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {filteredSchools.map((school) => (
                 <div
                   key={school.id}
-                  className="bg-white rounded-2xl border border-neutral-200 p-5 shadow-2xs hover:border-blue-400 transition-all flex flex-col justify-between group"
+                  className="bg-white rounded-2xl border border-neutral-200 p-5 shadow-2xs hover:border-brand-400 transition flex flex-col justify-between group"
                 >
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-xs px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900 border border-blue-200 tabular-nums">
+                        <span className="font-mono font-bold text-xs px-2.5 py-1 rounded-lg bg-brand-50 text-brand-900 border border-brand-200 tabular-nums">
                           {school.codigo}
                         </span>
                         <span className="text-xs font-semibold px-2 py-0.5 rounded-lg bg-neutral-100 text-neutral-700 border border-neutral-200">
@@ -1469,7 +1482,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           setSelectedSchoolForEdit(school);
                           setIsSchoolModalOpen(true);
                         }}
-                        className="p-1.5 text-neutral-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer"
+                        className="p-1.5 text-neutral-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors cursor-pointer"
                         title="Editar ficha del colegio"
                       >
                         <Edit2 className="w-4 h-4" />
@@ -1477,11 +1490,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </div>
 
                     <div>
-                      <h4 className="font-bold text-base text-neutral-950 group-hover:text-blue-600 transition-colors">
+                      <h4 className="font-bold text-base text-neutral-950 group-hover:text-brand-600 transition-colors">
                         {school.nombre}
                       </h4>
                       <p className="text-xs text-neutral-500 mt-0.5 flex items-center gap-1">
-                        <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                        <MapPin className="w-3.5 h-3.5 text-brand-600 shrink-0" />
                         <span>{school.ciudad} ({school.provincia})</span>
                       </p>
                     </div>
@@ -1523,7 +1536,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         school.etapasImpartidas.map((et) => (
                           <span
                             key={et}
-                            className="text-xs font-medium px-2 py-0.5 rounded-md bg-blue-50 text-blue-900 border border-blue-200"
+                            className="text-xs font-medium px-2 py-0.5 rounded-lg bg-brand-50 text-brand-900 border border-brand-200"
                           >
                             {et}
                           </span>
@@ -1535,9 +1548,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </div>
 
                   <div className="pt-3 mt-3 border-t border-neutral-100 flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-1.5 font-medium text-neutral-800 bg-blue-50/70 px-2.5 py-1 rounded-lg border border-blue-200 tabular-nums">
-                      <Users className="w-3.5 h-3.5 text-blue-700" />
-                      <span>Docentes: <strong className="text-blue-950 font-mono">{school.totalDocentes || 0}</strong></span>
+                    <div className="flex items-center gap-1.5 font-medium text-neutral-800 bg-brand-50/70 px-2.5 py-1 rounded-lg border border-brand-200 tabular-nums">
+                      <Users className="w-3.5 h-3.5 text-brand-700" />
+                      <span>Docentes: <strong className="text-brand-950 font-mono">{school.totalDocentes || 0}</strong></span>
                     </div>
 
                     {school.driveFolderUrl && (
@@ -1578,7 +1591,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       const zonaConfig = COLEGIOS_ZONAS.find((z) => z.id === s.zona);
                       return (
                         <tr key={s.id} className="hover:bg-neutral-50/80 transition-colors">
-                          <td className="py-3.5 pl-5 font-mono font-semibold text-blue-900 tabular-nums">
+                          <td className="py-3.5 pl-5 font-mono font-semibold text-brand-900 tabular-nums">
                             {s.codigo}
                           </td>
                           <td className="py-3.5 font-semibold text-neutral-950">
@@ -1598,7 +1611,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             </span>
                           </td>
                           <td className="py-3.5 text-center tabular-nums">
-                            <span className="font-mono font-semibold text-xs px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-900 border border-blue-200">
+                            <span className="font-mono font-semibold text-xs px-2.5 py-0.5 rounded-lg bg-brand-50 text-brand-900 border border-brand-200">
                               {s.totalDocentes || 0}
                             </span>
                           </td>
@@ -1616,7 +1629,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             <div className="flex gap-1 flex-wrap">
                               {s.etapasImpartidas && s.etapasImpartidas.length > 0 ? (
                                 s.etapasImpartidas.map((e) => (
-                                  <span key={e} className="text-xs font-medium px-1.5 py-0.5 rounded bg-blue-50 text-blue-900 border border-blue-200">
+                                  <span key={e} className="text-xs font-medium px-1.5 py-0.5 rounded bg-brand-50 text-brand-900 border border-brand-200">
                                     {e}
                                   </span>
                                 ))
@@ -1647,7 +1660,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 setSelectedSchoolForEdit(s);
                                 setIsSchoolModalOpen(true);
                               }}
-                              className="p-1.5 text-neutral-600 hover:text-blue-600 rounded-lg hover:bg-blue-50 cursor-pointer"
+                              className="p-1.5 text-neutral-600 hover:text-brand-600 rounded-lg hover:bg-brand-50 cursor-pointer"
                             >
                               <Edit2 className="w-4 h-4" />
                             </button>
@@ -1715,7 +1728,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   >
                     <span className="text-xs font-semibold truncate mr-2">{label}</span>
                     <span
-                      className={`text-xs font-semibold px-2 py-0.5 rounded-md shrink-0 tabular-nums ${
+                      className={`text-xs font-semibold px-2 py-0.5 rounded-lg shrink-0 tabular-nums ${
                         isSelected
                           ? 'bg-white/20 text-white'
                           : 'bg-white text-neutral-700 border border-neutral-200'
@@ -1863,7 +1876,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             {item.etapasIds.map((stageId) => {
                               const stage = (dropdownsData['etapas'] || []).find((it) => it.id === stageId);
                               return stage ? (
-                                <span key={stage.id} className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200 text-xs font-medium">
+                                <span key={stage.id} className="px-2 py-0.5 rounded-lg bg-brand-50 text-brand-800 border border-brand-200 text-xs font-medium">
                                   {stage.name.split('(')[0].trim()}
                                 </span>
                               ) : null;
@@ -1899,7 +1912,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               setSelectedDropdownItemForEdit(item);
                               setIsDropdownItemModalOpen(true);
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-neutral-700 hover:text-blue-700 bg-neutral-100 hover:bg-blue-50 border border-neutral-200 hover:border-blue-200 rounded-lg cursor-pointer transition-colors"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-neutral-700 hover:text-brand-700 bg-neutral-100 hover:bg-brand-50 border border-neutral-200 hover:border-brand-200 rounded-lg cursor-pointer transition-colors"
                             title="Cambiar / editar valor"
                           >
                             <Edit2 className="w-3.5 h-3.5" />
@@ -1997,7 +2010,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   return (
                     <div
                       key={tax.id}
-                      className="p-4 rounded-xl border border-neutral-200 bg-neutral-50/60 hover:border-blue-300 transition-colors space-y-3"
+                      className="p-4 rounded-xl border border-neutral-200 bg-neutral-50/60 hover:border-brand-300 transition-colors space-y-3"
                     >
                       <div className="flex items-center justify-between gap-2">
                         {isEditing ? (
@@ -2011,7 +2024,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 if (e.key === 'Escape') handleCancelEditTaxonomyName();
                               }}
                               autoFocus
-                              className="w-full px-2.5 py-1 text-xs font-semibold rounded-lg border border-blue-500 bg-white text-neutral-900 focus:outline-none"
+                              className="w-full px-2.5 py-1 text-xs font-semibold rounded-lg border border-brand-500 bg-white text-neutral-900 focus:outline-none"
                             />
                             <button
                               type="button"
@@ -2036,7 +2049,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => handleStartEditTaxonomyName(tax)}
-                              className="p-1 text-neutral-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors cursor-pointer shrink-0"
+                              className="p-1 text-neutral-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors cursor-pointer shrink-0"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
@@ -2056,7 +2069,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             onClick={() => handleUpdateTaxonomyColor(tax.id, pal)}
                             className={`w-5 h-5 rounded-full border-2 transition-transform hover:scale-125 cursor-pointer ${
                               tax.hex === pal.hex
-                                ? 'border-neutral-900 ring-2 ring-blue-500 scale-110'
+                                ? 'border-neutral-900 ring-2 ring-brand-500 scale-110'
                                 : 'border-white'
                             }`}
                             style={{ backgroundColor: pal.hex }}
@@ -2120,12 +2133,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         {item.name}
                       </span>
                       {item.notes && (
-                        <span className="text-[11px] text-neutral-500 block truncate" title={item.notes}>
+                        <span className="text-2xs text-neutral-500 block truncate" title={item.notes}>
                           {item.notes}
                         </span>
                       )}
                     </div>
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-sky-100 text-sky-900 border border-sky-200 shrink-0">
+                    <span className="text-2xs font-semibold px-2 py-0.5 rounded-lg bg-sky-100 text-sky-900 border border-sky-200 shrink-0">
                       Tribunal
                     </span>
                   </div>
@@ -2498,7 +2511,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     href={buildGmailComposeHref(lastCreatedInvite)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                    className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>Gmail Web</span>
@@ -2530,13 +2543,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {ADMIN_EMAILS.map((adm) => (
                   <span
                     key={adm}
-                    className="px-2 py-0.5 rounded-md bg-white border border-neutral-200 font-mono text-[11px] text-neutral-800"
+                    className="px-2 py-0.5 rounded-lg bg-white border border-neutral-200 font-mono text-2xs text-neutral-800"
                   >
                     {adm}
                   </span>
                 ))}
               </div>
-              <span className="text-[11px] text-neutral-500 whitespace-nowrap">
+              <span className="text-2xs text-neutral-500 whitespace-nowrap">
                 {users.length} {users.length === 1 ? 'usuario registrado' : 'usuarios registrados'}
               </span>
             </div>
@@ -2582,7 +2595,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 <span className="font-semibold text-sm text-neutral-950 block truncate">{usr.nombre}</span>
                                 <span className="text-xs text-neutral-500 font-mono block truncate">{usr.email}</span>
                                 {usr.notas && (
-                                  <span className="text-[11px] text-neutral-400 block truncate mt-0.5">{usr.notas}</span>
+                                  <span className="text-2xs text-neutral-400 block truncate mt-0.5">{usr.notas}</span>
                                 )}
                               </div>
                             </div>
@@ -2605,7 +2618,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               type="button"
                               onClick={() => void handleToggleUserActive(usr)}
                               title={usr.activo ? 'Pulsa para desactivar acceso' : 'Pulsa para reactivar acceso'}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-2xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                                 !usr.activo
                                   ? 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'
                                   : isAccepted
@@ -2627,14 +2640,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => void handleDeleteUser(usr.id)}
-                                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
+                                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-2xs font-bold cursor-pointer"
                                 >
                                   Eliminar
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteUserId(null)}
-                                  className="px-2 py-1 rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-100 text-[11px] font-medium cursor-pointer"
+                                  className="px-2 py-1 rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-100 text-2xs font-medium cursor-pointer"
                                 >
                                   No
                                 </button>
@@ -2654,7 +2667,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   title="Enviar invitación por Gmail Web"
-                                  className="p-1.5 text-neutral-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
+                                  className="p-1.5 text-neutral-500 hover:text-brand-700 hover:bg-brand-50 rounded-lg"
                                 >
                                   <Send className="w-4 h-4" />
                                 </a>
@@ -2733,7 +2746,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
          ========================================================================= */}
       {activeTab === 'backup' && (
         <BackupRestoreTab
-          theme={theme}
+          candidates={candidates}
+          candidateDetailedMap={candidateDetailedMap}
+          vacancies={vacancies}
+          archivedCandidates={archivedCandidates}
+          archivedVacancies={archivedVacancies}
+          calendarEvents={calendarEvents}
+          onEnsureAllCandidateDetails={onEnsureAllCandidateDetails}
           showToast={showToast}
         />
       )}
@@ -2801,7 +2820,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Modal Crear Nueva Taxonomía / Examinador */}
       {isAddTaxModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/50 backdrop-blur-xs animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/50 animate-in fade-in duration-200">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-neutral-200 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
               <div className="flex items-center gap-3">

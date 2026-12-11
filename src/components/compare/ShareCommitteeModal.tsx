@@ -133,8 +133,8 @@ export const ShareCommitteeModal: React.FC<ShareCommitteeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border-2 border-neutral-200 space-y-5 animate-in fade-in zoom-in-95 duration-150 my-4">
+    <div className="fixed inset-0 z-50 bg-neutral-950/60 flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border-2 border-neutral-200 space-y-5 animate-in fade-in zoom-in-95 duration-150 my-4">
         <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold shrink-0">
@@ -172,7 +172,7 @@ export const ShareCommitteeModal: React.FC<ShareCommitteeModalProps> = ({
                   <div
                     key={examinerName}
                     onClick={() => toggleRecipient(examinerName)}
-                    className={`p-3 rounded-2xl border-2 flex items-center justify-between cursor-pointer transition-all ${
+                    className={`p-3 rounded-2xl border-2 flex items-center justify-between cursor-pointer transition ${
                       isChecked
                         ? 'border-indigo-500 bg-indigo-50/70 text-indigo-950 shadow-2xs'
                         : 'border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700'
@@ -180,7 +180,7 @@ export const ShareCommitteeModal: React.FC<ShareCommitteeModalProps> = ({
                   >
                     <div className="min-w-0 pr-2">
                       <span className="font-black text-sm block truncate">{examinerName}</span>
-                      <span className="text-[11px] text-neutral-500 font-medium block truncate">
+                      <span className="text-2xs text-neutral-500 font-medium block truncate">
                         Examinador / Tribunal configurado en Ajustes
                       </span>
                     </div>
@@ -209,14 +209,14 @@ export const ShareCommitteeModal: React.FC<ShareCommitteeModalProps> = ({
           <div className="p-3 bg-neutral-100 rounded-2xl flex items-center justify-between gap-2 border border-neutral-200">
             <div className="flex items-center gap-2 min-w-0">
               <Lock className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span className="text-[11px] text-neutral-600 truncate font-mono">
+              <span className="text-2xs text-neutral-600 truncate font-mono">
                 {shareUrl}
               </span>
             </div>
             <button
               type="button"
               onClick={handleCopyLink}
-              className="px-3 py-1 rounded-xl bg-white border border-neutral-300 hover:bg-neutral-50 text-[11px] font-bold text-neutral-800 shrink-0 cursor-pointer"
+              className="px-3 py-1 rounded-xl bg-white border border-neutral-300 hover:bg-neutral-50 text-2xs font-bold text-neutral-800 shrink-0 cursor-pointer"
             >
               {copiedLink ? '¡Copiado!' : 'Copiar'}
             </button>

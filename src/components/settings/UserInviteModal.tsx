@@ -292,7 +292,7 @@ export const UserInviteModal: React.FC<UserInviteModalProps> = ({
     : '';
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-neutral-950/60 backdrop-blur-xs">
+    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-neutral-950/60">
       <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-neutral-200 overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 border-b border-neutral-100 flex items-center justify-between bg-neutral-50/70">
@@ -416,7 +416,7 @@ export const UserInviteModal: React.FC<UserInviteModalProps> = ({
                     href={buildGmailComposeHref(createdInviteUser)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                    className="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>Abrir en Gmail Web</span>
@@ -503,7 +503,7 @@ export const UserInviteModal: React.FC<UserInviteModalProps> = ({
                       key={def.rol}
                       type="button"
                       onClick={() => setRol(def.rol)}
-                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
+                      className={`p-3 rounded-xl border text-left transition cursor-pointer flex items-start gap-2.5 ${
                         selected
                           ? 'bg-teal-50/90 border-teal-500 ring-1 ring-teal-500/25'
                           : 'bg-white border-neutral-200 hover:border-neutral-300'
@@ -518,7 +518,7 @@ export const UserInviteModal: React.FC<UserInviteModalProps> = ({
                       </div>
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-neutral-900">{def.rol}</p>
-                        <p className="text-[11px] text-neutral-500 leading-snug mt-0.5">{def.shortDesc}</p>
+                        <p className="text-2xs text-neutral-500 leading-snug mt-0.5">{def.shortDesc}</p>
                       </div>
                     </button>
                   );
@@ -576,7 +576,7 @@ export const UserInviteModal: React.FC<UserInviteModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setSelectedCodes([])}
-                        className="text-[11px] font-semibold text-neutral-500 hover:text-neutral-800 whitespace-nowrap cursor-pointer"
+                        className="text-2xs font-semibold text-neutral-500 hover:text-neutral-800 whitespace-nowrap cursor-pointer"
                       >
                         Limpiar
                       </button>
@@ -624,7 +624,7 @@ export const UserInviteModal: React.FC<UserInviteModalProps> = ({
                     <ShieldCheck className="w-4 h-4 text-teal-600" />
                     <span>Estado de acceso</span>
                   </p>
-                  <p className="text-[11px] text-neutral-500 mt-0.5">
+                  <p className="text-2xs text-neutral-500 mt-0.5">
                     {isProtectedSelfOrRoot
                       ? 'Protegido (cuenta actual o maestra)'
                       : activo
@@ -699,7 +699,7 @@ export const UserInviteModal: React.FC<UserInviteModalProps> = ({
                       href={buildGmailComposeHref(userToEdit)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                      className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold inline-flex items-center gap-1.5"
                     >
                       <Send className="w-3.5 h-3.5" />
                       <span>Gmail Web</span>
@@ -752,7 +752,7 @@ export const UserInviteModal: React.FC<UserInviteModalProps> = ({
                     </button>
                   )
                 ) : isProtectedSelfOrRoot ? (
-                  <span className="text-[11px] text-neutral-500 inline-flex items-center gap-1">
+                  <span className="text-2xs text-neutral-500 inline-flex items-center gap-1">
                     <Lock className="w-3.5 h-3.5" />
                     Cuenta protegida contra eliminación
                   </span>

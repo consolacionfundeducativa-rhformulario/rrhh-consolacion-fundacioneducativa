@@ -33,7 +33,7 @@ export const LoginView: React.FC = () => {
   const fundacion = getFundacionSettings();
 
   return (
-    <div className="min-h-screen bg-slate-900 text-white flex flex-col justify-between selection:bg-amber-300 selection:text-slate-950 relative overflow-hidden">
+    <div className="min-h-screen bg-neutral-900 text-white flex flex-col justify-between selection:bg-amber-300 selection:text-neutral-950 relative overflow-hidden">
       {/* Background Architectural campus image subtle overlay */}
       <div className="absolute inset-0 pointer-events-none z-0">
         <img
@@ -41,7 +41,7 @@ export const LoginView: React.FC = () => {
           alt="Campus Consolación"
           className="w-full h-full object-cover object-center opacity-15 mix-blend-luminosity scale-105"
         />
-        <div className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-slate-900/95 to-slate-950" />
+        <div className="absolute inset-0 bg-gradient-to-b from-neutral-950/80 via-neutral-900/95 to-neutral-950" />
       </div>
 
       {/* Top Bar */}
@@ -63,7 +63,7 @@ export const LoginView: React.FC = () => {
           </div>
         </div>
 
-        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs text-white/90 backdrop-blur-md">
+        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 border border-white/15 text-xs text-white/90">
           <ShieldCheck className="w-4 h-4 text-emerald-400" />
           <span>Acceso Seguro Workspace</span>
         </div>
@@ -71,17 +71,17 @@ export const LoginView: React.FC = () => {
 
       {/* Main Center Content */}
       <main className="relative z-10 flex-1 flex items-center justify-center p-4 sm:p-6 my-auto">
-        <div className="max-w-md w-full bg-slate-800/90 backdrop-blur-xl rounded-3xl p-6 sm:p-8 border border-white/15 shadow-2xl space-y-6">
+        <div className="max-w-md w-full bg-neutral-800/90 rounded-2xl p-6 sm:p-8 border border-white/15 shadow-2xl space-y-6">
           
           {/* Header Inside Card */}
           <div className="text-center space-y-2">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-400 to-amber-200 text-slate-950 flex items-center justify-center mx-auto shadow-lg shadow-amber-400/20 font-sans font-black text-2xl">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-400 to-amber-200 text-neutral-950 flex items-center justify-center mx-auto shadow-lg shadow-amber-400/20 font-sans font-black text-2xl">
               CC
             </div>
             <h2 className="text-2xl font-black text-white tracking-tight pt-2">
               Claustro Talento
             </h2>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
               Sistema de Selección y Gestión del Cuerpo Docente de los 17 colegios y la Sede de la Fundación.
             </p>
           </div>
@@ -92,7 +92,7 @@ export const LoginView: React.FC = () => {
               <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
               <div className="flex-1">
                 <p className="font-bold">Error de autenticación</p>
-                <p className="text-[11px] opacity-90 mt-0.5">{authError}</p>
+                <p className="text-2xs opacity-90 mt-0.5">{authError}</p>
               </div>
               <button
                 onClick={clearAuthError}
@@ -113,7 +113,7 @@ export const LoginView: React.FC = () => {
                     <p className="font-bold text-xs text-white">
                       Invitación verificada para {pendingInvite.user.nombre}
                     </p>
-                    <p className="text-[11px] text-emerald-200/90 mt-0.5">
+                    <p className="text-2xs text-emerald-200/90 mt-0.5">
                       Rol: <strong>{pendingInvite.user.rol}</strong> · {pendingInvite.user.centrosAsignados}
                     </p>
                   </div>
@@ -129,7 +129,7 @@ export const LoginView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void acceptPendingInvite()}
-                className="w-full py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-black text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
                 <KeyRound className="w-4 h-4" />
                 <span>Activar acceso ({pendingInvite.email})</span>
@@ -162,7 +162,7 @@ export const LoginView: React.FC = () => {
                 <Lock className="w-5 h-5" />
               </div>
               <h4 className="font-bold text-sm text-white">Cuenta no autorizada para administración</h4>
-              <p className="text-xs text-slate-300 leading-relaxed">
+              <p className="text-xs text-neutral-300 leading-relaxed">
                 Has iniciado sesión con <strong className="text-amber-300 font-mono">{user.email}</strong>, pero esta cuenta no dispone de permisos de administrador en Colegios Consolación.
               </p>
               <div className="pt-2">
@@ -183,7 +183,7 @@ export const LoginView: React.FC = () => {
                 type="button"
                 onClick={() => void loginGoogle()}
                 disabled={loading}
-                className="w-full py-3.5 px-4 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 font-black text-sm flex items-center justify-center gap-3 transition-all shadow-xl hover:shadow-2xl cursor-pointer active:scale-98 disabled:opacity-50"
+                className="w-full py-3.5 px-4 rounded-2xl bg-white hover:bg-neutral-100 text-neutral-900 font-black text-sm flex items-center justify-center gap-3 transition shadow-xl hover:shadow-2xl cursor-pointer active:scale-98 disabled:opacity-50"
               >
                 {/* Official Google 'G' icon */}
                 <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
@@ -209,7 +209,7 @@ export const LoginView: React.FC = () => {
 
               <div className="relative flex py-2 items-center">
                 <div className="flex-grow border-t border-white/10" />
-                <span className="flex-shrink mx-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <span className="flex-shrink mx-3 text-2xs font-bold uppercase tracking-wider text-neutral-400">
                   Cuentas Administradoras
                 </span>
                 <div className="flex-grow border-t border-white/10" />
@@ -217,7 +217,7 @@ export const LoginView: React.FC = () => {
 
               {/* Direct Access for the 3 authorized admin users */}
               <div className="space-y-2">
-                <p className="text-[11px] text-slate-400 font-medium text-center">
+                <p className="text-2xs text-neutral-400 font-medium text-center">
                   Acceso rápido directo para los administradores designados:
                 </p>
 
@@ -234,11 +234,11 @@ export const LoginView: React.FC = () => {
                           Sede Central · RRHH Formulario
                         </p>
                       </div>
-                      <p className="text-[11px] font-mono text-slate-400 truncate mt-0.5">
+                      <p className="text-2xs font-mono text-neutral-400 truncate mt-0.5">
                         rhformulario@colegiosconsolacion.com
                       </p>
                     </div>
-                    <span className="text-[10px] font-black uppercase text-amber-300 bg-amber-400/15 px-2 py-0.5 rounded border border-amber-400/30">
+                    <span className="text-2xs font-black uppercase text-amber-300 bg-amber-400/15 px-2 py-0.5 rounded border border-amber-400/30">
                       Tu usuario
                     </span>
                   </button>
@@ -255,11 +255,11 @@ export const LoginView: React.FC = () => {
                           María José Condomina
                         </p>
                       </div>
-                      <p className="text-[11px] font-mono text-slate-400 truncate mt-0.5">
+                      <p className="text-2xs font-mono text-neutral-400 truncate mt-0.5">
                         mjosecondomina@colegiosconsolacion.com
                       </p>
                     </div>
-                    <span className="text-[10px] font-black uppercase text-white/70 bg-white/10 px-2 py-0.5 rounded">
+                    <span className="text-2xs font-black uppercase text-white/70 bg-white/10 px-2 py-0.5 rounded">
                       Admin General
                     </span>
                   </button>
@@ -271,16 +271,16 @@ export const LoginView: React.FC = () => {
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-blue-400" />
+                        <span className="w-2 h-2 rounded-full bg-brand-400" />
                         <p className="text-xs font-bold text-white group-hover:text-amber-300 transition-colors">
                           Recursos Humanos
                         </p>
                       </div>
-                      <p className="text-[11px] font-mono text-slate-400 truncate mt-0.5">
+                      <p className="text-2xs font-mono text-neutral-400 truncate mt-0.5">
                         recursoshumanos@colegiosconsolacion.com
                       </p>
                     </div>
-                    <span className="text-[10px] font-black uppercase text-white/70 bg-white/10 px-2 py-0.5 rounded">
+                    <span className="text-2xs font-black uppercase text-white/70 bg-white/10 px-2 py-0.5 rounded">
                       RRHH Central
                     </span>
                   </button>
@@ -290,7 +290,7 @@ export const LoginView: React.FC = () => {
           )}
 
           {/* Security Features */}
-          <div className="pt-2 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400">
+          <div className="pt-2 border-t border-white/10 flex items-center justify-between text-2xs text-neutral-400">
             <span className="flex items-center gap-1.5">
               <Lock className="w-3.5 h-3.5 text-emerald-400" />
               <span>Cifrado TLS 1.3 / SSL</span>
@@ -301,7 +301,7 @@ export const LoginView: React.FC = () => {
       </main>
 
       {/* Footer */}
-      <footer className="relative z-10 py-4 px-6 text-center text-xs text-slate-400 border-t border-white/10">
+      <footer className="relative z-10 py-4 px-6 text-center text-xs text-neutral-400 border-t border-white/10">
         <p>© 2026 Fundación Educativa Colegios Consolación · Todos los derechos reservados.</p>
       </footer>
     </div>

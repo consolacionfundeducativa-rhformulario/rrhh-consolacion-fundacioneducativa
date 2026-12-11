@@ -349,7 +349,7 @@ export const TabIncluirBolsa: React.FC<TabIncluirBolsaProps> = ({
                   </h3>
                   {alertActiva ? (
                     <span
-                      className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
+                      className={`px-2 py-0.5 rounded-lg text-2xs font-semibold border ${
                         alertIsDue
                           ? 'bg-rose-50 text-rose-800 border-rose-200'
                           : 'bg-amber-50 text-amber-900 border-amber-200'
@@ -360,7 +360,7 @@ export const TabIncluirBolsa: React.FC<TabIncluirBolsaProps> = ({
                         : `Activa · Curso ${existingAlert?.cursoObjetivo || alertCurso}`}
                     </span>
                   ) : (
-                    <span className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-neutral-100 text-neutral-600 border border-neutral-200">
+                    <span className="px-2 py-0.5 rounded-lg text-2xs font-medium bg-neutral-100 text-neutral-600 border border-neutral-200">
                       Sin alerta activa
                     </span>
                   )}
@@ -427,7 +427,7 @@ export const TabIncluirBolsa: React.FC<TabIncluirBolsaProps> = ({
             </div>
 
             {/* Accesos rápidos de fecha de campaña */}
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <div className="flex flex-wrap items-center gap-1.5 text-2xs">
               <span className="text-neutral-500 font-medium mr-1">Fechas campaña:</span>
               <button
                 type="button"
@@ -463,7 +463,7 @@ export const TabIncluirBolsa: React.FC<TabIncluirBolsaProps> = ({
                     key={opt.id}
                     type="button"
                     onClick={() => setAlertPrioridad(opt.id)}
-                    className={`px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                    className={`px-3 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                       alertPrioridad === opt.id
                         ? opt.activeClass
                         : 'bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-50'
@@ -519,7 +519,7 @@ export const TabIncluirBolsa: React.FC<TabIncluirBolsaProps> = ({
                   <span>Marcar atendida / quitar</span>
                 </button>
               ) : (
-                <span className="text-[11px] text-neutral-400">
+                <span className="text-2xs text-neutral-400">
                   Se guardará directamente en Supabase
                 </span>
               )}
@@ -549,7 +549,7 @@ export const TabIncluirBolsa: React.FC<TabIncluirBolsaProps> = ({
                     <h3 className="text-base font-bold text-neutral-950">
                       Notas para próximo curso / año
                     </h3>
-                    <span className="px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">
+                    <span className="px-2 py-0.5 rounded-lg text-2xs font-mono font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200">
                       {existingNotes.length} nota{existingNotes.length === 1 ? '' : 's'}
                     </span>
                   </div>
@@ -654,17 +654,17 @@ export const TabIncluirBolsa: React.FC<TabIncluirBolsaProps> = ({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-900 font-semibold">
+                        <span className="px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-900 font-semibold">
                           Curso {note.cursoObjetivo} ({note.anioObjetivo})
                         </span>
                         {note.categoria && (
-                          <span className="text-[11px] font-medium text-neutral-600">
+                          <span className="text-2xs font-medium text-neutral-600">
                             · {note.categoria}
                           </span>
                         )}
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="inline-flex items-center gap-1 font-mono text-[11px] text-neutral-500 tabular-nums">
+                        <span className="inline-flex items-center gap-1 font-mono text-2xs text-neutral-500 tabular-nums">
                           <Calendar className="w-3 h-3" />
                           {formatIsoDateEs(note.fechaCreacion)}
                         </span>
@@ -805,7 +805,7 @@ export const TabIncluirBolsa: React.FC<TabIncluirBolsaProps> = ({
               <button
                 type="button"
                 onClick={() => setKeepActiveInNextCourse(true)}
-                className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
+                className={`text-left p-4 rounded-xl border transition cursor-pointer ${
                   keepActiveInNextCourse
                     ? 'bg-teal-50 border-teal-500 ring-2 ring-teal-500/20'
                     : 'bg-white border-neutral-200 hover:border-teal-300'
@@ -834,7 +834,7 @@ export const TabIncluirBolsa: React.FC<TabIncluirBolsaProps> = ({
               <button
                 type="button"
                 onClick={() => setKeepActiveInNextCourse(false)}
-                className={`text-left p-4 rounded-xl border transition-all cursor-pointer ${
+                className={`text-left p-4 rounded-xl border transition cursor-pointer ${
                   !keepActiveInNextCourse
                     ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-500/20'
                     : 'bg-white border-neutral-200 hover:border-amber-300'
@@ -939,7 +939,7 @@ export const TabIncluirBolsa: React.FC<TabIncluirBolsaProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className={`px-2 py-0.5 rounded-md font-semibold border ${
+                    className={`px-2 py-0.5 rounded-lg font-semibold border ${
                       entry.accion === 'renovado'
                         ? 'bg-teal-50 text-teal-800 border-teal-200'
                         : entry.accion === 'reactivado'
@@ -954,7 +954,7 @@ export const TabIncluirBolsa: React.FC<TabIncluirBolsaProps> = ({
                       ? 'Reactivado'
                       : 'Archivado'}
                   </span>
-                  <span className="font-mono text-[11px] text-neutral-500 tabular-nums">{entry.fecha}</span>
+                  <span className="font-mono text-2xs text-neutral-500 tabular-nums">{entry.fecha}</span>
                 </div>
                 <p className="font-semibold text-neutral-900">{entry.motivoLabel}</p>
                 {entry.observaciones && (

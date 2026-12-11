@@ -84,7 +84,7 @@ export const CandidateColegiosInteresBadge: React.FC<CandidateColegiosInteresBad
       evaluation.vacancyZonaIds.length > 0 &&
       zones.some((z) => evaluation.vacancyZonaIds.includes(z));
     if (inVacancyZone) {
-      return 'bg-blue-50 text-blue-800 border-blue-200 font-medium';
+      return 'bg-brand-50 text-brand-800 border-brand-200 font-medium';
     }
     return 'bg-neutral-50 text-neutral-700 border-neutral-200 font-normal';
   };
@@ -103,7 +103,7 @@ export const CandidateColegiosInteresBadge: React.FC<CandidateColegiosInteresBad
     >
       <span
         className={`inline-flex items-center gap-1 font-semibold shrink-0 ${
-          evaluation.passesZona ? 'text-blue-700' : 'text-rose-700'
+          evaluation.passesZona ? 'text-brand-700' : 'text-rose-700'
         }`}
       >
         <MapPin className="w-3.5 h-3.5 shrink-0" />
@@ -115,7 +115,7 @@ export const CandidateColegiosInteresBadge: React.FC<CandidateColegiosInteresBad
           {colegiosInteres.slice(0, maxInline).map((col, idx) => (
             <span
               key={`${col}-${idx}`}
-              className={`text-[11px] px-2 py-0.5 rounded-lg border truncate max-w-[200px] ${getSchoolChipClass(
+              className={`text-2xs px-2 py-0.5 rounded-lg border truncate max-w-[200px] ${getSchoolChipClass(
                 col
               )}`}
             >
@@ -123,13 +123,13 @@ export const CandidateColegiosInteresBadge: React.FC<CandidateColegiosInteresBad
             </span>
           ))}
           {colegiosInteres.length > maxInline && (
-            <span className="text-[11px] font-medium text-blue-700 hover:underline">
+            <span className="text-2xs font-medium text-brand-700 hover:underline">
               +{colegiosInteres.length - maxInline} más
             </span>
           )}
         </>
       ) : (
-        <span className="text-[11px] text-neutral-500">
+        <span className="text-2xs text-neutral-500">
           {evaluation.candidateResidence
             ? `Sin colegios marcados (Reside en ${evaluation.candidateResidence})`
             : 'Sin colegios marcados en el CV'}
@@ -149,9 +149,9 @@ export const CandidateColegiosInteresBadge: React.FC<CandidateColegiosInteresBad
         >
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-neutral-100">
             <div className="flex items-center gap-2 min-w-0">
-              <Building className="w-4 h-4 text-blue-600 shrink-0" />
+              <Building className="w-4 h-4 text-brand-600 shrink-0" />
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-blue-700 uppercase tracking-wide">
+                <p className="text-2xs font-bold text-brand-700 uppercase tracking-wide">
                   Colegios de interés
                 </p>
                 <p className="text-xs font-bold text-neutral-900 truncate">
@@ -160,11 +160,11 @@ export const CandidateColegiosInteresBadge: React.FC<CandidateColegiosInteresBad
               </div>
             </div>
             <span
-              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+              className={`text-2xs font-semibold px-2 py-0.5 rounded-full shrink-0 ${
                 evaluation.zoneStatus === 'exact_school'
                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                   : evaluation.zoneStatus === 'zone_match'
-                  ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                  ? 'bg-brand-50 text-brand-700 border border-brand-200'
                   : evaluation.zoneStatus === 'network_wide'
                   ? 'bg-sky-50 text-sky-700 border border-sky-200'
                   : evaluation.passesZona
@@ -193,7 +193,7 @@ export const CandidateColegiosInteresBadge: React.FC<CandidateColegiosInteresBad
                 return (
                   <span
                     key={`${col}-pop-${i}`}
-                    className={`text-[11px] px-2 py-0.5 rounded-lg border ${
+                    className={`text-2xs px-2 py-0.5 rounded-lg border ${
                       isExact
                         ? 'bg-emerald-50 text-emerald-800 border-emerald-200 font-semibold'
                         : 'bg-neutral-50 text-neutral-700 border-neutral-200'
@@ -211,7 +211,7 @@ export const CandidateColegiosInteresBadge: React.FC<CandidateColegiosInteresBad
             </p>
           )}
 
-          <div className="pt-2 border-t border-neutral-100 space-y-1 text-[11px] text-neutral-600">
+          <div className="pt-2 border-t border-neutral-100 space-y-1 text-2xs text-neutral-600">
             {evaluation.candidateDeclaredZonas.length > 0 && (
               <p>
                 <span className="font-semibold text-neutral-800">Zonas: </span>

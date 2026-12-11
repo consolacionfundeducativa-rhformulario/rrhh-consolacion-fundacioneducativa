@@ -60,10 +60,10 @@ export const CANDIDATE_COLOR_PALETTES: CandidateColorProfile[] = [
   {
     name: 'Candidato A (Azul Oxford)',
     hex: '#2563eb',
-    badgeBg: 'bg-blue-100',
-    badgeText: 'text-blue-900',
-    badgeBorder: 'border-blue-400',
-    accentBar: 'bg-blue-600',
+    badgeBg: 'bg-brand-100',
+    badgeText: 'text-brand-900',
+    badgeBorder: 'border-brand-400',
+    accentBar: 'bg-brand-600',
     svgStroke: '#2563eb',
     svgFill: 'rgba(37, 99, 235, 0.22)'
   },

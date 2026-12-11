@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Briefcase, CheckCircle, Sparkles, Building, MapPin } from 'lucide-react';
 import { VacancyItem } from '../../types';
 import { isNonTeachingVacancy } from '../../utils/vacancyMatching';
+import { isVacancyActive } from '../../utils/vacancyStatus';
 
 interface AssignCandidateToVacancyModalProps {
   isOpen: boolean;
@@ -18,12 +19,14 @@ export const AssignCandidateToVacancyModal: React.FC<AssignCandidateToVacancyMod
   vacancies,
   onConfirmAssign,
 }) => {
-  const [selectedVacancyId, setSelectedVacancyId] = useState<string>(vacancies[0]?.id || '');
+  const activeVacancies = vacancies.filter(isVacancyActive);
+  // La selección inicial sale de la misma lista que se muestra: antes podía quedar
+  // elegida una vacante cerrada que no aparecía en el desplegable.
+  const [selectedVacancyId, setSelectedVacancyId] = useState<string>(activeVacancies[0]?.id || '');
   const [loading, setLoading] = useState(false);
 
   if (!isOpen) return null;
 
-  const activeVacancies = vacancies.filter((v) => v.estadoProceso !== 'Cerrada');
   const targetVacancy = vacancies.find((v) => v.id === selectedVacancyId);
   const targetIsNoDocente = targetVacancy ? isNonTeachingVacancy(targetVacancy) : false;
 
@@ -39,11 +42,11 @@ export const AssignCandidateToVacancyModal: React.FC<AssignCandidateToVacancyMod
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-950/65 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-neutral-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 bg-neutral-950/65 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-neutral-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         <div className="px-6 py-5 bg-neutral-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-blue-600 text-white">
+            <div className="p-2 rounded-xl bg-brand-600 text-white">
               <Briefcase className="w-5 h-5" />
             </div>
             <div>
@@ -71,7 +74,7 @@ export const AssignCandidateToVacancyModal: React.FC<AssignCandidateToVacancyMod
             <select
               value={selectedVacancyId}
               onChange={(e) => setSelectedVacancyId(e.target.value)}
-              className="w-full px-3.5 py-3 rounded-2xl border-2 border-neutral-300 text-sm font-bold text-neutral-900 bg-white focus:outline-none focus:border-blue-600 shadow-2xs cursor-pointer"
+              className="w-full px-3.5 py-3 rounded-2xl border-2 border-neutral-300 text-sm font-bold text-neutral-900 bg-white focus:outline-none focus:border-brand-600 shadow-2xs cursor-pointer"
             >
               {activeVacancies.length === 0 ? (
                 <option value="">No hay vacantes abiertas disponibles</option>
@@ -86,9 +89,9 @@ export const AssignCandidateToVacancyModal: React.FC<AssignCandidateToVacancyMod
           </div>
 
           {targetVacancy && (
-            <div className="p-4 rounded-2xl bg-blue-50 border border-blue-200 space-y-2 text-xs">
-              <div className="flex items-center gap-2 text-blue-900 font-bold">
-                <Building className="w-4 h-4 text-blue-600 shrink-0" />
+            <div className="p-4 rounded-2xl bg-brand-50 border border-brand-200 space-y-2 text-xs">
+              <div className="flex items-center gap-2 text-brand-900 font-bold">
+                <Building className="w-4 h-4 text-brand-600 shrink-0" />
                 <span>{targetVacancy.nombreColegio}</span>
               </div>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-neutral-600">
@@ -120,7 +123,7 @@ export const AssignCandidateToVacancyModal: React.FC<AssignCandidateToVacancyMod
               type="button"
               disabled={!selectedVacancyId || loading || activeVacancies.length === 0}
               onClick={handleAssign}
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs sm:text-sm font-black transition-all shadow-md cursor-pointer"
+              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-xs sm:text-sm font-black transition shadow-md cursor-pointer"
             >
               <Sparkles className="w-4 h-4 text-amber-300" />
               <span>{loading ? 'Asignando...' : `Asignar (${candidateNames.length})`}</span>

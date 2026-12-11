@@ -119,14 +119,14 @@ const TAB_STYLE_MAP: Record<
   { active: string; idle: string; dot: string }
 > = {
   slate: {
-    active: 'bg-slate-900 text-white border-slate-900 shadow-2xs',
-    idle: 'bg-white hover:bg-slate-50 text-slate-700 border-neutral-200',
-    dot: 'bg-slate-500'
+    active: 'bg-neutral-900 text-white border-neutral-900 shadow-2xs',
+    idle: 'bg-white hover:bg-neutral-50 text-neutral-700 border-neutral-200',
+    dot: 'bg-neutral-500'
   },
   blue: {
-    active: 'bg-blue-600 text-white border-blue-600 shadow-2xs',
-    idle: 'bg-blue-50/60 hover:bg-blue-50 text-blue-900 border-blue-200',
-    dot: 'bg-blue-600'
+    active: 'bg-brand-600 text-white border-brand-600 shadow-2xs',
+    idle: 'bg-brand-50/60 hover:bg-brand-50 text-brand-900 border-brand-200',
+    dot: 'bg-brand-600'
   },
   emerald: {
     active: 'bg-emerald-600 text-white border-emerald-600 shadow-2xs',
@@ -152,11 +152,11 @@ const TAB_STYLE_MAP: Record<
 
 const SLOT_THEME_CLASSES = [
   {
-    headerBg: 'bg-blue-50/80 border-b border-blue-100',
-    cardBorder: 'border-blue-200',
-    badge: 'bg-blue-600 text-white',
-    bar: 'bg-blue-600',
-    text: 'text-blue-900'
+    headerBg: 'bg-brand-50/80 border-b border-brand-100',
+    cardBorder: 'border-brand-200',
+    badge: 'bg-brand-600 text-white',
+    bar: 'bg-brand-600',
+    text: 'text-brand-900'
   },
   {
     headerBg: 'bg-emerald-50/80 border-b border-emerald-100',
@@ -927,7 +927,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
          ===================================================================== */}
       <div className="bg-white rounded-2xl p-5 sm:p-6 border border-neutral-200 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-brand-50 border border-brand-200 text-brand-700 flex items-center justify-center shrink-0">
             <GitCompare className="w-6 h-6" />
           </div>
           <div>
@@ -939,7 +939,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                 · Hasta 4 aspirantes en paralelo
               </span>
               {isLoadingAllDetails && (
-                <span className="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
+                <span className="text-xs font-semibold text-brand-700 bg-brand-50 border border-brand-200 px-2 py-0.5 rounded-lg">
                   Cargando expedientes detallados...
                 </span>
               )}
@@ -972,7 +972,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
           <button
             type="button"
             onClick={handleOpenPrint}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 shadow-2xs whitespace-nowrap shrink-0"
+            className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 shadow-2xs whitespace-nowrap shrink-0"
           >
             <Printer className="w-4 h-4" />
             <span>Imprimir o PDF</span>
@@ -995,7 +995,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
               aria-label="Seleccionar vacante de referencia"
               value={selectedVacancyId}
               onChange={(e) => setSelectedVacancyId(e.target.value)}
-              className="flex-1 max-w-xl px-3.5 py-2 rounded-xl border border-neutral-200 bg-neutral-50/70 focus:bg-white text-xs sm:text-sm font-medium text-neutral-900 focus:outline-none focus:border-blue-600 cursor-pointer"
+              className="flex-1 max-w-xl px-3.5 py-2 rounded-xl border border-neutral-200 bg-neutral-50/70 focus:bg-white text-xs sm:text-sm font-medium text-neutral-900 focus:outline-none focus:border-brand-600 cursor-pointer"
             >
               <option value="none">Sin vacante concreta (comparativa por baremo general)</option>
               {vacanciesPool.map((vac) => (
@@ -1039,16 +1039,16 @@ export const CompareView: React.FC<CompareViewProps> = ({
                     setPickerSearch('');
                     setIsPickerOpen(true);
                   }}
-                  className="min-h-[124px] rounded-2xl border border-dashed border-neutral-300 bg-neutral-50/60 hover:bg-blue-50/50 hover:border-blue-400 transition-colors p-4 flex flex-col items-center justify-center gap-2 text-center cursor-pointer group"
+                  className="min-h-[124px] rounded-2xl border border-dashed border-neutral-300 bg-neutral-50/60 hover:bg-brand-50/50 hover:border-brand-400 transition-colors p-4 flex flex-col items-center justify-center gap-2 text-center cursor-pointer group"
                 >
-                  <div className="w-9 h-9 rounded-xl bg-white border border-neutral-200 group-hover:border-blue-300 text-neutral-500 group-hover:text-blue-600 flex items-center justify-center transition-colors">
+                  <div className="w-9 h-9 rounded-xl bg-white border border-neutral-200 group-hover:border-brand-300 text-neutral-500 group-hover:text-brand-600 flex items-center justify-center transition-colors">
                     <Plus className="w-4 h-4" />
                   </div>
                   <div>
-                    <p className="text-xs font-semibold text-neutral-800 group-hover:text-blue-900">
+                    <p className="text-xs font-semibold text-neutral-800 group-hover:text-brand-900">
                       Añadir Candidato {letter}
                     </p>
-                    <p className="text-[11px] text-neutral-500 mt-0.5">
+                    <p className="text-2xs text-neutral-500 mt-0.5">
                       {slotIndex < 2 ? 'Necesario para comparar' : 'Opcional (hasta 4)'}
                     </p>
                   </div>
@@ -1062,7 +1062,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
             return (
               <div
                 key={cand.id}
-                className={`rounded-2xl border ${slotStyle.cardBorder} bg-white overflow-hidden flex flex-col justify-between transition-all`}
+                className={`rounded-2xl border ${slotStyle.cardBorder} bg-white overflow-hidden flex flex-col justify-between transition`}
               >
                 <div className={`px-3.5 py-2.5 flex items-center justify-between gap-2 ${slotStyle.headerBg}`}>
                   <div className="flex items-center gap-2 min-w-0">
@@ -1124,7 +1124,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveModule(tab.id)}
-                  className={`px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-semibold transition-all cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
+                  className={`px-3.5 py-2 rounded-xl border text-xs sm:text-sm font-semibold transition cursor-pointer inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${
                     isActive ? styles.active : styles.idle
                   }`}
                 >
@@ -1132,7 +1132,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                   <span>{tab.label}</span>
                   {tab.id === 'informes' && reports.length > 0 && (
                     <span
-                      className={`text-[11px] font-bold px-1.5 py-0.2 rounded-md tabular-nums ${
+                      className={`text-2xs font-bold px-1.5 py-0.2 rounded-lg tabular-nums ${
                         isActive ? 'bg-white/20 text-white' : 'bg-indigo-100 text-indigo-800'
                       }`}
                     >
@@ -1204,16 +1204,16 @@ export const CompareView: React.FC<CompareViewProps> = ({
          ===================================================================== */}
       {selectedCandidates.length > 0 && showResumen && (
         <section className="bg-white rounded-2xl border border-neutral-200 shadow-2xs overflow-hidden">
-          <div className="px-5 py-4 bg-blue-50/70 border-b border-blue-100 flex flex-wrap items-center justify-between gap-3">
+          <div className="px-5 py-4 bg-brand-50/70 border-b border-brand-100 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0">
                 <Award className="w-4.5 h-4.5" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-blue-950">
+                <h3 className="text-base font-bold text-brand-950">
                   1. Encaje con la Vacante y Valoración Global
                 </h3>
-                <p className="text-xs text-blue-800">
+                <p className="text-xs text-brand-800">
                   {referenceVacancy
                     ? `Referencia: ${referenceVacancy.numRegistro} · ${referenceVacancy.puestoVacante}`
                     : 'Comparativa general sin vacante específica'}
@@ -1243,7 +1243,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                 <div
                   key={cand.id}
                   className={`rounded-xl border p-4 space-y-3.5 ${
-                    isTop ? 'border-blue-400 bg-blue-50/30' : 'border-neutral-200 bg-white'
+                    isTop ? 'border-brand-400 bg-brand-50/30' : 'border-neutral-200 bg-white'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -1270,7 +1270,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                     </div>
                     <div className="w-full h-2.5 bg-neutral-100 rounded-full overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all duration-500 ${slotStyle.bar}`}
+                        className={`h-full rounded-full transition-[width] duration-500 ${slotStyle.bar}`}
                         style={{ width: `${mScore}%` }}
                       />
                     </div>
@@ -1279,19 +1279,19 @@ export const CompareView: React.FC<CompareViewProps> = ({
                   {/* Resumen numérico rápido */}
                   <div className="pt-2.5 border-t border-neutral-100 grid grid-cols-3 gap-2 text-center">
                     <div>
-                      <span className="text-[11px] text-neutral-500 block">Baremo</span>
+                      <span className="text-2xs text-neutral-500 block">Baremo</span>
                       <span className="text-xs font-bold text-neutral-900 tabular-nums">
                         {cand.score} / 5
                       </span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-neutral-500 block">Experiencia</span>
+                      <span className="text-2xs text-neutral-500 block">Experiencia</span>
                       <span className="text-xs font-bold text-neutral-900 tabular-nums">
                         {cand.experienceYears} años
                       </span>
                     </div>
                     <div>
-                      <span className="text-[11px] text-neutral-500 block">DECA</span>
+                      <span className="text-2xs text-neutral-500 block">DECA</span>
                       <span className={`text-xs font-bold ${cand.deca ? 'text-emerald-700' : 'text-neutral-400'}`}>
                         {cand.deca ? 'Sí' : 'No'}
                       </span>
@@ -1450,7 +1450,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                   return (
                     <g
                       key={cand.id}
-                      className="transition-all duration-300"
+                      className="transition duration-300"
                       opacity={isDimmed ? 0.22 : 1}
                     >
                       <polygon
@@ -1549,7 +1549,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                             </span>
                             <div className="flex-1 h-3 bg-neutral-100 rounded-full overflow-hidden">
                               <div
-                                className={`h-full rounded-full transition-all duration-500 ${slotStyle.bar}`}
+                                className={`h-full rounded-full transition-[width] duration-500 ${slotStyle.bar}`}
                                 style={{ width: `${pct}%` }}
                               />
                             </div>
@@ -1600,7 +1600,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                     return (
                       <th key={cand.id} className="py-3 px-5 border-l border-neutral-100">
                         <div className="flex items-center gap-2">
-                          <span className={`w-5 h-5 rounded-md text-[11px] font-bold flex items-center justify-center shrink-0 ${slotStyle.badge}`}>
+                          <span className={`w-5 h-5 rounded-lg text-2xs font-bold flex items-center justify-center shrink-0 ${slotStyle.badge}`}>
                             {letter}
                           </span>
                           <span className="font-semibold text-neutral-900 truncate">
@@ -1729,7 +1729,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                     return (
                       <th key={cand.id} className="py-3 px-5 border-l border-neutral-100">
                         <div className="flex items-center gap-2">
-                          <span className={`w-5 h-5 rounded-md text-[11px] font-bold flex items-center justify-center shrink-0 ${slotStyle.badge}`}>
+                          <span className={`w-5 h-5 rounded-lg text-2xs font-bold flex items-center justify-center shrink-0 ${slotStyle.badge}`}>
                             {letter}
                           </span>
                           <span className="font-semibold text-neutral-900 truncate">
@@ -1802,7 +1802,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onOpenCandidateProfile && onOpenCandidateProfile(cand.id)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-xs font-semibold text-blue-800 transition-colors cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 border border-brand-200 text-xs font-semibold text-brand-800 transition-colors cursor-pointer whitespace-nowrap"
                       >
                         <span>Ver expediente</span>
                         <ArrowUpRight className="w-3.5 h-3.5" />
@@ -1939,7 +1939,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                     <MessageSquarePlus className="w-4 h-4 text-indigo-600" />
                     <span>Notas del informe ({draftNotes.length})</span>
                   </span>
-                  <span className="text-[11px] text-neutral-500">
+                  <span className="text-2xs text-neutral-500">
                     Autor actual: <strong>{currentUserName}</strong>
                   </span>
                 </div>
@@ -1955,11 +1955,11 @@ export const CompareView: React.FC<CompareViewProps> = ({
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-bold text-neutral-900">{note.authorName}</span>
                             {note.candidateName && (
-                              <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 font-semibold text-[11px]">
+                              <span className="px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-800 font-semibold text-2xs">
                                 {note.candidateName}
                               </span>
                             )}
-                            <span className="text-[11px] text-neutral-400">
+                            <span className="text-2xs text-neutral-400">
                               {new Date(note.createdAt).toLocaleString('es-ES', {
                                 dateStyle: 'short',
                                 timeStyle: 'short'
@@ -2034,7 +2034,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                   onClick={handleOpenPrint}
                   className="px-4 py-2 rounded-xl bg-white hover:bg-neutral-100 border border-neutral-300 text-xs font-semibold text-neutral-800 cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
-                  <Printer className="w-3.5 h-3.5 text-blue-600" />
+                  <Printer className="w-3.5 h-3.5 text-brand-600" />
                   <span>Vista PDF con notas</span>
                 </button>
                 <button
@@ -2142,15 +2142,15 @@ export const CompareView: React.FC<CompareViewProps> = ({
                             <div className="min-w-0">
                               <div className="flex items-center gap-2 flex-wrap mb-1">
                                 <span
-                                  className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${statusBadge}`}
+                                  className={`px-2 py-0.5 rounded-lg text-2xs font-bold border ${statusBadge}`}
                                 >
                                   {rep.status}
                                 </span>
-                                <span className="text-[11px] text-neutral-400 inline-flex items-center gap-1">
+                                <span className="text-2xs text-neutral-400 inline-flex items-center gap-1">
                                   <Clock className="w-3 h-3" />
                                   {new Date(rep.updatedAt || rep.createdAt).toLocaleDateString('es-ES')}
                                 </span>
-                                <span className="text-[11px] text-neutral-500">
+                                <span className="text-2xs text-neutral-500">
                                   · Por <strong>{rep.createdBy}</strong>
                                 </span>
                               </div>
@@ -2172,7 +2172,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                               return (
                                 <span
                                   key={`${rep.id}-cand-${idx}`}
-                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                                  className={`px-2.5 py-1 rounded-lg text-2xs font-semibold border ${
                                     isRec
                                       ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
                                       : 'bg-neutral-50 border-neutral-200 text-neutral-700'
@@ -2193,12 +2193,12 @@ export const CompareView: React.FC<CompareViewProps> = ({
 
                           {/* Compartido con */}
                           {rep.sharedWith && rep.sharedWith.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-indigo-900">
+                            <div className="flex flex-wrap items-center gap-1.5 text-2xs text-indigo-900">
                               <span className="font-bold">Compartido con:</span>
                               {rep.sharedWith.map((person) => (
                                 <span
                                   key={person}
-                                  className="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 font-medium"
+                                  className="px-2 py-0.5 rounded-lg bg-indigo-50 border border-indigo-200 font-medium"
                                 >
                                   {person}
                                 </span>
@@ -2217,7 +2217,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                                 {rep.notes.map((n) => (
                                   <div
                                     key={n.id}
-                                    className="p-2 rounded-xl bg-neutral-50 border border-neutral-200 text-[11px] space-y-0.5"
+                                    className="p-2 rounded-xl bg-neutral-50 border border-neutral-200 text-2xs space-y-0.5"
                                   >
                                     <div className="flex items-center justify-between gap-2 text-neutral-500">
                                       <span className="font-bold text-neutral-800">{n.authorName}</span>
@@ -2226,7 +2226,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                                       </span>
                                     </div>
                                     {n.candidateName && (
-                                      <span className="inline-block px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 font-semibold text-[10px]">
+                                      <span className="inline-block px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 font-semibold text-2xs">
                                         {n.candidateName}
                                       </span>
                                     )}
@@ -2245,7 +2245,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                                     [rep.id]: e.target.value
                                   }))
                                 }
-                                className="sm:w-36 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-neutral-50 text-[11px] text-neutral-800 focus:outline-none focus:border-indigo-600"
+                                className="sm:w-36 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-neutral-50 text-2xs text-neutral-800 focus:outline-none focus:border-indigo-600"
                               >
                                 <option value="">Nota general</option>
                                 {rep.candidateIds.map((cid, idx) => (
@@ -2270,12 +2270,12 @@ export const CompareView: React.FC<CompareViewProps> = ({
                                   }
                                 }}
                                 placeholder="Añadir nota rápida..."
-                                className="flex-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-neutral-50 focus:bg-white text-[11px] text-neutral-900 focus:outline-none focus:border-indigo-600"
+                                className="flex-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-neutral-50 focus:bg-white text-2xs text-neutral-900 focus:outline-none focus:border-indigo-600"
                               />
                               <button
                                 type="button"
                                 onClick={() => handleAddInlineNoteToReport(rep)}
-                                className="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                                className="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 text-2xs font-bold cursor-pointer whitespace-nowrap"
                               >
                                 + Nota
                               </button>
@@ -2289,7 +2289,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                             <button
                               type="button"
                               onClick={() => handleLoadReportCandidates(rep)}
-                              className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                              className="px-2.5 py-1.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-800 border border-brand-200 text-2xs font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
                             >
                               <FolderOpen className="w-3.5 h-3.5" />
                               <span>Cargar</span>
@@ -2297,7 +2297,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                             <button
                               type="button"
                               onClick={() => handleEditSavedReport(rep)}
-                              className="px-2.5 py-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-200 text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                              className="px-2.5 py-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-800 border border-neutral-200 text-2xs font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                               <span>Editar</span>
@@ -2308,7 +2308,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                                 setShareTargetReport(rep);
                                 setIsShareModalOpen(true);
                               }}
-                              className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                              className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-2xs font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
                             >
                               <Share2 className="w-3.5 h-3.5" />
                               <span>Compartir</span>
@@ -2316,7 +2316,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                             <button
                               type="button"
                               onClick={() => handlePrintSavedReport(rep)}
-                              className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                              className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-2xs font-semibold cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
                             >
                               <Printer className="w-3.5 h-3.5" />
                               <span>PDF</span>
@@ -2328,14 +2328,14 @@ export const CompareView: React.FC<CompareViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleDeleteSavedReport(rep.id)}
-                                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
+                                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-2xs font-bold cursor-pointer"
                               >
                                 Confirmar
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteReportId(null)}
-                                className="px-2 py-1 rounded-lg bg-neutral-100 text-neutral-700 text-[11px] font-semibold cursor-pointer"
+                                className="px-2 py-1 rounded-lg bg-neutral-100 text-neutral-700 text-2xs font-semibold cursor-pointer"
                               >
                                 No
                               </button>
@@ -2365,11 +2365,11 @@ export const CompareView: React.FC<CompareViewProps> = ({
           MODAL BUSCADOR PARA AÑADIR CANDIDATO
          ===================================================================== */}
       {isPickerOpen && (
-        <div className="fixed inset-0 z-50 bg-neutral-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-neutral-950/70 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-neutral-200 space-y-4 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-neutral-100">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-brand-50 border border-brand-200 text-brand-700 flex items-center justify-center shrink-0">
                   <Layers className="w-4.5 h-4.5" />
                 </div>
                 <div>
@@ -2399,7 +2399,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                 value={pickerSearch}
                 onChange={(e) => setPickerSearch(e.target.value)}
                 placeholder="Buscar por nombre, perfil, especialidad o colegio..."
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white text-sm text-neutral-900 focus:outline-none focus:border-blue-600"
+                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white text-sm text-neutral-900 focus:outline-none focus:border-brand-600"
               />
             </div>
 
@@ -2414,7 +2414,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                     key={cand.id}
                     type="button"
                     onClick={() => handleAddCandidate(cand.id)}
-                    className="w-full text-left px-4 py-3 hover:bg-blue-50/70 transition-colors flex items-center justify-between gap-3 cursor-pointer"
+                    className="w-full text-left px-4 py-3 hover:bg-brand-50/70 transition-colors flex items-center justify-between gap-3 cursor-pointer"
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-neutral-900 truncate">
@@ -2424,7 +2424,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
                         {cand.specialty} · {cand.colegioPreferente}
                       </p>
                     </div>
-                    <span className="text-xs font-mono font-semibold text-blue-700 shrink-0 tabular-nums">
+                    <span className="text-xs font-mono font-semibold text-brand-700 shrink-0 tabular-nums">
                       {cand.score} ★
                     </span>
                   </button>

@@ -1,168 +1,163 @@
 import React from 'react';
-import { Briefcase, ArrowRight, Plus } from 'lucide-react';
-import { ThemeConfig, VacancyItem } from '../types';
-import { resolveSchoolRecord } from '../utils/fundacionStorage';
+import { ArrowRight, Briefcase, Plus } from 'lucide-react';
+import type { Candidate, CandidateDetailed, CribaReturnContext, VacancyItem } from '../types';
+import { vacancyPlace, vacancyTitle } from '../utils/vacancyDisplay';
+import { isVacancyActive, vacancyPhase, VACANCY_PHASE_LABEL, type VacancyPhase } from '../utils/vacancyStatus';
+import { Button, Section } from './ui';
+import { formatCount, formatShortIsoEs, getMadridTodayIso } from './panel/panelDates';
+import { buildDefaultCribaContext, useVacancyMatchCounts } from './panel/useVacancyMatchCounts';
 
 interface VacanciesBlockProps {
-  theme: ThemeConfig;
   onViewAllVacancies: () => void;
   onNewVacancy: () => void;
+  /** Abre la criba de la vacante con sus filtros por defecto. */
+  onOpenVacancyCriba: (cribaContext: CribaReturnContext) => void;
   vacancies?: VacancyItem[];
+  candidates: Candidate[];
+  candidateDetailedMap: Record<string, CandidateDetailed>;
 }
 
+const PHASES: VacancyPhase[] = ['abierta', 'seleccion', 'cubierta', 'descartada'];
+const MAX_ROWS = 6;
+const NO_DEADLINE = '9999-12-31';
+
+function deadlineLabel(fechaLimite: string | undefined, todayIso: string): { text: string; urgent: boolean } {
+  if (!fechaLimite) return { text: 'Sin fecha límite', urgent: false };
+  const date = formatShortIsoEs(fechaLimite);
+  if (fechaLimite < todayIso) return { text: `Plazo vencido el ${date}`, urgent: true };
+  if (fechaLimite === todayIso) return { text: 'El plazo vence hoy', urgent: true };
+  return { text: `Plazo hasta el ${date}`, urgent: false };
+}
+
+/**
+ * Vacantes en el panel: cuántas hay en cada fase y las que siguen buscando a alguien,
+ * primero las de plazo más próximo (las vencidas arriba, porque piden una decisión), con
+ * los candidatos aptos de cada una. Cada fila abre la criba de su vacante.
+ */
 export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
-  theme,
   onViewAllVacancies,
   onNewVacancy,
+  onOpenVacancyCriba,
   vacancies = [],
+  candidates,
+  candidateDetailedMap,
 }) => {
-  const cubiertasStatuses = ['Incorporación', 'Seguimiento', 'Cerrada'];
-  const seleccionStatuses = ['En proceso', 'Entrevista', 'Finalista', 'Decisión', 'Apto para otras vacantes'];
+  const todayIso = getMadridTodayIso();
 
-  const cubiertasCount = vacancies.filter((v) => cubiertasStatuses.includes(v.estadoProceso)).length;
-  const descartadasCount = vacancies.filter((v) => v.estadoProceso === 'Descartada').length;
-  const seleccionCount = vacancies.filter((v) => seleccionStatuses.includes(v.estadoProceso)).length;
-  const abiertasCount = vacancies.filter(
-    (v) =>
-      !cubiertasStatuses.includes(v.estadoProceso) &&
-      v.estadoProceso !== 'Descartada' &&
-      !seleccionStatuses.includes(v.estadoProceso)
-  ).length;
+  const { counts, active } = React.useMemo(() => {
+    const byPhase: Record<VacancyPhase, number> = { abierta: 0, seleccion: 0, cubierta: 0, descartada: 0 };
+    const stillOpen: VacancyItem[] = [];
+    for (const vac of vacancies) {
+      byPhase[vacancyPhase(vac)] += 1;
+      if (isVacancyActive(vac)) stillOpen.push(vac);
+    }
+    stillOpen.sort((a, b) => (a.fechaLimite || NO_DEADLINE).localeCompare(b.fechaLimite || NO_DEADLINE));
+    return { counts: byPhase, active: stillOpen };
+  }, [vacancies]);
 
-  const statusSummary = [
-    { label: 'Abiertas', count: abiertasCount, bg: 'bg-emerald-50 border-emerald-200 text-emerald-950', dot: 'bg-emerald-500' },
-    { label: 'En Selección', count: seleccionCount, bg: 'bg-blue-50 border-blue-200 text-blue-950', dot: 'bg-blue-600' },
-    { label: 'Descartadas', count: descartadasCount, bg: 'bg-amber-50 border-amber-200 text-amber-950', dot: 'bg-amber-500' },
-    { label: 'Cubiertas', count: cubiertasCount, bg: 'bg-purple-50 border-purple-200 text-purple-950', dot: 'bg-purple-600' },
-  ];
+  const matchCounts = useVacancyMatchCounts(active, candidates, candidateDetailedMap);
+  const visible = active.slice(0, MAX_ROWS);
+  const overdue = active.filter((v) => v.fechaLimite && v.fechaLimite < todayIso).length;
 
   return (
-    <div className="bg-gradient-to-br from-amber-50/60 via-white to-orange-50/40 rounded-3xl p-6 sm:p-7 border border-amber-200/80 shadow-xs flex flex-col justify-between h-full">
-      <div>
-        {/* Block Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-amber-100/80">
-          <div>
-            <span className="text-xs font-black uppercase tracking-wider text-amber-600 block">
-              VACANTES
+    <Section
+      title="Vacantes"
+      description={
+        overdue > 0
+          ? `${overdue} ${overdue === 1 ? 'tiene' : 'tienen'} el plazo vencido y siguen abiertas.`
+          : 'Las que siguen buscando a alguien, por plazo.'
+      }
+      footer={
+        vacancies.length > 0 ? (
+          <>
+            <span className="text-neutral-500">
+              {active.length > MAX_ROWS
+                ? `Se muestran ${MAX_ROWS} de ${active.length} activas`
+                : `${active.length} ${active.length === 1 ? 'activa' : 'activas'} de ${vacancies.length}`}
             </span>
-            <h3 className="text-lg sm:text-xl font-black text-neutral-900 mt-0.5">
-              Estado de las Convocatorias
-            </h3>
-          </div>
-
-          <button
-            onClick={onNewVacancy}
-            className="text-xs sm:text-sm font-bold text-neutral-800 hover:text-neutral-950 px-4 py-2 rounded-xl border border-neutral-300 hover:bg-neutral-50 transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer"
-          >
-            <Plus className="w-4 h-4 text-blue-600" />
-            <span>Añadir Vacante</span>
-          </button>
-        </div>
-
-        {/* Status Indicators Pill Bar with larger text and bright backgrounds */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5">
-          {statusSummary.map((item, idx) => (
-            <div
-              key={idx}
-              className={`p-3.5 rounded-2xl border flex flex-col justify-between ${item.bg}`}
+            <button
+              type="button"
+              onClick={onViewAllVacancies}
+              className="group inline-flex items-center gap-1 font-medium text-brand-700 hover:text-brand-800"
             >
-              <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider">
-                <span className={`w-2.5 h-2.5 rounded-full ${item.dot}`} />
-                <span className="truncate">{item.label}</span>
-              </div>
-              <div className="text-2xl sm:text-3xl font-black font-sans tracking-tight tabular-nums mt-1.5">
-                {item.count}
-              </div>
-            </div>
-          ))}
+              Ver todas
+              <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            </button>
+          </>
+        ) : undefined
+      }
+    >
+      {vacancies.length === 0 ? (
+        <div className="py-6 text-center">
+          <Briefcase className="mx-auto size-8 text-neutral-300" aria-hidden="true" />
+          <p className="mt-2 text-sm font-medium text-neutral-800">Todavía no hay vacantes</p>
+          <p className="mx-auto mt-1 max-w-xs text-sm text-neutral-500">
+            Crea la primera cuando un colegio necesite cubrir un puesto.
+          </p>
+          <Button className="mt-4" size="sm" icon={<Plus aria-hidden="true" />} onClick={onNewVacancy}>
+            Crear vacante
+          </Button>
         </div>
+      ) : (
+        <div className="@container">
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-neutral-200 bg-neutral-200 @md:grid-cols-4">
+            {PHASES.map((phase) => (
+              <div key={phase} className="bg-white px-3 py-2.5">
+                <dt className="text-xs text-neutral-500">{VACANCY_PHASE_LABEL[phase]}</dt>
+                <dd className="mt-0.5 text-xl font-semibold tabular-nums text-neutral-900">{counts[phase]}</dd>
+              </div>
+            ))}
+          </dl>
 
-        {/* Lista completa (con scroll si hay muchas) de convocatorias */}
-        <div className="mt-6 space-y-3">
-          <div className="flex items-center justify-between text-xs sm:text-sm font-bold text-neutral-500 uppercase tracking-wider px-1">
-            <span>Convocatorias de Selección ({vacancies.length})</span>
-            <span>Estado</span>
-          </div>
-
-          {vacancies.length === 0 ? (
-            <div className="p-8 text-center bg-neutral-50/70 border border-neutral-200/60 rounded-2xl">
-              <Briefcase className="w-10 h-10 text-neutral-400 mx-auto mb-2" />
-              <p className="text-sm font-bold text-neutral-700">Sin vacantes activas en este momento</p>
-              <p className="text-xs text-neutral-500 mt-1 max-w-sm mx-auto">
-                La base de datos de selección está limpia. Crea nuevas convocatorias cuando surjan necesidades en los colegios.
-              </p>
-              <button
-                onClick={onNewVacancy}
-                className="mt-4 text-xs font-bold px-4 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors inline-flex items-center gap-1.5 shadow-xs cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Crear Primera Vacante</span>
-              </button>
-            </div>
+          {visible.length === 0 ? (
+            <p className="pt-6 pb-2 text-center text-sm text-neutral-500">Ninguna vacante está abierta ahora mismo.</p>
           ) : (
-            <div className="max-h-72 overflow-y-auto space-y-2.5 pr-1">
-              {vacancies.map((vac) => {
-                const isCovered = cubiertasStatuses.includes(vac.estadoProceso);
-                const resolvedSchool = resolveSchoolRecord(vac.codigoColegio, vac.nombreColegio);
-                const schoolCity = resolvedSchool?.ciudad || vac.nombreColegio?.split('(')[1]?.replace(')', '').trim() || '';
+            <ul className="-mx-2 mt-4 divide-y divide-neutral-100">
+              {visible.map((vac) => {
+                const place = vacancyPlace(vac);
+                const plazas = vac.plazas || 1;
+                const deadline = deadlineLabel(vac.fechaLimite, todayIso);
+                const title = vacancyTitle(vac);
+                const status = vac.estadoProceso && vac.estadoProceso !== 'Abierta' ? vac.estadoProceso.toLowerCase() : '';
+                const aptos = matchCounts?.get(vac.id);
                 return (
-                  <div
-                    key={vac.id}
-                    className="p-3.5 rounded-2xl bg-white/85 border border-amber-100/80 hover:border-amber-300 hover:bg-white transition-all cursor-pointer"
-                    onClick={onViewAllVacancies}
-                  >
-                    <div className="flex items-center justify-between gap-2 text-xs sm:text-sm mb-1.5">
-                      <div className="flex items-center gap-2 min-w-0">
-                        {vac.numRegistro && (
-                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-700 border border-neutral-200 shrink-0">
-                            {vac.numRegistro}
+                  <li key={vac.id}>
+                    <button
+                      type="button"
+                      onClick={() => onOpenVacancyCriba(buildDefaultCribaContext(vac))}
+                      title={`Abrir la criba de ${vac.numRegistro || title}`}
+                      className="flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-neutral-50"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-neutral-900">{title}</span>
+                        <span className="block truncate text-xs text-neutral-500">
+                          {[place, `${plazas} ${plazas === 1 ? 'plaza' : 'plazas'}`, status].filter(Boolean).join(', ')}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-right">
+                        {aptos === undefined ? (
+                          <span className="ml-auto block h-5 w-16 animate-pulse rounded bg-neutral-100" aria-hidden="true" />
+                        ) : (
+                          <span
+                            className={`block text-sm tabular-nums ${aptos > 0 ? 'font-medium text-neutral-900' : 'text-neutral-500'}`}
+                          >
+                            {aptos > 0 ? `${formatCount(aptos)} ${aptos === 1 ? 'apto' : 'aptos'}` : 'Sin aptos'}
                           </span>
                         )}
-                        <span className="font-bold text-neutral-900 truncate">
-                          {vac.puestoVacante || 'Sin denominación'}
+                        <span
+                          className={`block text-xs tabular-nums ${deadline.urgent ? 'font-medium text-amber-700' : 'text-neutral-500'}`}
+                        >
+                          {deadline.text}
                         </span>
-                        <span className="text-neutral-500 font-medium text-xs shrink-0">
-                          ({schoolCity || vac.etapa || '—'})
-                        </span>
-                      </div>
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-700 shrink-0">
-                        {vac.estadoProceso || 'Abierta'}
                       </span>
-                    </div>
-                    <div className="w-full bg-neutral-100 rounded-full h-2 overflow-hidden flex">
-                      <div
-                        className={`h-full rounded-full transition-all duration-700 ${
-                          isCovered ? 'bg-emerald-500 w-full' : 'bg-blue-600 w-1/2'
-                        }`}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between mt-1.5 text-xs text-neutral-500">
-                      <span>{vac.plazas || 1} {(vac.plazas || 1) > 1 ? 'plazas ofertadas' : 'plaza ofertada'}</span>
-                      <span>Límite: {vac.fechaLimite || 'Abierta'}</span>
-                    </div>
-                  </div>
+                    </button>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
         </div>
-      </div>
-
-      {/* Footer link */}
-      <div className="mt-6 pt-4 border-t border-amber-100/80 flex items-center justify-between text-xs sm:text-sm">
-        <span className="text-neutral-500 font-medium">
-          {vacancies.length === 0
-            ? 'Sin convocatorias registradas'
-            : `${vacancies.length} convocatoria${vacancies.length === 1 ? '' : 's'} en seguimiento`}
-        </span>
-        <button
-          onClick={onViewAllVacancies}
-          className="font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1.5 transition-colors group"
-        >
-          <span>Gestionar vacantes</span>
-          <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-        </button>
-      </div>
-    </div>
+      )}
+    </Section>
   );
 };

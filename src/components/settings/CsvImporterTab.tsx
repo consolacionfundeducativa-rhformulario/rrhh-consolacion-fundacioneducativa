@@ -256,7 +256,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="bg-white p-6 sm:p-7 rounded-3xl border-2 border-neutral-200/90 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div className="bg-white p-6 sm:p-7 rounded-2xl border-2 border-neutral-200/90 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div>
           <div className="flex items-center gap-2.5">
             <span className="text-xs font-black uppercase tracking-wider text-purple-900 bg-purple-100 px-3 py-1 rounded-full border border-purple-200 flex items-center gap-1.5">
@@ -282,7 +282,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
           <button
             type="button"
             onClick={handleLoadSampleData}
-            className="px-4 py-2.5 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-black transition-all cursor-pointer flex items-center gap-2 shadow-2xs active:scale-98"
+            className="px-4 py-2.5 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-black transition cursor-pointer flex items-center gap-2 shadow-2xs active:scale-98"
           >
             <Sparkles className="w-4 h-4 text-amber-600" />
             <span>Cargar CSV de Prueba (4 filas)</span>
@@ -292,12 +292,12 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
 
       {/* Upload & Drop Zone */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white rounded-3xl p-6 sm:p-7 border-2 border-neutral-200/90 shadow-xs space-y-4">
+        <div className="lg:col-span-2 bg-white rounded-2xl p-6 sm:p-7 border-2 border-neutral-200/90 shadow-xs space-y-4">
           <div
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
-            className={`border-3 border-dashed rounded-3xl p-8 sm:p-10 transition-all flex flex-col items-center justify-center text-center cursor-pointer ${
+            className={`border-3 border-dashed rounded-2xl p-8 sm:p-10 transition flex flex-col items-center justify-center text-center cursor-pointer ${
               isDragOver
                 ? 'border-purple-600 bg-purple-50/70 scale-[1.01]'
                 : file
@@ -314,7 +314,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
               className="hidden"
             />
 
-            <div className="w-16 h-16 rounded-3xl bg-purple-100 text-purple-700 flex items-center justify-center mb-4 shadow-sm">
+            <div className="w-16 h-16 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center mb-4 shadow-sm">
               <Upload className="w-8 h-8" />
             </div>
 
@@ -329,13 +329,13 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
             </p>
 
             <div className="mt-4 flex items-center gap-2">
-              <span className="text-[11px] font-black uppercase text-purple-800 bg-purple-100 px-3 py-1 rounded-full border border-purple-200">
+              <span className="text-2xs font-black uppercase text-purple-800 bg-purple-100 px-3 py-1 rounded-full border border-purple-200">
                 .CSV
               </span>
-              <span className="text-[11px] font-black uppercase text-neutral-700 bg-neutral-200 px-3 py-1 rounded-full">
+              <span className="text-2xs font-black uppercase text-neutral-700 bg-neutral-200 px-3 py-1 rounded-full">
                 .TSV
               </span>
-              <span className="text-[11px] font-black uppercase text-neutral-700 bg-neutral-200 px-3 py-1 rounded-full">
+              <span className="text-2xs font-black uppercase text-neutral-700 bg-neutral-200 px-3 py-1 rounded-full">
                 Google Sheets
               </span>
             </div>
@@ -353,7 +353,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
                     <span className="px-2 py-0.5 rounded-lg bg-white border border-sky-200 font-bold text-emerald-800">
                       {dedupeStats.newCount.toLocaleString()} nuevos
                     </span>
-                    <span className="px-2 py-0.5 rounded-lg bg-white border border-sky-200 font-bold text-blue-800">
+                    <span className="px-2 py-0.5 rounded-lg bg-white border border-sky-200 font-bold text-brand-800">
                       {dedupeStats.updatedExistingCount.toLocaleString()} fusionados con BD
                     </span>
                     {dedupeStats.mergedWithinFileCount > 0 && (
@@ -375,7 +375,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
                   <button
                     type="button"
                     onClick={handleClear}
-                    className="px-4 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-bold cursor-pointer transition-all flex items-center gap-1.5"
+                    className="px-4 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-bold cursor-pointer transition flex items-center gap-1.5"
                   >
                     <Trash2 className="w-3.5 h-3.5 text-neutral-500" />
                     <span>Descartar archivo</span>
@@ -385,7 +385,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
                     type="button"
                     onClick={handleExecuteImport}
                     disabled={isImporting || importCompleted}
-                    className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 text-white text-xs font-black shadow-md shadow-purple-600/20 cursor-pointer transition-all flex items-center gap-2 active:scale-98 disabled:opacity-50"
+                    className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 text-white text-xs font-black shadow-md shadow-purple-600/20 cursor-pointer transition flex items-center gap-2 active:scale-98 disabled:opacity-50"
                   >
                     <Database className={`w-4 h-4 ${isImporting ? 'animate-spin' : ''}`} />
                     <span>
@@ -403,10 +403,10 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
         </div>
 
         {/* Info & Schema Card */}
-        <div className="bg-white rounded-3xl p-6 sm:p-7 border-2 border-neutral-200/90 shadow-xs flex flex-col justify-between space-y-4">
+        <div className="bg-white rounded-2xl p-6 sm:p-7 border-2 border-neutral-200/90 shadow-xs flex flex-col justify-between space-y-4">
           <div>
-            <div className="w-10 h-10 rounded-2xl bg-blue-100 text-blue-800 flex items-center justify-center font-bold mb-3 shadow-2xs">
-              <ShieldCheck className="w-5 h-5 text-blue-700" />
+            <div className="w-10 h-10 rounded-2xl bg-brand-100 text-brand-800 flex items-center justify-center font-bold mb-3 shadow-2xs">
+              <ShieldCheck className="w-5 h-5 text-brand-700" />
             </div>
 
             <h4 className="text-base font-black text-neutral-950">
@@ -423,7 +423,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
                 <span><strong>Identificación:</strong> Marca temporal, DNI, Nombre completo, Fecha nac.</span>
               </li>
               <li className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                <span className="w-1.5 h-1.5 rounded-full bg-brand-500" />
                 <span><strong>Contacto:</strong> Teléfono, Email, Ciudad, Provincia</span>
               </li>
               <li className="flex items-center gap-2">
@@ -441,7 +441,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
             </ul>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 text-[11px] text-neutral-600">
+          <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 text-2xs text-neutral-600">
             🔒 <strong>Lotes de 250 registros</strong> para garantizar alta velocidad y estabilidad en Supabase sin sobrecargar la cuota de escritura.
           </div>
         </div>
@@ -449,7 +449,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
 
       {/* Import Progress Bar */}
       {isImporting && importProgress && (
-        <div className="bg-white p-6 rounded-3xl border-2 border-purple-200 shadow-lg space-y-3 animate-in fade-in">
+        <div className="bg-white p-6 rounded-2xl border-2 border-purple-200 shadow-lg space-y-3 animate-in fade-in">
           <div className="flex items-center justify-between text-xs font-bold text-neutral-800">
             <span className="flex items-center gap-2 text-purple-900 font-black">
               <RefreshCw className="w-4 h-4 animate-spin text-purple-700" />
@@ -462,7 +462,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
 
           <div className="w-full h-3 rounded-full bg-neutral-100 overflow-hidden border border-neutral-200">
             <div
-              className="h-full bg-gradient-to-r from-purple-600 via-indigo-600 to-emerald-500 transition-all duration-300"
+              className="h-full bg-gradient-to-r from-purple-600 via-indigo-600 to-emerald-500 transition-[width] duration-300"
               style={{
                 width: `${importProgress.percentage}%`
               }}
@@ -473,7 +473,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
 
       {/* Success Banner */}
       {importCompleted && (
-        <div className="bg-emerald-50 border-2 border-emerald-300 p-6 rounded-3xl shadow-sm flex items-center justify-between gap-4 animate-in fade-in">
+        <div className="bg-emerald-50 border-2 border-emerald-300 p-6 rounded-2xl shadow-sm flex items-center justify-between gap-4 animate-in fade-in">
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
               <CheckCircle2 className="w-6 h-6" />
@@ -500,7 +500,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
 
       {/* Parsed Data Preview Table */}
       {parsedCandidates.length > 0 && (
-        <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-xs p-6 sm:p-7 space-y-4">
+        <div className="bg-white rounded-2xl border-2 border-neutral-200/90 shadow-xs p-6 sm:p-7 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-neutral-100">
             <div>
               <h4 className="text-lg font-black text-neutral-950">
@@ -553,7 +553,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
                           <span className="font-bold text-neutral-950 text-sm block">
                             {cand.name}
                           </span>
-                          <div className="flex items-center gap-2 mt-0.5 font-mono text-[11px] text-neutral-500">
+                          <div className="flex items-center gap-2 mt-0.5 font-mono text-2xs text-neutral-500">
                             <span>{pers?.dni || 'Sin DNI'}</span>
                             <span>·</span>
                             <span>{pers?.ciudad || ''} {pers?.provincia ? `(${pers.provincia})` : ''}</span>
@@ -564,7 +564,7 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
                       <td className="py-3.5">
                         <div className="text-neutral-700">
                           <span className="block font-medium">{cand.email}</span>
-                          <span className="text-[11px] text-neutral-500 font-mono">{cand.phone}</span>
+                          <span className="text-2xs text-neutral-500 font-mono">{cand.phone}</span>
                         </div>
                       </td>
 
@@ -572,16 +572,16 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
                         <span className="font-bold text-neutral-900 block max-w-xs truncate">
                           {cand.education || tit?.primeraTitulacion?.estudios}
                         </span>
-                        <span className="text-[11px] text-neutral-500 block truncate max-w-xs">
+                        <span className="text-2xs text-neutral-500 block truncate max-w-xs">
                           {tit?.primeraTitulacion?.universidad} {tit?.primeraTitulacion?.anioFinalizacion ? `(${tit.primeraTitulacion.anioFinalizacion})` : ''}
                         </span>
                       </td>
 
                       <td className="py-3.5">
-                        <span className="inline-block px-2 py-0.5 text-[10px] font-black rounded-md bg-purple-100 text-purple-900 mb-1">
+                        <span className="inline-block px-2 py-0.5 text-2xs font-black rounded-lg bg-purple-100 text-purple-900 mb-1">
                           {cand.stageLabel || 'DOCENTE'}
                         </span>
-                        <span className="text-[11px] text-neutral-600 block truncate max-w-[200px]" title={cand.department}>
+                        <span className="text-2xs text-neutral-600 block truncate max-w-[200px]" title={cand.department}>
                           {cand.department || 'Cualquier centro'}
                         </span>
                       </td>
@@ -589,12 +589,12 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
                       <td className="py-3.5 text-center">
                         <div className="flex items-center justify-center gap-1 flex-wrap">
                           {cand.bilingualLevel && (
-                            <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-900 font-bold text-[10px]">
+                            <span className="px-1.5 py-0.5 rounded bg-brand-100 text-brand-900 font-bold text-2xs">
                               {cand.bilingualLevel}
                             </span>
                           )}
                           {tit?.master?.deca && (
-                            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold text-[10px]">
+                            <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 font-bold text-2xs">
                               DECA
                             </span>
                           )}
@@ -613,13 +613,13 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
                             href={cvUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 font-bold text-[11px] transition-colors"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand-50 text-brand-700 hover:bg-brand-100 font-bold text-2xs transition-colors"
                           >
                             <ExternalLink className="w-3 h-3" />
                             <span>Abrir CV</span>
                           </a>
                         ) : (
-                          <span className="text-neutral-400 text-[11px]">Sin archivo</span>
+                          <span className="text-neutral-400 text-2xs">Sin archivo</span>
                         )}
                       </td>
                     </tr>

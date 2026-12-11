@@ -214,7 +214,7 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
       desc: 'Copia legible por ambas caras para el alta contractual.',
       doc: administracion.dniEscaneado,
       icon: CreditCard,
-      iconTone: 'bg-blue-50 text-blue-700 border-blue-200',
+      iconTone: 'bg-brand-50 text-brand-700 border-brand-200',
       buttonText: 'Subir copia DNI / NIE',
       ref: fileRefDni,
       hasDate: false,
@@ -358,7 +358,7 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
             type="button"
             onClick={() => setShowDriveConfirmModal(true)}
             disabled={isSyncing}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition whitespace-nowrap shrink-0 cursor-pointer ${
               isSyncing
                 ? 'bg-neutral-200 text-neutral-500 cursor-wait'
                 : 'bg-teal-600 hover:bg-teal-700 text-white shadow-2xs'
@@ -499,7 +499,7 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
                         <button
                           type="button"
                           onClick={() => setPreviewDocName(item.doc.archivo!)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 border border-neutral-200 text-blue-700 text-xs font-semibold transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-brand-50 border border-neutral-200 text-brand-700 text-xs font-semibold transition-colors cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           <span>Ver</span>
@@ -542,7 +542,7 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
 
       {/* Modal / Visor de Documento */}
       {previewDocName && (
-        <div className="fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-neutral-950/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-neutral-200 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
               <span className="font-bold text-sm text-neutral-950 flex items-center gap-2 truncate">
@@ -581,7 +581,7 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
 
       {/* Modal de Confirmación Explícita para Sincronizar en Google Drive */}
       {showDriveConfirmModal && (
-        <div className="fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-neutral-950/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-neutral-200 space-y-4">
             <div className="space-y-1.5 pb-3 border-b border-neutral-100">
               <h4 className="text-sm sm:text-base font-bold text-neutral-950 flex items-center gap-2">
@@ -595,7 +595,7 @@ export const TabAdministracion: React.FC<TabAdministracionProps> = ({
 
             <div className="text-xs text-neutral-700 space-y-1.5">
               <span className="font-semibold block">Documentos incluidos:</span>
-              <ul className="list-disc pl-5 space-y-0.5 font-mono text-[11px]">
+              <ul className="list-disc pl-5 space-y-0.5 font-mono text-2xs">
                 {buildDocsToUpload().map((d, i) => (
                   <li key={i}>{d.name}</li>
                 ))}

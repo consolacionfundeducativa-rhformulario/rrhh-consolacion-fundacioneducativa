@@ -146,21 +146,21 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
       `}</style>
 
       <div
-        className="fixed inset-0 z-50 bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static"
+        className="fixed inset-0 z-50 bg-neutral-950/75 flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
       >
-        <div className="bg-white rounded-3xl max-w-5xl w-full my-4 shadow-2xl border-2 border-neutral-300 animate-in fade-in zoom-in-95 duration-150 max-h-[94vh] flex flex-col overflow-hidden">
+        <div className="bg-white rounded-2xl max-w-5xl w-full my-4 shadow-2xl border-2 border-neutral-300 animate-in fade-in zoom-in-95 duration-150 max-h-[94vh] flex flex-col overflow-hidden">
           {/* Modal Top Control Bar */}
           <div className="px-5 sm:px-6 py-4 bg-neutral-950 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 border-b border-neutral-800 no-print">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold shrink-0">
                 <Printer className="w-5 h-5" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-amber-300 bg-white/10 px-2 py-0.5 rounded-md">
+                  <span className="text-2xs font-black uppercase tracking-wider text-amber-300 bg-white/10 px-2 py-0.5 rounded-lg">
                     VISTA PREVIA DE IMPRESIÓN (A4)
                   </span>
                   <span className="text-xs text-neutral-300 font-semibold hidden sm:inline">
@@ -183,7 +183,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               <button
                 type="button"
                 onClick={handlePrint}
-                className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer active:scale-98 shrink-0"
+                className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition shadow-xs cursor-pointer active:scale-98 shrink-0"
               >
                 <Printer className="w-4 h-4" />
                 <span>Imprimir</span>
@@ -192,7 +192,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                 type="button"
                 disabled={isExporting}
                 onClick={handleDownloadPdf}
-                className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-white text-xs font-bold transition-all cursor-pointer shrink-0 ${
+                className={`flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl text-white text-xs font-bold transition cursor-pointer shrink-0 ${
                   isExporting
                     ? 'bg-emerald-700 opacity-80 cursor-wait'
                     : 'bg-emerald-600 hover:bg-emerald-700 shadow-xs active:scale-98'
@@ -204,7 +204,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-neutral-800 hover:bg-rose-600 hover:border-rose-600 text-white text-xs font-black border border-neutral-700 transition-all cursor-pointer shrink-0 shadow-xs"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-neutral-800 hover:bg-rose-600 hover:border-rose-600 text-white text-xs font-black border border-neutral-700 transition cursor-pointer shrink-0 shadow-xs"
                 title="Salir del informe (Tecla ESC)"
               >
                 <X className="w-4 h-4" />
@@ -220,7 +220,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             <button
               type="button"
               onClick={() => setAnonymousMode(!anonymousMode)}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl border-2 font-black transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl border-2 font-black transition cursor-pointer ${
                 anonymousMode
                   ? 'bg-purple-600 text-white border-purple-600 shadow-xs'
                   : 'bg-white text-neutral-800 border-neutral-300 hover:border-purple-400'
@@ -229,7 +229,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               {anonymousMode ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4 text-purple-600" />}
               <span>Modo CV Ciego / Anonimizado: {anonymousMode ? 'ACTIVADO' : 'DESACTIVADO'}</span>
             </button>
-            <span className="text-[11px] text-neutral-500 hidden md:inline">
+            <span className="text-2xs text-neutral-500 hidden md:inline">
               Oculta nombre, foto, DNI y edad para comités evaluadores imparciales.
             </span>
           </div>
@@ -243,7 +243,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                   type="checkbox"
                   checked={includePersonal}
                   onChange={(e) => setIncludePersonal(e.target.checked)}
-                  className="rounded text-blue-600"
+                  className="rounded text-brand-600"
                 />
                 <span>Personal</span>
               </label>
@@ -252,7 +252,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                   type="checkbox"
                   checked={includeTitulacion}
                   onChange={(e) => setIncludeTitulacion(e.target.checked)}
-                  className="rounded text-blue-600"
+                  className="rounded text-brand-600"
                 />
                 <span>Titulación</span>
               </label>
@@ -261,7 +261,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                   type="checkbox"
                   checked={includePostula}
                   onChange={(e) => setIncludePostula(e.target.checked)}
-                  className="rounded text-blue-600"
+                  className="rounded text-brand-600"
                 />
                 <span>Postula a / Sedes</span>
               </label>
@@ -270,7 +270,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                   type="checkbox"
                   checked={includeValoracion}
                   onChange={(e) => setIncludeValoracion(e.target.checked)}
-                  className="rounded text-blue-600"
+                  className="rounded text-brand-600"
                 />
                 <span>Baremo / Valoración</span>
               </label>
@@ -298,23 +298,23 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               {(() => {
                 const fundacion = getFundacionSettings();
                 return (
-                  <div className="flex items-start justify-between border-b-2 border-blue-900 pb-5 mb-6 gap-4">
+                  <div className="flex items-start justify-between border-b-2 border-brand-900 pb-5 mb-6 gap-4">
                     <div className="flex items-center gap-3.5">
                       {fundacion.logoUrl ? (
                         <img src={fundacion.logoUrl} alt="Logo Fundación" className="w-14 h-14 object-contain shrink-0" />
                       ) : (
-                        <div className="w-12 h-12 rounded-xl bg-blue-900 text-white flex items-center justify-center p-2 shadow-sm shrink-0">
+                        <div className="w-12 h-12 rounded-xl bg-brand-900 text-white flex items-center justify-center p-2 shadow-sm shrink-0">
                           <ConsolacionEmblem className="w-8 h-8" />
                         </div>
                       )}
                       <div>
-                        <h1 className="font-serif text-xl font-black text-blue-950 tracking-tight leading-none">
+                        <h1 className="font-serif text-xl font-black text-brand-950 tracking-tight leading-none">
                           {fundacion.nombreFundacion}
                         </h1>
-                        <p className="text-xs font-bold text-blue-800 uppercase tracking-wider mt-0.5">
+                        <p className="text-xs font-bold text-brand-800 uppercase tracking-wider mt-0.5">
                           Fundación Educativa · Selección y Claustro Docente
                         </p>
-                        <p className="text-[11px] text-neutral-500 mt-0.5">
+                        <p className="text-2xs text-neutral-500 mt-0.5">
                           CIF: {fundacion.cif} · {fundacion.direccionSede} · Tel: {fundacion.telefono}
                         </p>
                       </div>
@@ -327,7 +327,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                       <p className="text-xs text-neutral-500 font-semibold mt-1">
                         Fecha: {new Date().toLocaleDateString('es-ES')}
                       </p>
-                      <p className="text-[10px] text-emerald-800 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 mt-1 inline-block">
+                      <p className="text-2xs text-emerald-800 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 mt-1 inline-block">
                         ✓ Verificado RGPD
                       </p>
                     </div>
@@ -367,7 +367,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                 <div className="space-y-4">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
-                      <tr className="bg-blue-900 text-white uppercase text-[10px] font-black">
+                      <tr className="bg-brand-900 text-white uppercase text-2xs font-black">
                         <th className="py-2.5 px-3">Código</th>
                         <th className="py-2.5 px-3">Centro Docente</th>
                         <th className="py-2.5 px-3">Etapa</th>
@@ -382,7 +382,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                         <tr key={v.id} className={i % 2 === 0 ? 'bg-white' : 'bg-neutral-50'}>
                           <td className="py-2.5 px-3 font-mono font-bold">{v.codigo}</td>
                           <td className="py-2.5 px-3 font-semibold">{v.colegio.split('(')[0]}</td>
-                          <td className="py-2.5 px-3 font-black text-blue-900">{v.etapa}</td>
+                          <td className="py-2.5 px-3 font-black text-brand-900">{v.etapa}</td>
                           <td className="py-2.5 px-3 font-bold">{v.puesto}</td>
                           <td className="py-2.5 px-3 font-mono">{v.diasAbierta} días</td>
                           <td className="py-2.5 px-3 font-bold text-center">{v.candidatosTotal}</td>
@@ -401,21 +401,21 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                       <div key={cand.id} className="p-4 rounded-xl border border-neutral-300 bg-neutral-50/50 space-y-3 break-inside-avoid">
                         <div className="flex items-start justify-between border-b border-neutral-200 pb-2">
                           <div className="flex items-center gap-3">
-                            <span className="w-7 h-7 rounded-full bg-blue-900 text-white font-black text-xs flex items-center justify-center shrink-0">
+                            <span className="w-7 h-7 rounded-full bg-brand-900 text-white font-black text-xs flex items-center justify-center shrink-0">
                               {idx + 1}
                             </span>
                             <div>
                               <h4 className="font-black text-sm text-neutral-950">
                                 {anonymousMode ? `Aspirante #${cand.refId.replace('Ref: ', '')} (Anonimizado)` : cand.nombre}
                               </h4>
-                              <span className="text-[11px] text-neutral-500 font-mono">
+                              <span className="text-2xs text-neutral-500 font-mono">
                                 {cand.refId} · {cand.etapaLabel} · {cand.asignatura}
                               </span>
                             </div>
                           </div>
 
                           <div className="text-right shrink-0">
-                            <span className="text-xs font-mono font-black text-blue-900 bg-blue-100 px-2.5 py-0.5 rounded border border-blue-200">
+                            <span className="text-xs font-mono font-black text-brand-900 bg-brand-100 px-2.5 py-0.5 rounded border border-brand-200">
                               Baremo: {cand.puntuacion} ★
                             </span>
                           </div>
@@ -424,15 +424,15 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                         {includePersonal && !anonymousMode && (
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs bg-white p-2.5 rounded-lg border border-neutral-200">
                             <div>
-                              <span className="font-bold text-neutral-500 block text-[10px] uppercase">DNI / Identificación</span>
+                              <span className="font-bold text-neutral-500 block text-2xs uppercase">DNI / Identificación</span>
                               <span className="font-mono font-semibold text-neutral-900">{cand.dni || '—'}</span>
                             </div>
                             <div>
-                              <span className="font-bold text-neutral-500 block text-[10px] uppercase">Teléfono</span>
+                              <span className="font-bold text-neutral-500 block text-2xs uppercase">Teléfono</span>
                               <span className="font-medium text-neutral-900">{cand.telefono || '—'}</span>
                             </div>
                             <div>
-                              <span className="font-bold text-neutral-500 block text-[10px] uppercase">Correo Electrónico</span>
+                              <span className="font-bold text-neutral-500 block text-2xs uppercase">Correo Electrónico</span>
                               <span className="font-medium text-neutral-900 break-all">{cand.email || '—'}</span>
                             </div>
                           </div>
@@ -441,16 +441,16 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                         {includeTitulacion && (
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                             <div>
-                              <span className="font-bold text-neutral-500 block text-[10px] uppercase">Titulación Académica:</span>
+                              <span className="font-bold text-neutral-500 block text-2xs uppercase">Titulación Académica:</span>
                               <span className="font-medium text-neutral-900">{cand.titulacionPrincipal}</span>
                               {detail?.titulacion?.master?.estudios && (
-                                <span className="block text-[11px] text-neutral-600 mt-0.5">
+                                <span className="block text-2xs text-neutral-600 mt-0.5">
                                   Máster: {detail.titulacion.master.estudios}
                                 </span>
                               )}
                             </div>
                             <div>
-                              <span className="font-bold text-neutral-500 block text-[10px] uppercase">Idiomas y Acreditaciones:</span>
+                              <span className="font-bold text-neutral-500 block text-2xs uppercase">Idiomas y Acreditaciones:</span>
                               <span className="font-medium text-neutral-900">
                                 {cand.idiomas.join(', ')} {cand.deca ? '· Con DECA' : ''}
                               </span>
@@ -460,7 +460,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
 
                         {includePostula && (
                           <div className="text-xs bg-white p-2.5 rounded-lg border border-neutral-200">
-                            <span className="font-bold text-neutral-500 block text-[10px] uppercase mb-0.5">
+                            <span className="font-bold text-neutral-500 block text-2xs uppercase mb-0.5">
                               Centros y Etapas de Interés:
                             </span>
                             <span className="font-medium text-neutral-900">
@@ -470,7 +470,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                         )}
 
                         {includeValoracion && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] pt-1.5 border-t border-neutral-200 text-neutral-600">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-2xs pt-1.5 border-t border-neutral-200 text-neutral-600">
                             <span>Experiencia: <strong>{cand.experienciaAnios} años</strong></span>
                             <span>Fecha Alta: <strong>{cand.fechaInscripcion}</strong></span>
                             <span className="font-bold text-neutral-900">Estado: {cand.estado}</span>
@@ -485,7 +485,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                 <div className="space-y-4">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
-                      <tr className="bg-blue-900 text-white uppercase text-[10px] font-black">
+                      <tr className="bg-brand-900 text-white uppercase text-2xs font-black">
                         <th className="py-2.5 px-3">Ref</th>
                         <th className="py-2.5 px-3">Candidato/a</th>
                         <th className="py-2.5 px-3">Etapa / Área</th>
@@ -502,7 +502,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                           <td className="py-2.5 px-3 font-bold text-neutral-950">
                             {anonymousMode ? `Aspirante #${c.refId.replace('Ref: ', '')}` : c.nombre}
                           </td>
-                          <td className="py-2.5 px-3 font-black text-blue-900">{c.etapa}</td>
+                          <td className="py-2.5 px-3 font-black text-brand-900">{c.etapa}</td>
                           <td className="py-2.5 px-3">{c.asignatura}</td>
                           <td className="py-2.5 px-3 font-mono font-bold text-neutral-900">{c.puntuacion} ★</td>
                           <td className="py-2.5 px-3 font-semibold">{c.idiomas.join(', ')}</td>
@@ -516,13 +516,13 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             </div>
 
             {/* 3. Formal Institutional Footer on A4 Sheet */}
-            <div className="mt-12 pt-6 border-t border-neutral-300 text-[11px] text-neutral-500 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="mt-12 pt-6 border-t border-neutral-300 text-2xs text-neutral-500 flex flex-col sm:flex-row items-center justify-between gap-3">
               <div>
                 <p className="font-bold text-neutral-700">Comisión de Selección Docente · Colegios Consolación</p>
                 <p>Documento oficial emitido telemáticamente. Válido sin firma manuscrita según política interna de selección.</p>
               </div>
 
-              <div className="text-right font-mono text-[10px]">
+              <div className="text-right font-mono text-2xs">
                 <span>Página 1 de 1</span>
               </div>
             </div>
@@ -540,7 +540,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             <button
               type="button"
               onClick={handlePrint}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-xs transition-all cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black shadow-xs transition cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               <span>Imprimir</span>
@@ -549,7 +549,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               type="button"
               disabled={isExporting}
               onClick={handleDownloadPdf}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-bold transition cursor-pointer ${
                 isExporting ? 'bg-emerald-700 opacity-80' : 'bg-emerald-600 hover:bg-emerald-700'
               }`}
             >
@@ -559,7 +559,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black transition-all cursor-pointer shadow-xs"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black transition cursor-pointer shadow-xs"
             >
               <X className="w-4 h-4" />
               <span>Salir / Volver</span>

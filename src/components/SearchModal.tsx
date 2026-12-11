@@ -84,7 +84,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start justify-center pt-16 p-4">
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center pt-16 p-4">
       <div className="bg-white rounded-2xl max-w-2xl w-full p-4 shadow-2xl border border-neutral-200 animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center gap-3 px-3 py-2 border-b border-neutral-100">
           <Search className="w-5 h-5 text-neutral-400 shrink-0" />
@@ -106,7 +106,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="p-1 text-neutral-400 hover:text-neutral-600 rounded-md cursor-pointer"
+              className="p-1 text-neutral-400 hover:text-neutral-600 rounded-lg cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -114,7 +114,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 text-neutral-400 hover:text-neutral-600 rounded-md cursor-pointer"
+            className="p-1 text-neutral-400 hover:text-neutral-600 rounded-lg cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -124,13 +124,13 @@ export const SearchModal: React.FC<SearchModalProps> = ({
           {/* Candidates Results */}
           <div>
             <div className="flex items-center justify-between gap-2 px-2 mb-1.5">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+              <div className="flex items-center gap-1.5 text-2xs font-bold uppercase tracking-wider text-neutral-400">
                 <Users className="w-3.5 h-3.5" />
                 <span>
                   Candidatos ({query.trim() ? candidateMatches.length.toLocaleString('es-ES') : `Últimos ${candidateMatches.length}`})
                 </span>
                 {isLoadingAllDetails && (
-                  <span className="normal-case font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">
+                  <span className="normal-case font-semibold text-brand-700 bg-brand-50 px-1.5 py-0.5 rounded">
                     Indexando expedientes...
                   </span>
                 )}
@@ -143,7 +143,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     onOpenFullSearch(query);
                     onClose();
                   }}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-900 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:text-brand-900 cursor-pointer"
                 >
                   <span>Abrir listado completo ({candidateMatches.length})</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -176,14 +176,14 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                             {cand.specialty} · {cand.department}
                           </p>
                         </div>
-                        <span className="text-blue-600 font-semibold flex items-center gap-1 shrink-0">
+                        <span className="text-brand-600 font-semibold flex items-center gap-1 shrink-0">
                           {cand.stageLabel}
                           <ChevronRight className="w-3.5 h-3.5" />
                         </span>
                       </div>
 
                       {topHit && (
-                        <div className="text-[11px] text-neutral-600 flex items-center gap-1.5 bg-neutral-100/70 px-2 py-1 rounded-lg">
+                        <div className="text-2xs text-neutral-600 flex items-center gap-1.5 bg-neutral-100/70 px-2 py-1 rounded-lg">
                           {(topHit.source === 'documento_cv' ||
                             topHit.source === 'documento_adjunto' ||
                             topHit.source === 'drive') && (
@@ -205,7 +205,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                       onOpenFullSearch(query);
                       onClose();
                     }}
-                    className="w-full text-center py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50 rounded-xl cursor-pointer transition-colors"
+                    className="w-full text-center py-2 text-xs font-semibold text-brand-700 hover:bg-brand-50 rounded-xl cursor-pointer transition-colors"
                   >
                     Ver los {candidateMatches.length.toLocaleString('es-ES')} candidatos coincidentes en listado completo →
                   </button>
@@ -216,7 +216,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
 
           {/* Vacancies Results */}
           <div className="pt-2 border-t border-neutral-100">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-neutral-400 px-2 mb-1.5">
+            <div className="flex items-center gap-1.5 text-2xs font-bold uppercase tracking-wider text-neutral-400 px-2 mb-1.5">
               <Briefcase className="w-3.5 h-3.5" />
               <span>Convocatorias ({filteredVacancies.length})</span>
             </div>
@@ -235,7 +235,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                         : ''}
                     </p>
                   </div>
-                  <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md font-semibold">
+                  <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded-lg font-semibold">
                     {vac.estadoProceso}
                   </span>
                 </div>

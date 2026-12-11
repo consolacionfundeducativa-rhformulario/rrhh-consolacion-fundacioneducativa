@@ -47,6 +47,9 @@ import {
   exportCribaToSpreadsheet,
 } from './VacancyCribaPrintModal';
 
+/** Filas de la criba que se pintan de cada vez. */
+const CRIBA_ROW_BATCH = 50;
+
 interface VacancyCandidateMatchModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -202,6 +205,12 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
   );
 
   const vacancyEtapas = useMemo(() => getVacancyEtapas(vacancy), [vacancy]);
+
+  // Filas que se pintan: en tandas, para no montar miles de filas de golpe («ranking completo»).
+  const [rowLimit, setRowLimit] = useState(CRIBA_ROW_BATCH);
+  useEffect(() => {
+    setRowLimit(CRIBA_ROW_BATCH);
+  }, [isOpen, evaluations, cribaOptions, searchQuery]);
 
   if (!isOpen) return null;
 
@@ -592,7 +601,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
 
   return (
     <div
-      className={`fixed inset-0 z-50 bg-neutral-950/65 backdrop-blur-xs flex items-center justify-center ${
+      className={`fixed inset-0 z-50 bg-neutral-950/65 flex items-center justify-center ${
         isFullScreen ? 'p-0' : 'p-2 sm:p-5 overflow-y-auto'
       }`}
     >
@@ -600,14 +609,14 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
         className={`bg-white flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150 ${
           isFullScreen
             ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
-            : 'rounded-3xl max-w-6xl w-full my-2 shadow-2xl border border-neutral-200 max-h-[94vh]'
+            : 'rounded-2xl max-w-6xl w-full my-2 shadow-2xl border border-neutral-200 max-h-[94vh]'
         }`}
       >
         {/* CABECERA CLARA Y SENCILLA */}
         <div className="px-6 py-5 bg-white border-b border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0">
           <div className="min-w-0 space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-mono font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-lg border border-blue-200">
+              <span className="text-xs font-mono font-bold text-brand-700 bg-brand-50 px-2.5 py-0.5 rounded-lg border border-brand-200">
                 {vacancy.numRegistro}
               </span>
               <span className="text-xs font-semibold text-neutral-700 truncate">
@@ -620,7 +629,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                     {targetSchool.ciudad} ({targetSchool.provincia})
                   </span>
                   <span className="text-neutral-300">·</span>
-                  <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200">
+                  <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-lg border border-indigo-200">
                     Zona {targetSchool.zona}
                   </span>
                 </>
@@ -637,7 +646,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
               {subjectDisplay !== 'Sin especificar' ? ` · ${subjectDisplay}` : ''}
             </p>
             {isLoadingAllDetails && (
-              <p className="text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg px-2.5 py-1 inline-block mt-1">
+              <p className="text-xs font-semibold text-brand-700 bg-brand-50 border border-brand-200 rounded-lg px-2.5 py-1 inline-block mt-1">
                 Cargando expedientes detallados para completar la criba...
               </p>
             )}
@@ -678,7 +687,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
               <button
                 type="button"
                 onClick={handleAssignFiltered}
-                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-sm transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap"
+                className="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-bold shadow-sm transition flex items-center gap-2 cursor-pointer whitespace-nowrap"
               >
                 <Sparkles className="w-4 h-4 text-amber-200" />
                 <span>Asignar aptos ({unassignedFilteredIds.length})</span>
@@ -766,7 +775,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                     ? 'Buscar dentro de CV (PDF), nombre o colegio...'
                     : 'Buscar por nombre, perfil, titulación o colegio...'
                 }
-                className="w-full h-10 pl-10 pr-8 text-sm rounded-xl border border-neutral-300 focus:outline-none focus:border-blue-600 bg-white text-neutral-900"
+                className="w-full h-10 pl-10 pr-8 text-sm rounded-xl border border-neutral-300 focus:outline-none focus:border-brand-600 bg-white text-neutral-900"
               />
               {searchQuery && (
                 <button
@@ -780,12 +789,12 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
             </div>
 
             <div className="md:col-span-5 relative flex items-center">
-              <MapPin className="w-4 h-4 text-blue-600 absolute left-3.5 pointer-events-none" />
+              <MapPin className="w-4 h-4 text-brand-600 absolute left-3.5 pointer-events-none" />
               <select
                 aria-label="Filtrar por Zona o Colegio de interés"
                 value={locationDropdownValue}
                 onChange={(e) => handleLocationDropdownChange(e.target.value)}
-                className="w-full h-10 pl-10 pr-3 rounded-xl border border-neutral-300 bg-white text-sm font-semibold text-neutral-800 focus:outline-none focus:border-blue-600 cursor-pointer truncate"
+                className="w-full h-10 pl-10 pr-3 rounded-xl border border-neutral-300 bg-white text-sm font-semibold text-neutral-800 focus:outline-none focus:border-brand-600 cursor-pointer truncate"
               >
                 <option value="zona_or_school">1. Colegio elegido o su zona</option>
                 <option value="exact_school_only">1. Solo este colegio exacto</option>
@@ -830,7 +839,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
 
           {/* Fila 2: Embudo secuencial estricto */}
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-600">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-neutral-600">
               <span className="font-semibold">
                 {isPasVacancy
                   ? 'Criba No Docente (1. Colegio/Zona → 2. Solo No Docentes → 3. Palabras en CV PDF · Sin Etapas, Asignaturas, Idiomas ni DECA):'
@@ -842,7 +851,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                   onClick={() => toggleStep('sortByResidenceProximity')}
                   aria-pressed={Boolean(cribaOptions.sortByResidenceProximity)}
                   title="Ordenar los candidatos de más cercano a más lejano según su localidad/provincia de residencia respecto al colegio de la vacante"
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-bold cursor-pointer transition-all ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-bold cursor-pointer transition ${
                     cribaOptions.sortByResidenceProximity
                       ? 'bg-teal-600 text-white border-teal-700 shadow-xs hover:bg-teal-700'
                       : 'bg-white text-neutral-700 border-neutral-300 hover:border-teal-400 hover:text-teal-800 hover:bg-teal-50/50'
@@ -860,7 +869,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                     type="button"
                     onClick={() => toggleStep('enforceExperiencia')}
                     aria-pressed={flags.enforceExperiencia}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-bold cursor-pointer transition-all ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-bold cursor-pointer transition ${
                       flags.enforceExperiencia
                         ? 'bg-amber-500 text-white border-amber-600 shadow-xs hover:bg-amber-600'
                         : 'bg-white text-neutral-500 border-dashed border-neutral-300 hover:border-neutral-400 hover:text-neutral-700'
@@ -878,7 +887,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                   <button
                     type="button"
                     onClick={handleResetFilters}
-                    className="inline-flex items-center gap-1 text-blue-700 hover:underline font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1 text-brand-700 hover:underline font-semibold cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>Restablecer</span>
@@ -901,23 +910,23 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                   onClick={() => toggleStep(step.key)}
                   aria-pressed={step.active}
                   title={`${step.num}. ${step.label}: ${step.detail} (${step.count} candidatos superan hasta este paso). Estado: ${step.active ? 'Activo (clic para omitir)' : 'Omitido (clic para activar)'}`}
-                  className={`text-left px-3 py-2.5 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
+                  className={`text-left px-3 py-2.5 rounded-xl border transition cursor-pointer flex flex-col justify-between gap-1.5 ${
                     step.active
-                      ? 'bg-blue-600 text-white border-blue-700 shadow-md ring-2 ring-blue-500/25 hover:bg-blue-700'
+                      ? 'bg-brand-600 text-white border-brand-700 shadow-md ring-2 ring-brand-500/25 hover:bg-brand-700'
                       : 'bg-neutral-100/80 text-neutral-400 border-dashed border-neutral-300 hover:bg-white hover:border-neutral-400 hover:text-neutral-600'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1.5 w-full">
                     <div className="flex items-center gap-1.5 min-w-0">
                       {step.active ? (
-                        <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-white text-blue-600 shrink-0 shadow-2xs">
+                        <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-white text-brand-600 shrink-0 shadow-2xs">
                           <Check className="w-2.5 h-2.5 stroke-[3]" />
                         </span>
                       ) : (
                         <span className="inline-flex items-center justify-center w-4 h-4 rounded-full border border-neutral-300 bg-white/80 shrink-0" />
                       )}
                       <span
-                        className={`text-[11px] truncate ${
+                        className={`text-2xs truncate ${
                           step.active ? 'font-extrabold text-white' : 'font-semibold text-neutral-500'
                         }`}
                       >
@@ -925,10 +934,10 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                       </span>
                     </div>
                     <span
-                      className={`text-[11px] font-mono font-black tabular-nums px-1.5 py-0.5 rounded-md shrink-0 ${
+                      className={`text-2xs font-mono font-black tabular-nums px-1.5 py-0.5 rounded-lg shrink-0 ${
                         step.active
                           ? step.count > 0
-                            ? 'bg-white text-blue-700'
+                            ? 'bg-white text-brand-700'
                             : 'bg-rose-500 text-white'
                           : 'bg-neutral-200/80 text-neutral-500 font-semibold'
                       }`}
@@ -938,16 +947,16 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                   </div>
                   <div className="flex items-center justify-between gap-1 w-full">
                     <span
-                      className={`text-[10px] truncate ${
-                        step.active ? 'text-blue-100 font-medium' : 'text-neutral-400 italic'
+                      className={`text-2xs truncate ${
+                        step.active ? 'text-brand-100 font-medium' : 'text-neutral-400 italic'
                       }`}
                     >
                       {step.active ? step.detail : 'Omitido'}
                     </span>
                     <span
-                      className={`text-[9px] font-bold uppercase tracking-wider shrink-0 px-1.5 py-0.5 rounded ${
+                      className={`text-2xs font-bold uppercase tracking-wider shrink-0 px-1.5 py-0.5 rounded ${
                         step.active
-                          ? 'bg-blue-700/80 text-blue-50'
+                          ? 'bg-brand-700/80 text-brand-50'
                           : 'bg-neutral-200/60 text-neutral-400'
                       }`}
                     >
@@ -1004,18 +1013,18 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
               </div>
             </div>
           ) : (
-            filteredEvaluations.map((ev, index) => {
+            filteredEvaluations.slice(0, rowLimit).map((ev, index) => {
               const isAssigned = assignedCandidateIds.includes(ev.candidate.id);
               const passesFull6 = ev.passesCore6Criba;
 
               return (
                 <div
                   key={ev.candidate.id}
-                  className={`p-4 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                  className={`p-4 rounded-2xl border transition flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                     isAssigned
                       ? 'border-purple-200 bg-purple-50/35'
                       : passesFull6
-                      ? 'border-neutral-200 hover:border-blue-300 bg-white'
+                      ? 'border-neutral-200 hover:border-brand-300 bg-white'
                       : 'border-neutral-200/80 bg-neutral-50/50'
                   }`}
                 >
@@ -1035,7 +1044,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                           .slice(0, 2)
                           .join('')}
                       </div>
-                      <span className="text-[10px] font-mono font-bold text-neutral-400">
+                      <span className="text-2xs font-mono font-bold text-neutral-400">
                         #{index + 1}
                       </span>
                     </div>
@@ -1061,22 +1070,22 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                         )}
 
                         {ev.zoneStatus === 'exact_school' && (
-                          <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                          <span className="text-2xs font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                             Colegio exacto
                           </span>
                         )}
                         {ev.zoneStatus === 'zone_match' && (
-                          <span className="text-[11px] font-semibold text-blue-800 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
+                          <span className="text-2xs font-semibold text-brand-800 bg-brand-50 px-2 py-0.5 rounded-full border border-brand-200">
                             Misma zona ({effectiveTargetSchool?.zona || ev.vacancyZoneLabel})
                           </span>
                         )}
                         {ev.zoneStatus === 'network_wide' && (
-                          <span className="text-[11px] font-semibold text-sky-800 bg-sky-50 px-2 py-0.5 rounded-full border border-sky-200">
+                          <span className="text-2xs font-semibold text-sky-800 bg-sky-50 px-2 py-0.5 rounded-full border border-sky-200">
                             Toda la red
                           </span>
                         )}
                         {ev.zoneStatus === 'residence_match' && (
-                          <span className="text-[11px] font-medium text-neutral-700 bg-neutral-100 px-2 py-0.5 rounded-full border border-neutral-200">
+                          <span className="text-2xs font-medium text-neutral-700 bg-neutral-100 px-2 py-0.5 rounded-full border border-neutral-200">
                             Reside en zona
                           </span>
                         )}
@@ -1091,7 +1100,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                       {/* Barra compacta con el desglose */}
                       {isPasVacancy ? (
                         <div className="space-y-1.5">
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[11px]">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-2xs">
                             <div
                               className={`px-2 py-1 rounded-lg border truncate ${
                                 ev.passesZona
@@ -1158,7 +1167,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                           )}
                         </div>
                       ) : (
-                        <div className="grid grid-cols-2 sm:grid-cols-6 gap-1.5 text-[11px]">
+                        <div className="grid grid-cols-2 sm:grid-cols-6 gap-1.5 text-2xs">
                           <div
                             className={`px-2 py-1 rounded-lg border truncate ${
                               ev.passesZona
@@ -1242,11 +1251,11 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                             <span className="text-neutral-300">·</span>
                           </>
                         )}
-                        <span className="inline-flex items-center gap-1 text-neutral-800 font-medium bg-neutral-100 px-2 py-0.5 rounded-md border border-neutral-200">
-                          <MapPin className="w-3 h-3 text-blue-600 shrink-0" />
+                        <span className="inline-flex items-center gap-1 text-neutral-800 font-medium bg-neutral-100 px-2 py-0.5 rounded-lg border border-neutral-200">
+                          <MapPin className="w-3 h-3 text-brand-600 shrink-0" />
                           <span>Residencia: <strong>{ev.candidateResidence || 'No especificada'}</strong></span>
                           {ev.residenceProximityTier > 0 && (
-                            <span className="ml-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                            <span className="ml-1 px-1.5 py-0.5 rounded text-2xs font-bold bg-teal-50 text-teal-800 border border-teal-200">
                               {ev.residenceProximityLabel}
                             </span>
                           )}
@@ -1310,7 +1319,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                           onAssignCandidate(vacancy.id, ev.candidate.id);
                           showToast(`${ev.candidate.name} asignado/a a la vacante`);
                         }}
-                        className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
+                        className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Asignar</span>
@@ -1325,6 +1334,20 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                 </div>
               );
             })
+          )}
+          {filteredEvaluations.length > rowLimit && (
+            <div className="flex items-center justify-between gap-3 px-6 py-3 text-sm">
+              <span className="text-neutral-500 tabular-nums">
+                Se muestran {rowLimit.toLocaleString('es-ES')} de {filteredEvaluations.length.toLocaleString('es-ES')}
+              </span>
+              <button
+                type="button"
+                onClick={() => setRowLimit((n) => n + CRIBA_ROW_BATCH)}
+                className="rounded-lg border border-neutral-200 bg-white px-3 py-1.5 font-medium text-neutral-800 shadow-xs transition-colors hover:bg-neutral-50"
+              >
+                Mostrar {Math.min(CRIBA_ROW_BATCH, filteredEvaluations.length - rowLimit)} más
+              </button>
+            </div>
           )}
         </div>
 

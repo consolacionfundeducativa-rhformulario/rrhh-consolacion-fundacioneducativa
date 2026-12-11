@@ -147,6 +147,21 @@ export function getCandidateRegistrationMs(
 }
 
 /**
+ * Fecha de registro ya calculada, por candidato. Al ordenar miles de candidatos cada uno se
+ * compara muchas veces: así su fecha se interpreta una sola vez. Se guarda junto con los dos
+ * textos de origen y solo vale mientras no cambien.
+ */
+const registrationMsCache = new WeakMap<object, { registeredAt?: string; appliedDate?: string; ms: number }>();
+
+function getSummaryRegistrationMs(cand: Pick<Candidate, 'appliedDate' | 'registeredAt'>): number {
+  const hit = registrationMsCache.get(cand);
+  if (hit && hit.registeredAt === cand.registeredAt && hit.appliedDate === cand.appliedDate) return hit.ms;
+  const ms = getCandidateRegistrationMs(cand);
+  registrationMsCache.set(cand, { registeredAt: cand.registeredAt, appliedDate: cand.appliedDate, ms });
+  return ms;
+}
+
+/**
  * Comparator sorting candidates by registration date descending
  * (most recently received registrations first; undated records last).
  */
@@ -154,8 +169,8 @@ export function compareCandidateRegistrationDateDesc(
   a: Pick<Candidate, 'appliedDate' | 'registeredAt'>,
   b: Pick<Candidate, 'appliedDate' | 'registeredAt'>
 ): number {
-  const aMs = getCandidateRegistrationMs(a);
-  const bMs = getCandidateRegistrationMs(b);
+  const aMs = getSummaryRegistrationMs(a);
+  const bMs = getSummaryRegistrationMs(b);
   if (aMs === -1 && bMs === -1) return 0;
   if (aMs === -1) return 1;
   if (bMs === -1) return -1;

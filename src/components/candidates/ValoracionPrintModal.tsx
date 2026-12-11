@@ -143,12 +143,12 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
       `}</style>
 
       <div
-        className="fixed inset-0 z-50 bg-neutral-950/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static"
+        className="fixed inset-0 z-50 bg-neutral-950/80 flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
       >
-        <div className="bg-white rounded-3xl max-w-5xl w-full my-4 shadow-2xl border-2 border-neutral-300 flex flex-col max-h-[95vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="bg-white rounded-2xl max-w-5xl w-full my-4 shadow-2xl border-2 border-neutral-300 flex flex-col max-h-[95vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
           
           {/* TOP BAR CONTROLS */}
           <div className="px-5 sm:px-6 py-4 bg-neutral-950 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 border-b border-neutral-800 no-print">
@@ -158,7 +158,7 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
               </div>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] font-black uppercase text-amber-300 bg-white/10 px-2 py-0.5 rounded">
+                  <span className="text-2xs font-black uppercase text-amber-300 bg-white/10 px-2 py-0.5 rounded">
                     {mode === 'entrevista' ? 'OPCIÓN 1: INFORME DE ENTREVISTA Y TRIBUNAL' : `OPCIÓN 2: BAREMO AUTOMÁTICO (${tipoPuesto === 'docente' ? 'CV DOCENTES' : 'CV PAS'})`}
                   </span>
                   <span className="text-xs text-neutral-300 font-mono font-bold">
@@ -178,7 +178,7 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
                   <button
                     type="button"
                     onClick={() => onSwitchMode('entrevista')}
-                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
                       mode === 'entrevista' ? 'bg-purple-600 text-white shadow-xs' : 'text-neutral-300 hover:text-white'
                     }`}
                   >
@@ -187,8 +187,8 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
                   <button
                     type="button"
                     onClick={() => onSwitchMode('baremo-auto')}
-                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                      mode === 'baremo-auto' ? 'bg-blue-600 text-white shadow-xs' : 'text-neutral-300 hover:text-white'
+                    className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                      mode === 'baremo-auto' ? 'bg-brand-600 text-white shadow-xs' : 'text-neutral-300 hover:text-white'
                     }`}
                   >
                     2. Baremo Auto
@@ -199,7 +199,7 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
               <button
                 type="button"
                 onClick={handlePrint}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black shadow-xs transition-all active:scale-98 cursor-pointer"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black shadow-xs transition active:scale-98 cursor-pointer"
                 title="Imprimir directamente este informe oficial"
               >
                 <Printer className="w-4 h-4" />
@@ -210,7 +210,7 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
                 type="button"
                 disabled={isExporting}
                 onClick={handleDownloadPdf}
-                className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-white text-xs font-bold transition cursor-pointer ${
                   isExporting
                     ? 'bg-emerald-700 opacity-80 cursor-wait'
                     : 'bg-emerald-600 hover:bg-emerald-700 shadow-xs active:scale-98'
@@ -224,7 +224,7 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-800 hover:bg-rose-600 text-white text-xs font-black border border-neutral-700 transition-all cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-800 hover:bg-rose-600 text-white text-xs font-black border border-neutral-700 transition cursor-pointer"
                 title="Cerrar ventana de impresión"
               >
                 <X className="w-4 h-4" />
@@ -252,23 +252,23 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
             >
               <div>
                 {/* 1. INSTITUTIONAL HEADER */}
-                <div className="border-b-2 border-blue-900 pb-4 mb-5 flex items-start justify-between gap-4">
+                <div className="border-b-2 border-brand-900 pb-4 mb-5 flex items-start justify-between gap-4">
                   <div className="flex items-center gap-3.5">
                     {fundacion.logoUrl ? (
                       <img src={fundacion.logoUrl} alt="Logo" className="w-16 h-16 object-contain shrink-0" />
                     ) : (
-                      <div className="w-12 h-12 rounded-xl bg-blue-900 text-white flex items-center justify-center font-black text-xs shrink-0">
+                      <div className="w-12 h-12 rounded-xl bg-brand-900 text-white flex items-center justify-center font-black text-xs shrink-0">
                         C
                       </div>
                     )}
                     <div>
-                      <h1 className="font-serif text-xl font-black text-blue-950 tracking-tight leading-none">
+                      <h1 className="font-serif text-xl font-black text-brand-950 tracking-tight leading-none">
                         {fundacion.nombreFundacion}
                       </h1>
-                      <p className="text-xs font-bold text-blue-800 uppercase tracking-wider mt-0.5">
+                      <p className="text-xs font-bold text-brand-800 uppercase tracking-wider mt-0.5">
                         {fundacion.subtituloFundacion}
                       </p>
-                      <p className="text-[11px] text-neutral-500 mt-0.5">
+                      <p className="text-2xs text-neutral-500 mt-0.5">
                         CIF: {fundacion.cif} · {fundacion.direccionSede} · Tel: {fundacion.telefono}
                       </p>
                     </div>
@@ -281,7 +281,7 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
                     <p className="text-xs text-neutral-500 font-semibold mt-1">
                       Fecha: {new Date().toLocaleDateString('es-ES')}
                     </p>
-                    <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 mt-1 inline-block">
+                    <span className="text-2xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 mt-1 inline-block">
                       ✓ Dictamen: {candidate.valoracion.entrevista.resultado}
                     </span>
                   </div>
@@ -289,7 +289,7 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
 
                 {/* 2. DOCUMENT TITLE & CANDIDATE BADGE */}
                 <div className="mb-5 text-center p-3 rounded-2xl bg-neutral-100/80 border border-neutral-200">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-neutral-600 block">
+                  <span className="text-2xs font-black uppercase tracking-wider text-neutral-600 block">
                     RED DE CENTROS EDUCATIVOS CONSOLACIÓN · DEPARTAMENTO DE SELECCIÓN Y TALENTO
                   </span>
                   <h2 className="text-base sm:text-lg font-black text-neutral-950 uppercase tracking-tight mt-0.5">
@@ -302,18 +302,18 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
                 {/* Candidate Summary Line */}
                 <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 mb-6 flex flex-wrap items-center justify-between gap-3 text-xs">
                   <div>
-                    <span className="text-neutral-500 font-semibold block text-[10px]">Candidato/a:</span>
+                    <span className="text-neutral-500 font-semibold block text-2xs">Candidato/a:</span>
                     <strong className="text-sm font-black text-neutral-950">
                       {candidate.personal.nombre} {candidate.personal.apellidos}
                     </strong>
-                    <span className="text-neutral-600 ml-2 font-mono text-[11px]">(DNI: {candidate.personal.dni})</span>
+                    <span className="text-neutral-600 ml-2 font-mono text-2xs">(DNI: {candidate.personal.dni})</span>
                   </div>
                   <div>
-                    <span className="text-neutral-500 font-semibold block text-[10px]">Plaza / Especialidad:</span>
+                    <span className="text-neutral-500 font-semibold block text-2xs">Plaza / Especialidad:</span>
                     <strong className="text-neutral-900 font-bold">{candidate.postulaA.vacanteEspecifica || candidate.titulacion.primeraTitulacion?.estudios || 'Docencia'}</strong>
                   </div>
                   <div>
-                    <span className="text-neutral-500 font-semibold block text-[10px]">Centro(s) de Preferencia:</span>
+                    <span className="text-neutral-500 font-semibold block text-2xs">Centro(s) de Preferencia:</span>
                     <span className="text-neutral-800 font-medium">{candidate.postulaA.colegiosInteres?.join(', ') || 'Cualquier Centro Consolación'}</span>
                   </div>
                 </div>
@@ -327,8 +327,8 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
                     {/* A. Datos de la Entrevista */}
                     <div className="p-4 rounded-xl border border-neutral-200 bg-white">
                       <div className="flex items-center justify-between pb-2 mb-3 border-b border-neutral-200">
-                        <div className="flex items-center gap-2 font-black text-blue-950 uppercase tracking-wider text-xs">
-                          <Calendar className="w-4 h-4 text-blue-600" />
+                        <div className="flex items-center gap-2 font-black text-brand-950 uppercase tracking-wider text-xs">
+                          <Calendar className="w-4 h-4 text-brand-600" />
                           <span>1. Acta y Dictamen de la Entrevista</span>
                         </div>
                         <span className="font-mono text-neutral-600 font-bold">
@@ -338,14 +338,14 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div className="p-2.5 rounded-lg bg-neutral-50 border border-neutral-200">
-                          <span className="text-neutral-500 font-semibold block text-[10px]">Resultado de la Comisión:</span>
+                          <span className="text-neutral-500 font-semibold block text-2xs">Resultado de la Comisión:</span>
                           <span className="text-sm font-black text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded inline-block mt-0.5">
                             {candidate.valoracion.entrevista.resultado}
                           </span>
                         </div>
 
                         <div className="p-2.5 rounded-lg bg-neutral-50 border border-neutral-200 sm:col-span-2">
-                          <span className="text-neutral-500 font-semibold block text-[10px]">Tribunal Evaluador Convocado:</span>
+                          <span className="text-neutral-500 font-semibold block text-2xs">Tribunal Evaluador Convocado:</span>
                           <span className="font-bold text-neutral-900 text-xs mt-0.5 block">
                             {candidate.valoracion.entrevista.entrevistadores.join(' · ') || 'Comité de Selección Colegios Consolación'}
                           </span>
@@ -385,10 +385,10 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
                                 <strong className="text-xs font-black text-neutral-950">{ev.nombre}</strong>
                                 <span className="font-mono text-xs font-black text-indigo-900">{ev.puntuacionMedia} / 10</span>
                               </div>
-                              <span className="text-[10px] text-indigo-700 font-bold block">{ev.rol}</span>
-                              <p className="text-[11px] text-neutral-700 italic mt-1.5">"{ev.notas}"</p>
+                              <span className="text-2xs text-indigo-700 font-bold block">{ev.rol}</span>
+                              <p className="text-2xs text-neutral-700 italic mt-1.5">"{ev.notas}"</p>
                             </div>
-                            <div className="mt-2 pt-1.5 border-t border-neutral-200 flex justify-between items-center text-[10px]">
+                            <div className="mt-2 pt-1.5 border-t border-neutral-200 flex justify-between items-center text-2xs">
                               <span className="text-neutral-500">Dictamen:</span>
                               <strong className="text-emerald-700 font-bold">{ev.dictamen}</strong>
                             </div>
@@ -409,7 +409,7 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
                         </span>
                       </div>
 
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-2xs">
                         {[
                           { l: 'Trabajo en Equipo', v: candidate.valoracion.competencias.trabajoEquipo },
                           { l: 'Comunicación y Empatía', v: candidate.valoracion.competencias.comunicacion },
@@ -435,7 +435,7 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
                         <span>4. Informes Oficiales de Selección y Dirección</span>
                       </div>
 
-                      <div className="space-y-2 text-[11px]">
+                      <div className="space-y-2 text-2xs">
                         <div className="p-2.5 rounded-lg bg-neutral-50 border border-neutral-200">
                           <strong className="text-neutral-900 block font-bold text-xs">Informe RRHH sobre la Decisión:</strong>
                           <p className="text-neutral-700 italic mt-0.5">
@@ -470,11 +470,11 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
                     <div className="p-4 rounded-2xl bg-neutral-900 text-white border border-neutral-800">
                       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-neutral-800">
                         <div className="flex items-center gap-2.5">
-                          <div className="p-2 rounded-xl bg-blue-600 text-white">
+                          <div className="p-2 rounded-xl bg-brand-600 text-white">
                             <Sparkles className="w-4 h-4 text-amber-300" />
                           </div>
                           <div>
-                            <span className="text-[10px] uppercase font-mono tracking-wider text-blue-300 font-bold block">
+                            <span className="text-2xs uppercase font-mono tracking-wider text-brand-300 font-bold block">
                               MÉTRICA GLOBAL DE BAREMACIÓN AUTOMÁTICA
                             </span>
                             <h4 className="text-sm font-black text-white">
@@ -485,17 +485,17 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
 
                         <div className="flex items-center gap-4">
                           <div className="text-right">
-                            <span className="text-[10px] text-neutral-400 font-bold block">Puntuación Baremada:</span>
+                            <span className="text-2xs text-neutral-400 font-bold block">Puntuación Baremada:</span>
                             <strong className="text-xl font-mono font-black text-amber-300">{puntuacionGlobal} / 10</strong>
                           </div>
                           <div className="text-right border-l border-neutral-800 pl-4">
-                            <span className="text-[10px] text-neutral-400 font-bold block">Afinidad al Puesto:</span>
+                            <span className="text-2xs text-neutral-400 font-bold block">Afinidad al Puesto:</span>
                             <strong className="text-xl font-mono font-black text-emerald-400">{porcentajeAfinidad}%</strong>
                           </div>
                         </div>
                       </div>
 
-                      <div className="mt-3 text-[11px] text-neutral-300 leading-relaxed bg-white/5 p-3 rounded-xl border border-white/10">
+                      <div className="mt-3 text-2xs text-neutral-300 leading-relaxed bg-white/5 p-3 rounded-xl border border-white/10">
                         <span className="text-amber-300 font-bold mr-1">Dictamen Estadístico:</span>
                         {resumenEstadistico || `El algoritmo de baremación estadística analizó la información aportada en el expediente y CV digital, certificando una ${nivelIdoneidad} con un cumplimiento riguroso de los requisitos indispensables del puesto.`}
                       </div>
@@ -505,14 +505,14 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
                     <div className="p-4 rounded-xl border border-neutral-200 bg-white">
                       <div className="flex items-center justify-between pb-2 mb-3 border-b border-neutral-200">
                         <div className="flex items-center gap-2 font-black text-neutral-950 uppercase tracking-wider text-xs">
-                          <GraduationCap className="w-4 h-4 text-blue-700" />
+                          <GraduationCap className="w-4 h-4 text-brand-700" />
                           <span>
                             {tipoPuesto === 'docente'
                               ? 'Criterios Oficiales de Baremación: CV Docentes (6 Puntos)'
                               : 'Criterios Oficiales de Baremación: CV PAS (4 Puntos)'}
                           </span>
                         </div>
-                        <span className="text-[11px] font-bold text-neutral-600 font-mono">
+                        <span className="text-2xs font-bold text-neutral-600 font-mono">
                           {criterios.length} requisitos auditados
                         </span>
                       </div>
@@ -527,41 +527,41 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <strong className="text-xs font-black text-neutral-950">{c.nombre}</strong>
-                                  <span className={`text-[10px] font-bold px-2 py-0.2 rounded border ${prio.badge}`}>
+                                  <span className={`text-2xs font-bold px-2 py-0.2 rounded border ${prio.badge}`}>
                                     {prio.label}
                                   </span>
                                   {c.cumpleRequisito ? (
-                                    <span className="text-[10px] font-black text-emerald-800 bg-emerald-100 px-1.5 py-0.2 rounded">
+                                    <span className="text-2xs font-black text-emerald-800 bg-emerald-100 px-1.5 py-0.2 rounded">
                                       ✓ Acreditado
                                     </span>
                                   ) : (
-                                    <span className="text-[10px] font-black text-rose-800 bg-rose-100 px-1.5 py-0.2 rounded">
+                                    <span className="text-2xs font-black text-rose-800 bg-rose-100 px-1.5 py-0.2 rounded">
                                       ⚠ Pendiente
                                     </span>
                                   )}
                                 </div>
                                 
-                                <p className="text-[10px] text-neutral-500 mt-0.5">{c.descripcion}</p>
+                                <p className="text-2xs text-neutral-500 mt-0.5">{c.descripcion}</p>
 
-                                <div className="mt-1.5 p-2 rounded-lg bg-white border border-neutral-200/80 text-[11px]">
+                                <div className="mt-1.5 p-2 rounded-lg bg-white border border-neutral-200/80 text-2xs">
                                   <span className="text-neutral-500 font-bold mr-1">Dato extraído del CV:</span>
                                   <span className="text-neutral-900 font-medium">{c.fuenteDatos}</span>
-                                  <p className="text-[10px] text-neutral-600 italic mt-0.5">"{c.justificacion}"</p>
+                                  <p className="text-2xs text-neutral-600 italic mt-0.5">"{c.justificacion}"</p>
                                 </div>
                               </div>
 
                               <div className="text-right shrink-0 sm:w-28 pt-1 sm:pt-0">
-                                <span className="text-[10px] text-neutral-500 font-semibold block">Puntuación:</span>
-                                <strong className="text-sm font-mono font-black text-blue-900">{c.puntuacionObtenida} / {c.puntuacionMaxima} pts</strong>
+                                <span className="text-2xs text-neutral-500 font-semibold block">Puntuación:</span>
+                                <strong className="text-sm font-mono font-black text-brand-900">{c.puntuacionObtenida} / {c.puntuacionMaxima} pts</strong>
                                 <div className="w-full bg-neutral-200 rounded-full h-1.5 mt-1 overflow-hidden">
                                   <div
                                     className={`h-full rounded-full ${
-                                      pct >= 85 ? 'bg-emerald-600' : pct >= 70 ? 'bg-blue-600' : 'bg-amber-500'
+                                      pct >= 85 ? 'bg-emerald-600' : pct >= 70 ? 'bg-brand-600' : 'bg-amber-500'
                                     }`}
                                     style={{ width: `${pct}%` }}
                                   />
                                 </div>
-                                <span className="text-[9px] text-neutral-500 font-mono mt-0.5 block">{pct}% cumplido</span>
+                                <span className="text-2xs text-neutral-500 font-mono mt-0.5 block">{pct}% cumplido</span>
                               </div>
                             </div>
                           );
@@ -570,23 +570,23 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
                     </div>
 
                     {/* C. Puntos Fuertes y Recomendaciones de Baremación */}
-                    <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 flex flex-col sm:flex-row gap-4">
+                    <div className="p-3.5 rounded-xl bg-brand-50/70 border border-brand-200 flex flex-col sm:flex-row gap-4">
                       <div className="flex-1">
-                        <strong className="text-xs font-black text-blue-950 uppercase block mb-1">
+                        <strong className="text-xs font-black text-brand-950 uppercase block mb-1">
                           ✓ Fortalezas destacadas en el baremo:
                         </strong>
-                        <ul className="list-disc list-inside text-[11px] text-blue-900 space-y-0.5">
+                        <ul className="list-disc list-inside text-2xs text-brand-900 space-y-0.5">
                           <li>Cumplimiento acreditado en titulación oficial y habilitación legal para el puesto.</li>
                           <li>Competencias en idiomas y metodologías alineadas con el ideario de la red de colegios.</li>
                           <li>Trayectoria laboral demostrada con experiencia directa contrastable.</li>
                         </ul>
                       </div>
 
-                      <div className="flex-1 border-t sm:border-t-0 sm:border-l border-blue-200 pt-2 sm:pt-0 sm:pl-4">
-                        <strong className="text-xs font-black text-blue-950 uppercase block mb-1">
+                      <div className="flex-1 border-t sm:border-t-0 sm:border-l border-brand-200 pt-2 sm:pt-0 sm:pl-4">
+                        <strong className="text-xs font-black text-brand-950 uppercase block mb-1">
                           📋 Recomendación para el Tribunal de Selección:
                         </strong>
-                        <p className="text-[11px] text-neutral-700 leading-relaxed">
+                        <p className="text-2xs text-neutral-700 leading-relaxed">
                           Se recomienda convocar al candidato/a a la entrevista personal y solicitar cotejo de títulos originales y certificados oficiales en secretaría del centro.
                         </p>
                       </div>
@@ -602,17 +602,17 @@ export const ValoracionPrintModal: React.FC<ValoracionPrintModalProps> = ({
                   <div>
                     <div className="w-48 border-b border-neutral-400 mx-auto mb-1"></div>
                     <span className="font-bold text-neutral-900 text-xs block">Comisión Evaluadora y RRHH</span>
-                    <span className="text-[10px] text-neutral-500">Fundación Educativa Consolación</span>
+                    <span className="text-2xs text-neutral-500">Fundación Educativa Consolación</span>
                   </div>
 
                   <div>
                     <div className="w-48 border-b border-neutral-400 mx-auto mb-1"></div>
                     <span className="font-bold text-neutral-900 text-xs block">Dirección Pedagógica / Titularidad</span>
-                    <span className="text-[10px] text-neutral-500">Colegio Seleccionado</span>
+                    <span className="text-2xs text-neutral-500">Colegio Seleccionado</span>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-[10px] text-neutral-400 pt-2 border-t border-neutral-200">
+                <div className="flex items-center justify-between text-2xs text-neutral-400 pt-2 border-t border-neutral-200">
                   <span>Documento Oficial Baremado · Formato DIN A4 · Claustro</span>
                   <span>Custodia y protección conforme a la Ley Orgánica 3/2018 (LOPDGDD) y RGPD.</span>
                 </div>

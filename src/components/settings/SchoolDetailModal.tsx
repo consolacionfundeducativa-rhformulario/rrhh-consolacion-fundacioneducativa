@@ -105,12 +105,12 @@ export const SchoolDetailModal: React.FC<SchoolDetailModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-2xl w-full my-6 shadow-2xl border-2 border-neutral-200 animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[92vh] overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-neutral-950/60 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+      <div className="bg-white rounded-2xl max-w-2xl w-full my-6 shadow-2xl border-2 border-neutral-200 animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[92vh] overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-5 bg-gradient-to-r from-blue-900 to-indigo-900 text-white flex items-center justify-between shrink-0">
+        <div className="px-6 py-5 bg-gradient-to-r from-brand-900 to-indigo-900 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center font-bold text-white border border-white/20">
+            <div className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center font-bold text-white border border-white/20">
               <Building className="w-5 h-5" />
             </div>
             <div>
@@ -153,7 +153,7 @@ export const SchoolDetailModal: React.FC<SchoolDetailModalProps> = ({
                 placeholder="Ej. 19"
                 value={formData.codigo}
                 onChange={(e) => setFormData({ ...formData, codigo: e.target.value.toUpperCase() })}
-                className="w-full px-3.5 py-2.5 font-mono font-black text-sm text-center rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900 shadow-2xs"
+                className="w-full px-3.5 py-2.5 font-mono font-black text-sm text-center rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-900 shadow-2xs"
               />
             </div>
 
@@ -167,7 +167,7 @@ export const SchoolDetailModal: React.FC<SchoolDetailModalProps> = ({
                 placeholder="Ej. Colegio Ntra. Sra. Consolación-Benicarlo"
                 value={formData.nombre}
                 onChange={(e) => setFormData({ ...formData, nombre: e.target.value })}
-                className="w-full px-4 py-2.5 font-bold text-sm rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900 shadow-2xs"
+                className="w-full px-4 py-2.5 font-bold text-sm rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-900 shadow-2xs"
               />
             </div>
           </div>
@@ -184,7 +184,7 @@ export const SchoolDetailModal: React.FC<SchoolDetailModalProps> = ({
                 placeholder="Ej. Castellón"
                 value={formData.ciudad}
                 onChange={(e) => setFormData({ ...formData, ciudad: e.target.value })}
-                className="w-full px-3 py-2 text-xs font-bold rounded-xl border-2 border-neutral-200 bg-white text-neutral-900 focus:outline-none focus:border-blue-600"
+                className="w-full px-3 py-2 text-xs font-bold rounded-xl border-2 border-neutral-200 bg-white text-neutral-900 focus:outline-none focus:border-brand-600"
               />
             </div>
 
@@ -198,21 +198,21 @@ export const SchoolDetailModal: React.FC<SchoolDetailModalProps> = ({
                 placeholder="Ej. Castellón"
                 value={formData.provincia}
                 onChange={(e) => setFormData({ ...formData, provincia: e.target.value })}
-                className="w-full px-3 py-2 text-xs font-bold rounded-xl border-2 border-neutral-200 bg-white text-neutral-900 focus:outline-none focus:border-blue-600"
+                className="w-full px-3 py-2 text-xs font-bold rounded-xl border-2 border-neutral-200 bg-white text-neutral-900 focus:outline-none focus:border-brand-600"
               />
             </div>
 
             <div className="sm:col-span-6">
               <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-1 flex items-center justify-between">
                 <span>Zona de Gestión *</span>
-                <span className="text-[10px] text-blue-600 font-bold lowercase">
+                <span className="text-2xs text-brand-600 font-bold lowercase">
                   (red oficial consolación)
                 </span>
               </label>
               <select
                 value={formData.zona}
                 onChange={(e) => setFormData({ ...formData, zona: e.target.value })}
-                className="w-full px-3 py-2 text-xs font-black rounded-xl border-2 border-neutral-200 bg-white text-neutral-900 cursor-pointer focus:outline-none focus:border-blue-600 shadow-2xs"
+                className="w-full px-3 py-2 text-xs font-black rounded-xl border-2 border-neutral-200 bg-white text-neutral-900 cursor-pointer focus:outline-none focus:border-brand-600 shadow-2xs"
               >
                 {COLEGIOS_ZONAS.map((z) => (
                   <option key={z.id} value={z.id}>
@@ -226,9 +226,9 @@ export const SchoolDetailModal: React.FC<SchoolDetailModalProps> = ({
           {/* Plantilla de Docentes, Teléfono y Dirección */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
             {/* Campo: Número de Docentes (Solicitado expresamente) */}
-            <div className="sm:col-span-4 p-3 rounded-2xl bg-blue-50/70 border-2 border-blue-200">
-              <label className="block text-xs font-black text-blue-950 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-                <Users className="w-3.5 h-3.5 text-blue-700" />
+            <div className="sm:col-span-4 p-3 rounded-2xl bg-brand-50/70 border-2 border-brand-200">
+              <label className="block text-xs font-black text-brand-950 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-brand-700" />
                 <span>Nº de Docentes (Plantilla) *</span>
               </label>
               <input
@@ -239,16 +239,16 @@ export const SchoolDetailModal: React.FC<SchoolDetailModalProps> = ({
                 placeholder="Ej. 45"
                 value={formData.totalDocentes || ''}
                 onChange={(e) => setFormData({ ...formData, totalDocentes: Math.max(1, parseInt(e.target.value, 10) || 0) })}
-                className="w-full px-3 py-2 font-mono font-black text-sm text-center rounded-xl border-2 border-blue-300 focus:outline-none focus:border-blue-600 bg-white text-blue-950 shadow-2xs"
+                className="w-full px-3 py-2 font-mono font-black text-sm text-center rounded-xl border-2 border-brand-300 focus:outline-none focus:border-brand-600 bg-white text-brand-950 shadow-2xs"
               />
-              <p className="text-[10px] text-blue-700/80 font-semibold mt-1">
+              <p className="text-2xs text-brand-700/80 font-semibold mt-1">
                 Total docentes en plantilla activa.
               </p>
             </div>
 
             <div className="sm:col-span-4">
               <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-                <Phone className="w-3.5 h-3.5 text-blue-600" />
+                <Phone className="w-3.5 h-3.5 text-brand-600" />
                 <span>Teléfono de Secretaría</span>
               </label>
               <input
@@ -256,16 +256,16 @@ export const SchoolDetailModal: React.FC<SchoolDetailModalProps> = ({
                 placeholder="+34 964 000 000"
                 value={formData.telefono}
                 onChange={(e) => setFormData({ ...formData, telefono: e.target.value })}
-                className="w-full px-3 py-2 text-xs font-mono font-bold rounded-xl border-2 border-neutral-200 bg-white text-neutral-900 focus:outline-none focus:border-blue-600 shadow-2xs"
+                className="w-full px-3 py-2 text-xs font-mono font-bold rounded-xl border-2 border-neutral-200 bg-white text-neutral-900 focus:outline-none focus:border-brand-600 shadow-2xs"
               />
-              <p className="text-[10px] text-neutral-500 font-medium mt-1">
+              <p className="text-2xs text-neutral-500 font-medium mt-1">
                 Centralita o teléfono de contacto.
               </p>
             </div>
 
             <div className="sm:col-span-4">
               <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-blue-600" />
+                <MapPin className="w-3.5 h-3.5 text-brand-600" />
                 <span>Dirección Física</span>
               </label>
               <input
@@ -273,9 +273,9 @@ export const SchoolDetailModal: React.FC<SchoolDetailModalProps> = ({
                 placeholder="C/ Mayor, 28, CP 12001"
                 value={formData.direccion}
                 onChange={(e) => setFormData({ ...formData, direccion: e.target.value })}
-                className="w-full px-3 py-2 text-xs font-medium rounded-xl border-2 border-neutral-200 bg-white text-neutral-900 focus:outline-none focus:border-blue-600 shadow-2xs"
+                className="w-full px-3 py-2 text-xs font-medium rounded-xl border-2 border-neutral-200 bg-white text-neutral-900 focus:outline-none focus:border-brand-600 shadow-2xs"
               />
-              <p className="text-[10px] text-neutral-500 font-medium mt-1">
+              <p className="text-2xs text-neutral-500 font-medium mt-1">
                 Calle, número y código postal.
               </p>
             </div>
@@ -284,7 +284,7 @@ export const SchoolDetailModal: React.FC<SchoolDetailModalProps> = ({
           {/* Tutor / Referente de RRHH */}
           <div className="p-4 rounded-2xl bg-white border-2 border-neutral-200 space-y-3 shadow-2xs">
             <span className="text-xs font-black text-neutral-800 uppercase tracking-wider flex items-center gap-1.5">
-              <User className="w-3.5 h-3.5 text-blue-600" />
+              <User className="w-3.5 h-3.5 text-brand-600" />
               <span>Persona / Tutor de RRHH de Referencia en el Centro</span>
             </span>
 
@@ -320,7 +320,7 @@ export const SchoolDetailModal: React.FC<SchoolDetailModalProps> = ({
           {/* Etapas Impartidas en este centro */}
           <div>
             <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-              <GraduationCap className="w-3.5 h-3.5 text-blue-600" />
+              <GraduationCap className="w-3.5 h-3.5 text-brand-600" />
               <span>Etapas Educativas Impartidas (Marcar todas las que apliquen)</span>
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -342,14 +342,14 @@ export const SchoolDetailModal: React.FC<SchoolDetailModalProps> = ({
                     key={etapa.id}
                     type="button"
                     onClick={() => toggleEtapa(etapa.id)}
-                    className={`p-2.5 rounded-xl border-2 text-xs font-bold text-center transition-all cursor-pointer ${
+                    className={`p-2.5 rounded-xl border-2 text-xs font-bold text-center transition cursor-pointer ${
                       isChecked
-                        ? 'bg-blue-50 border-blue-500 text-blue-900 shadow-2xs'
+                        ? 'bg-brand-50 border-brand-500 text-brand-900 shadow-2xs'
                         : 'bg-white border-neutral-200 text-neutral-500 hover:bg-neutral-50'
                     }`}
                   >
                     <span>{etapa.label}</span>
-                    {isChecked && <CheckCircle className="w-3.5 h-3.5 text-blue-600 mx-auto mt-1" />}
+                    {isChecked && <CheckCircle className="w-3.5 h-3.5 text-brand-600 mx-auto mt-1" />}
                   </button>
                 );
               })}
@@ -390,7 +390,7 @@ export const SchoolDetailModal: React.FC<SchoolDetailModalProps> = ({
               <span className="text-xs font-black text-neutral-900 block">
                 Estado del Colegio en la Red
               </span>
-              <span className="text-[11px] text-neutral-500">
+              <span className="text-2xs text-neutral-500">
                 Los colegios inactivos no aparecerán en los formularios de nuevas vacantes ni candidaturas.
               </span>
             </div>
@@ -401,7 +401,7 @@ export const SchoolDetailModal: React.FC<SchoolDetailModalProps> = ({
                 onChange={(e) => setFormData({ ...formData, activo: e.target.checked })}
                 className="sr-only peer"
               />
-              <div className="w-11 h-6 bg-neutral-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-neutral-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+              <div className="w-11 h-6 bg-neutral-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-neutral-300 after:border after:rounded-full after:h-5 after:w-5 after:transition peer-checked:bg-brand-600"></div>
             </label>
           </div>
         </form>
@@ -456,7 +456,7 @@ export const SchoolDetailModal: React.FC<SchoolDetailModalProps> = ({
             <button
               type="button"
               onClick={(e) => handleSubmit(e as any)}
-              className="flex items-center gap-2 px-6 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black transition-all shadow-md shadow-blue-600/30 active:scale-98 cursor-pointer"
+              className="flex items-center gap-2 px-6 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition shadow-md shadow-brand-600/30 active:scale-98 cursor-pointer"
             >
               <Save className="w-4 h-4" />
               <span>{schoolToEdit ? 'Actualizar Ficha' : 'Guardar Colegio'}</span>

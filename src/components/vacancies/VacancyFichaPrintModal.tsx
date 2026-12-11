@@ -117,20 +117,20 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
       `}</style>
 
       <div
-        className="fixed inset-0 z-[60] bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static"
+        className="fixed inset-0 z-[60] bg-neutral-950/75 flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
       >
-        <div className="bg-white rounded-3xl max-w-6xl w-full my-2 shadow-2xl border border-neutral-300 max-h-[96vh] flex flex-col overflow-hidden">
+        <div className="bg-white rounded-2xl max-w-6xl w-full my-2 shadow-2xl border border-neutral-300 max-h-[96vh] flex flex-col overflow-hidden">
           {/* Top toolbar */}
-          <div className="px-5 py-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 shrink-0 no-print">
+          <div className="px-5 py-4 bg-neutral-900 text-white flex flex-wrap items-center justify-between gap-3 shrink-0 no-print">
             <div>
               <div className="flex items-center gap-2">
                 <p className="text-xs font-mono text-amber-300 font-bold">
                   {vacancy.numRegistro || 'Sin código'}
                 </p>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300 bg-white/10 px-2 py-0.5 rounded">
+                <span className="text-2xs font-bold uppercase tracking-wider text-neutral-300 bg-white/10 px-2 py-0.5 rounded">
                   DIN A4 Vertical
                 </span>
               </div>
@@ -142,7 +142,7 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               <span>Imprimir</span>
@@ -159,7 +159,7 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-600 text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-neutral-800 hover:bg-rose-600 text-white text-xs font-bold cursor-pointer"
             >
               <X className="w-4 h-4" />
               <span>Cerrar</span>
@@ -175,39 +175,39 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
         )}
 
         {/* A4 Sheet */}
-        <div className="p-4 sm:p-8 overflow-y-auto flex-1 bg-slate-200/70 flex items-start justify-center">
+        <div className="p-4 sm:p-8 overflow-y-auto flex-1 bg-neutral-200/70 flex items-start justify-center">
           <div
             ref={sheetRef}
-            className="vacancy-ficha-print-sheet bg-white w-full max-w-[210mm] min-h-[297mm] h-auto shrink-0 p-8 sm:p-[14mm] shadow-lg border border-slate-300 text-slate-900 rounded-lg flex flex-col justify-between gap-6 print:min-h-0 print:shadow-none print:border-none print:rounded-none print:p-0"
+            className="vacancy-ficha-print-sheet bg-white w-full max-w-[210mm] min-h-[297mm] h-auto shrink-0 p-8 sm:p-[14mm] shadow-lg border border-neutral-300 text-neutral-900 rounded-lg flex flex-col justify-between gap-6 print:min-h-0 print:shadow-none print:border-none print:rounded-none print:p-0"
           >
             <div className="space-y-6">
             {/* Header */}
-            <div className="flex items-start justify-between border-b-2 border-blue-900 pb-4 gap-4">
+            <div className="flex items-start justify-between border-b-2 border-brand-900 pb-4 gap-4">
               <div className="flex items-center gap-3">
                 {fundacion.logoUrl ? (
                   <img src={fundacion.logoUrl} alt="Logo" className="w-12 h-12 object-contain shrink-0" />
                 ) : (
-                  <div className="w-11 h-11 rounded-xl bg-blue-900 text-white flex items-center justify-center p-2 shrink-0">
+                  <div className="w-11 h-11 rounded-xl bg-brand-900 text-white flex items-center justify-center p-2 shrink-0">
                     <ConsolacionEmblem className="w-7 h-7" />
                   </div>
                 )}
                 <div>
-                  <h1 className="font-serif text-lg font-bold text-blue-950 leading-tight">
+                  <h1 className="font-serif text-lg font-bold text-brand-950 leading-tight">
                     {fundacion.nombreFundacion}
                   </h1>
-                  <p className="text-xs font-semibold text-blue-800">
+                  <p className="text-xs font-semibold text-brand-800">
                     Ficha Oficial de Vacante y Convocatoria
                   </p>
-                  <p className="text-[11px] text-slate-500">
+                  <p className="text-2xs text-neutral-500">
                     CIF: {fundacion.cif} · {fundacion.direccionSede}
                   </p>
                 </div>
               </div>
               <div className="text-right shrink-0">
-                <span className="inline-block font-mono font-bold text-xs px-2.5 py-1 rounded bg-slate-100 border border-slate-300 text-slate-900">
+                <span className="inline-block font-mono font-bold text-xs px-2.5 py-1 rounded bg-neutral-100 border border-neutral-300 text-neutral-900">
                   {vacancy.numRegistro || '—'}
                 </span>
-                <p className="text-[11px] text-slate-500 mt-1">
+                <p className="text-2xs text-neutral-500 mt-1">
                   Fecha registro: {vacancy.fechaRegistro || '—'}
                 </p>
               </div>
@@ -215,18 +215,18 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
 
             {/* Bloque 1: Identificación y Ubicación */}
             <section className="space-y-2.5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-blue-900 border-b border-slate-200 pb-1">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-brand-900 border-b border-neutral-200 pb-1">
                 1. Identificación y Centro de Destino
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">Puesto Vacante</span>
-                  <span className="font-bold text-sm text-slate-950">{vacancy.puestoVacante || '—'}</span>
+                <div className="p-3 rounded-lg bg-neutral-50 border border-neutral-200">
+                  <span className="text-neutral-500 block text-2xs">Puesto Vacante</span>
+                  <span className="font-bold text-sm text-neutral-950">{vacancy.puestoVacante || '—'}</span>
                 </div>
-                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">Colegio / Sede (Código {schoolCode})</span>
-                  <span className="font-bold text-slate-950">{schoolName}</span>
-                  <span className="block text-[11px] text-slate-600">{schoolCity}</span>
+                <div className="p-3 rounded-lg bg-neutral-50 border border-neutral-200">
+                  <span className="text-neutral-500 block text-2xs">Colegio / Sede (Código {schoolCode})</span>
+                  <span className="font-bold text-neutral-950">{schoolName}</span>
+                  <span className="block text-2xs text-neutral-600">{schoolCity}</span>
                 </div>
               </div>
               {vacancy.ordenProximidadGeografica && (
@@ -238,33 +238,33 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
 
             {/* Bloque 2: Etapa, Especialidad y Requisitos (o Palabras CV para No Docentes) */}
             <section className="space-y-2.5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-blue-900 border-b border-slate-200 pb-1">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-brand-900 border-b border-neutral-200 pb-1">
                 {isPasVacancy ? '2. Área No Docente, Búsqueda en CV (PDF) y Experiencia' : '2. Etapa, Especialidad y Requisitos'}
               </h2>
               {isPasVacancy ? (
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                  <div className="p-2.5 rounded-lg border border-slate-200">
-                    <span className="text-slate-500 block text-[11px]">Categoría</span>
-                    <span className="font-bold text-slate-900">Vacante No Docente</span>
+                  <div className="p-2.5 rounded-lg border border-neutral-200">
+                    <span className="text-neutral-500 block text-2xs">Categoría</span>
+                    <span className="font-bold text-neutral-900">Vacante No Docente</span>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-slate-200">
-                    <span className="text-slate-500 block text-[11px]">Experiencia y Plazas</span>
-                    <span className="font-bold text-slate-900 tabular-nums">
+                  <div className="p-2.5 rounded-lg border border-neutral-200">
+                    <span className="text-neutral-500 block text-2xs">Experiencia y Plazas</span>
+                    <span className="font-bold text-neutral-900 tabular-nums">
                       {vacancy.experienciaMinima ?? 0} años · {vacancy.plazas || 1} {(vacancy.plazas || 1) > 1 ? 'plazas' : 'plaza'}
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-slate-200 sm:col-span-3 bg-slate-50">
-                    <span className="text-slate-500 block text-[11px]">Palabras clave a buscar en el CV (PDF)</span>
-                    <span className="font-bold text-slate-900">
+                  <div className="p-2.5 rounded-lg border border-neutral-200 sm:col-span-3 bg-neutral-50">
+                    <span className="text-neutral-500 block text-2xs">Palabras clave a buscar en el CV (PDF)</span>
+                    <span className="font-bold text-neutral-900">
                       {vacancy.keywordsCv || vacancy.subcategoriaPas || 'Sin palabras clave especificadas'}
                     </span>
                   </div>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                  <div className="p-2.5 rounded-lg border border-slate-200">
-                    <span className="text-slate-500 block text-[11px]">Etapas Educativas</span>
-                    <span className="font-bold text-slate-900">
+                  <div className="p-2.5 rounded-lg border border-neutral-200">
+                    <span className="text-neutral-500 block text-2xs">Etapas Educativas</span>
+                    <span className="font-bold text-neutral-900">
                       {getVacancyEtapas(vacancy).length > 0
                         ? getVacancyEtapas(vacancy)
                             .map((et) => ETAPA_FULL_LABEL[et] || et)
@@ -272,61 +272,61 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
                         : '—'}
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-slate-200">
-                    <span className="text-slate-500 block text-[11px]">Especialidad / Asignatura</span>
-                    <span className="font-bold text-slate-900">
+                  <div className="p-2.5 rounded-lg border border-neutral-200">
+                    <span className="text-neutral-500 block text-2xs">Especialidad / Asignatura</span>
+                    <span className="font-bold text-neutral-900">
                       {vacancy.nombreAsignatura || '—'}
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-slate-200">
-                    <span className="text-slate-500 block text-[11px]">Experiencia y Plazas</span>
-                    <span className="font-bold text-slate-900 tabular-nums">
+                  <div className="p-2.5 rounded-lg border border-neutral-200">
+                    <span className="text-neutral-500 block text-2xs">Experiencia y Plazas</span>
+                    <span className="font-bold text-neutral-900 tabular-nums">
                       {vacancy.experienciaMinima ?? 0} años · {vacancy.plazas || 1} {(vacancy.plazas || 1) > 1 ? 'plazas' : 'plaza'}
                     </span>
                   </div>
                   {(vacancy.primeraTitulacion || vacancy.segundaTitulacion) && (
                     <>
-                      <div className="p-2.5 rounded-lg border border-slate-200">
-                        <span className="text-slate-500 block text-[11px]">1ª Titulación</span>
-                        <span className="font-bold text-slate-900">
+                      <div className="p-2.5 rounded-lg border border-neutral-200">
+                        <span className="text-neutral-500 block text-2xs">1ª Titulación</span>
+                        <span className="font-bold text-neutral-900">
                           {vacancy.primeraTitulacion || '—'}
                         </span>
                       </div>
-                      <div className="p-2.5 rounded-lg border border-slate-200">
-                        <span className="text-slate-500 block text-[11px]">2ª Titulación</span>
-                        <span className="font-bold text-slate-900">
+                      <div className="p-2.5 rounded-lg border border-neutral-200">
+                        <span className="text-neutral-500 block text-2xs">2ª Titulación</span>
+                        <span className="font-bold text-neutral-900">
                           {vacancy.segundaTitulacion || '—'}
                         </span>
                       </div>
                     </>
                   )}
-                  <div className="p-2.5 rounded-lg border border-slate-200">
-                    <span className="text-slate-500 block text-[11px]">Máster / Habilitación</span>
-                    <span className="font-bold text-slate-900">
+                  <div className="p-2.5 rounded-lg border border-neutral-200">
+                    <span className="text-neutral-500 block text-2xs">Máster / Habilitación</span>
+                    <span className="font-bold text-neutral-900">
                       {vacancy.requiereMasterHabilitacion ? 'Sí requerido' : 'No requerido'}
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-slate-200">
-                    <span className="text-slate-500 block text-[11px]">DECA</span>
-                    <span className="font-bold text-slate-900">
+                  <div className="p-2.5 rounded-lg border border-neutral-200">
+                    <span className="text-neutral-500 block text-2xs">DECA</span>
+                    <span className="font-bold text-neutral-900">
                       {vacancy.requiereDeca ? 'Sí requerido' : 'No requerido'}
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-slate-200">
-                    <span className="text-slate-500 block text-[11px]">Catalán / Valenciano</span>
-                    <span className="font-bold text-slate-900">
+                  <div className="p-2.5 rounded-lg border border-neutral-200">
+                    <span className="text-neutral-500 block text-2xs">Catalán / Valenciano</span>
+                    <span className="font-bold text-neutral-900">
                       {vacancy.requiereCatalan ? 'Sí requerido' : 'No requerido'}
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-slate-200">
-                    <span className="text-slate-500 block text-[11px]">Inglés</span>
-                    <span className="font-bold text-slate-900">
+                  <div className="p-2.5 rounded-lg border border-neutral-200">
+                    <span className="text-neutral-500 block text-2xs">Inglés</span>
+                    <span className="font-bold text-neutral-900">
                       {vacancy.requiereIngles ? 'Sí requerido' : 'No requerido'}
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-slate-200">
-                    <span className="text-slate-500 block text-[11px]">Francés</span>
-                    <span className="font-bold text-slate-900">
+                  <div className="p-2.5 rounded-lg border border-neutral-200">
+                    <span className="text-neutral-500 block text-2xs">Francés</span>
+                    <span className="font-bold text-neutral-900">
                       {vacancy.requiereFrances ? 'Sí requerido' : 'No requerido'}
                     </span>
                   </div>
@@ -336,33 +336,33 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
 
             {/* Bloque 3: Gestión, Prioridad, Estado y Responsable */}
             <section className="space-y-2.5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-blue-900 border-b border-slate-200 pb-1">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-brand-900 border-b border-neutral-200 pb-1">
                 3. Estado, Prioridad, Motivos y Responsable
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                <div className="p-2.5 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">Estado del Proceso</span>
-                  <span className="font-bold text-slate-900">{vacancy.estadoProceso || '—'}</span>
+                <div className="p-2.5 rounded-lg border border-neutral-200">
+                  <span className="text-neutral-500 block text-2xs">Estado del Proceso</span>
+                  <span className="font-bold text-neutral-900">{vacancy.estadoProceso || '—'}</span>
                 </div>
-                <div className="p-2.5 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">Prioridad</span>
-                  <span className="font-bold text-slate-900">{vacancy.prioridad || '—'}</span>
+                <div className="p-2.5 rounded-lg border border-neutral-200">
+                  <span className="text-neutral-500 block text-2xs">Prioridad</span>
+                  <span className="font-bold text-neutral-900">{vacancy.prioridad || '—'}</span>
                 </div>
-                <div className="p-2.5 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">Responsable de Selección</span>
-                  <span className="font-bold text-slate-900">{vacancy.responsableSeleccion || 'Sin asignar'}</span>
+                <div className="p-2.5 rounded-lg border border-neutral-200">
+                  <span className="text-neutral-500 block text-2xs">Responsable de Selección</span>
+                  <span className="font-bold text-neutral-900">{vacancy.responsableSeleccion || 'Sin asignar'}</span>
                 </div>
-                <div className="p-2.5 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">Motivo de la Vacante</span>
-                  <span className="font-semibold text-slate-900">{vacancy.motivoVacante || '—'}</span>
+                <div className="p-2.5 rounded-lg border border-neutral-200">
+                  <span className="text-neutral-500 block text-2xs">Motivo de la Vacante</span>
+                  <span className="font-semibold text-neutral-900">{vacancy.motivoVacante || '—'}</span>
                 </div>
-                <div className="p-2.5 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">Tipo de Cobertura</span>
-                  <span className="font-semibold text-slate-900">{vacancy.motivoCobertura || '—'}</span>
+                <div className="p-2.5 rounded-lg border border-neutral-200">
+                  <span className="text-neutral-500 block text-2xs">Tipo de Cobertura</span>
+                  <span className="font-semibold text-neutral-900">{vacancy.motivoCobertura || '—'}</span>
                 </div>
-                <div className="p-2.5 rounded-lg border border-slate-200">
-                  <span className="text-slate-500 block text-[11px]">Canal y Fecha Límite</span>
-                  <span className="font-semibold text-slate-900">
+                <div className="p-2.5 rounded-lg border border-neutral-200">
+                  <span className="text-neutral-500 block text-2xs">Canal y Fecha Límite</span>
+                  <span className="font-semibold text-neutral-900">
                     {vacancy.canalReclutamiento || '—'} {vacancy.fechaLimite ? `· Límite: ${vacancy.fechaLimite}` : ''}
                   </span>
                 </div>
@@ -371,12 +371,12 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
 
             {/* Bloque 4: Candidatos Asignados y Observaciones */}
             <section className="space-y-2.5">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-blue-900 border-b border-slate-200 pb-1">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-brand-900 border-b border-neutral-200 pb-1">
                 4. Candidatos Vinculados ({assignedCandidates.length}) y Observaciones
               </h2>
               {assignedCandidates.length > 0 ? (
-                <table className="w-full text-left text-xs border border-slate-200">
-                  <thead className="bg-slate-100 text-slate-700 font-bold">
+                <table className="w-full text-left text-xs border border-neutral-200">
+                  <thead className="bg-neutral-100 text-neutral-700 font-bold">
                     <tr>
                       <th className="py-2 px-3">Nombre</th>
                       <th className="py-2 px-3">Especialidad / Titulación</th>
@@ -384,32 +384,32 @@ export const VacancyFichaPrintModal: React.FC<VacancyFichaPrintModalProps> = ({
                       <th className="py-2 px-3 text-right">Baremo</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200">
+                  <tbody className="divide-y divide-neutral-200">
                     {assignedCandidates.map((c) => (
                       <tr key={c.id}>
-                        <td className="py-2 px-3 font-semibold text-slate-900">{c.name}</td>
-                        <td className="py-2 px-3 text-slate-700">{c.specialty || c.education || '—'}</td>
-                        <td className="py-2 px-3 text-slate-700">{c.stageLabel}</td>
+                        <td className="py-2 px-3 font-semibold text-neutral-900">{c.name}</td>
+                        <td className="py-2 px-3 text-neutral-700">{c.specialty || c.education || '—'}</td>
+                        <td className="py-2 px-3 text-neutral-700">{c.stageLabel}</td>
                         <td className="py-2 px-3 text-right font-mono font-bold">{c.rating} ★</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               ) : (
-                <p className="text-xs text-slate-500 italic">Sin candidatos vinculados a esta plaza.</p>
+                <p className="text-xs text-neutral-500 italic">Sin candidatos vinculados a esta plaza.</p>
               )}
 
               {vacancy.observaciones && (
-                <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs">
-                  <span className="text-slate-500 block text-[11px] font-semibold mb-1">Observaciones</span>
-                  <p className="text-slate-800 whitespace-pre-wrap">{vacancy.observaciones}</p>
+                <div className="p-3 rounded-lg bg-neutral-50 border border-neutral-200 text-xs">
+                  <span className="text-neutral-500 block text-2xs font-semibold mb-1">Observaciones</span>
+                  <p className="text-neutral-800 whitespace-pre-wrap">{vacancy.observaciones}</p>
                 </div>
               )}
             </section>
 
             </div>
 
-            <div className="pt-4 border-t border-slate-200 text-[11px] text-slate-500 flex items-center justify-between">
+            <div className="pt-4 border-t border-neutral-200 text-2xs text-neutral-500 flex items-center justify-between">
               <span>{fundacion.nombreFundacion} · Gestión de Vacantes · Formato DIN A4</span>
               <span>Emitido el {new Date().toLocaleDateString('es-ES')}</span>
             </div>

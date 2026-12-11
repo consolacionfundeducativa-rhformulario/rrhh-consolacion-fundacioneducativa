@@ -9,8 +9,6 @@ import {
   Archive,
   Settings,
   LogOut,
-  ChevronRight,
-  ShieldCheck,
   Search,
   X,
   UserCog,
@@ -69,114 +67,77 @@ export const Sidebar: React.FC<SidebarProps> = ({
     };
   }, []);
 
-  const navItems: { id: NavItemId; label: string; icon: React.ReactNode; badge?: string; badgeColor?: string }[] = [
-    {
-      id: 'panel',
-      label: 'Panel',
-      icon: <LayoutDashboard className="w-5 h-5" />,
-    },
+  const countFormat = new Intl.NumberFormat('es-ES');
+  const navItems: { id: NavItemId; label: string; icon: React.ReactNode; count?: string }[] = [
+    { id: 'panel', label: 'Panel', icon: <LayoutDashboard /> },
     {
       id: 'candidatos',
       label: 'Candidatos',
-      icon: <Users className="w-5 h-5" />,
-      badge: candidatesCount > 0 ? String(candidatesCount) : undefined,
-      badgeColor: 'bg-blue-400/25 text-white font-bold'
+      icon: <Users />,
+      count: candidatesCount > 0 ? countFormat.format(candidatesCount) : undefined,
     },
     {
       id: 'vacantes',
       label: 'Vacantes',
-      icon: <Briefcase className="w-5 h-5" />,
-      badge: vacanciesCount > 0 ? String(vacanciesCount) : undefined,
-      badgeColor: 'bg-amber-400/30 text-amber-300 font-bold'
+      icon: <Briefcase />,
+      count: vacanciesCount > 0 ? countFormat.format(vacanciesCount) : undefined,
     },
     {
       id: 'vacantes-no-docentes',
-      label: 'Vacantes No Docentes',
-      icon: <UserCog className="w-5 h-5" />,
-      badge: noDocenteVacanciesCount > 0 ? String(noDocenteVacanciesCount) : undefined,
-      badgeColor: 'bg-teal-400/30 text-teal-200 font-bold'
+      label: 'Vacantes no docentes',
+      icon: <UserCog />,
+      count: noDocenteVacanciesCount > 0 ? countFormat.format(noDocenteVacanciesCount) : undefined,
     },
     {
       id: 'calendario',
       label: 'Calendario',
-      icon: <Calendar className="w-5 h-5" />,
-      badge: calendarEventsCount > 0 ? `${calendarEventsCount} hoy` : undefined,
-      badgeColor: 'bg-emerald-400/30 text-emerald-300 font-bold'
+      icon: <Calendar />,
+      count: calendarEventsCount > 0 ? `${countFormat.format(calendarEventsCount)} hoy` : undefined,
     },
-    {
-      id: 'listados',
-      label: 'Listados e Informes',
-      icon: <FileSpreadsheet className="w-5 h-5" />,
-      badge: 'PDF / Excel',
-      badgeColor: 'bg-blue-400/25 text-blue-200 font-bold'
-    },
-    {
-      id: 'comparar',
-      label: 'Comparar',
-      icon: <GitCompare className="w-5 h-5" />,
-      badge: 'Radar 360°',
-      badgeColor: 'bg-purple-400/25 text-purple-200 font-bold'
-    },
-    {
-      id: 'archivo',
-      label: 'Archivo e Histórico',
-      icon: <Archive className="w-5 h-5" />,
-      badge: 'Cursos',
-      badgeColor: 'bg-amber-400/30 text-amber-200 font-bold'
-    },
-    {
-      id: 'ajustes',
-      label: 'Ajustes',
-      icon: <Settings className="w-5 h-5" />,
-      badge: '18 sedes',
-      badgeColor: 'bg-emerald-400/25 text-emerald-200 font-bold'
-    },
+    { id: 'listados', label: 'Listados e informes', icon: <FileSpreadsheet /> },
+    { id: 'comparar', label: 'Comparar', icon: <GitCompare /> },
+    { id: 'archivo', label: 'Archivo e histórico', icon: <Archive /> },
+    { id: 'ajustes', label: 'Ajustes', icon: <Settings /> },
   ];
+
+  const isSearchActive = currentNav === 'busqueda';
+  const initials = user?.displayName
+    ? user.displayName
+        .split(' ')
+        .map((n) => n[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase()
+    : 'AD';
 
   return (
     <>
       {/* Mobile backdrop */}
-      {isOpenMobile && (
-        <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 lg:hidden"
-          onClick={onCloseMobile}
-        />
-      )}
+      {isOpenMobile && <div className="fixed inset-0 z-40 bg-black/60 lg:hidden" onClick={onCloseMobile} />}
 
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-72 ${theme.sidebarBg} text-white flex flex-col justify-between transition-all duration-300 border-r border-white/10 lg:translate-x-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+        className={`fixed top-0 bottom-0 left-0 z-50 flex w-72 flex-col justify-between overflow-y-auto border-r border-white/10 ${theme.sidebarBg} text-white transition duration-300 [scrollbar-width:none] lg:translate-x-0 [&::-webkit-scrollbar]:hidden ${
           isOpenMobile ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-        } shadow-xl`}
+        }`}
       >
-        {/* Top: Brand Header + Menú Principal en un solo bloque */}
         <div className="flex flex-col">
-          <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white p-1 flex items-center justify-center border border-white/30 shadow-md shrink-0 overflow-hidden">
-                <img
-                  src={fundacion.logoUrl || DEFAULT_SYSTEM_LOGO_URL}
-                  alt="Logo Fundación Educativa Consolación"
-                  className="w-full h-full object-contain"
-                />
-              </div>
-              <div>
-                <h1 className="text-xl font-black tracking-tight text-white font-sans flex items-center gap-2 leading-tight">
-                  Consolación
-                </h1>
-                <p className="text-[11px] tracking-[0.18em] font-extrabold text-amber-300/90 uppercase mt-0.5">
-                  Fundación Educativa
-                </p>
-              </div>
+          {/* Marca */}
+          <div className="flex shrink-0 items-center gap-3 border-b border-white/10 px-5 py-4">
+            <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1">
+              <img
+                src={fundacion.logoUrl || DEFAULT_SYSTEM_LOGO_URL}
+                alt="Logo Fundación Educativa Consolación"
+                className="size-full object-contain"
+              />
+            </div>
+            <div className="min-w-0">
+              <p className="text-base leading-tight font-semibold text-white">Consolación</p>
+              <p className="mt-0.5 text-xs text-white/60">Fundación Educativa</p>
             </div>
           </div>
 
-          {/* Navigation Items with integrated Keyword Search inside Menú Principal */}
-          <nav className="px-3.5 py-3 space-y-0.5">
-            <p className="px-2.5 pb-1 text-[11px] font-black uppercase tracking-wider text-white/50">
-              Menú Principal
-            </p>
-
-            {/* Campo de búsqueda por palabras en ficha, PDF y documentos */}
+          <nav className="space-y-0.5 px-3 py-3" aria-label="Secciones">
+            {/* Búsqueda por palabras en fichas, PDF y documentos */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -187,67 +148,53 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 }
                 onCloseMobile();
               }}
-              className="px-0.5 pb-2"
+              className="pb-2"
               role="search"
               aria-label="Buscar candidatos por palabras"
             >
               <label htmlFor="sidebar-keyword-search" className="sr-only">
-                Buscar por palabras en candidatos, PDF o documentos
+                Buscar por palabras en fichas, CV y documentos
               </label>
               <div
-                className={`group relative flex items-center rounded-xl border transition-all ${
-                  currentNav === 'busqueda'
-                    ? 'bg-white text-neutral-950 border-amber-300 ring-2 ring-amber-300/50 shadow-sm'
-                    : 'bg-white/10 text-white border-white/20 focus-within:bg-white focus-within:text-neutral-950 focus-within:border-white'
+                className={`group relative flex items-center rounded-lg border transition-colors ${
+                  isSearchActive
+                    ? 'border-white bg-white text-neutral-900'
+                    : 'border-white/15 bg-white/10 text-white focus-within:border-white focus-within:bg-white focus-within:text-neutral-900'
                 }`}
               >
                 <Search
-                  className={`w-4 h-4 ml-2.5 shrink-0 pointer-events-none transition-colors ${
-                    currentNav === 'busqueda'
-                      ? 'text-blue-600'
-                      : 'text-amber-300 group-focus-within:text-blue-600'
+                  aria-hidden="true"
+                  className={`pointer-events-none ml-2.5 size-4 shrink-0 ${
+                    isSearchActive ? 'text-neutral-500' : 'text-white/60 group-focus-within:text-neutral-500'
                   }`}
                 />
                 <input
                   id="sidebar-keyword-search"
-                  type="text"
+                  type="search"
+                  enterKeyHint="search"
                   value={keywordSearchQuery}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    onKeywordSearchChange?.(val);
-                  }}
-                  placeholder="Buscar palabras (ficha, PDF)..."
-                  className={`w-full bg-transparent px-2 py-2 text-xs font-semibold focus:outline-none ${
-                    currentNav === 'busqueda'
-                      ? 'text-neutral-950 placeholder:text-neutral-400'
-                      : 'text-white placeholder:text-white/60 focus:text-neutral-950 focus:placeholder:text-neutral-400'
+                  onChange={(e) => onKeywordSearchChange?.(e.target.value)}
+                  placeholder="Buscar en fichas y CV"
+                  className={`w-full bg-transparent px-2 py-2 text-sm focus:outline-none [&::-webkit-search-cancel-button]:hidden ${
+                    isSearchActive
+                      ? 'text-neutral-900 placeholder:text-neutral-400'
+                      : 'text-white placeholder:text-white/50 focus:text-neutral-900 focus:placeholder:text-neutral-400'
                   }`}
                 />
                 {keywordSearchQuery ? (
                   <button
                     type="button"
                     onClick={() => onKeywordSearchChange?.('')}
-                    className={`p-1 mr-0.5 rounded-lg transition-colors cursor-pointer ${
-                      currentNav === 'busqueda'
+                    className={`mr-1 rounded-md p-1 transition-colors ${
+                      isSearchActive
                         ? 'text-neutral-400 hover:text-neutral-800'
-                        : 'text-white/60 hover:text-white group-focus-within:text-neutral-500 group-focus-within:hover:text-neutral-900'
+                        : 'text-white/60 group-focus-within:text-neutral-500 hover:text-white group-focus-within:hover:text-neutral-900'
                     }`}
-                    aria-label="Limpiar palabras de búsqueda"
+                    aria-label="Limpiar la búsqueda"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="size-3.5" />
                   </button>
                 ) : null}
-                <button
-                  type="submit"
-                  className={`mr-1.5 px-2 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer shrink-0 ${
-                    currentNav === 'busqueda'
-                      ? 'bg-blue-600 text-white hover:bg-blue-700'
-                      : 'bg-white/15 hover:bg-white/25 text-white group-focus-within:bg-blue-600 group-focus-within:text-white'
-                  }`}
-                  title="Buscar en ficha, PDF y documentos"
-                >
-                  Ir
-                </button>
               </div>
             </form>
 
@@ -256,32 +203,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
               return (
                 <button
                   key={item.id}
+                  type="button"
+                  aria-current={isActive ? 'page' : undefined}
                   onClick={() => {
                     onSelectNav(item.id);
                     onCloseMobile();
                   }}
-                  className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-sm font-bold transition-all group ${
-                    isActive
-                      ? `${theme.sidebarActiveBg} shadow-sm`
-                      : 'text-white/80 hover:text-white hover:bg-white/10'
+                  className={`flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm transition-colors [&_svg]:size-5 [&_svg]:shrink-0 ${
+                    isActive ? 'bg-white/15 font-semibold text-white' : 'font-medium text-white/75 hover:bg-white/10 hover:text-white'
                   }`}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span
-                      className={`transition-colors shrink-0 ${
-                        isActive ? 'text-amber-300' : 'text-white/70 group-hover:text-white'
-                      }`}
-                    >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span className={isActive ? 'text-white' : 'text-white/60'} aria-hidden="true">
                       {item.icon}
                     </span>
                     <span className="truncate">{item.label}</span>
-                  </div>
-
-                  {item.badge && (
-                    <span
-                      className={`text-[11px] font-mono px-2 py-0.5 rounded-full shrink-0 ${item.badgeColor}`}
-                    >
-                      {item.badge}
+                  </span>
+                  {item.count && (
+                    <span className={`shrink-0 text-xs tabular-nums ${isActive ? 'text-white/80' : 'text-white/50'}`}>
+                      {item.count}
                     </span>
                   )}
                 </button>
@@ -290,8 +230,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </nav>
         </div>
 
-        {/* Institution Badge & Footer */}
-        <div className="p-3.5 border-t border-white/10 space-y-2.5 shrink-0">
+        {/* Avisos y sesión */}
+        <div className="shrink-0 space-y-1 border-t border-white/10 p-3">
           {onOpenReminders && (
             <button
               type="button"
@@ -299,80 +239,51 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onOpenReminders();
                 onCloseMobile();
               }}
-              className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white transition-colors cursor-pointer"
-              title="Ver recordatorios de calendario y alertas de próximo curso"
+              className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm font-medium text-white/75 transition-colors hover:bg-white/10 hover:text-white"
+              title="Recordatorios del calendario y avisos del próximo curso"
             >
-              <div className="flex items-center gap-2 min-w-0">
-                <Bell className={`w-4 h-4 shrink-0 ${remindersCount > 0 ? 'text-amber-300' : 'text-white/75'}`} />
-                <span className="truncate">Recordatorios y Avisos</span>
-              </div>
+              <span className="flex min-w-0 items-center gap-3">
+                <Bell className="size-5 shrink-0 text-white/60" aria-hidden="true" />
+                <span className="truncate">Avisos</span>
+              </span>
               {remindersCount > 0 && (
-                <span className="text-[11px] font-mono font-bold tabular-nums px-2 py-0.5 rounded-full bg-rose-500 text-white shrink-0">
+                <span className="min-w-5 shrink-0 rounded-full bg-rose-500 px-1.5 text-center text-xs leading-5 font-semibold tabular-nums text-white">
                   {remindersCount}
                 </span>
               )}
             </button>
           )}
 
-          {/* Institution Info */}
-          <div className="bg-white/10 rounded-xl px-3 py-2 border border-white/15">
-            <div className="flex items-center gap-2 text-white text-xs font-bold">
-              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span className="truncate">Colegios Consolación</span>
-            </div>
-            <p className="text-[11px] text-white/70 mt-0.5 truncate">
-              Convocatoria 26/27
-            </p>
-          </div>
-
-          {/* Institutional Access Badge */}
-          <div className="flex items-center justify-between px-1.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              {user?.photoURL ? (
-                <img
-                  src={user.photoURL}
-                  alt={user.displayName || 'Admin'}
-                  className="w-9 h-9 rounded-xl object-cover border border-amber-300 shadow-md shrink-0"
-                />
-              ) : (
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-400 to-amber-200 text-slate-950 font-black flex items-center justify-center text-xs shadow-md shrink-0">
-                  {user?.displayName ? (
-                    user.displayName
-                      .split(' ')
-                      .map((n) => n[0])
-                      .slice(0, 2)
-                      .join('')
-                      .toUpperCase()
-                  ) : (
-                    'AD'
-                  )}
-                </div>
-              )}
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-white truncate">
-                  {user?.displayName || 'Administrador'}
-                </p>
-                <p className="text-[11px] text-white/60 truncate font-mono">
-                  {user?.email || 'admin@colegiosconsolacion.com'}
-                </p>
-                <span className="inline-block mt-0.5 text-[10px] font-black uppercase text-amber-300 bg-amber-400/20 px-1.5 py-0.5 rounded border border-amber-400/30">
-                  Administrador
-                </span>
+          <div className="flex items-center gap-3 px-2 pt-2">
+            {user?.photoURL ? (
+              <img
+                src={user.photoURL}
+                alt=""
+                className="size-9 shrink-0 rounded-full object-cover"
+              />
+            ) : (
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-semibold text-white">
+                {initials}
               </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-white" title={user?.displayName || undefined}>
+                {user?.displayName || 'Administrador'}
+              </p>
+              <p className="truncate text-xs text-white/55" title={user?.email || undefined}>
+                {user?.email || ''}
+              </p>
             </div>
+            <button
+              type="button"
+              onClick={onLogoutClick}
+              className="shrink-0 rounded-lg p-2 text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+              aria-label="Cerrar sesión"
+              title="Cerrar sesión"
+            >
+              <LogOut className="size-4" />
+            </button>
           </div>
-
-          {/* Cerrar Sesión Button */}
-          <button
-            onClick={onLogoutClick}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-rose-300 hover:text-white hover:bg-rose-600/30 transition-colors"
-          >
-            <div className="flex items-center gap-2">
-              <LogOut className="w-4 h-4" />
-              <span>Cerrar sesión</span>
-            </div>
-            <ChevronRight className="w-4 h-4 opacity-70" />
-          </button>
         </div>
       </aside>
     </>

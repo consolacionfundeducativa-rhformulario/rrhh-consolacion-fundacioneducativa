@@ -97,8 +97,8 @@ export const VACANCY_STATUS_CONFIG: Record<
   },
   'En proceso': {
     label: 'En proceso',
-    badge: 'bg-blue-100 text-blue-950 border-blue-300',
-    dot: 'bg-blue-600',
+    badge: 'bg-brand-100 text-brand-950 border-brand-300',
+    dot: 'bg-brand-600',
     desc: 'Criba curricular y baremación en curso'
   },
   'Entrevista': {

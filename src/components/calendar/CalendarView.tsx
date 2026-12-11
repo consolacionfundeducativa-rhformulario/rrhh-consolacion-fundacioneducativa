@@ -513,7 +513,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   return (
     <div className="space-y-6">
       {/* 1. BARRA SUPERIOR DE CONTROL Y NAVEGACIÓN DEL CALENDARIO */}
-      <div className="bg-white p-5 sm:p-7 rounded-3xl border-2 border-neutral-200/90 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-5">
+      <div className="bg-white p-5 sm:p-7 rounded-2xl border-2 border-neutral-200/90 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-5">
         {/* Left: View selector & Date Navigation */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-4 flex-wrap">
           {/* View Mode Toggle: [Mes] | [Semana] | [Día] | [Lista / Agenda] */}
@@ -529,9 +529,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               <button
                 key={vm.id}
                 onClick={() => setViewMode(vm.id)}
-                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer ${
                   viewMode === vm.id
-                    ? 'bg-blue-600 text-white shadow-xs'
+                    ? 'bg-brand-600 text-white shadow-xs'
                     : 'text-neutral-700 hover:text-neutral-950 hover:bg-neutral-200/70'
                 }`}
               >
@@ -552,7 +552,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               </button>
               <button
                 onClick={handleTodayClick}
-                className="px-3.5 py-1.5 text-xs font-black text-blue-700 hover:bg-blue-50 rounded-xl transition-colors cursor-pointer"
+                className="px-3.5 py-1.5 text-xs font-black text-brand-700 hover:bg-brand-50 rounded-xl transition-colors cursor-pointer"
                 title={`Ir a hoy (${todayParts.day} de ${MONTH_NAMES[todayParts.month]} de ${todayParts.year})`}
               >
                 Hoy
@@ -576,12 +576,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   </span>
                 )}
                 {viewMode === 'semana' && (
-                  <span className="text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-lg border border-blue-200">
+                  <span className="text-xs font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-lg border border-brand-200">
                     Semana {currentIsoWeek}
                   </span>
                 )}
               </h2>
-              <p className="text-[11px] font-semibold text-neutral-500 mt-0.5">
+              <p className="text-2xs font-semibold text-neutral-500 mt-0.5">
                 Hoy: {todayParts.day} de {MONTH_NAMES[todayParts.month]} de {todayParts.year}
               </p>
             </div>
@@ -592,7 +592,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         <div className="flex flex-wrap items-center gap-3">
           {/* Quick Filter por Centro / Colegio */}
           <div className="flex items-center bg-white border-2 border-neutral-200 rounded-2xl px-3 py-2 shadow-2xs">
-            <Building className="w-4 h-4 text-blue-600 mr-2 shrink-0" />
+            <Building className="w-4 h-4 text-brand-600 mr-2 shrink-0" />
             <select
               value={selectedSchool}
               onChange={(e) => setSelectedSchool(e.target.value)}
@@ -624,7 +624,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <button
             type="button"
             onClick={() => handleOpenInterviewModal(selectedDateIso)}
-            className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-2 border-indigo-200 text-xs sm:text-sm font-black transition-all cursor-pointer shrink-0 whitespace-nowrap"
+            className="flex items-center gap-2 px-4 py-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-2 border-indigo-200 text-xs sm:text-sm font-black transition cursor-pointer shrink-0 whitespace-nowrap"
             title="Crear entrevista o visita vinculada a un candidato"
           >
             <CalendarPlus className="w-4 h-4 text-indigo-600" />
@@ -634,7 +634,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           <button
             type="button"
             onClick={() => handleOpenCreateModal(selectedDateIso)}
-            className="flex items-center gap-2.5 px-6 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-sm sm:text-base font-black transition-all shadow-md shadow-blue-600/30 active:scale-98 cursor-pointer shrink-0 whitespace-nowrap"
+            className="flex items-center gap-2.5 px-6 py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-sm sm:text-base font-black transition shadow-md shadow-brand-600/30 active:scale-98 cursor-pointer shrink-0 whitespace-nowrap"
           >
             <Plus className="w-5 h-5 stroke-[3]" />
             <span>Nuevo Evento</span>
@@ -658,7 +658,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
         {/* VISTA MES (Default) */}
         {viewMode === 'mes' && (
-          <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-sm overflow-hidden">
+          <div className="bg-white rounded-2xl border-2 border-neutral-200/90 shadow-sm overflow-hidden">
             {/* Day Headers (LUN to DOM) */}
             <div className="grid grid-cols-7 text-center py-3 bg-neutral-100/90 border-b-2 border-neutral-200 text-xs font-black text-neutral-700 tracking-wider">
               <span>LUN</span>
@@ -666,8 +666,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               <span>MIÉ</span>
               <span>JUE</span>
               <span>VIE</span>
-              <span className="text-blue-700">SÁB</span>
-              <span className="text-blue-700">DOM</span>
+              <span className="text-brand-700">SÁB</span>
+              <span className="text-brand-700">DOM</span>
             </div>
 
             {/* Calendar Days Grid */}
@@ -684,7 +684,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       !dayItem.isCurrentMonth
                         ? 'bg-neutral-50/50 text-neutral-300'
                         : dayItem.isToday
-                        ? 'bg-blue-50/40 text-neutral-950 font-bold'
+                        ? 'bg-brand-50/40 text-neutral-950 font-bold'
                         : isDaySelected
                         ? 'bg-neutral-50 text-neutral-950'
                         : 'bg-white hover:bg-neutral-50/80 text-neutral-900'
@@ -695,7 +695,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       <span
                         className={`text-xs font-mono font-black w-6 h-6 rounded-full flex items-center justify-center ${
                           dayItem.isToday
-                            ? 'bg-blue-600 text-white shadow-xs'
+                            ? 'bg-brand-600 text-white shadow-xs'
                             : isDaySelected
                             ? 'bg-neutral-900 text-white'
                             : dayItem.isCurrentMonth
@@ -707,7 +707,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       </span>
 
                       {dayItem.isToday && (
-                        <span className="text-[10px] font-black uppercase text-blue-700 bg-blue-100 px-1.5 py-0.2 rounded-md border border-blue-200">
+                        <span className="text-2xs font-black uppercase text-brand-700 bg-brand-100 px-1.5 py-0.2 rounded-lg border border-brand-200">
                           Hoy
                         </span>
                       )}
@@ -718,7 +718,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           e.stopPropagation();
                           handleOpenCreateModal(dayItem.dateStr);
                         }}
-                        className="opacity-0 group-hover:opacity-100 p-1 hover:bg-neutral-200 text-neutral-500 rounded-lg transition-all cursor-pointer"
+                        className="opacity-0 group-hover:opacity-100 p-1 hover:bg-neutral-200 text-neutral-500 rounded-lg transition cursor-pointer"
                         title="Añadir evento en este día"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -737,20 +737,20 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               e.stopPropagation();
                               handleOpenEditModal(evt);
                             }}
-                            className={`px-2 py-1 rounded-xl text-[11px] font-black transition-all cursor-pointer shadow-2xs flex items-center justify-between gap-1 ${catConfig.calendarBarColor}`}
+                            className={`px-2 py-1 rounded-xl text-2xs font-black transition cursor-pointer shadow-2xs flex items-center justify-between gap-1 ${catConfig.calendarBarColor}`}
                             title={`${evt.startTime ? evt.startTime + ' - ' : ''}${evt.title}${evt.linkedName ? ` · Con: ${evt.linkedName}` : ''}`}
                           >
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-1 min-w-0">
                                 {evt.startTime && !evt.allDay && (
-                                  <span className="font-mono text-[10px] opacity-90 shrink-0">
+                                  <span className="font-mono text-2xs opacity-90 shrink-0">
                                     {evt.startTime}
                                   </span>
                                 )}
                                 <span className="truncate">{evt.title}</span>
                               </div>
                               {evt.linkedName && (
-                                <div className="text-[10px] font-semibold opacity-90 truncate">
+                                <div className="text-2xs font-semibold opacity-90 truncate">
                                   Con: {evt.linkedName}
                                 </div>
                               )}
@@ -776,7 +776,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             handleSelectDate(dayItem.dateStr);
                             setViewMode('dia');
                           }}
-                          className="text-[10px] font-black text-blue-700 hover:underline block text-center w-full cursor-pointer"
+                          className="text-2xs font-black text-brand-700 hover:underline block text-center w-full cursor-pointer"
                         >
                           +{dayEvents.length - 3} más...
                         </button>
@@ -791,12 +791,12 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
         {/* VISTA SEMANA */}
         {viewMode === 'semana' && (
-          <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-sm p-5 space-y-4">
+          <div className="bg-white rounded-2xl border-2 border-neutral-200/90 shadow-sm p-5 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-200 flex-wrap gap-2">
               <span className="text-xs font-black uppercase text-neutral-500">
                 Semana {currentIsoWeek}: del {weekDays[0].dayNumber} de {MONTH_NAMES[weekDays[0].month]} al {weekDays[6].dayNumber} de {MONTH_NAMES[weekDays[6].month]} de {weekDays[6].year}
               </span>
-              <span className="text-xs font-bold text-blue-600">
+              <span className="text-xs font-bold text-brand-600">
                 Lunes a Domingo
               </span>
             </div>
@@ -807,8 +807,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 return (
                   <div
                     key={d.dateStr}
-                    className={`p-4 rounded-2xl border-2 transition-all ${
-                      d.isToday ? 'bg-blue-50/50 border-blue-300' : 'bg-neutral-50/50 border-neutral-200'
+                    className={`p-4 rounded-2xl border-2 transition ${
+                      d.isToday ? 'bg-brand-50/50 border-brand-300' : 'bg-neutral-50/50 border-neutral-200'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-2">
@@ -817,7 +817,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           {d.weekdayName} {d.dayNumber} {MONTH_NAMES[d.month]}
                         </span>
                         {d.isToday && (
-                          <span className="text-xs font-black uppercase text-blue-700 bg-blue-100 px-2 py-0.5 rounded-md border border-blue-200">
+                          <span className="text-xs font-black uppercase text-brand-700 bg-brand-100 px-2 py-0.5 rounded-lg border border-brand-200">
                             Hoy
                           </span>
                         )}
@@ -825,7 +825,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
                       <button
                         onClick={() => handleOpenCreateModal(d.dateStr)}
-                        className="text-xs font-bold text-blue-600 hover:underline flex items-center gap-1 cursor-pointer"
+                        className="text-xs font-bold text-brand-600 hover:underline flex items-center gap-1 cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
                         <span>Añadir</span>
@@ -843,7 +843,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             <div
                               key={evt.id}
                               onClick={() => handleOpenEditModal(evt)}
-                              className={`p-3 rounded-xl border flex items-center justify-between gap-3 cursor-pointer hover:shadow-xs transition-all ${cat.bgBadge} ${cat.borderBadge}`}
+                              className={`p-3 rounded-xl border flex items-center justify-between gap-3 cursor-pointer hover:shadow-xs transition ${cat.bgBadge} ${cat.borderBadge}`}
                             >
                               <div className="flex items-center gap-2.5 min-w-0">
                                 <span className={`w-3 h-3 rounded-full shrink-0 ${cat.dotColor}`} />
@@ -858,7 +858,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                   </div>
                                   {evt.linkedName && (
                                     <p className="text-xs font-semibold text-neutral-700 mt-0.5 flex items-center gap-1.5 truncate">
-                                      <UserCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                                      <UserCheck className="w-3.5 h-3.5 text-brand-600 shrink-0" />
                                       <span className="truncate">Con: {evt.linkedName}</span>
                                     </p>
                                   )}
@@ -873,7 +873,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                       e.stopPropagation();
                                       onOpenCandidateProfile(evt.linkedId!);
                                     }}
-                                    className="px-2.5 py-1 rounded-lg bg-white/90 hover:bg-blue-600 hover:text-white text-blue-700 font-bold border border-blue-200 transition-colors cursor-pointer whitespace-nowrap"
+                                    className="px-2.5 py-1 rounded-lg bg-white/90 hover:bg-brand-600 hover:text-white text-brand-700 font-bold border border-brand-200 transition-colors cursor-pointer whitespace-nowrap"
                                   >
                                     Ver ficha
                                   </button>
@@ -884,7 +884,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     onClick={(e) => e.stopPropagation()}
-                                    className="flex items-center gap-1 font-bold text-blue-700 hover:underline bg-white/80 px-2 py-0.5 rounded-lg border border-blue-200"
+                                    className="flex items-center gap-1 font-bold text-brand-700 hover:underline bg-white/80 px-2 py-0.5 rounded-lg border border-brand-200"
                                   >
                                     <ExternalLink className="w-3 h-3" />
                                     <span>Enlace</span>
@@ -908,10 +908,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
         {/* VISTA DÍA */}
         {viewMode === 'dia' && (
-          <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-sm p-6 space-y-5">
+          <div className="bg-white rounded-2xl border-2 border-neutral-200/90 shadow-sm p-6 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-200">
               <div>
-                <span className="text-xs font-black uppercase text-blue-700 tracking-wider">
+                <span className="text-xs font-black uppercase text-brand-700 tracking-wider">
                   Vista Diaria Detallada
                 </span>
                 <h3 className="text-xl font-black text-neutral-950">
@@ -924,7 +924,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleOpenInterviewModal(selectedDateIso)}
-                  className="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
                 >
                   <CalendarPlus className="w-4 h-4" />
                   <span>Programar Entrevista</span>
@@ -932,7 +932,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleOpenCreateModal(selectedDateIso)}
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Añadir Evento</span>
@@ -956,7 +956,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     <div
                       key={evt.id}
                       onClick={() => handleOpenEditModal(evt)}
-                      className={`p-5 rounded-2xl border-2 transition-all cursor-pointer hover:shadow-md ${cat.bgBadge} ${cat.borderBadge}`}
+                      className={`p-5 rounded-2xl border-2 transition cursor-pointer hover:shadow-md ${cat.bgBadge} ${cat.borderBadge}`}
                     >
                       <div className="flex items-start justify-between gap-3 mb-2">
                         <div className="flex items-center gap-2">
@@ -976,7 +976,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs text-neutral-700 pt-2 border-t border-black/5">
                         <div className="flex items-center gap-1.5">
-                          <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                          <MapPin className="w-3.5 h-3.5 text-brand-600 shrink-0" />
                           <span>
                             {evt.locationDetails ? `${evt.locationDetails} · ` : ''}
                             {evt.schoolName.split('(')[0]}
@@ -1003,7 +1003,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                 e.stopPropagation();
                                 onOpenCandidateProfile(evt.linkedId!);
                               }}
-                              className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:bg-blue-600 hover:text-white bg-white px-3 py-1.5 rounded-xl border border-blue-200 transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-700 hover:bg-brand-600 hover:text-white bg-white px-3 py-1.5 rounded-xl border border-brand-200 transition-colors cursor-pointer"
                             >
                               <UserCheck className="w-3.5 h-3.5" />
                               <span>Abrir ficha de {evt.linkedName || 'candidato'}</span>
@@ -1015,7 +1015,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               target="_blank"
                               rel="noopener noreferrer"
                               onClick={(e) => e.stopPropagation()}
-                              className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-700 hover:text-blue-900 bg-white/90 px-3 py-1.5 rounded-xl border border-blue-200"
+                              className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-700 hover:text-brand-900 bg-white/90 px-3 py-1.5 rounded-xl border border-brand-200"
                             >
                               <Link2 className="w-3.5 h-3.5" />
                               <span>Abrir enlace del evento</span>
@@ -1040,7 +1040,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
         {/* VISTA AGENDA / LISTA */}
         {viewMode === 'agenda' && (
-          <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-sm p-6 space-y-4">
+          <div className="bg-white rounded-2xl border-2 border-neutral-200/90 shadow-sm p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-200">
               <span className="text-xs font-black uppercase text-neutral-500">
                 Agenda Cronológica de Hitos y Entrevistas ({MONTH_NAMES[currentMonth]} {currentYear})
@@ -1065,11 +1065,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     <div
                       key={evt.id}
                       onClick={() => handleOpenEditModal(evt)}
-                      className={`p-4 rounded-2xl border-2 transition-all cursor-pointer hover:shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${cat.bgBadge} ${cat.borderBadge}`}
+                      className={`p-4 rounded-2xl border-2 transition cursor-pointer hover:shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${cat.bgBadge} ${cat.borderBadge}`}
                     >
                       <div className="flex items-center gap-3.5">
                         <div className="w-12 h-12 rounded-xl bg-white border border-neutral-200 flex flex-col items-center justify-center shrink-0">
-                          <span className="text-[10px] font-bold text-neutral-500 uppercase">
+                          <span className="text-2xs font-bold text-neutral-500 uppercase">
                             {MONTH_NAMES[parseInt(evt.date.split('-')[1], 10) - 1]?.slice(0, 3)}
                           </span>
                           <span className="text-base font-black text-neutral-900 leading-none">
@@ -1080,7 +1080,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className={`w-2 h-2 rounded-full ${cat.dotColor}`} />
-                            <span className={`text-[10px] font-black uppercase ${cat.textBadge}`}>
+                            <span className={`text-2xs font-black uppercase ${cat.textBadge}`}>
                               {cat.label}
                             </span>
                             <span className="text-xs font-mono font-bold text-neutral-600">
@@ -1105,7 +1105,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               e.stopPropagation();
                               onOpenCandidateProfile(evt.linkedId!);
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-white hover:bg-blue-600 hover:text-white text-blue-700 font-bold border border-blue-200 transition-colors cursor-pointer whitespace-nowrap"
+                            className="px-2.5 py-1 rounded-lg bg-white hover:bg-brand-600 hover:text-white text-brand-700 font-bold border border-brand-200 transition-colors cursor-pointer whitespace-nowrap"
                           >
                             Ver ficha
                           </button>
@@ -1116,7 +1116,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             target="_blank"
                             rel="noopener noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold flex items-center gap-1"
+                            className="px-2.5 py-1 rounded-lg bg-brand-600 hover:bg-brand-700 text-white font-bold flex items-center gap-1"
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
                             <span>Enlace</span>
@@ -1143,18 +1143,18 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 items-start pt-2">
         {/* A. FILTROS POR CATEGORÍA DE EVENTO */}
         <div className="space-y-5">
-          <div className="bg-white p-5 sm:p-6 rounded-3xl border-2 border-neutral-200/90 shadow-sm space-y-4">
+          <div className="bg-white p-5 sm:p-6 rounded-2xl border-2 border-neutral-200/90 shadow-sm space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
               <div className="flex items-center gap-2">
-                <Filter className="w-4 h-4 text-blue-600" />
+                <Filter className="w-4 h-4 text-brand-600" />
                 <h3 className="font-black text-sm uppercase tracking-wider text-neutral-900">
                   Categorías de Eventos
                 </h3>
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] font-bold">
+              <div className="flex items-center gap-1.5 text-2xs font-bold">
                 <button
                   onClick={handleSelectAllCategories}
-                  className="text-blue-600 hover:underline cursor-pointer"
+                  className="text-brand-600 hover:underline cursor-pointer"
                 >
                   Todas
                 </button>
@@ -1182,7 +1182,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   <div
                     key={cat.id}
                     onClick={() => toggleCategory(cat.id)}
-                    className={`p-3 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                    className={`p-3 rounded-2xl border-2 transition cursor-pointer flex items-center justify-between gap-3 ${
                       isChecked
                         ? `${cat.bgBadge} ${cat.borderBadge} shadow-2xs`
                         : 'border-neutral-200/80 bg-neutral-50/60 opacity-60 hover:opacity-100'
@@ -1191,7 +1191,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="shrink-0 text-neutral-700">
                         {isChecked ? (
-                          <CheckSquare className="w-4 h-4 text-blue-700 stroke-[2.5]" />
+                          <CheckSquare className="w-4 h-4 text-brand-700 stroke-[2.5]" />
                         ) : (
                           <Square className="w-4 h-4 text-neutral-400" />
                         )}
@@ -1201,7 +1201,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         <span className={`text-xs font-black block truncate ${isChecked ? cat.textBadge : 'text-neutral-800'}`}>
                           {cat.label}
                         </span>
-                        <span className="text-[10px] text-neutral-500 font-medium block truncate">
+                        <span className="text-2xs text-neutral-500 font-medium block truncate">
                           {cat.colorName}
                         </span>
                       </div>
@@ -1216,8 +1216,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             </div>
 
             {/* Quick Helper Tip */}
-            <div className="p-3.5 rounded-2xl bg-blue-50/60 border border-blue-200 text-blue-950 text-xs font-medium flex items-start gap-2.5">
-              <Sparkles className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+            <div className="p-3.5 rounded-2xl bg-brand-50/60 border border-brand-200 text-brand-950 text-xs font-medium flex items-start gap-2.5">
+              <Sparkles className="w-4 h-4 text-brand-600 shrink-0 mt-0.5" />
               <span>
                 Haz clic en cualquier celda del calendario para ver o añadir eventos para esa fecha.
               </span>
@@ -1228,10 +1228,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         {/* B. EVENTOS DEL DÍA SELECCIONADO Y MÉTRICAS DEL MES */}
         <div className="space-y-5">
           {/* Tarjeta de Eventos del Día Seleccionado */}
-          <div className="bg-white p-5 sm:p-6 rounded-3xl border-2 border-neutral-200/90 shadow-sm space-y-4">
+          <div className="bg-white p-5 sm:p-6 rounded-2xl border-2 border-neutral-200/90 shadow-sm space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
               <div className="flex items-center gap-2 min-w-0">
-                <CalendarDays className="w-4 h-4 text-blue-600 shrink-0" />
+                <CalendarDays className="w-4 h-4 text-brand-600 shrink-0" />
                 <h3 className="font-black text-sm uppercase tracking-wider text-neutral-900 truncate">
                   Día {selectedParts.day} de {MONTH_NAMES[selectedParts.month]}
                   {selectedDateIso === todayIso ? ' (Hoy)' : ''}
@@ -1239,7 +1239,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               </div>
               <button
                 onClick={() => handleOpenCreateModal(selectedDateIso)}
-                className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer shrink-0"
+                className="text-xs font-bold text-brand-600 hover:text-brand-800 flex items-center gap-1 cursor-pointer shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Añadir</span>
@@ -1257,7 +1257,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     <p className="font-bold text-xs text-neutral-800">
                       Sin eventos para el {selectedParts.day} de {MONTH_NAMES[selectedParts.month]}
                     </p>
-                    <p className="text-[11px] text-neutral-500 mt-0.5">
+                    <p className="text-2xs text-neutral-500 mt-0.5">
                       Haz clic en «Añadir» para crear una cita o entrevista.
                     </p>
                   </div>
@@ -1273,13 +1273,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                       <div
                         key={evt.id}
                         onClick={() => handleOpenEditModal(evt)}
-                        className={`p-3 rounded-2xl border transition-all cursor-pointer hover:shadow-xs ${cat.bgBadge} ${cat.borderBadge}`}
+                        className={`p-3 rounded-2xl border transition cursor-pointer hover:shadow-xs ${cat.bgBadge} ${cat.borderBadge}`}
                       >
                         <div className="flex items-center justify-between gap-2 mb-1">
-                          <span className={`text-[10px] font-black uppercase ${cat.textBadge}`}>
+                          <span className={`text-2xs font-black uppercase ${cat.textBadge}`}>
                             {cat.label}
                           </span>
-                          <span className="font-mono text-[10px] font-bold text-neutral-600 bg-white/80 px-2 py-0.5 rounded-md border border-neutral-200">
+                          <span className="font-mono text-2xs font-bold text-neutral-600 bg-white/80 px-2 py-0.5 rounded-lg border border-neutral-200">
                             {evt.allDay ? 'Todo el día' : `${evt.startTime} - ${evt.endTime}`}
                           </span>
                         </div>
@@ -1287,13 +1287,13 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           {evt.title}
                         </h4>
                         {evt.linkedName && (
-                          <p className="text-[11px] font-bold text-neutral-800 mt-0.5 truncate flex items-center gap-1">
-                            <UserCheck className="w-3 h-3 text-blue-600 shrink-0" />
+                          <p className="text-2xs font-bold text-neutral-800 mt-0.5 truncate flex items-center gap-1">
+                            <UserCheck className="w-3 h-3 text-brand-600 shrink-0" />
                             <span className="truncate">Con: {evt.linkedName}</span>
                           </p>
                         )}
                         <div className="flex items-center justify-between gap-2 mt-1">
-                          <div className="flex items-center gap-1 text-[11px] text-neutral-600 truncate min-w-0">
+                          <div className="flex items-center gap-1 text-2xs text-neutral-600 truncate min-w-0">
                             <MapPin className="w-3 h-3 text-neutral-400 shrink-0" />
                             <span className="truncate">{evt.schoolName.split('(')[0]}</span>
                           </div>
@@ -1305,7 +1305,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                   e.stopPropagation();
                                   onOpenCandidateProfile(evt.linkedId!);
                                 }}
-                                className="text-[10px] font-bold text-blue-700 hover:underline cursor-pointer whitespace-nowrap"
+                                className="text-2xs font-bold text-brand-700 hover:underline cursor-pointer whitespace-nowrap"
                               >
                                 Ver ficha
                               </button>
@@ -1316,7 +1316,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 onClick={(e) => e.stopPropagation()}
-                                className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 hover:underline shrink-0"
+                                className="inline-flex items-center gap-1 text-2xs font-bold text-brand-700 hover:underline shrink-0"
                               >
                                 <ExternalLink className="w-3 h-3" />
                                 <span>Link</span>
@@ -1333,34 +1333,34 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           </div>
 
           {/* Tarjeta de Métricas del Mes */}
-          <div className="bg-white p-5 sm:p-6 rounded-3xl border-2 border-neutral-200/90 shadow-sm space-y-3">
+          <div className="bg-white p-5 sm:p-6 rounded-2xl border-2 border-neutral-200/90 shadow-sm space-y-3">
             <h4 className="font-black text-xs uppercase tracking-wider text-neutral-500">
               Métricas del Mes ({MONTH_NAMES[currentMonth]} {currentYear})
             </h4>
             <div className="grid grid-cols-2 gap-3 text-center">
-              <div className="p-3 rounded-2xl bg-blue-50 border border-blue-200">
-                <span className="text-2xl font-black text-blue-900 block font-sans">
+              <div className="p-3 rounded-2xl bg-brand-50 border border-brand-200">
+                <span className="text-2xl font-black text-brand-900 block font-sans">
                   {monthlyEvents.filter((e) => e.category === 'entrevistas').length}
                 </span>
-                <span className="text-[11px] font-bold text-blue-800">Entrevistas</span>
+                <span className="text-2xs font-bold text-brand-800">Entrevistas</span>
               </div>
               <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200">
                 <span className="text-2xl font-black text-rose-900 block font-sans">
                   {monthlyEvents.filter((e) => e.category === 'contratos').length}
                 </span>
-                <span className="text-[11px] font-bold text-rose-800">Vencimientos</span>
+                <span className="text-2xs font-bold text-rose-800">Vencimientos</span>
               </div>
               <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200">
                 <span className="text-2xl font-black text-emerald-900 block font-sans">
                   {monthlyEvents.filter((e) => e.category === 'vacantes').length}
                 </span>
-                <span className="text-[11px] font-bold text-emerald-800">Hitos Vacantes</span>
+                <span className="text-2xs font-bold text-emerald-800">Hitos Vacantes</span>
               </div>
               <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200">
                 <span className="text-2xl font-black text-amber-900 block font-sans">
                   {monthlyEvents.filter((e) => e.category === 'prueba').length}
                 </span>
-                <span className="text-[11px] font-bold text-amber-800">Per. Prueba</span>
+                <span className="text-2xs font-bold text-amber-800">Per. Prueba</span>
               </div>
             </div>
           </div>
@@ -1368,7 +1368,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
         {/* C. NOTIFICACIONES Y ALERTAS */}
         <div className="space-y-4">
-          <div className="bg-white p-5 sm:p-6 rounded-3xl border-2 border-neutral-200/90 shadow-sm space-y-4">
+          <div className="bg-white p-5 sm:p-6 rounded-2xl border-2 border-neutral-200/90 shadow-sm space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100 gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Bell className="w-4 h-4 text-rose-600 shrink-0" />
@@ -1381,7 +1381,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   <button
                     type="button"
                     onClick={handleRequestDesktopNotifications}
-                    className="text-[11px] font-bold text-blue-700 hover:text-blue-900 hover:underline cursor-pointer whitespace-nowrap"
+                    className="text-2xs font-bold text-brand-700 hover:text-brand-900 hover:underline cursor-pointer whitespace-nowrap"
                     title="Activar notificaciones del navegador al acercarse la hora del recordatorio"
                   >
                     Activar avisos PC
@@ -1407,7 +1407,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 <button
                   key={tab.id}
                   onClick={() => setActiveAlertTab(tab.id)}
-                  className={`py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                  className={`py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
                     activeAlertTab === tab.id
                       ? 'bg-white text-neutral-950 shadow-xs'
                       : 'text-neutral-500 hover:text-neutral-900'
@@ -1424,7 +1424,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                 <div className="py-8 text-center text-neutral-400">
                   <CheckCircle className="w-8 h-8 mx-auto text-emerald-400 mb-1" />
                   <p className="text-xs font-bold text-neutral-700">Sin alertas pendientes</p>
-                  <p className="text-[11px]">Todos los hitos para este lapso están al día.</p>
+                  <p className="text-2xs">Todos los hitos para este lapso están al día.</p>
                 </div>
               ) : (
                 filteredAlerts.map((alt) => {
@@ -1432,21 +1432,21 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   return (
                     <div
                       key={alt.id}
-                      className="p-3.5 rounded-2xl border-2 border-neutral-200/90 bg-neutral-50/60 hover:bg-white hover:border-blue-400 transition-all shadow-2xs space-y-2 group"
+                      className="p-3.5 rounded-2xl border-2 border-neutral-200/90 bg-neutral-50/60 hover:bg-white hover:border-brand-400 transition shadow-2xs space-y-2 group"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">
                           <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${cat.dotColor}`} />
-                          <span className="text-[10px] font-black uppercase text-neutral-500 truncate">
+                          <span className="text-2xs font-black uppercase text-neutral-500 truncate">
                             {cat.label}
                           </span>
                           {alt.reminderLabel && (
-                            <span className="text-[10px] font-bold text-rose-700 truncate">
+                            <span className="text-2xs font-bold text-rose-700 truncate">
                               · {alt.reminderLabel}
                             </span>
                           )}
                         </div>
-                        <span className="text-[10px] font-mono font-bold text-neutral-400 shrink-0">
+                        <span className="text-2xs font-mono font-bold text-neutral-400 shrink-0">
                           {alt.date}
                         </span>
                       </div>
@@ -1457,7 +1457,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
                       {alt.linkedName && (
                         <p className="text-xs font-bold text-neutral-800 flex items-center gap-1.5">
-                          <UserCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                          <UserCheck className="w-3.5 h-3.5 text-brand-600 shrink-0" />
                           <span>Con: {alt.linkedName}</span>
                         </p>
                       )}
@@ -1478,7 +1478,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                 showToast(`Accediendo a: ${alt.title}`);
                               }
                             }}
-                            className="font-bold text-blue-700 hover:text-blue-900 flex items-center gap-1 cursor-pointer"
+                            className="font-bold text-brand-700 hover:text-brand-900 flex items-center gap-1 cursor-pointer"
                           >
                             <span>{alt.actionLabel || 'Ver detalle'}</span>
                             <ChevronRight className="w-3.5 h-3.5" />
@@ -1488,7 +1488,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onOpenCandidateProfile(alt.linkedCandidateId!)}
-                              className="font-bold text-neutral-700 hover:text-blue-700 cursor-pointer"
+                              className="font-bold text-neutral-700 hover:text-brand-700 cursor-pointer"
                             >
                               Ver ficha
                             </button>
@@ -1498,7 +1498,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleResolveAlert(alt.id, alt.eventId)}
-                          className="text-[11px] font-bold text-neutral-400 hover:text-emerald-700 cursor-pointer"
+                          className="text-2xs font-bold text-neutral-400 hover:text-emerald-700 cursor-pointer"
                           title="Marcar como atendida"
                         >
                           Atender
@@ -1511,7 +1511,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             </div>
 
             {/* Bottom info */}
-            <div className="pt-2 border-t border-neutral-100 flex items-center justify-between text-[11px] text-neutral-500">
+            <div className="pt-2 border-t border-neutral-100 flex items-center justify-between text-2xs text-neutral-500">
               <span>Eventos y recordatorios en Supabase</span>
               <span className="font-bold text-emerald-700">En línea</span>
             </div>

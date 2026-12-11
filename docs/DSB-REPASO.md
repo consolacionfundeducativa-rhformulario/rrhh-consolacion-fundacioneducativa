@@ -1,0 +1,59 @@
+# Repaso de interfaz (checklist reanudable)
+
+Repaso pantalla a pantalla para aplicar el sistema de diseño (reglas en
+[`AUDITORIA.md` § 6](AUDITORIA.md#6-sistema-de-diseño-reglas-y-lo-que-queda)). Cada pantalla pasa por
+tres pasadas: **pulido** (peor caso de datos, saltos de diseño, móvil, animaciones y criterio),
+**antitics** (lo que delata una interfaz hecha en serie: rótulos en mayúsculas, píldoras, degradados,
+franjas de color, puntitos «·» entre datos, texto de relleno) y **detalles** (radios concéntricos,
+sombras, iconos, zonas táctiles, cifras tabulares, alineación).
+
+Al retomar: seguir por la primera casilla sin marcar. Un commit por pantalla y pasada; `tsc` y
+`vite build` entre pasos; capturas antes y después con los datos reales y las escrituras bloqueadas.
+
+## 0. Fundamentos
+
+- [x] Tokens en `src/index.css`: marca por tema, neutros cálidos, tamaño mínimo de 11 px, tres radios,
+      foco visible, movimiento reducido (PR 4).
+- [x] Componentes base en `src/components/ui/`: `Button`, `PageHeader`, `Section`, `StatCard`,
+      `SegmentedControl` (PR 4).
+- [x] Etiqueta de estado (`StatusLabel`), buscador y desplegable (`Field`), ventana (`Dialog`),
+      confirmación (`ConfirmDialog`), menú de acciones (`ActionMenu`) y botón `destructive` (PR 5).
+- [ ] Tabla y estado vacío como componentes: hoy viven dentro de Vacantes; se sacan a `ui/` cuando
+      Candidatos los necesite.
+
+## 1. Pantallas (por orden de uso)
+
+| # | Pantalla | Archivos principales | Estado |
+|---|----------|----------------------|--------|
+| 1 | Marco común: barra lateral | `Sidebar.tsx` | [x] PR 4 |
+| 1b | Marco común: buscador, avisos, cerrar sesión | `SearchModal.tsx`, `calendar/RemindersDrawerModal.tsx`, `LogoutModal.tsx` | [ ] |
+| 2 | Panel | `DashboardHeader.tsx`, `panel/*`, `VacanciesBlock.tsx`, `RecentGoogleFormsModule.tsx` | [x] PR 4 |
+| 3 | Vacantes (docentes y no docentes) | `vacancies/VacanciesView.tsx` | [x] PR 5 |
+| 4 | Vacante: formulario y criba | `vacancies/VacancyFormModal.tsx`, `vacancies/VacancyCandidateMatchModal.tsx`, `vacancies/CandidateColegiosInteresBadge.tsx` | [ ] siguiente |
+| 5 | Candidatos: directorio | `candidates/CandidatesView.tsx` | [ ] |
+| 6 | Candidatos: ficha del aspirante | `candidates/CandidateProfileHeader.tsx`, `candidates/Tab*.tsx`, `CandidateModal.tsx` | [ ] |
+| 7 | Candidatos: altas e importación | `candidates/NewCandidateModal.tsx`, `candidates/MassiveCsvImportModal.tsx`, `candidates/FormImportView.tsx`, `candidates/DuplicateCandidatesPanel.tsx`, `candidates/AssignCandidateToVacancyModal.tsx` | [ ] |
+| 8 | Calendario | `calendar/CalendarView.tsx`, `calendar/EventDetailModal.tsx` | [ ] |
+| 9 | Listados e informes | `reports/ReportsView.tsx`, `reports/ScheduledReportModal.tsx` | [ ] |
+| 10 | Comparar | `compare/CompareView.tsx`, `compare/ShareCommitteeModal.tsx` | [ ] |
+| 11 | Archivo e histórico | `archive/ArchiveView.tsx` | [ ] |
+| 12 | Búsqueda por palabras | `search/KeywordSearchView.tsx` | [ ] |
+| 13 | Impresión (fichas, criba, informes) | `*PrintModal.tsx` | [ ] solo detalles |
+| 14 | Ajustes (lo último) | `settings/*` | [ ] |
+| — | Inicio de sesión | `auth/LoginView.tsx` | aplazado con la autenticación |
+
+## 2. Inventario de tics (sloplint, toda la aplicación)
+
+| Momento | Fallos | Reflejos | Avisos |
+|---------|-------:|---------:|-------:|
+| Antes de la PR 4 | 635 | 67 | 236 |
+| Después de la PR 4 | 306 | 50 | 164 |
+| Después de la PR 5 (Vacantes) | 290 | 44 | 159 |
+
+Los más repetidos antes de empezar: rótulos en mayúsculas espaciadas (271), `transition-all` (250),
+letra monoespaciada fuera de códigos, efecto cristal, paleta sin tokens, puntitos «·» entre datos,
+emojis, degradados y rótulos sobre los títulos. Se vuelve a medir al cerrar cada bloque.
+
+Falsos positivos conocidos: «sin estilo de foco» (el foco es global, en `index.css`), «paleta por
+defecto» con `neutral-*` (es nuestra gama cálida, redefinida como token) y «animación sin
+alternativa para movimiento reducido» (también es global, en `index.css`).

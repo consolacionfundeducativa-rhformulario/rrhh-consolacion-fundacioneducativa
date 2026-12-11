@@ -628,7 +628,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
               setSelectedTargetId(activeVacancies[0]?.id || '');
               setIsNewArchiveModalOpen(true);
             }}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center gap-2 shadow-2xs whitespace-nowrap shrink-0"
+            className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center gap-2 shadow-2xs whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>Archivar Registro</span>
@@ -641,7 +641,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
         <button
           type="button"
           onClick={() => setActiveTabType('all')}
-          className={`text-left bg-white rounded-2xl p-4 sm:p-5 border transition-all cursor-pointer flex items-center justify-between ${
+          className={`text-left bg-white rounded-2xl p-4 sm:p-5 border transition cursor-pointer flex items-center justify-between ${
             activeTabType === 'all'
               ? 'border-neutral-900 ring-1 ring-neutral-900/15 shadow-xs'
               : 'border-neutral-200 hover:border-neutral-300'
@@ -664,7 +664,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
         <button
           type="button"
           onClick={() => setActiveTabType('vacante')}
-          className={`text-left bg-white rounded-2xl p-4 sm:p-5 border transition-all cursor-pointer flex items-center justify-between ${
+          className={`text-left bg-white rounded-2xl p-4 sm:p-5 border transition cursor-pointer flex items-center justify-between ${
             activeTabType === 'vacante'
               ? 'border-amber-500 ring-1 ring-amber-500/20 shadow-xs'
               : 'border-neutral-200 hover:border-amber-300'
@@ -687,22 +687,22 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
         <button
           type="button"
           onClick={() => setActiveTabType('candidato')}
-          className={`text-left bg-white rounded-2xl p-4 sm:p-5 border transition-all cursor-pointer flex items-center justify-between ${
+          className={`text-left bg-white rounded-2xl p-4 sm:p-5 border transition cursor-pointer flex items-center justify-between ${
             activeTabType === 'candidato'
-              ? 'border-blue-600 ring-1 ring-blue-600/20 shadow-xs'
-              : 'border-neutral-200 hover:border-blue-300'
+              ? 'border-brand-600 ring-1 ring-brand-600/20 shadow-xs'
+              : 'border-neutral-200 hover:border-brand-300'
           }`}
         >
           <div>
-            <span className="text-xs font-medium text-blue-800 block">Candidatos en Archivo</span>
+            <span className="text-xs font-medium text-brand-800 block">Candidatos en Archivo</span>
             <div className="text-2xl sm:text-3xl font-bold text-neutral-950 mt-1 tabular-nums">
               {candCount}
             </div>
-            <span className="text-xs text-blue-700 mt-0.5 block">
+            <span className="text-xs text-brand-700 mt-0.5 block">
               {reservaCount > 0 ? `${reservaCount} en Bolsa de Reserva · RGPD` : 'Bolsa de reserva, criba y RGPD'}
             </span>
           </div>
-          <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-brand-50 border border-brand-200 text-brand-700 flex items-center justify-center shrink-0">
             <Users className="w-5 h-5" />
           </div>
         </button>
@@ -761,8 +761,8 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
               }}
               className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                 activeTabType === 'candidato' && selectedMotivoCategoria !== 'reserva'
-                  ? 'bg-blue-600 text-white shadow-2xs'
-                  : 'text-neutral-600 hover:text-blue-800'
+                  ? 'bg-brand-600 text-white shadow-2xs'
+                  : 'text-neutral-600 hover:text-brand-800'
               }`}
             >
               <Users className="w-3.5 h-3.5" />
@@ -839,7 +839,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                 placeholder="Puesto, perfil, candidato, código o motivo..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-blue-600 text-neutral-900 bg-neutral-50/70"
+                className="w-full pl-9 pr-8 py-2 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-brand-600 text-neutral-900 bg-neutral-50/70"
               />
               {searchQuery && (
                 <button
@@ -861,7 +861,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
             <select
               value={selectedCurso}
               onChange={(e) => setSelectedCurso(e.target.value)}
-              className="w-full px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900 cursor-pointer"
+              className="w-full px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-900 cursor-pointer"
             >
               <option value="all">Todos los cursos</option>
               {CURSOS_ESCOLARES.map((c) => (
@@ -879,7 +879,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
             <select
               value={selectedAnio}
               onChange={(e) => setSelectedAnio(e.target.value)}
-              className="w-full px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900 cursor-pointer"
+              className="w-full px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-900 cursor-pointer"
             >
               <option value="all">Todos los años</option>
               {ANIOS_NATURALES.map((a) => (
@@ -897,7 +897,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
             <select
               value={selectedMotivoCategoria}
               onChange={(e) => setSelectedMotivoCategoria(e.target.value)}
-              className="w-full px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900 cursor-pointer"
+              className="w-full px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-900 cursor-pointer"
             >
               <option value="all">Todos los motivos</option>
               <option value="reserva">Bolsa de Reserva (Próximo curso)</option>
@@ -916,7 +916,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
             <select
               value={selectedColegio}
               onChange={(e) => setSelectedColegio(e.target.value)}
-              className="w-full px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900 cursor-pointer truncate"
+              className="w-full px-3 py-2 text-xs sm:text-sm font-medium rounded-xl border border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-900 cursor-pointer truncate"
             >
               <option value="all">Todas las sedes</option>
               {schools.map((col) => (
@@ -1067,7 +1067,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border ${
                             isVacante
                               ? 'bg-amber-50 text-amber-800 border-amber-200'
-                              : 'bg-blue-50 text-blue-800 border-blue-200'
+                              : 'bg-brand-50 text-brand-800 border-brand-200'
                           }`}
                         >
                           {isVacante ? (
@@ -1077,7 +1077,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                             </>
                           ) : (
                             <>
-                              <Users className="w-3.5 h-3.5 text-blue-600" />
+                              <Users className="w-3.5 h-3.5 text-brand-600" />
                               <span>Candidato</span>
                             </>
                           )}
@@ -1089,7 +1089,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                       </td>
 
                       <td className="py-3.5 px-3">
-                        <p className="font-semibold text-xs sm:text-sm text-neutral-950 group-hover:text-blue-600 transition-colors leading-snug">
+                        <p className="font-semibold text-xs sm:text-sm text-neutral-950 group-hover:text-brand-600 transition-colors leading-snug">
                           {item.title}
                         </p>
                         <p className="text-xs text-neutral-500 leading-snug">
@@ -1135,7 +1135,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setSelectedItemForDetail(item)}
-                            className="px-2.5 py-1.5 text-neutral-700 hover:text-blue-700 rounded-lg hover:bg-blue-50 border border-neutral-200 hover:border-blue-200 transition-colors cursor-pointer inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap shrink-0"
+                            className="px-2.5 py-1.5 text-neutral-700 hover:text-brand-700 rounded-lg hover:bg-brand-50 border border-neutral-200 hover:border-brand-200 transition-colors cursor-pointer inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap shrink-0"
                             title="Ver ficha completa"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -1187,7 +1187,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
 
       {/* MODAL: Archivar Nuevo Registro */}
       {isNewArchiveModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 animate-in fade-in">
           <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-neutral-200 space-y-5 animate-in zoom-in-95">
             <div className="flex items-center justify-between pb-3.5 border-b border-neutral-100">
               <div className="flex items-center gap-3">
@@ -1242,11 +1242,11 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                     }}
                     className={`p-3 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                       archiveTargetType === 'candidato'
-                        ? 'border-blue-600 bg-blue-50 text-blue-900'
+                        ? 'border-brand-600 bg-brand-50 text-brand-900'
                         : 'border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50'
                     }`}
                   >
-                    <Users className="w-4 h-4 text-blue-600" />
+                    <Users className="w-4 h-4 text-brand-600" />
                     <span>Candidato / Aspirante</span>
                   </button>
                 </div>
@@ -1272,7 +1272,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                   <select
                     value={selectedTargetId}
                     onChange={(e) => setSelectedTargetId(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900"
+                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-900"
                   >
                     {sortCandidatesByRegistrationDateDesc(activeCandidates).map((c) => (
                       <option key={c.id} value={c.id}>
@@ -1291,7 +1291,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                   <select
                     value={targetCurso}
                     onChange={(e) => setTargetCurso(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900"
+                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-900"
                   >
                     {CURSOS_ESCOLARES.map((c) => (
                       <option key={c} value={c}>
@@ -1308,7 +1308,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                   <select
                     value={targetAnio}
                     onChange={(e) => setTargetAnio(Number(e.target.value))}
-                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900"
+                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-900"
                   >
                     {ANIOS_NATURALES.map((a) => (
                       <option key={a} value={a}>
@@ -1340,7 +1340,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                   <select
                     value={targetMotivoCandidato}
                     onChange={(e) => setTargetMotivoCandidato(e.target.value as MotivoArchivoCandidato)}
-                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-blue-600 bg-white text-neutral-900"
+                    className="w-full px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-900"
                   >
                     <option value="bolsa_reserva">Bolsa de Reserva (Continuar próximo curso)</option>
                     <option value="descartado_criba">Descartado en criba curricular</option>
@@ -1362,7 +1362,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                   value={targetObservaciones}
                   onChange={(e) => setTargetObservaciones(e.target.value)}
                   placeholder="Ej. Convocatoria cerrada al finalizar el plazo..."
-                  className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-blue-600 text-neutral-900"
+                  className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-neutral-200 focus:outline-none focus:border-brand-600 text-neutral-900"
                 />
               </div>
 
@@ -1376,7 +1376,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                 >
                   Confirmar y Archivar
                 </button>
@@ -1388,7 +1388,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
 
       {/* MODAL: Detalle de Expediente Histórico */}
       {selectedItemForDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 animate-in fade-in">
           <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-neutral-200 space-y-5 animate-in zoom-in-95">
             <div className="flex items-center justify-between pb-3.5 border-b border-neutral-100">
               <div className="flex items-center gap-3">
@@ -1396,7 +1396,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                   className={`w-10 h-10 rounded-xl border flex items-center justify-center ${
                     selectedItemForDetail.type === 'vacante'
                       ? 'bg-amber-50 border-amber-200 text-amber-700'
-                      : 'bg-blue-50 border-blue-200 text-blue-700'
+                      : 'bg-brand-50 border-brand-200 text-brand-700'
                   }`}
                 >
                   <FileText className="w-5 h-5" />
@@ -1481,7 +1481,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                               <p className="text-neutral-600 mt-0.5 leading-snug">{entry.observaciones}</p>
                             )}
                           </div>
-                          <span className="font-mono text-[11px] text-neutral-500 shrink-0 tabular-nums">
+                          <span className="font-mono text-2xs text-neutral-500 shrink-0 tabular-nums">
                             {entry.fecha}
                           </span>
                         </div>
@@ -1546,7 +1546,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
 
       {/* MODAL: Renovar Candidato(s) para Nuevo Curso Escolar */}
       {renewModalRecords && renewModalRecords.length > 0 && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/55 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/55 animate-in fade-in">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-neutral-200 space-y-5 animate-in zoom-in-95">
             <div className="flex items-center justify-between pb-3.5 border-b border-neutral-100">
               <div className="flex items-center gap-3">
@@ -1573,7 +1573,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
 
             <form onSubmit={handleExecuteRenew} className="space-y-4">
               <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 max-h-36 overflow-y-auto space-y-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 block">
+                <span className="text-2xs font-semibold uppercase tracking-wider text-neutral-500 block">
                   {renewModalRecords.length === 1
                     ? 'Candidato a renovar:'
                     : `${renewModalRecords.length} candidatos seleccionados:`}
@@ -1588,7 +1588,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                   </div>
                 ))}
                 {renewModalRecords.length > 30 && (
-                  <p className="text-[11px] font-semibold text-teal-800 pt-1">
+                  <p className="text-2xs font-semibold text-teal-800 pt-1">
                     ...y {renewModalRecords.length - 30} candidatos más.
                   </p>
                 )}
@@ -1652,7 +1652,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
 
       {/* MODAL: Propuestas y Criterios de Archivo */}
       {isProposalsModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 animate-in fade-in">
           <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-neutral-200 space-y-5 animate-in zoom-in-95">
             <div className="flex items-center justify-between pb-3.5 border-b border-neutral-100">
               <div className="flex items-center gap-3">
@@ -1705,7 +1705,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
       )}
       {/* MODAL: Confirmación de Borrado Definitivo (Selección o Borrado Total) */}
       {(isTotalDeleteModal || (deleteModalRecords && deleteModalRecords.length > 0)) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/65 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/65 animate-in fade-in">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-neutral-200 space-y-5 animate-in zoom-in-95">
             <div className="flex items-start justify-between gap-3 pb-3.5 border-b border-neutral-100">
               <div className="flex items-center gap-3">
@@ -1761,7 +1761,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                       <span className="font-bold text-xs block">
                         Solo filtrados visibles ({visibleCandidateRecords.length})
                       </span>
-                      <span className="text-[11px] text-neutral-500 mt-0.5 block">
+                      <span className="text-2xs text-neutral-500 mt-0.5 block">
                         Borra únicamente los candidatos mostrados con los filtros actuales
                       </span>
                     </button>
@@ -1777,7 +1777,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                       <span className="font-bold text-xs block">
                         Todo el archivo ({archivedCandidates.length})
                       </span>
-                      <span className="text-[11px] text-neutral-500 mt-0.5 block">
+                      <span className="text-2xs text-neutral-500 mt-0.5 block">
                         Vacía todos los candidatos de Archivo e Histórico
                       </span>
                     </button>
@@ -1792,7 +1792,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
 
             {totalModalTargetRecords.length > 0 && (
               <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 max-h-44 overflow-y-auto space-y-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 block">
+                <span className="text-2xs font-semibold uppercase tracking-wider text-neutral-500 block">
                   Candidatos que se borrarán definitivamente:
                 </span>
                 {totalModalTargetRecords.slice(0, 25).map((rec) => (
@@ -1807,7 +1807,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                   </div>
                 ))}
                 {totalModalTargetRecords.length > 25 && (
-                  <p className="text-[11px] font-semibold text-rose-700 pt-1">
+                  <p className="text-2xs font-semibold text-rose-700 pt-1">
                     ...y {totalModalTargetRecords.length - 25} candidatos más.
                   </p>
                 )}
