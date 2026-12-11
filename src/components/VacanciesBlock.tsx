@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowRight, Briefcase, Plus } from 'lucide-react';
 import type { Candidate, CandidateDetailed, CribaReturnContext, VacancyItem } from '../types';
-import { resolveSchoolRecord } from '../utils/fundacionStorage';
+import { vacancyPlace, vacancyTitle } from '../utils/vacancyDisplay';
 import { isVacancyActive, vacancyPhase, VACANCY_PHASE_LABEL, type VacancyPhase } from '../utils/vacancyStatus';
 import { Button, Section } from './ui';
 import { formatCount, formatShortIsoEs, getMadridTodayIso } from './panel/panelDates';
@@ -20,12 +20,6 @@ interface VacanciesBlockProps {
 const PHASES: VacancyPhase[] = ['abierta', 'seleccion', 'cubierta', 'descartada'];
 const MAX_ROWS = 6;
 const NO_DEADLINE = '9999-12-31';
-
-function vacancyPlace(vac: VacancyItem): string {
-  const school = resolveSchoolRecord(vac.codigoColegio, vac.nombreColegio);
-  const city = school?.ciudad || vac.nombreColegio?.split('(')[1]?.replace(')', '').trim() || '';
-  return city || vac.nombreColegio || vac.etapa || '';
-}
 
 function deadlineLabel(fechaLimite: string | undefined, todayIso: string): { text: string; urgent: boolean } {
   if (!fechaLimite) return { text: 'Sin fecha límite', urgent: false };
@@ -123,7 +117,7 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
                 const place = vacancyPlace(vac);
                 const plazas = vac.plazas || 1;
                 const deadline = deadlineLabel(vac.fechaLimite, todayIso);
-                const title = vac.puestoVacante || 'Sin denominación';
+                const title = vacancyTitle(vac);
                 const status = vac.estadoProceso && vac.estadoProceso !== 'Abierta' ? vac.estadoProceso.toLowerCase() : '';
                 const aptos = matchCounts?.get(vac.id);
                 return (

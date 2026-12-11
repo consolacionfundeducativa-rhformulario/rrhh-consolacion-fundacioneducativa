@@ -26,6 +26,14 @@ export const VACANCY_PHASE_LABEL: Record<VacancyPhase, string> = {
   descartada: 'Descartadas',
 };
 
+/** Color del punto de estado: verde abierta, marca en selección, gris al terminar. */
+export const VACANCY_PHASE_TONE: Record<VacancyPhase, 'success' | 'brand' | 'neutral' | 'muted'> = {
+  abierta: 'success',
+  seleccion: 'brand',
+  cubierta: 'neutral',
+  descartada: 'muted',
+};
+
 export function vacancyPhase(vacancy: Pick<VacancyItem, 'estadoProceso'>): VacancyPhase {
   return VACANCY_PHASE_BY_STATUS[vacancy.estadoProceso] ?? 'abierta';
 }
