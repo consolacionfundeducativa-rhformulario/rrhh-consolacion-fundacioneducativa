@@ -6,8 +6,8 @@ Este documento es el **cuaderno de bitácora** de la revisión de la aplicación
 medido, lo que se ha hecho en cada PR y lo que queda pendiente, en orden. Para avanzar basta con
 decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la hoja de ruta.
 
-> Numeración: aquí las PR se cuentan por bloques. En GitHub, la PR 1 es la #2, la PR 2 la #3 y la
-> PR 3 la #4.
+> Numeración: aquí las PR se cuentan por bloques. En GitHub, la PR 1 es la #2, la PR 2 la #3, la
+> PR 3 la #4 y la PR 4 la #5.
 
 ---
 
@@ -18,8 +18,9 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 | 1 | Limpieza del repositorio y protección de datos personales | ✅ Hecho (PR 1) |
 | 2 | Carga relámpago: capa de datos con caché local, sincronización incremental y troceado del código | ✅ Hecho (PR 2) · falta ejecutar el SQL (§ 5) |
 | 3 | Motor de propuesta automática de candidatos: rápido, coherente y explicable | ✅ Hecho (PR 3) |
-| 4 | Sistema de diseño: tokens, componentes base y coherencia entre secciones | ⏳ Siguiente (plan en § 6) |
-| 5 | Flujos de trabajo y simplificación de funciones (Ajustes, lo último) | Pendiente |
+| 4 | Sistema de diseño (1.ª parte): tokens, componentes base, Panel y barra lateral | ✅ Hecho (PR 4) |
+| 5 | Copia de seguridad real (hoy es simulada, § 7) y sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ Siguiente (§ 6) |
+| 6 | Flujos de trabajo y simplificación de funciones (Ajustes, lo último) | Pendiente |
 | — | Autenticación y seguridad de acceso a datos (RLS) | 🕊️ Aplazado a petición del equipo: se revisará más adelante |
 
 ---
@@ -262,6 +263,60 @@ evaluaciones ✔ · informe de coherencia sobre las mismas evaluaciones: 0 cambi
 previstos ✔ · prueba en navegador contra producción con las escrituras bloqueadas: el aviso y la
 criba coinciden y el aviso no bloquea la pantalla ✔.
 
+### PR 4 · Sistema de diseño (primera parte)
+
+Objetivo: que toda la aplicación hable **el mismo idioma visual**, con menos ruido y más calma, y
+que el Panel enseñe primero lo que de verdad pide atención. Las reglas del sistema están en § 6.
+
+**En toda la aplicación**
+- **Un solo color de marca que sigue al tema elegido** (azul, verde salvia, terracota o violeta).
+  Antes el tema solo teñía la barra lateral y la cabecera del Panel, y se perdía al recargar; ahora
+  tiñe botones, enlaces, foco y selección en todas las pantallas (1.234 colores fijos sustituidos) y
+  se recuerda entre visitas. Las impresiones respetan el tema.
+- **Neutros cálidos** (gama piedra) en lugar de grises fríos (229 usos de `slate` unificados).
+- **Tipografía**: 667 tamaños sueltos de 9 a 11 px pasan a un único tamaño mínimo de 11 px
+  (`text-2xs`), reservado a metadatos de tablas densas; el texto de lectura va a 12 px o más.
+  *Decisión:* el plan decía 12 px como mínimo, pero subirlo todo de golpe descuadraba las tablas
+  densas (vacantes, criba, informes); se sube pantalla a pantalla al rehacerlas.
+- **Tres radios** (8, 12 y 16 px): 194 esquinas unificadas.
+- **Sin desenfoques de fondo** (65) y **transiciones concretas** en lugar de `transition-all` (250):
+  menos trabajo para el navegador al pasar el ratón por listas largas.
+- **Foco visible y uniforme** al navegar con teclado, cifras tabulares en las tablas y movimiento
+  reducido para quien lo tiene pedido en su sistema.
+- **Una sola regla de fase de vacante** (abierta, en selección, cubierta, descartada) en Panel,
+  Vacantes, propuesta de candidatos y «Asignar a vacante» (`utils/vacancyStatus.ts`). Antes cada
+  pantalla usaba su propia lista. Con los datos de hoy (13 abiertas, 2 en proceso, 1 finalista) no
+  cambia ningún número.
+- **Componentes base** en `src/components/ui/`: `Button`, `PageHeader`, `Section`, `StatCard` y
+  `SegmentedControl`.
+
+**Panel** (capturas antes y después con los datos reales)
+
+| | Antes | Ahora |
+|---|---|---|
+| Lo primero que se ve | Cabecera a todo color «Portal de Empleo» con rótulo, correo y texto de bienvenida | Título, curso, «Buscar» y «Nueva vacante» (abre el formulario directamente) |
+| Cifras | 7 tarjetas en dos filas; «Procesos finalizados: 0» y «0 en fase avanzada» salían de un campo que nunca cambia (todas las fichas dicen «Revisión») | 4 cifras: candidatos activos (2 nuevos hoy y 32 esta semana), vacantes abiertas (13 docentes y 3 no docentes), próxima entrevista y **contratados este curso: 2** (estado real de la ficha) |
+| Distribución | Donut al 100 % «Revisión curricular» y «Última baremación: hoy a las 08:30» (texto fijo) | Demanda por etapa o por centro |
+| Aptos por vacante | Aviso morado que aparecía a los segundos, empujaba la página y destacaba 2 vacantes | **En cada fila de vacantes**, todas; la fila abre su criba. Mismo cálculo exacto que la criba |
+| Plazos | No se veían | Las activas por plazo: **5 con el plazo vencido** salen arriba, en ámbar |
+| Entrevistas y candidatos | «Candidatos destacados» con ★ 4.8, fase y origen por defecto (no eran datos) | Próximas entrevistas, solo si hay citas |
+| Últimas inscripciones | Cabecera en dos líneas, comprobación campo a campo en cada fila | Una frase de resumen; el detalle solo cuando falta algo; el DNI pasa al desplegable |
+
+**Barra lateral**: solo cifras útiles (candidatos, vacantes, no docentes, citas de hoy); fuera las
+etiquetas decorativas («PDF / Excel», «Radar 360°», «Cursos», «18 sedes»), la tarjeta fija
+«Convocatoria 26/27», la etiqueta «Administrador» (todo el que entra lo es) y la franja de color del
+elemento activo; cerrar sesión pasa a un botón junto al usuario.
+
+**Rastreo de tics de interfaz** (`sloplint`, toda la aplicación): 635 fallos, 67 reflejos y 236 avisos
+antes; **306, 50 y 164** después. Lo que queda está en las pantallas de la segunda parte.
+
+**Verificación**: `tsc --noEmit` ✔ · `vite build` ✔ · capturas de todas las secciones contra
+producción con las escrituras bloqueadas (0 escrituras, sin errores salvo el canal en tiempo real,
+que el entorno de pruebas no permite) ✔. *Cómo se probó el peor caso:* la aplicación lee directamente
+de Supabase y no tiene datos de prueba, así que se usaron los datos reales (3.529 candidatos activos,
+16 vacantes) como caso de mucho volumen, y la lectura del código para los estados vacíos (sin
+vacantes, sin citas, sin inscripciones).
+
 ---
 
 ## 5. Pendiente de aplicar en Supabase (PR 2)
@@ -281,41 +336,55 @@ Se puede ejecutar más de una vez; no borra ni modifica datos. Hace dos cosas:
 
 ---
 
-## 6. Próximo bloque: PR 4, sistema de diseño (plan)
+## 6. Sistema de diseño: reglas y lo que queda
 
-Objetivo: que todas las secciones hablen **el mismo idioma visual**, con menos ruido y más calma: una
-herramienta sobria y luminosa, como un claustro, donde lo importante (personas, plazas, decisiones)
-destaque sin esfuerzo.
+Una herramienta sobria y luminosa, como un claustro: lo importante (personas, plazas, decisiones)
+destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de ahora.
 
-**Lo que se ve hoy (capturas de Panel, Candidatos, Vacantes y Ajustes)**
-- No hay tokens propios: solo los valores por defecto de Tailwind. Se usan 7 radios de esquina
-  distintos y tamaños de letra sueltos muy pequeños (`text-[11px]` 366 veces, `text-[10px]` 269,
-  `text-[9px]` 25), por debajo de lo legible.
-- Cada sección tiene su propia cabecera (icono gigante y título enorme en *Vacantes*, cabecera
-  compacta con pestañas en *Candidatos*, icono negro con contadores en *Ajustes*).
-- Decoración que compite con los datos: degradados, siete colores de acento (azul, morado, verde,
-  naranja, ámbar, rosa, turquesa) sin significado fijo, etiquetas en mayúsculas espaciadas y
-  "píldoras" en la barra lateral ("PDF / Excel", "Radar 360°", "Cursos") que no informan.
-- *Candidatos*: filtros apilados de anchos distintos y botones de acción que se salen por la derecha.
+**Tokens** (`src/index.css`)
+- **Marca**: `brand-50…950`, que cambia con el tema (`data-theme` en `<html>`). Es el único color de
+  acción: botón principal, enlaces, foco, selección.
+- **Neutros**: `neutral-50…950` (piedra, cálidos). Texto principal `neutral-900`, secundario
+  `neutral-500`, bordes `neutral-200`, separadores `neutral-100`.
+- **Colores con significado fijo**: ámbar = plazo o dato que pide atención; verde esmeralda =
+  correcto; rosa = error o borrado. Nada más lleva color.
+- **Letra**: 11 px (`text-2xs`) solo para metadatos de tablas densas; 12 px (`text-xs`) para textos
+  de apoyo; 14 px (`text-sm`) para el cuerpo; títulos de bloque 16 px seminegrita; título de página
+  24 px. Mayúsculas solo en siglas.
+- **Radios**: 8 px (`rounded-lg`: botones, campos), 12 px (`rounded-xl`: piezas internas), 16 px
+  (`rounded-2xl`: bloques). **Sombras**: `shadow-xs` en bloques; las grandes solo en ventanas.
 
-**Plan**
-1. **Tokens** en `src/index.css` (`@theme` de Tailwind 4): paleta institucional (azul noche de la
-   barra lateral y dorado de Consolación como único acento) con neutros cálidos; colores con
-   significado fijo (éxito, aviso, error, información); escala tipográfica de 12 px en adelante;
-   tres radios; dos sombras.
-2. **Componentes base** en `src/components/ui/`: cabecera de página, tarjeta, cifra (KPI), botón
-   (principal, secundario, discreto, peligro), etiqueta de estado, campo de texto y desplegable,
-   barra de filtros, tabla, estado vacío y marco de modal.
-3. **Aplicarlos por orden de uso**: Panel → Candidatos → Vacantes y criba → Calendario → Informes →
-   Archivo → Comparar → Ajustes (lo último, como se pidió).
-4. **Menos ruido**: un solo botón principal por pantalla, color solo cuando significa algo, contadores
-   de la barra lateral solo con números, mayúsculas solo en siglas.
-5. **Accesibilidad**: contraste AA, foco visible al navegar con teclado y zonas táctiles de 40 px.
-6. Comprobación con capturas antes/después de cada pantalla.
+**Componentes** (`src/components/ui/`)
+- `PageHeader`: título de la pantalla, descripción opcional y acciones a la derecha. **Un solo
+  botón principal por pantalla**; el resto, secundarios o discretos.
+- `Section`: bloque blanco con borde fino, título, acciones y pie («Ver todas →»).
+- `StatCard`: una cifra con su explicación; si se puede pulsar, es un botón de verdad.
+- `Button` (`primary`, `secondary`, `ghost`, `danger`; tamaños 32 y 40 px) y `SegmentedControl`
+  para cambiar de vista.
+
+**Lo que queda, por orden de uso** (checklist en [`DSB-REPASO.md`](DSB-REPASO.md))
+1. Vacantes (docentes y no docentes): cabecera con `PageHeader` (hoy «+ + Nueva Vacante» y rótulo
+   en mayúsculas), cuatro cifras como en el Panel y una tabla legible (hoy los textos se pisan).
+2. Formulario de vacante y criba.
+3. Candidatos: directorio (barra de filtros de anchos distintos, acciones que se salen por la
+   derecha), ficha y altas.
+4. Calendario (la cabecera se parte en dos líneas), Informes (botones de siete colores), Comparar
+   (pestañas de colores que se desbordan), Archivo («1 cursos registrados»; «Borrado total» en la
+   cabecera, demasiado a mano) y la búsqueda por palabras.
+5. Ajustes, lo último.
 
 ---
 
 ## 7. Hallazgos pendientes (por prioridad)
+
+### ⚠️ Funciones que dicen funcionar y no lo hacen (siguiente bloque)
+- **La copia de seguridad de *Ajustes* es simulada.** «Exportar copia completa» descarga un archivo
+  con **0 candidatos y 0 vacantes** (lee una lista de ejemplo vacía), los «puntos de restauración» no se
+  guardan en ningún sitio (y su tamaño es un número al azar) y «Restaurar» muestra «restaurada con
+  éxito» sin hacer nada. Nadie debe confiar en ella como copia. Se sustituirá por una exportación real
+  (JSON y CSV desde los datos cargados) y se quitará lo que no existe.
+- En la ficha del candidato, *Postula a* ofrece un desplegable de vacantes que lee la misma lista de
+  ejemplo vacía.
 
 ### Seguridad y RGPD (bloque de autenticación, aplazado)
 1. **RLS "permitir todo"** con la clave pública (§ 2.2). Hay que pasar a políticas basadas en el
@@ -349,7 +418,10 @@ destaque sin esfuerzo.
   (la lista por defecto ya trae examinadores), pero conviene que solo se siembre a petición desde
   *Ajustes*.
 
-### Interfaz (bloques 4 y 5)
+### Interfaz (bloques 5 y 6)
+- El tema de color guarda campos que ya no usa nadie (degradados de la antigua cabecera, estilo del
+  elemento activo de la barra lateral); solo los lee la vista previa de *Ajustes → Apariencia*. Se
+  limpiarán con *Ajustes*.
 - El módulo de Google Forms del panel descarga 150 registros de sincronización con su contenido
   completo (83 KB) en cada arranque.
 - La imagen de cabecera es una fotografía genérica generada por IA, no un colegio de Consolación:
