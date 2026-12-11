@@ -26,7 +26,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
       {/* Background Architectural campus image blended with luminous color (NO BLACK) */}
       <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
         <img
-          src="/assets/images/banner_academic_architecture_1790836038929.jpg"
+          src="/assets/images/banner-claustro.webp"
           alt="Claustro e instalaciones académicas"
           referrerPolicy="no-referrer"
           className="w-full h-full object-cover object-center opacity-30 mix-blend-overlay scale-105"

@@ -4,6 +4,11 @@ import { Candidate, CandidateDetailed, VacancyItem, ThemeConfig } from '../../ty
 import { evaluateCandidateForVacancy } from '../../utils/vacancyMatching';
 import { getSchoolsSettings } from '../../utils/fundacionStorage';
 
+/** Espera tras el último cambio de la lista antes de calcular. */
+const SETTLE_DELAY_MS = 1500;
+/** Tiempo máximo de cálculo seguido antes de devolver el control al navegador. */
+const SLICE_BUDGET_MS = 12;
+
 interface OpenVacancyMatchBannerProps {
   vacancies: VacancyItem[];
   candidates: Candidate[];
@@ -41,14 +46,24 @@ export const OpenVacancyMatchBanner: React.FC<OpenVacancyMatchBannerProps> = ({
     const counts = new Array<number>(openVacancies.length).fill(0);
     const topNames = new Array<string>(openVacancies.length).fill('');
     let cursor = 0;
-    const CHUNK_SIZE = 180;
     let timerId: number | null = null;
+    let idleId: number | null = null;
 
-    const processChunk = () => {
+    // El cálculo es secundario: se hace en los ratos libres del navegador, en tramos cortos,
+    // para no competir con la carga de datos ni con lo que esté haciendo la persona.
+    const scheduleSlice = () => {
+      if (typeof window.requestIdleCallback === 'function') {
+        idleId = window.requestIdleCallback(processSlice, { timeout: 1000 });
+      } else {
+        timerId = window.setTimeout(processSlice, 16);
+      }
+    };
+
+    const processSlice = () => {
       if (cancelled) return;
-      const end = Math.min(cursor + CHUNK_SIZE, candidates.length);
-      for (let i = cursor; i < end; i++) {
-        const cand = candidates[i];
+      const sliceEnd = performance.now() + SLICE_BUDGET_MS;
+      while (cursor < candidates.length) {
+        const cand = candidates[cursor];
         const detailed = candidateDetailedMap[cand.id];
         for (let vIdx = 0; vIdx < openVacancies.length; vIdx++) {
           const ev = evaluateCandidateForVacancy(cand, detailed, openVacancies[vIdx], schools);
@@ -57,10 +72,11 @@ export const OpenVacancyMatchBanner: React.FC<OpenVacancyMatchBannerProps> = ({
             if (!topNames[vIdx]) topNames[vIdx] = cand.name;
           }
         }
+        cursor += 1;
+        if (performance.now() > sliceEnd) break;
       }
-      cursor = end;
       if (cursor < candidates.length) {
-        timerId = window.setTimeout(processChunk, 0);
+        scheduleSlice();
       } else if (!cancelled) {
         const nextMatches: Array<{
           vacancy: VacancyItem;
@@ -80,10 +96,15 @@ export const OpenVacancyMatchBanner: React.FC<OpenVacancyMatchBannerProps> = ({
       }
     };
 
-    timerId = window.setTimeout(processChunk, 60);
+    // Mientras llegan datos (primera carga, sincronización) la lista cambia varias veces seguidas:
+    // esperamos a que se quede quieta antes de empezar.
+    timerId = window.setTimeout(scheduleSlice, SETTLE_DELAY_MS);
     return () => {
       cancelled = true;
       if (timerId !== null) window.clearTimeout(timerId);
+      if (idleId !== null && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
     };
   }, [openVacancies, candidates, candidateDetailedMap]);
 

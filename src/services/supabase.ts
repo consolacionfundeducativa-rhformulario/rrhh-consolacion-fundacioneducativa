@@ -3,126 +3,70 @@ import { Candidate, CandidateDetailed, VacancyEtapa, VacancyItem, InterviewEvent
 import { SchoolRecord, INITIAL_SCHOOLS } from '../data/settingsMock';
 import { getEmptyCandidateDetails } from '../data/candidateDetailsMock';
 import { autoHealCandidate } from './canonicalCandidates';
-import {
-  resolveCandidateRegisteredAt,
-  sortCandidatesByRegistrationDateDesc,
-} from '../utils/candidateDateSort';
+import { resolveCandidateRegisteredAt } from '../utils/candidateDateSort';
 
-const LEGACY_CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v4';
-const CANDIDATES_SUMMARY_CACHE_KEY = 'claustro_supabase_candidates_summary_v7';
-const CANDIDATES_CACHE_TTL = 10 * 60 * 1000;
-const FIRST_SUMMARY_PAGE_SIZE = 250;
-const SUBSEQUENT_SUMMARY_PAGE_SIZE = 500;
-const DETAIL_BATCH_PAGE_SIZE = 250;
 const DETAIL_IDS_CHUNK_SIZE = 100;
+const MAX_PARALLEL_REQUESTS = 6;
 
-const SUMMARY_COLUMNS =
-  'id,name,email,phone,specialty,department,stage,stage_label,source,experience_years,education,bilingual_level,rating,applied_date,tags,created_at,updated_at';
+/** Columnas de una fila completa de candidato (todo menos `raw_data`, que no aporta a la ficha). */
+export const CANDIDATE_ROW_COLUMNS =
+  'id,name,email,phone,specialty,department,stage,stage_label,source,experience_years,education,bilingual_level,rating,applied_date,tags,detailed,created_at,updated_at';
 
-const BATCH_DETAILED_COLUMNS =
-  'id,name,email,phone,specialty,department,stage,stage_label,source,experience_years,education,bilingual_level,rating,applied_date,tags,detailed,created_at';
-
-interface CandidatesSummaryCacheEntry {
-  savedAt: number;
-  count: number;
-  latestUpdatedAt: string | null;
-  latestCreatedAt: string | null;
-  candidates: Candidate[];
+// Restos de cachés antiguas en localStorage (hasta 4 MB): se borran una vez.
+if (typeof window !== 'undefined') {
+  try {
+    [
+      'claustro_supabase_candidates_v1',
+      'claustro_supabase_candidates_v2',
+      'claustro_supabase_candidates_v3',
+      'claustro_supabase_candidates_v4',
+      'claustro_supabase_candidates_v5',
+      'claustro_supabase_candidates_v6',
+      'claustro_supabase_candidates_summary_v7',
+    ].forEach((key) => window.localStorage.removeItem(key));
+  } catch {
+    // almacenamiento no disponible
+  }
 }
 
 const detailedMemoryCache = new Map<string, CandidateDetailed>();
 const inFlightSingleDetailMap = new Map<string, Promise<CandidateDetailed>>();
-let inFlightCandidatesFetch: Promise<{
-  candidates: Candidate[];
-  detailedMap: Record<string, CandidateDetailed>;
-}> | null = null;
-let inFlightAllDetailsFetch: Promise<Record<string, CandidateDetailed>> | null = null;
+
+/**
+ * Ganchos para la réplica local (candidateStore): consultar fichas ya cargadas y enterarse de
+ * las escrituras correctas, sin crear una dependencia circular entre módulos.
+ */
+let candidateDetailLookup: (id: string) => CandidateDetailed | undefined = () => undefined;
+export function setCandidateDetailLookup(lookup: (id: string) => CandidateDetailed | undefined): void {
+  candidateDetailLookup = lookup;
+}
+
+export interface CandidateWriteNotice {
+  upsertedRows: Record<string, any>[];
+  deletedIds: string[];
+}
+let candidateWriteObserver: ((notice: CandidateWriteNotice) => void) | null = null;
+export function setCandidateWriteObserver(observer: (notice: CandidateWriteNotice) => void): void {
+  candidateWriteObserver = observer;
+}
+function notifyCandidateWrite(notice: Partial<CandidateWriteNotice>): void {
+  try {
+    candidateWriteObserver?.({ upsertedRows: notice.upsertedRows || [], deletedIds: notice.deletedIds || [] });
+  } catch (error) {
+    console.error('[Supabase] Error al actualizar la caché local', error);
+  }
+}
 
 export function invalidateCandidatesCache(candidateIds?: string[]): void {
-  inFlightCandidatesFetch = null;
   if (!candidateIds || candidateIds.length === 0) {
     detailedMemoryCache.clear();
     inFlightSingleDetailMap.clear();
-    inFlightAllDetailsFetch = null;
-  } else {
-    candidateIds.forEach((id) => {
-      detailedMemoryCache.delete(id);
-      inFlightSingleDetailMap.delete(id);
-    });
+    return;
   }
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem('claustro_supabase_candidates_v1');
-    localStorage.removeItem('claustro_supabase_candidates_v2');
-    localStorage.removeItem('claustro_supabase_candidates_v3');
-    localStorage.removeItem(LEGACY_CANDIDATES_CACHE_KEY);
-    localStorage.removeItem('claustro_supabase_candidates_v5');
-    localStorage.removeItem('claustro_supabase_candidates_v6');
-    localStorage.removeItem(CANDIDATES_SUMMARY_CACHE_KEY);
-  }
-}
-
-export function getCachedDetailedCandidateSync(candidateId: string): CandidateDetailed | undefined {
-  return detailedMemoryCache.get(candidateId);
-}
-
-export function getCachedDetailedSnapshotSync(): Record<string, CandidateDetailed> {
-  const snapshot: Record<string, CandidateDetailed> = {};
-  detailedMemoryCache.forEach((val, key) => {
-    snapshot[key] = val;
+  candidateIds.forEach((id) => {
+    detailedMemoryCache.delete(id);
+    inFlightSingleDetailMap.delete(id);
   });
-  return snapshot;
-}
-
-function readCandidatesSummaryCacheMeta(): CandidatesSummaryCacheEntry | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    const raw = localStorage.getItem(CANDIDATES_SUMMARY_CACHE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as CandidatesSummaryCacheEntry | null;
-    if (!parsed || !Array.isArray(parsed.candidates)) return null;
-    if (Date.now() - parsed.savedAt >= CANDIDATES_CACHE_TTL) {
-      localStorage.removeItem(CANDIDATES_SUMMARY_CACHE_KEY);
-      return null;
-    }
-    const seen = new Set<string>();
-    const unique = parsed.candidates.filter((c) => {
-      if (!c?.id || seen.has(c.id)) return false;
-      seen.add(c.id);
-      return true;
-    });
-    return {
-      ...parsed,
-      candidates: sortCandidatesByRegistrationDateDesc(unique),
-    };
-  } catch {
-    try {
-      localStorage.removeItem(CANDIDATES_SUMMARY_CACHE_KEY);
-    } catch {
-      // ignore storage errors
-    }
-    return null;
-  }
-}
-
-function writeCandidatesSummaryCache(candidates: Candidate[], latestUpdatedAt?: string | null, latestCreatedAt?: string | null): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const existing = readCandidatesSummaryCacheMeta();
-    const payload: CandidatesSummaryCacheEntry = {
-      savedAt: Date.now(),
-      count: candidates.length,
-      latestUpdatedAt: latestUpdatedAt ?? existing?.latestUpdatedAt ?? null,
-      latestCreatedAt: latestCreatedAt ?? existing?.latestCreatedAt ?? null,
-      candidates,
-    };
-    localStorage.setItem(CANDIDATES_SUMMARY_CACHE_KEY, JSON.stringify(payload));
-  } catch {
-    // Cache is optional (e.g. quota exceeded)
-  }
-}
-
-export function getCachedCandidatesSummarySync(): Candidate[] {
-  return readCandidatesSummaryCacheMeta()?.candidates || [];
 }
 
 export function mapSupabaseRowToCandidateSummary(row: any): Candidate {
@@ -154,7 +98,7 @@ export function mapSupabaseRowToCandidateSummary(row: any): Candidate {
     : rawSummary;
 }
 
-function mapSupabaseRowToCandidateDetailed(row: any): CandidateDetailed {
+export function mapSupabaseRowToCandidateDetailed(row: any): CandidateDetailed {
   const summary = mapSupabaseRowToCandidateSummary(row);
   const rawDetailed =
     row.detailed && Object.keys(row.detailed).length > 0
@@ -258,7 +202,7 @@ export function getSupabaseClient(): SupabaseClient | null {
 // ==============================================================================
 // TEST CONNECTION TO SUPABASE
 // ==============================================================================
-export async function testSupabaseConnection(): Promise<{
+async function testSupabaseConnection(): Promise<{
   success: boolean;
   message: string;
   candidateCount?: number;
@@ -394,54 +338,12 @@ export async function verifyGoogleFormsSupabaseHealth(): Promise<SupabaseGoogleF
 // ==============================================================================
 // CANDIDATES SERVICE (PostgreSQL) - PROGRESSIVE SUMMARY + ON-DEMAND DETAILS
 // ==============================================================================
-async function isCandidatesSummaryCacheFresh(
-  client: SupabaseClient,
-  cachedMeta: CandidatesSummaryCacheEntry
-): Promise<boolean> {
-  try {
-    const [{ count, error: countErr }, { data: latestRows, error: latestErr }] = await Promise.all([
-      client.from('candidates').select('id', { count: 'exact', head: true }),
-      client
-        .from('candidates')
-        .select('id, created_at, updated_at')
-        .order('updated_at', { ascending: false, nullsFirst: false })
-        .order('id', { ascending: true })
-        .limit(1),
-    ]);
-    if (countErr || latestErr) return false;
-    if (typeof count === 'number' && count !== cachedMeta.count) return false;
-    const latest = latestRows?.[0];
-    if (!latest && cachedMeta.count === 0) return true;
-    if (!latest) return false;
-    const remoteUpdated = latest.updated_at || null;
-    const remoteCreated = latest.created_at || null;
-    return (
-      remoteUpdated === (cachedMeta.latestUpdatedAt || null) &&
-      remoteCreated === (cachedMeta.latestCreatedAt || null)
-    );
-  } catch {
-    return false;
-  }
-}
-
-export async function fetchCandidateSummaryById(candidateId: string): Promise<Candidate | null> {
-  const client = getSupabaseClient();
-  if (!client || !candidateId) return null;
-  const { data, error } = await client
-    .from('candidates')
-    .select(SUMMARY_COLUMNS)
-    .eq('id', candidateId)
-    .maybeSingle();
-  if (error || !data) return null;
-  return mapSupabaseRowToCandidateSummary(data);
-}
-
 export async function fetchCandidateDetailedFromSupabase(
   candidateId: string,
   forceRefresh = false
 ): Promise<CandidateDetailed> {
   if (!forceRefresh) {
-    const cached = detailedMemoryCache.get(candidateId);
+    const cached = detailedMemoryCache.get(candidateId) || candidateDetailLookup(candidateId);
     if (cached) return cached;
   }
 
@@ -454,9 +356,7 @@ export async function fetchCandidateDetailedFromSupabase(
   const promise = (async () => {
     const { data, error } = await client
       .from('candidates')
-      .select(
-        'id, name, email, phone, specialty, department, stage, stage_label, source, experience_years, education, bilingual_level, rating, applied_date, tags, detailed, raw_data, created_at'
-      )
+      .select(CANDIDATE_ROW_COLUMNS)
       .eq('id', candidateId)
       .maybeSingle();
 
@@ -493,245 +393,55 @@ export async function fetchCandidateDetailedFromSupabase(
   return promise;
 }
 
-export async function fetchCandidatesDetailedBatchFromSupabase(options?: {
-  candidateIds?: string[];
+/**
+ * Fichas completas de los candidatos indicados. Usa primero las que ya están en memoria y pide
+ * el resto en bloques de 100, varios a la vez.
+ */
+export async function fetchCandidatesDetailedBatchFromSupabase(options: {
+  candidateIds: string[];
   forceRefresh?: boolean;
   onBatch?: (batch: Record<string, CandidateDetailed>) => void;
 }): Promise<Record<string, CandidateDetailed>> {
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase no está configurado.');
 
-  const forceRefresh = Boolean(options?.forceRefresh);
-  const requestedIds = options?.candidateIds;
+  const forceRefresh = Boolean(options.forceRefresh);
+  const result: Record<string, CandidateDetailed> = {};
+  const missingIds: string[] = [];
 
-  if (requestedIds && requestedIds.length > 0) {
-    const result: Record<string, CandidateDetailed> = {};
-    const missingIds: string[] = [];
+  for (const id of new Set(options.candidateIds.filter(Boolean))) {
+    const cached = forceRefresh ? undefined : detailedMemoryCache.get(id) || candidateDetailLookup(id);
+    if (cached) result[id] = cached;
+    else missingIds.push(id);
+  }
+  if (missingIds.length === 0) return result;
 
-    requestedIds.forEach((id) => {
-      if (!id) return;
-      const cached = !forceRefresh ? detailedMemoryCache.get(id) : undefined;
-      if (cached) {
-        result[id] = cached;
-      } else {
-        missingIds.push(id);
-      }
-    });
-
-    if (missingIds.length === 0) {
-      return result;
-    }
-
-    const uniqueMissing = Array.from(new Set(missingIds));
-    const newlyLoaded: Record<string, CandidateDetailed> = {};
-
-    for (let i = 0; i < uniqueMissing.length; i += DETAIL_IDS_CHUNK_SIZE) {
-      const chunk = uniqueMissing.slice(i, i + DETAIL_IDS_CHUNK_SIZE);
-      const { data, error } = await client
-        .from('candidates')
-        .select(BATCH_DETAILED_COLUMNS)
-        .in('id', chunk)
-        .order('id', { ascending: true })
-        .limit(DETAIL_IDS_CHUNK_SIZE);
-
+  const chunks: string[][] = [];
+  for (let i = 0; i < missingIds.length; i += DETAIL_IDS_CHUNK_SIZE) {
+    chunks.push(missingIds.slice(i, i + DETAIL_IDS_CHUNK_SIZE));
+  }
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < chunks.length) {
+      const chunk = chunks[cursor++];
+      const { data, error } = await client.from('candidates').select(CANDIDATE_ROW_COLUMNS).in('id', chunk);
       if (error) {
         console.error('[Supabase] Error al cargar lote de fichas detalladas:', error);
         throw new Error(`Error al cargar fichas detalladas: ${error.message}`);
       }
-
       const batchMap: Record<string, CandidateDetailed> = {};
-      (data || []).forEach((row: any) => {
-        if (!row?.id) return;
+      for (const row of (data as any[]) || []) {
+        if (!row?.id) continue;
         const det = mapSupabaseRowToCandidateDetailed(row);
         detailedMemoryCache.set(row.id, det);
         result[row.id] = det;
-        newlyLoaded[row.id] = det;
         batchMap[row.id] = det;
-      });
-      if (Object.keys(batchMap).length > 0) {
-        options?.onBatch?.(batchMap);
       }
+      if (Object.keys(batchMap).length > 0) options.onBatch?.(batchMap);
     }
-
-    return result;
-  }
-
-  // Full dataset detail hydration (no raw_data, paged stably)
-  if (!forceRefresh && inFlightAllDetailsFetch) {
-    return inFlightAllDetailsFetch;
-  }
-
-  const runFullDetailsFetch = async (): Promise<Record<string, CandidateDetailed>> => {
-    const fullMap: Record<string, CandidateDetailed> = {};
-    let offset = 0;
-    let keepGoing = true;
-    let pageSize = DETAIL_BATCH_PAGE_SIZE;
-    let retries = 0;
-
-    while (keepGoing) {
-      const { data, error } = await client
-        .from('candidates')
-        .select(BATCH_DETAILED_COLUMNS)
-        .order('created_at', { ascending: false, nullsFirst: false })
-        .order('id', { ascending: true })
-        .range(offset, offset + pageSize - 1);
-
-      if (error) {
-        const isTimeout =
-          error.code === '57014' || /statement timeout/i.test(error.message || '');
-        if (isTimeout && pageSize > 50 && retries < 4) {
-          pageSize = Math.max(50, Math.floor(pageSize / 2));
-          retries += 1;
-          continue;
-        }
-        console.error('[Supabase] Error al cargar fichas detalladas paginadas:', error);
-        throw new Error(`Error al cargar expedientes detallados: ${error.message}`);
-      }
-
-      const rows = (data || []) as any[];
-      if (rows.length === 0) {
-        keepGoing = false;
-      } else {
-        const batchMap: Record<string, CandidateDetailed> = {};
-        rows.forEach((row) => {
-          if (!row?.id) return;
-          const det = mapSupabaseRowToCandidateDetailed(row);
-          detailedMemoryCache.set(row.id, det);
-          fullMap[row.id] = det;
-          batchMap[row.id] = det;
-        });
-        options?.onBatch?.(batchMap);
-        offset += rows.length;
-        if (rows.length < pageSize) {
-          keepGoing = false;
-        }
-      }
-    }
-
-    return fullMap;
   };
-
-  const promise = runFullDetailsFetch().finally(() => {
-    if (inFlightAllDetailsFetch === promise) {
-      inFlightAllDetailsFetch = null;
-    }
-  });
-  inFlightAllDetailsFetch = promise;
-  return promise;
-}
-
-export async function fetchCandidatesFromSupabase(options?: {
-  forceRefresh?: boolean;
-  onPage?: (candidates: Candidate[], info: { page: number; hasMore: boolean }) => void;
-}): Promise<{
-  candidates: Candidate[];
-  detailedMap: Record<string, CandidateDetailed>;
-}> {
-  const client = getSupabaseClient();
-  if (!client) throw new Error('Supabase no está configurado. Define VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.');
-
-  if (typeof window !== 'undefined') {
-    localStorage.removeItem(LEGACY_CANDIDATES_CACHE_KEY);
-    localStorage.removeItem('claustro_supabase_candidates_v5');
-    localStorage.removeItem('claustro_supabase_candidates_v6');
-  }
-
-  const cachedMeta = !options?.forceRefresh ? readCandidatesSummaryCacheMeta() : null;
-  if (cachedMeta) {
-    const fresh = await isCandidatesSummaryCacheFresh(client, cachedMeta);
-    if (fresh) {
-      options?.onPage?.(cachedMeta.candidates, { page: 1, hasMore: false });
-      return {
-        candidates: cachedMeta.candidates,
-        detailedMap: getCachedDetailedSnapshotSync(),
-      };
-    }
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem(CANDIDATES_SUMMARY_CACHE_KEY);
-    }
-  }
-
-  if (!options?.forceRefresh && inFlightCandidatesFetch) {
-    return inFlightCandidatesFetch;
-  }
-
-  const runFetch = async (): Promise<{
-    candidates: Candidate[];
-    detailedMap: Record<string, CandidateDetailed>;
-  }> => {
-    const allCandidates: Candidate[] = [];
-    const seenRowIds = new Set<string>();
-    let offset = 0;
-    let pageNumber = 1;
-    let keepGoing = true;
-    let timeoutRetries = 0;
-    let pageSize = FIRST_SUMMARY_PAGE_SIZE;
-    let latestUpdatedAt: string | null = null;
-    let latestCreatedAt: string | null = null;
-
-    while (keepGoing) {
-      const { data, error } = await client
-        .from('candidates')
-        .select(SUMMARY_COLUMNS)
-        .order('created_at', { ascending: false, nullsFirst: false })
-        .order('id', { ascending: true })
-        .range(offset, offset + pageSize - 1);
-
-      if (error) {
-        const isTimeout =
-          error.code === '57014' || /statement timeout/i.test(error.message || '');
-        if (isTimeout && pageSize > 50 && timeoutRetries < 4) {
-          pageSize = Math.max(50, Math.floor(pageSize / 2));
-          timeoutRetries += 1;
-          continue;
-        }
-        console.error('[Supabase] Error al cargar candidatos:', error);
-        throw new Error(`Error al cargar candidatos desde Supabase: ${error.message}`);
-      }
-
-      const rows = (data || []) as any[];
-      if (rows.length === 0) {
-        keepGoing = false;
-      } else {
-        rows.forEach((row) => {
-          if (row?.updated_at && (!latestUpdatedAt || row.updated_at > latestUpdatedAt)) {
-            latestUpdatedAt = row.updated_at;
-          }
-          if (row?.created_at && (!latestCreatedAt || row.created_at > latestCreatedAt)) {
-            latestCreatedAt = row.created_at;
-          }
-          if (row?.id && !seenRowIds.has(row.id)) {
-            seenRowIds.add(row.id);
-            allCandidates.push(mapSupabaseRowToCandidateSummary(row));
-          }
-        });
-
-        const hasMore = rows.length >= pageSize;
-        const progressiveSnapshot = sortCandidatesByRegistrationDateDesc([...allCandidates]);
-        options?.onPage?.(progressiveSnapshot, { page: pageNumber, hasMore });
-
-        offset += rows.length;
-        pageNumber += 1;
-        if (!hasMore) {
-          keepGoing = false;
-        } else {
-          pageSize = SUBSEQUENT_SUMMARY_PAGE_SIZE;
-        }
-      }
-    }
-
-    const sortedCandidates = sortCandidatesByRegistrationDateDesc(allCandidates);
-    writeCandidatesSummaryCache(sortedCandidates, latestUpdatedAt, latestCreatedAt);
-    return { candidates: sortedCandidates, detailedMap: getCachedDetailedSnapshotSync() };
-  };
-
-  const promise = runFetch().finally(() => {
-    if (inFlightCandidatesFetch === promise) {
-      inFlightCandidatesFetch = null;
-    }
-  });
-  inFlightCandidatesFetch = promise;
-  return promise;
+  await Promise.all(Array.from({ length: Math.min(MAX_PARALLEL_REQUESTS, chunks.length) }, () => worker()));
+  return result;
 }
 
 export async function saveCandidateToSupabase(
@@ -745,7 +455,7 @@ export async function saveCandidateToSupabase(
   const resolvedDetailed =
     detailed && Object.keys(detailed).length > 0
       ? detailed
-      : detailedMemoryCache.get(candidate.id);
+      : detailedMemoryCache.get(candidate.id) || candidateDetailLookup(candidate.id);
 
   const payload: Record<string, any> = {
     id: candidate.id,
@@ -774,12 +484,13 @@ export async function saveCandidateToSupabase(
 
   const { error } = await client.from('candidates').upsert(payload, { onConflict: 'id' });
   invalidateCandidatesCache([candidate.id]);
-  if (resolvedDetailed && !error) {
-    detailedMemoryCache.set(candidate.id, resolvedDetailed);
-  }
   if (error) {
     throw new Error(`Error en Supabase: ${error.message}`);
   }
+  if (resolvedDetailed) {
+    detailedMemoryCache.set(candidate.id, resolvedDetailed);
+  }
+  notifyCandidateWrite({ upsertedRows: [payload] });
 }
 
 export async function deleteMultipleCandidatesFromSupabase(ids: string[]): Promise<void> {
@@ -791,12 +502,12 @@ export async function deleteMultipleCandidatesFromSupabase(ids: string[]): Promi
   for (let i = 0; i < ids.length; i += CHUNK_SIZE) {
     const chunk = ids.slice(i, i + CHUNK_SIZE);
     const { error } = await client.from('candidates').delete().in('id', chunk);
+    invalidateCandidatesCache(chunk);
     if (error) {
-      invalidateCandidatesCache(chunk);
       throw new Error(`Error eliminando candidatos en Supabase: ${error.message}`);
     }
+    notifyCandidateWrite({ deletedIds: chunk });
   }
-  invalidateCandidatesCache(ids);
 }
 
 // ==============================================================================
@@ -854,13 +565,9 @@ export async function batchUpsertCandidatesToSupabase(
       errors.push(`Error en bloque ${i + 1}-${i + chunk.length}: ${error.message}`);
     } else {
       successCount += chunk.length;
-      chunk.forEach((item) => {
-        if (item.detailed) {
-          detailedMemoryCache.set(item.summary.id, item.detailed);
-        }
-      });
+      invalidateCandidatesCache(chunk.map((item) => item.summary.id));
+      notifyCandidateWrite({ upsertedRows: rows });
     }
-    invalidateCandidatesCache(chunk.map((item) => item.summary.id));
 
     processed += chunk.length;
     if (onProgress) {
@@ -1003,17 +710,18 @@ export async function fetchVacanciesFromSupabase(): Promise<VacancyItem[]> {
   const client = getSupabaseClient();
   if (!client) throw new Error('Supabase no está configurado. Define VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.');
 
-  const { data, error } = await client
-    .from('vacancies')
-    .select('*')
-    .order('created_at', { ascending: false, nullsFirst: false })
-    .order('id', { ascending: true })
-    .limit(500);
+  const [{ data, error }, metaMap] = await Promise.all([
+    client
+      .from('vacancies')
+      .select('*')
+      .order('created_at', { ascending: false, nullsFirst: false })
+      .order('id', { ascending: true })
+      .limit(500),
+    fetchVacancyReqMetaMap(client),
+  ]);
   if (error || !data) {
     throw new Error(`Error al cargar vacantes desde Supabase: ${error?.message || 'respuesta vacía'}`);
   }
-
-  const metaMap = await fetchVacancyReqMetaMap(client);
 
   return data.map((r: any) => {
     const fallbackMeta = metaMap[r.id] || {};
@@ -1233,17 +941,98 @@ export async function deleteAppRecords(recordType: AppRecordType, ids: string[])
   }
 }
 
-let appRecordChannelSeq = 0;
+/**
+ * Una sola descarga y un solo canal en tiempo real por tipo de registro, compartidos por todos
+ * los suscriptores. Los avisos en tiempo real que traen la fila completa se aplican sin volver
+ * a descargar nada.
+ */
+interface AppRecordsHub {
+  listeners: Set<(rows: any[]) => void>;
+  rows: any[] | null;
+  channel: ReturnType<SupabaseClient['channel']> | null;
+  refreshTimer: number;
+}
+const appRecordHubs = new Map<AppRecordType, AppRecordsHub>();
+
+function emitAppRecordsHub(hub: AppRecordsHub): void {
+  if (!hub.rows) return;
+  const snapshot = hub.rows;
+  hub.listeners.forEach((listener) => {
+    try {
+      listener(snapshot);
+    } catch (error) {
+      console.error('[Supabase] Error en un suscriptor de app_records', error);
+    }
+  });
+}
+
+function refreshAppRecordsHub(recordType: AppRecordType, hub: AppRecordsHub): void {
+  fetchAppRecords<any>(recordType)
+    .then((rows) => {
+      if (appRecordHubs.get(recordType) !== hub) return;
+      hub.rows = rows;
+      emitAppRecordsHub(hub);
+    })
+    .catch((error) => console.error(error));
+}
+
+function applyAppRecordsPayload(recordType: AppRecordType, hub: AppRecordsHub, payload: any): void {
+  const eventType = payload?.eventType;
+  const newRow = payload?.new;
+  const oldRow = payload?.old;
+  if (hub.rows && (eventType === 'INSERT' || eventType === 'UPDATE') && newRow?.id && newRow.data && typeof newRow.data === 'object') {
+    const item = { ...newRow.data, id: newRow.id };
+    hub.rows = [item, ...hub.rows.filter((row) => row.id !== newRow.id)];
+    emitAppRecordsHub(hub);
+    return;
+  }
+  if (hub.rows && eventType === 'DELETE' && oldRow?.id) {
+    const remaining = hub.rows.filter((row) => row.id !== oldRow.id);
+    if (remaining.length !== hub.rows.length) {
+      hub.rows = remaining;
+      emitAppRecordsHub(hub);
+    }
+    return;
+  }
+  window.clearTimeout(hub.refreshTimer);
+  hub.refreshTimer = window.setTimeout(() => refreshAppRecordsHub(recordType, hub), 400);
+}
 
 export function subscribeAppRecords<T>(recordType: AppRecordType, callback: (records: T[]) => void): () => void {
-  let active = true;
-  const refresh = () => fetchAppRecords<T>(recordType).then((rows) => { if (active) callback(rows); }).catch((error) => console.error(error));
-  void refresh();
-  const channelName = `app-records-${recordType}-${++appRecordChannelSeq}`;
-  const channel = getSupabaseClient()?.channel(channelName)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'app_records', filter: `record_type=eq.${recordType}` }, refresh)
-    .subscribe();
-  return () => { active = false; if (channel) void getSupabaseClient()?.removeChannel(channel); };
+  let hub = appRecordHubs.get(recordType);
+  if (!hub) {
+    const created: AppRecordsHub = { listeners: new Set(), rows: null, channel: null, refreshTimer: 0 };
+    appRecordHubs.set(recordType, created);
+    refreshAppRecordsHub(recordType, created);
+    created.channel =
+      getSupabaseClient()
+        ?.channel(`app-records-${recordType}`)
+        .on(
+          'postgres_changes',
+          { event: '*', schema: 'public', table: 'app_records', filter: `record_type=eq.${recordType}` },
+          (payload: any) => applyAppRecordsPayload(recordType, created, payload)
+        )
+        // Supabase no aplica filtros a los borrados: se escuchan todos y se descartan los de otro tipo.
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'app_records' }, (payload: any) => {
+          const deletedType = payload?.old?.record_type;
+          if (deletedType && deletedType !== recordType) return;
+          applyAppRecordsPayload(recordType, created, payload);
+        })
+        .subscribe() ?? null;
+    hub = created;
+  }
+  const activeHub = hub;
+  const listener = callback as (rows: any[]) => void;
+  activeHub.listeners.add(listener);
+  if (activeHub.rows) listener(activeHub.rows);
+  return () => {
+    activeHub.listeners.delete(listener);
+    if (activeHub.listeners.size === 0 && appRecordHubs.get(recordType) === activeHub) {
+      appRecordHubs.delete(recordType);
+      window.clearTimeout(activeHub.refreshTimer);
+      if (activeHub.channel) void getSupabaseClient()?.removeChannel(activeHub.channel);
+    }
+  };
 }
 
 export async function saveSchoolToSupabase(school: SchoolRecord): Promise<void> {
@@ -1696,7 +1485,3 @@ function postToSupabase(path, payload) {
 }
 `;
 }
-
-export const GOOGLE_APPS_SCRIPT_SAMPLE = buildGoogleFormsAppsScript();
-
-
