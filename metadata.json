@@ -1,8 +1,0 @@
-{
-  "name": "Remix Claustro - Talento Docente",
-  "description": "Plataforma de selección de talento y gestión de recursos humanos para instituciones educativas y colegios.",
-  "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
-}

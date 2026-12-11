@@ -1361,102 +1361,91 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   };
 
   const handleImportCandidateFromForm = (sub: any) => {
-    const newId = `cand-${sub.dni ? String(sub.dni).toLowerCase().replace(/\s/g, '') : Date.now()}`;
+    const newId = `cand-${sub.dni ? String(sub.dni).toLowerCase().replace(/[^a-z0-9]/g, '') : Date.now()}`;
     const nombreCompleto = sub.nombre && sub.apellidos
       ? `${sub.nombre} ${sub.apellidos}`
-      : sub.apellidosNombre || 'Candidato Google Forms';
+      : sub.apellidosNombre || sub.nombre || 'Candidato Google Forms';
+    const titulacion = String(sub.titulacion || '').trim();
+    const nivelIngles = String(sub.nivelIngles || '').trim();
+    const appliedDate = sub.timestamp
+      ? String(sub.timestamp).split(' ')[0]
+      : new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
+    // Solo se usan los datos que trae el formulario: nunca se rellenan valores inventados.
     const newCandidate: Candidate = {
       id: newId,
       name: nombreCompleto,
-      email: sub.email,
-      phone: sub.telefono,
-      department: sub.etapaInteres || 'Secundaria y Bachillerato',
-      specialty: sub.titulacion?.includes('Bellas Artes') ? 'Bellas Artes y Religión' : sub.titulacion || 'Docencia',
+      email: sub.email || '',
+      phone: sub.telefono || '',
+      department: sub.etapaInteres || '',
+      specialty: titulacion,
       stage: 'revision',
       stageLabel: 'Revisión Curricular',
       source: 'Portal Claustro',
-      experienceYears: 6,
-      education: sub.titulacion || 'Grado Universitario',
-      bilingualLevel: sub.nivelIngles || 'B1',
-      rating: 4.8,
-      appliedDate: sub.timestamp ? sub.timestamp.split(' ')[0] : '02/10/2026',
+      experienceYears: 0,
+      education: titulacion,
+      bilingualLevel: nivelIngles || 'No especificado',
+      rating: 0,
+      appliedDate,
       registeredAt: sub.timestamp || new Date().toISOString(),
-      tags: ['Google Forms', 'DECA', sub.nivelIngles || 'B1']
+      tags: [
+        'Google Forms',
+        ...(sub.deca === 'Sí' || sub.deca === true ? ['DECA'] : []),
+        ...(nivelIngles ? [`Inglés ${nivelIngles}`] : []),
+      ],
     };
 
-    const baseDetailed = getCandidateDetails(newCandidate);
+    const baseDetailed = getEmptyCandidateDetails(newCandidate);
 
     const newDetailed: CandidateDetailed = {
       ...baseDetailed,
       id: newId,
-      refId: `Ref: ${String(candidatesList.length + 1).padStart(2, '0')}/2026`,
+      refId: `Ref: ${String(candidatesList.length + 1).padStart(2, '0')}/${new Date().getFullYear()}`,
       driveFolderUrl: sub.driveFolderUrl || baseDetailed.driveFolderUrl,
-      estadoGeneral: 'Apto',
+      estadoGeneral: 'En Proceso',
       personal: {
         ...baseDetailed.personal,
-        dni: sub.dni || '19100820X',
-        apellidos: sub.apellidos || 'CONDOMINA RAMON',
-        nombre: sub.nombre || 'MARIA JOSE',
-        fechaNacimiento: sub.fechaNacimiento || '1966-06-14',
-        telefono: sub.telefono || '666316290',
-        email: sub.email || 'majocon@gmail.com',
-        ciudad: sub.ciudad || 'FAURA',
-        provincia: sub.provincia || 'Valencia'
+        dni: sub.dni || '',
+        apellidos: sub.apellidos || baseDetailed.personal.apellidos,
+        nombre: sub.nombre || baseDetailed.personal.nombre,
+        fechaNacimiento: sub.fechaNacimiento || '',
+        telefono: sub.telefono || '',
+        email: sub.email || '',
+        ciudad: sub.ciudad || '',
+        provincia: sub.provincia || '',
       },
       titulacion: {
         ...baseDetailed.titulacion,
         primeraTitulacion: {
-          estudios: sub.titulacion || 'Licenciatura en Bellas Artes',
-          universidad: sub.universidad || 'Universidad de Valencia',
-          anioFinalizacion: String(sub.anoFinalizacion || '2000')
-        },
-        segundaTitulacion: {
-          estudios: 'Especialidad en Religión Católica',
-          universidad: 'Diócesis / Instituto Superior',
-          anioFinalizacion: '2002'
+          estudios: titulacion,
+          universidad: sub.universidad || '',
+          anioFinalizacion: sub.anoFinalizacion ? String(sub.anoFinalizacion) : '',
         },
         master: {
-          estudios: sub.master === 'SÍ' ? 'Máster Profesorado' : 'Sin Máster requerido',
+          estudios: sub.master === 'SÍ' || sub.master === 'Sí' ? 'Máster Profesorado' : '',
           universidad: '',
           anioFinalizacion: '',
-          deca: sub.deca === 'Sí' || sub.deca === true
+          deca: sub.deca === 'Sí' || sub.deca === true,
         },
         idiomas: {
-          ingles: sub.nivelIngles || 'B1',
-          frances: '',
-          catalan: '',
-          valenciano: sub.nivelValenciano || 'B1',
-          certificacionIngles: 'Acreditación Oficial B1',
-          certificadoCapacitacion: sub.capacitacionIdiomas === 'Valenciano' || true
-        }
+          ...baseDetailed.titulacion.idiomas,
+          ingles: nivelIngles,
+          valenciano: sub.nivelValenciano || '',
+          certificadoCapacitacion: sub.capacitacionIdiomas === 'Valenciano',
+        },
       },
       postulaA: {
         ...baseDetailed.postulaA,
         practicasCurriculares: sub.practicasCentros === 'Sí',
-        centroPracticas: sub.centroPracticas || 'Castellón de la Plana',
-        vinculacionConsolacion: sub.vinculacionConsolacion || 'Antiguo/a alumno/a',
-        nivelesEducativos: ['Secundaria', 'Bachillerato'],
-        colegiosInteres: [sub.colegiosInteres || 'Colegio Consolación (Castellón de la Plana)'],
-        vacanteEspecifica: 'Profesor/a Educación Plástica y Religión',
-        comoConocioOferta: sub.comoConocioOferta || 'Página web del centro',
-        cvNombreArchivo: 'CV_Maria_Jose_Condomina.pdf',
-        cvTamano: '1.2 MB'
+        centroPracticas: sub.centroPracticas || '',
+        vinculacionConsolacion: sub.vinculacionConsolacion || 'Ninguna',
+        colegiosInteres: sub.colegiosInteres ? [sub.colegiosInteres] : [],
+        comoConocioOferta: sub.comoConocioOferta || '',
       },
       administracion: {
         ...baseDetailed.administracion,
-        nif: sub.dni || '19100820X',
-        driveSyncStatus: 'sincronizado',
-        ultimaSincronizacionDrive: 'Hoy, ' + (sub.timestamp || '18:30')
+        nif: sub.dni || '',
       },
-      valoracion: {
-        ...baseDetailed.valoracion,
-        entrevista: {
-          fecha: '2026-10-02',
-          entrevistadores: ['Comité de Selección Colegios Consolación'],
-          resultado: 'Apto'
-        }
-      }
     };
 
     // Control automático de duplicados por DNI / Email frente a la BD actual y archivo

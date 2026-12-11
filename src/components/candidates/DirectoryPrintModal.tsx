@@ -439,7 +439,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
                           </td>
                           {includeDni && (
                             <td className="py-2 px-2 border-r border-neutral-200 font-mono text-[10px] text-neutral-600">
-                              {anonymousMode ? '••••••••X' : detailed.personal.dni || '48761234T'}
+                              {anonymousMode ? '••••••••X' : detailed.personal.dni || '—'}
                             </td>
                           )}
                           {includeContact && !anonymousMode && (

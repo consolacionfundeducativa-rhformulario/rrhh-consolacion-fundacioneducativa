@@ -173,8 +173,6 @@ export interface CandidateReportRow {
   deca: boolean;
 }
 
-export const CANDIDATES_REPORT_DATA: CandidateReportRow[] = [];
-
 export interface VacancyReportRow {
   id: string;
   codigo: string;
@@ -201,8 +199,6 @@ export interface VacancyReportRow {
   timeToHireEstimado: number;
 }
 
-export const VACANCIES_REPORT_DATA: VacancyReportRow[] = [];
-
 export const FUNNEL_STATS = {
   candidaturasRecibidas: 10,
   preseleccionados: 8,
@@ -210,16 +206,6 @@ export const FUNNEL_STATS = {
   finalistas: 3,
   contratados: 1
 };
-
-export const TIME_TO_HIRE_BY_ZONE = [
-  { zona: 'Levante (Castellón)', promedioDias: 18, vacantesCubiertas: 8, satisfaccion: '98%' },
-  { zona: 'MURCIA (Caravaca y Espinardo)', promedioDias: 19, vacantesCubiertas: 3, satisfaccion: '95%' },
-  { zona: 'ZONA CENTRO (Madrid, Quintanar y Villacañas)', promedioDias: 21, vacantesCubiertas: 6, satisfaccion: '96%' },
-  { zona: 'SEDE Fundación Educativa', promedioDias: 15, vacantesCubiertas: 2, satisfaccion: '99%' },
-  { zona: 'ZARAGOZA', promedioDias: 17, vacantesCubiertas: 2, satisfaccion: '97%' },
-  { zona: 'MENORCA', promedioDias: 20, vacantesCubiertas: 2, satisfaccion: '94%' },
-  { zona: 'TARRAGONA (Reus y Tortosa)', promedioDias: 16, vacantesCubiertas: 5, satisfaccion: '95%' }
-];
 
 export const VACANCY_MOTIVES_PIE = [
   { motivo: 'Jubilación / Prejubilación', porcentaje: 32, count: 5, color: '#3b82f6' },

@@ -8,13 +8,6 @@ export interface SchoolOption {
   zona?: string;
 }
 
-export const LISTA_COLEGIOS: SchoolOption[] = INITIAL_SCHOOLS.map((school) => ({
-  codigo: school.codigo,
-  nombre: school.nombre,
-  ciudad: school.ciudad,
-  zona: school.zona,
-}));
-
 export const ASIGNATURAS_CATALOGO = [
   'Matemáticas y Matemáticas Aplicadas',
   'Física y Química',
@@ -72,13 +65,6 @@ export const CANALES_RECLUTAMIENTO = [
   'Antiguos alumnos',
   'Redes profesionales',
   'Otros'
-];
-
-export const RESPONSABLES_SELECCION = [
-  { id: 'resp-1', nombre: 'Dña. María José Consolación', cargo: 'Directora de RRHH y Titularidad', email: 'mjosecondomina@colegiosconsolacion.com' },
-  { id: 'resp-2', nombre: 'D. Carlos Herrero Sanchis', cargo: 'Coordinador General Pedagógico', email: 'cherrero@colegiosconsolacion.com' },
-  { id: 'resp-3', nombre: 'Dña. Elena Soriano Valls', cargo: 'Responsable Dpto. Orientación', email: 'esoriano@colegiosconsolacion.com' },
-  { id: 'resp-4', nombre: 'D. Ignacio Beltrán Pons', cargo: 'Coordinador de Selección y Pastoral', email: 'ibeltran@colegiosconsolacion.com' }
 ];
 
 export const PRIORIDADES_CONFIG = {
@@ -164,6 +150,4 @@ export const VACANCY_STATUS_CONFIG: Record<
     desc: 'Plaza formalmente cubierta y finalizada'
   }
 };
-
-export const INITIAL_VACANCIES: VacancyItem[] = [];
 
