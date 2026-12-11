@@ -13,7 +13,7 @@ import {
   BookOpen
 } from 'lucide-react';
 import { ThemeConfig, ThemeId } from '../../types';
-import { THEME_OPTIONS } from '../../data/mockData';
+import { THEME_OPTIONS } from '../../data/themes';
 
 interface ThemeSettingsTabProps {
   currentTheme: ThemeConfig;

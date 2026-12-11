@@ -21,7 +21,7 @@ import {
   CandidateNextCourseAlert,
   CandidateNextCourseNote,
 } from './types';
-import { THEME_OPTIONS } from './data/mockData';
+import { THEME_OPTIONS } from './data/themes';
 import { GoogleIntegrationSettings, INITIAL_GOOGLE_SETTINGS } from './data/settingsMock';
 import { MOTIVOS_CANDIDATOS_CONFIG, MOTIVOS_VACANTES_CONFIG } from './data/archiveMock';
 import { getCandidateDetails } from './data/candidateDetailsMock';
@@ -2174,6 +2174,8 @@ export default function App() {
               candidateDetailedMap={candidateDetailedMap}
               vacancies={vacancies}
               archivedCandidates={archivedCandidates}
+              archivedVacancies={archivedVacancies}
+              calendarEvents={calendarEvents}
               onEnsureAllCandidateDetails={() => ensureAllCandidateDetailsLoaded()}
               isLoadingAllDetails={isLoadingAllDetails}
               onCandidateUpdated={async (updatedCand, updatedDet) => {

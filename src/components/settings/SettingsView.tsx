@@ -43,7 +43,16 @@ import {
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { downscaleImageDataUrl } from '../../utils/imageResize';
-import { ArchiveRecordCandidate, Candidate, CandidateDetailed, ThemeConfig, ThemeId, VacancyItem } from '../../types';
+import {
+  ArchiveRecordCandidate,
+  ArchiveRecordVacancy,
+  CalendarEvent,
+  Candidate,
+  CandidateDetailed,
+  ThemeConfig,
+  ThemeId,
+  VacancyItem,
+} from '../../types';
 import { setConfiguredDriveRootFolderId } from '../../services/googleDrive';
 import { DEFAULT_SYSTEM_LOGO_URL } from '../ConsolacionLogo';
 import { GoogleFormPreviewModal } from './GoogleFormPreviewModal';
@@ -123,6 +132,8 @@ interface SettingsViewProps {
   candidateDetailedMap?: Record<string, CandidateDetailed>;
   vacancies?: VacancyItem[];
   archivedCandidates?: ArchiveRecordCandidate[];
+  archivedVacancies?: ArchiveRecordVacancy[];
+  calendarEvents?: CalendarEvent[];
   onCandidateUpdated?: (candidate: Candidate, detailed: CandidateDetailed) => Promise<void>;
   onMergeDuplicateCluster?: (payload: MergeClusterPayload) => Promise<void>;
   onMergeDuplicateBatch?: (payloads: MergeClusterPayload[]) => Promise<void>;
@@ -220,6 +231,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   candidateDetailedMap = {},
   vacancies = [],
   archivedCandidates = [],
+  archivedVacancies = [],
+  calendarEvents = [],
   onCandidateUpdated,
   onMergeDuplicateCluster,
   onMergeDuplicateBatch,
@@ -1049,9 +1062,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         {
           id: 'backup',
           label: 'Copias de Seguridad',
-          desc: 'Exportar y restaurar',
+          desc: 'Descargar una copia',
           icon: Database,
-          badge: 'JSON / ZIP',
+          badge: 'JSON y CSV',
           color: 'amber'
         }
       ]
@@ -2733,7 +2746,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
          ========================================================================= */}
       {activeTab === 'backup' && (
         <BackupRestoreTab
-          theme={theme}
+          candidates={candidates}
+          candidateDetailedMap={candidateDetailedMap}
+          vacancies={vacancies}
+          archivedCandidates={archivedCandidates}
+          archivedVacancies={archivedVacancies}
+          calendarEvents={calendarEvents}
+          onEnsureAllCandidateDetails={onEnsureAllCandidateDetails}
           showToast={showToast}
         />
       )}

@@ -1,4 +1,4 @@
-import { Candidate, Vacancy, InterviewEvent, ThemeConfig } from '../types';
+import { ThemeConfig } from '../types';
 
 export const THEME_OPTIONS: ThemeConfig[] = [
   {
@@ -78,8 +78,3 @@ export const THEME_OPTIONS: ThemeConfig[] = [
     fontHeading: 'font-sans font-bold',
   }
 ];
-
-export const MOCK_CANDIDATES: Candidate[] = [];
-
-export const MOCK_VACANCIES: Vacancy[] = [];
-
