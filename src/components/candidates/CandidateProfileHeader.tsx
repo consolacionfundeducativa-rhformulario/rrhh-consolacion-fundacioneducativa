@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { CandidateDetailed, CandidateStatus, ThemeConfig, Candidate, CribaReturnContext } from '../../types';
 import { healBrokenSpanishText } from '../../services/canonicalCandidates';
+import { displayProperName } from '../../utils/displayText';
 import { sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
 import { formatIsoDateEs, getCandidateNextCourseSummary } from '../../utils/nextCourseAlerts';
 
@@ -157,7 +158,9 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
     window.open(folderUrl, '_blank');
   };
 
-  const fullName = healBrokenSpanishText(`${detailedData.personal.nombre} ${detailedData.personal.apellidos}`);
+  const fullName = displayProperName(
+    healBrokenSpanishText(`${detailedData.personal.nombre} ${detailedData.personal.apellidos}`)
+  );
   const preferredSchool = healBrokenSpanishText(
     detailedData.postulaA.colegiosInteres?.[0]?.split('(')[0]?.trim() || detailedData.personal.ciudad
   );

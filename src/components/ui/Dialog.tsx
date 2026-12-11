@@ -131,7 +131,8 @@ const DialogPanel: React.FC<Omit<DialogProps, 'open'>> = ({
   }, [id]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    // m-0: se pinta en su sitio y un padre con space-y-* le daría margen, que recorta el fondo.
+    <div className="fixed inset-0 z-50 m-0 flex items-center justify-center p-4">
       {/* Fondo aparte: así su fundido no apaga la ventana, que entra a su ritmo. */}
       <div
         className="absolute inset-0 bg-neutral-950/40 animate-fade-in"

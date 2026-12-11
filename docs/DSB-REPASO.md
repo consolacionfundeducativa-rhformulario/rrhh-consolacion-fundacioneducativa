@@ -21,8 +21,13 @@ Al retomar: seguir por la primera casilla sin marcar. Un commit por pantalla y p
 - [x] Formularios: clases de campo comunes (`FIELD_CLASSES`, `TEXTAREA_CLASSES`), interruptor
       (`Switch`), filtro que se activa con un clic (`ToggleChip`) y foco y Escape de las ventanas
       grandes (`useDialogPanel`) (PR 6).
-- [ ] Tabla y estado vacío como componentes: hoy viven dentro de Vacantes; se sacan a `ui/` cuando
-      Candidatos los necesite.
+- [x] Nombres propios escritos en mayúsculas (`displayProperName`) y menú con texto para la
+      cabecera (`ActionMenu` con `buttonText`) (PR 7).
+- [ ] Tabla y estado vacío como componentes: Vacantes y Candidatos ya se dibujan igual (cabecera
+      gris, filas con separador, menú «⋯» al final, estado vacío con «Quitar filtros»), pero cada
+      una lo escribe a mano. Se sacan a `ui/` cuando los pida una tercera pantalla (Archivo o
+      Informes).
+- [ ] Aviso flotante como componente: hoy cada pantalla pinta el suyo (§ 7 de la auditoría).
 
 ## 1. Pantallas (por orden de uso)
 
@@ -33,9 +38,9 @@ Al retomar: seguir por la primera casilla sin marcar. Un commit por pantalla y p
 | 2 | Panel | `DashboardHeader.tsx`, `panel/*`, `VacanciesBlock.tsx`, `RecentGoogleFormsModule.tsx` | [x] PR 4 |
 | 3 | Vacantes (docentes y no docentes) | `vacancies/VacanciesView.tsx` | [x] PR 5 |
 | 4 | Vacante: formulario y criba | `vacancies/VacancyFormModal.tsx`, `vacancies/VacancyCandidateMatchModal.tsx`, `vacancies/CandidateColegiosInteresBadge.tsx` | [x] PR 6 (queda trocear el formulario) |
-| 5 | Candidatos: directorio | `candidates/CandidatesView.tsx` | [ ] siguiente |
-| 6 | Candidatos: ficha del aspirante | `candidates/CandidateProfileHeader.tsx`, `candidates/Tab*.tsx`, `CandidateModal.tsx` | [ ] |
-| 7 | Candidatos: altas e importación | `candidates/NewCandidateModal.tsx`, `candidates/MassiveCsvImportModal.tsx`, `candidates/FormImportView.tsx`, `candidates/DuplicateCandidatesPanel.tsx`, `candidates/AssignCandidateToVacancyModal.tsx` | [ ] |
+| 5 | Candidatos: directorio | `candidates/CandidatesView.tsx`, `candidates/AssignCandidateToVacancyModal.tsx` | [x] PR 7 |
+| 6 | Candidatos: ficha del aspirante | `candidates/CandidateProfileHeader.tsx`, `candidates/Tab*.tsx`, `CandidateModal.tsx` | [ ] siguiente |
+| 7 | Candidatos: altas e importación | `candidates/NewCandidateModal.tsx`, `candidates/MassiveCsvImportModal.tsx`, `candidates/FormImportView.tsx`, `candidates/DuplicateCandidatesPanel.tsx` | [ ] |
 | 8 | Calendario | `calendar/CalendarView.tsx`, `calendar/EventDetailModal.tsx` | [ ] |
 | 9 | Listados e informes | `reports/ReportsView.tsx`, `reports/ScheduledReportModal.tsx` | [ ] |
 | 10 | Comparar | `compare/CompareView.tsx`, `compare/ShareCommitteeModal.tsx` | [ ] |
@@ -53,6 +58,7 @@ Al retomar: seguir por la primera casilla sin marcar. Un commit por pantalla y p
 | Después de la PR 4 | 306 | 50 | 164 |
 | Después de la PR 5 (Vacantes) | 290 | 44 | 159 |
 | Después de la PR 6 (formulario y criba) | 245 | 44 | 154 |
+| Después de la PR 7 (directorio de Candidatos) | 235 | 43 | 147 |
 
 Los más repetidos antes de empezar: rótulos en mayúsculas espaciadas (271), `transition-all` (250),
 letra monoespaciada fuera de códigos, efecto cristal, paleta sin tokens, puntitos «·» entre datos,

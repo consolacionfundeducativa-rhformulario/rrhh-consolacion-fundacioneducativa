@@ -5,34 +5,32 @@ import {
   Briefcase,
   FolderLock,
   Award,
-  Search,
-  Users,
   ChevronRight,
-  Sparkles,
-  Cloud,
-  UserCheck,
   UserPlus,
   Save,
-  Building2,
   Archive,
-  X,
-  Calendar,
-  ArrowUpDown,
   ArrowUp,
   ArrowDown,
   CalendarPlus,
-  CheckCircle2,
-  ShieldCheck,
   GitMerge,
-  BellRing,
-  StickyNote
+  FileUp,
+  UserRound
 } from 'lucide-react';
+import { Button, PageHeader, SegmentedControl, cx } from '../ui';
+import { ActionMenu } from '../ui/ActionMenu';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { Dialog } from '../ui/Dialog';
+import { FIELD_CLASSES, SearchField, Select, TEXTAREA_CLASSES } from '../ui/Field';
+import { Switch } from '../ui/Switch';
+import { StatusLabel, type StatusTone } from '../ui/StatusLabel';
+import { formatCount } from '../panel/panelDates';
+import { displayProperName, joinEs } from '../../utils/displayText';
+import { schoolShortName } from '../../utils/schoolDisplay';
 import { FormImportView } from './FormImportView';
 import { ManualCandidateInput, NewCandidateModal } from './NewCandidateModal';
 import { MassiveCsvImportModal } from './MassiveCsvImportModal';
 import { DuplicateCandidatesModal, MergeClusterPayload } from './DuplicateCandidatesPanel';
 import { AssignCandidateToVacancyModal } from './AssignCandidateToVacancyModal';
-import { isSupabaseConfigured } from '../../services/supabase';
 import {
   autoHealCandidate,
 } from '../../services/canonicalCandidates';
@@ -63,8 +61,7 @@ import {
 import { getCandidateDetails, getEmptyCandidateDetails } from '../../data/candidateDetailsMock';
 import {
   CURSOS_ESCOLARES,
-  ANIOS_NATURALES,
-  MOTIVOS_CANDIDATOS_CONFIG
+  ANIOS_NATURALES
 } from '../../data/archiveMock';
 import { CandidateProfileHeader } from './CandidateProfileHeader';
 import { TabPersonal } from './TabPersonal';
@@ -145,6 +142,65 @@ interface CandidatesViewProps {
   onSaveCalendarEvent?: (event: CalendarEvent) => Promise<void>;
 }
 
+const CANDIDATE_STATUS_OPTIONS: CandidateStatus[] = ['En Proceso', 'Entrevistado', 'Apto', 'Contratado', 'Descartado'];
+
+const CANDIDATE_STATUS_LABEL: Record<CandidateStatus, string> = {
+  'En Proceso': 'En proceso',
+  Entrevistado: 'Entrevistado',
+  Apto: 'Apto',
+  Contratado: 'Contratado',
+  Descartado: 'Descartado',
+};
+
+const CANDIDATE_STATUS_TONE: Record<CandidateStatus, StatusTone> = {
+  'En Proceso': 'neutral',
+  Entrevistado: 'brand',
+  Apto: 'brand',
+  Contratado: 'success',
+  Descartado: 'muted',
+};
+
+/** Etapas y áreas docentes del filtro «Etapa o perfil» (el valor es el que entiende el filtro). */
+const DEPARTMENT_FILTER_OPTIONS = [
+  { value: 'Educación Infantil/Primaria', label: 'Infantil y Primaria' },
+  { value: 'Educación Infantil', label: 'Educación Infantil' },
+  { value: 'Educación Primaria', label: 'Educación Primaria' },
+  { value: 'Secundaria y Bachillerato', label: 'Secundaria y Bachillerato' },
+  { value: 'Departamento de Orientación', label: 'Orientación' },
+  { value: 'Área STEM & Nuevas Tecnologías', label: 'Ciencias y tecnología' },
+  { value: 'Idiomas', label: 'Idiomas' },
+];
+
+const CHECKBOX_CLASSES = 'size-4 cursor-pointer rounded border-neutral-300 accent-brand-600';
+const DATE_FILTER_CLASSES =
+  'h-9 rounded-lg border bg-white px-2 text-sm shadow-xs transition-colors hover:border-neutral-300 focus:border-brand-500';
+const PAGER_BUTTON =
+  'inline-flex size-8 items-center justify-center rounded-lg text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4';
+
+type DirectoryFollowUpLine = { text: string; title?: string; attention?: boolean };
+
+/** Motivos de archivo tal como se leen en la ventana. Lo que se guarda sigue siendo la etiqueta de archiveMock. */
+const ARCHIVE_REASON_TEXT: Record<MotivoArchivoCandidato, { label: string; hint: string }> = {
+  bolsa_reserva: { label: 'Bolsa de reserva', hint: 'Sigue disponible para los cursos siguientes.' },
+  descartado_criba: {
+    label: 'Descartado en la criba',
+    hint: 'No llega a los mínimos o le falta la titulación que habilita.',
+  },
+  no_supero_entrevista: { label: 'No superó el proceso', hint: 'Hizo la entrevista, pero no recibió oferta.' },
+  baja_voluntaria: { label: 'Retiró su candidatura', hint: 'Por cambio de residencia, otro empleo u otro motivo.' },
+  contratado_historico: {
+    label: 'Contratado en cursos anteriores',
+    hint: 'Ya se incorporó; su expediente de selección pasa al histórico.',
+  },
+  incompatibilidad_horaria: {
+    label: 'Horario o distancia',
+    hint: 'No puede cubrir la jornada o el colegio le queda lejos.',
+  },
+  expiracion_rgpd: { label: 'Plazo de custodia cumplido', hint: 'Han pasado los 2 años de custodia que marca el RGPD.' },
+};
+const ARCHIVE_REASON_KEYS = Object.keys(ARCHIVE_REASON_TEXT) as MotivoArchivoCandidato[];
+const DIALOG_LABEL = 'mb-1.5 block text-sm font-medium text-neutral-800';
+
 const getDefaultNextCourseLabel = (currentCourse?: string): string => {
   const m = (currentCourse || '').match(/(\d{4})/);
   if (m) {
@@ -193,10 +249,20 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
   const handleConfirmAssignToVacancy = async (vacancyId: string) => {
     if (onAssignCandidatesToVacancy && candidateIdsToAssign.length > 0) {
-      await onAssignCandidatesToVacancy(vacancyId, candidateIdsToAssign);
+      try {
+        await onAssignCandidatesToVacancy(vacancyId, candidateIdsToAssign);
+      } catch (error) {
+        console.error('[CandidatesView] Error asignando a la vacante:', error);
+        showFeedback('No se ha podido asignar a la vacante. Revisa la conexión e inténtalo de nuevo.');
+        throw error;
+      }
       setSelectedCandidateIds([]);
       setCandidateIdsToAssign([]);
-      showFeedback(`${candidateIdsToAssign.length} aspirante(s) asignado(s) a la vacante correctamente.`);
+      showFeedback(
+        candidateIdsToAssign.length === 1
+          ? 'Ficha asignada a la vacante.'
+          : `${formatCount(candidateIdsToAssign.length)} fichas asignadas a la vacante.`
+      );
     }
   };
   const archivedByCandidateIdMap = React.useMemo(
@@ -280,11 +346,11 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const [selectedZone, setSelectedZone] = useState<string>('todas');
   const [selectedDepartment, setSelectedDepartment] = useState<string>('todos');
   const [profileRoleFilter, setProfileRoleFilter] = useState<'all' | 'docente' | 'no_docente' | 'pendiente_clasificar'>('all');
-  const [selectedStage, setSelectedStage] = useState<string>('todas');
+  const [statusFilter, setStatusFilter] = useState<'todos' | CandidateStatus>('todos');
   const [nextCourseFilter, setNextCourseFilter] = useState<'todos' | 'con-alerta' | 'alertas-vencidas' | 'con-notas'>('todos');
   const [dateFrom, setDateFrom] = useState<string>('');
   const [dateTo, setDateTo] = useState<string>('');
-  const [dateSortOrder, setDateSortOrder] = useState<'default' | 'desc' | 'asc'>('desc');
+  const [dateSortOrder, setDateSortOrder] = useState<'desc' | 'asc'>('desc');
   const [isNewCandidateModalOpen, setIsNewCandidateModalOpen] = useState(false);
   const [isMassiveImportModalOpen, setIsMassiveImportModalOpen] = useState(false);
   const [isDuplicatesModalOpen, setIsDuplicatesModalOpen] = useState(false);
@@ -312,7 +378,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   // Reset page when search, filters, or sort order change
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, selectedZone, selectedDepartment, selectedStage, nextCourseFilter, dateFrom, dateTo, dateSortOrder]);
+  }, [searchQuery, selectedZone, selectedDepartment, statusFilter, profileRoleFilter, nextCourseFilter, dateFrom, dateTo, dateSortOrder]);
 
   const openPrintForSection = (
     sec?: 'all' | 'personal' | 'titulacion' | 'postulaA' | 'administracion' | 'valoracion'
@@ -388,6 +454,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       searchQuery.trim().length > 0 ||
       selectedZone !== 'todas' ||
       selectedDepartment.startsWith('perfil:') ||
+      statusFilter !== 'todos' ||
       nextCourseFilter !== 'todos' ||
       isDuplicatesModalOpen ||
       isDirectoryPrintModalOpen ||
@@ -399,6 +466,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     searchQuery,
     selectedZone,
     selectedDepartment,
+    statusFilter,
     nextCourseFilter,
     isDuplicatesModalOpen,
     isDirectoryPrintModalOpen,
@@ -406,10 +474,18 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     onEnsureAllCandidateDetails,
   ]);
 
+  const toastTimerRef = React.useRef<number | null>(null);
   const showFeedback = (msg: string) => {
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    toastTimerRef.current = window.setTimeout(() => setToastMessage(null), 4000);
   };
+  React.useEffect(
+    () => () => {
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    },
+    []
+  );
 
   const handleExportSpreadsheet = async () => {
     const sourcePreCheck =
@@ -424,10 +500,10 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
     let hydratedMapSnapshot: Record<string, CandidateDetailed> = {};
     if (selectedCandidateIds.length > 0 && selectedCandidateIds.length <= 100 && onEnsureCandidateDetailsBatch) {
-      showFeedback('Preparando expedientes completos para la exportación...');
+      showFeedback('Preparando la exportación…');
       hydratedMapSnapshot = await onEnsureCandidateDetailsBatch(sourcePreCheck.map((c) => c.id));
     } else if (onEnsureAllCandidateDetails) {
-      showFeedback('Descargando expedientes detallados para exportar...');
+      showFeedback('Descargando las fichas para exportar…');
       hydratedMapSnapshot = await onEnsureAllCandidateDetails();
     }
 
@@ -455,7 +531,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       'Colegios de interés',
       'Nivel Inglés',
       'DECA',
-      'Fase actual',
+      'Estado',
     ];
 
     const rows = sourceList.map((cand) => {
@@ -493,7 +569,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     URL.revokeObjectURL(url);
 
     showFeedback(
-      `Hoja de cálculo exportada con ${sourceList.length.toLocaleString('es-ES')} aspirantes.`
+      `Hoja de cálculo exportada con ${formatCount(sourceList.length)} ${sourceList.length === 1 ? 'aspirante' : 'aspirantes'}.`
     );
   };
 
@@ -777,8 +853,8 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     { value: 'todas', label: 'Todas las zonas' },
     { value: 'zona-levante', label: 'Levante (Castellón)' },
     { value: 'zona-murcia', label: 'Murcia (Caravaca y Espinardo)' },
-    { value: 'zona-centro', label: 'Zona Centro (Madrid y Toledo)' },
-    { value: 'zona-sede', label: 'SEDE Fundación Educativa' },
+    { value: 'zona-centro', label: 'Centro (Madrid y Toledo)' },
+    { value: 'zona-sede', label: 'Sede de la Fundación' },
     { value: 'zona-zaragoza', label: 'Zaragoza' },
     { value: 'zona-menorca', label: 'Menorca' },
     { value: 'zona-tarragona', label: 'Tarragona (Reus y Tortosa)' },
@@ -835,7 +911,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       !trimmedQuery &&
       selectedZone === 'todas' &&
       selectedDepartment === 'todos' &&
-      selectedStage === 'todas' &&
+      statusFilter === 'todos' &&
       nextCourseFilter === 'todos' &&
       profileRoleFilter === 'all' &&
       !hasDateRangeFilter
@@ -853,9 +929,9 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     const targetPerfilNorm = rawPerfil ? normStr(rawPerfil) : '';
 
     return candidatesList.filter((c) => {
-      if (selectedStage !== 'todas' && c.stage !== selectedStage) return false;
-
       const candDetailed = localDetailedEdits[c.id] || detailedMap?.[c.id];
+
+      if (statusFilter !== 'todos' && (candDetailed?.estadoGeneral || 'En Proceso') !== statusFilter) return false;
 
       if (profileRoleFilter !== 'all') {
         const role = getCandidateProfileRole(c, candDetailed);
@@ -998,7 +1074,8 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     deferredSearchQuery,
     selectedZone,
     selectedDepartment,
-    selectedStage,
+    statusFilter,
+    profileRoleFilter,
     nextCourseFilter,
     hasDateRangeFilter,
     dateFromMs,
@@ -1029,7 +1106,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   }, [candidatesList, localDetailedEdits, detailedMap]);
 
   const sortedCandidates = React.useMemo(() => {
-    if (dateSortOrder === 'default' || dateSortOrder === 'desc') {
+    if (dateSortOrder === 'desc') {
       return filteredCandidates;
     }
     return [...filteredCandidates].sort((a, b) => {
@@ -1043,9 +1120,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   }, [filteredCandidates, dateSortOrder, getCandidateRegSortMs]);
 
   const toggleDateSortOrder = () => {
-    setDateSortOrder((prev) =>
-      prev === 'default' ? 'desc' : prev === 'desc' ? 'asc' : 'default'
-    );
+    setDateSortOrder((prev) => (prev === 'asc' ? 'desc' : 'asc'));
   };
 
   // Pagination calculations
@@ -1105,8 +1180,10 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
   const handleConfirmDelete = async () => {
     const idsToRemove = candidatesToDelete;
-    setCandidatesList((prev) => prev.filter((c) => !idsToRemove.includes(c.id)));
-    setSelectedCandidateIds((prev) => prev.filter((id) => !idsToRemove.includes(id)));
+    const removeSet = new Set(idsToRemove);
+    const removed = candidatesList.filter((c) => removeSet.has(c.id));
+    setCandidatesList((prev) => prev.filter((c) => !removeSet.has(c.id)));
+    setSelectedCandidateIds((prev) => prev.filter((id) => !removeSet.has(id)));
     setIsDeleteModalOpen(false);
     setCandidatesToDelete([]);
     try {
@@ -1114,10 +1191,19 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       if (onDeleteCandidates) {
         onDeleteCandidates(idsToRemove);
       }
-      showFeedback(`Se han eliminado ${idsToRemove.length} candidatos de la base de datos.`);
+      showFeedback(
+        idsToRemove.length === 1 ? 'Ficha eliminada.' : `${formatCount(idsToRemove.length)} fichas eliminadas.`
+      );
     } catch (e) {
       console.error(e);
-      showFeedback('Error al eliminar candidatos de Supabase.');
+      // No se ha borrado nada: vuelven a la lista.
+      setCandidatesList((prev) => {
+        const present = new Set(prev.map((c) => c.id));
+        return sortCandidatesByRegistrationDateDesc([...prev, ...removed.filter((c) => !present.has(c.id))]);
+      });
+      showFeedback(
+        `No se ${idsToRemove.length === 1 ? 'ha podido eliminar la ficha' : 'han podido eliminar las fichas'}. Revisa la conexión e inténtalo de nuevo.`
+      );
     }
   };
 
@@ -1206,17 +1292,18 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       }
     }
 
+    const firstName = displayProperName(prepared[0]?.candidate.name);
     if (payload.keepActiveInNextCourse) {
       showFeedback(
         prepared.length === 1
-          ? `${prepared[0].candidate.name} retirado/a del curso ${payload.sourceCourse}, incluido/a para Curso ${payload.targetCourse} y guardado/a en Bolsa de Reserva.`
-          : `${prepared.length} candidatos retirados del curso ${payload.sourceCourse}, incluidos para Curso ${payload.targetCourse} y guardados en Bolsa de Reserva.`
+          ? `La ficha de ${firstName} pasa al curso ${payload.targetCourse} y queda en la bolsa de reserva.`
+          : `${formatCount(prepared.length)} fichas pasan al curso ${payload.targetCourse} y quedan en la bolsa de reserva.`
       );
     } else {
       showFeedback(
         prepared.length === 1
-          ? `${prepared[0].candidate.name} retirado/a del curso ${payload.sourceCourse} y custodiado/a en Archivo e Histórico → Bolsa de Reserva (${payload.targetCourse}).`
-          : `${prepared.length} candidatos retirados del curso ${payload.sourceCourse} y custodiados en Archivo e Histórico → Bolsa de Reserva (${payload.targetCourse}).`
+          ? `La ficha de ${firstName} queda en la bolsa de reserva, dentro de Archivo.`
+          : `${formatCount(prepared.length)} fichas quedan en la bolsa de reserva, dentro de Archivo.`
       );
     }
   };
@@ -1267,7 +1354,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       setBolsaObservaciones('');
     } catch (err) {
       console.error('Error al incluir en bolsa:', err);
-      showFeedback('Error al registrar la inclusión en Bolsa de Reserva.');
+      showFeedback('No se ha podido incluir en la bolsa. Revisa la conexión e inténtalo de nuevo.');
     } finally {
       setIsSavingBolsa(false);
     }
@@ -1294,7 +1381,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
         });
       } catch (err) {
         console.error('Error al incluir en bolsa:', err);
-        showFeedback('Error al sincronizar Bolsa de Reserva.');
+        showFeedback('No se ha podido incluir en la bolsa. Revisa la conexión e inténtalo de nuevo.');
       } finally {
         setArchiveObservaciones('');
         setIsArchiving(false);
@@ -1332,8 +1419,6 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
 
     setIsArchiveModalOpen(false);
     setCandidatesToArchive([]);
-    const motivoLabel = MOTIVOS_CANDIDATOS_CONFIG[archiveMotivo]?.label || archiveMotivo;
-
     try {
       if (onArchiveCandidates) {
         await onArchiveCandidates(
@@ -1348,12 +1433,12 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       }
       showFeedback(
         itemsToArchive.length === 1
-          ? `${itemsToArchive[0].candidate.name} archivado/a en Archivo e Histórico (${motivoLabel}).`
-          : `${itemsToArchive.length} candidatos archivados en Archivo e Histórico (${motivoLabel}).`
+          ? `Ficha de ${displayProperName(itemsToArchive[0].candidate.name)} archivada.`
+          : `${formatCount(itemsToArchive.length)} fichas archivadas.`
       );
     } catch (err) {
       console.error('Error al archivar candidatos:', err);
-      showFeedback('Error al mover los expedientes a Archivo e Histórico.');
+      showFeedback('No se ha podido archivar. Revisa la conexión e inténtalo de nuevo.');
     } finally {
       setArchiveObservaciones('');
       setIsArchiving(false);
@@ -1714,82 +1799,186 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     return { ...(detailedMap || {}), ...localDetailedEdits };
   }, [isNewCandidateModalOpen, isDuplicatesModalOpen, isMassiveImportModalOpen, detailedMap, localDetailedEdits]);
 
+  const directorySchools = React.useMemo(() => getSchoolsSettings(), []);
+
+  /** Nombre corto del colegio («Burriana») a partir del texto que eligió el aspirante. */
+  const getSchoolLabel = (rawSchool: string): string =>
+    schoolShortName(resolveSchoolRecord(undefined, rawSchool, directorySchools), rawSchool) || rawSchool;
+
+  /** Bolsa, alertas y notas de próximo curso, como líneas cortas bajo el estado. */
+  const getDirectoryFollowUpLines = (
+    cand: Candidate,
+    healedSummary: Candidate,
+    healedDetailed: CandidateDetailed
+  ): DirectoryFollowUpLine[] => {
+    const lines: DirectoryFollowUpLine[] = [];
+    const renewedTag = healedSummary.tags?.find((t) => t.startsWith('Renovado '));
+    const hasBolsaTag = healedSummary.tags?.includes('Bolsa de Reserva');
+    const hasArchivedBolsa = archivedBolsaCandidateIdSet.has(cand.id);
+    const renewedTarget =
+      cand.cursoEscolar || healedDetailed.cursoEscolar || (renewedTag ? renewedTag.replace('Renovado ', '') : undefined);
+    const renewedFrom = cand.renovadoDesdeCurso || healedDetailed.renovadoDesdeCurso;
+    if (renewedFrom || renewedTag || hasBolsaTag || hasArchivedBolsa) {
+      lines.push({
+        text: `${hasBolsaTag || hasArchivedBolsa ? 'En la bolsa' : 'Renovado'}${renewedTarget ? ` ${renewedTarget}` : ''}`,
+        title: renewedFrom
+          ? `En la bolsa para ${renewedTarget || 'el curso siguiente'} (desde ${renewedFrom}), con sus valoraciones.`
+          : 'En la bolsa de reserva.',
+      });
+    }
+    const nc = getCandidateNextCourseSummary(healedDetailed, cand);
+    if (nc.hasActiveAlert && nc.alert) {
+      lines.push({
+        text: nc.isDueOrToday ? 'Aviso para hoy' : `Alerta ${nc.alert.cursoObjetivo}`,
+        attention: nc.isDueOrToday,
+        title: [
+          `Alerta del curso ${nc.alert.cursoObjetivo} (${nc.alert.anioObjetivo})`,
+          nc.alert.fechaAlerta ? `Aviso: ${formatIsoDateEs(nc.alert.fechaAlerta)}` : '',
+          nc.alert.motivo,
+          nc.alert.resumen || nc.latestNote?.texto || '',
+        ]
+          .filter(Boolean)
+          .join('. '),
+      });
+    } else if (nc.notes.length > 0) {
+      lines.push({
+        text: `Nota ${nc.notes[0].cursoObjetivo}${nc.notes.length > 1 ? ` (${nc.notes.length})` : ''}`,
+        title: nc.latestNote?.texto || 'Con notas para el próximo curso.',
+      });
+    }
+    return lines;
+  };
+
+  const directoryFilterDescription = [
+    `Zona: ${ZONE_FILTER_OPTIONS.find((z) => z.value === selectedZone)?.label || 'todas'}`,
+    `Etapa o perfil: ${
+      selectedDepartment === 'todos'
+        ? 'todos'
+        : selectedDepartment.startsWith('perfil:')
+        ? selectedDepartment.slice(7)
+        : DEPARTMENT_FILTER_OPTIONS.find((d) => d.value === selectedDepartment)?.label ||
+          (selectedDepartment === 'PAS' ? 'personal no docente' : selectedDepartment)
+    }`,
+    statusFilter !== 'todos' ? `Estado: ${CANDIDATE_STATUS_LABEL[statusFilter]}` : '',
+    hasDateRangeFilter
+      ? `Registrados${dateFrom ? ` desde el ${formatInputDateEs(dateFrom)}` : ''}${dateTo ? ` hasta el ${formatInputDateEs(dateTo)}` : ''}`
+      : '',
+    searchQuery.trim() ? `Búsqueda: «${searchQuery.trim()}»` : '',
+  ]
+    .filter(Boolean)
+    .join('; ');
+
+  const hasActiveDirectoryFilters =
+    searchQuery.trim().length > 0 ||
+    selectedZone !== 'todas' ||
+    selectedDepartment !== 'todos' ||
+    statusFilter !== 'todos' ||
+    nextCourseFilter !== 'todos' ||
+    profileRoleFilter !== 'all' ||
+    hasDateRangeFilter;
+
+  const resetDirectoryFilters = () => {
+    setSearchQuery('');
+    setSelectedZone('todas');
+    setSelectedDepartment('todos');
+    setStatusFilter('todos');
+    setNextCourseFilter('todos');
+    setProfileRoleFilter('all');
+    setDateFrom('');
+    setDateTo('');
+  };
+
+  /** El nombre tal como sale en la fila del directorio. */
+  const candidateDisplayName = (cand?: Candidate) => {
+    if (!cand) return '';
+    const det = getResolvedDetailed(cand.id) || getCandidateDetails(cand);
+    return displayProperName(autoHealCandidate(cand, det).healedSummary.name);
+  };
+
+  /** «Ana, Luis y Marta» o, si son más de cinco, «Ana, Luis, Marta, Pedro, Sara y 12 más». */
+  const listNamesForDialog = (names: string[], total = names.length) => {
+    const shown = names.slice(0, 5);
+    const rest = total - shown.length;
+    return rest > 0 ? `${shown.join(', ')} y ${formatCount(rest)} más` : joinEs(shown);
+  };
+
+  const deleteDialogNames = isDeleteModalOpen
+    ? listNamesForDialog(
+        candidatesToDelete
+          .slice(0, 5)
+          .map((id) => candidateDisplayName(candidatesList.find((c) => c.id === id)))
+          .filter(Boolean),
+        candidatesToDelete.length
+      )
+    : '';
+
+  const closeArchiveModal = () => {
+    if (isArchiving) return;
+    setIsArchiveModalOpen(false);
+    setCandidatesToArchive([]);
+  };
+
+  const closeBolsaModal = () => {
+    if (isSavingBolsa) return;
+    setIsBolsaModalOpen(false);
+    setCandidatesForBolsa([]);
+  };
+
+  const archiveCount = candidatesToArchive.length;
+  const archiveMovesToNextCourse = archiveMotivo === 'bolsa_reserva' && archiveKeepActiveIfBolsa;
+  const bolsaCount = candidatesForBolsa.length;
+
   return (
     <div className="space-y-5 w-full min-w-0">
-      {/* BARRA SUPERIOR LIMPIA: TÍTULO Y VISTAS DE CANDIDATOS */}
-      <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs px-5 py-4 sm:px-6 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h2 className="text-lg sm:text-xl font-bold text-neutral-950 tracking-tight">
-              Candidatos
-            </h2>
-            <span className="text-xs font-medium text-neutral-500 tabular-nums">
-              · Curso {academicYear || '2026/27'} · {candidatesList.length.toLocaleString('es-ES')} aspirantes
-            </span>
-            {(isLoadingCandidatesInitial || isStreamingMoreCandidates || isLoadingAllDetails) && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-2xs font-semibold bg-brand-50 text-brand-700 border border-brand-200">
-                <span className="w-1.5 h-1.5 rounded-full bg-brand-600 animate-pulse" />
+      <PageHeader
+        title="Candidatos"
+        description={
+          <>
+            Curso {academicYear || '2026/27'}, {formatCount(candidatesList.length)}{' '}
+            {candidatesList.length === 1 ? 'aspirante' : 'aspirantes'}.
+            {isLoadingCandidatesInitial || isStreamingMoreCandidates || isLoadingAllDetails ? (
+              <span role="status" className="text-neutral-500">
+                {' '}
                 {isLoadingCandidatesInitial
-                  ? 'Cargando candidatos...'
+                  ? 'Cargando candidatos…'
                   : isLoadingAllDetails
-                  ? 'Cargando expedientes detallados...'
-                  : 'Cargando más registros...'}
+                  ? 'Cargando los expedientes…'
+                  : 'Cargando más registros…'}
               </span>
-            )}
-          </div>
-          <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
-            Directorio de aspirantes, expediente en 6 pasos (incluye Bolsa de Reserva) e importación desde Google Forms.
-          </p>
-        </div>
-
-        {/* Selector de vista con colores diferenciados */}
-        <div className="inline-flex flex-wrap items-center gap-2 self-start xl:self-auto shrink-0">
-          <button
-            type="button"
-            onClick={() => setViewMode('directory')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer whitespace-nowrap shrink-0 border ${
-              viewMode === 'directory'
-                ? 'bg-neutral-900 text-white border-neutral-900 shadow-xs'
-                : 'bg-neutral-50 hover:bg-neutral-100 text-neutral-800 border-neutral-200'
-            }`}
-          >
-            <Users className={`w-4 h-4 shrink-0 ${viewMode === 'directory' ? 'text-amber-300' : 'text-neutral-600'}`} />
-            <span>Directorio</span>
-            <span className={`text-xs font-mono tabular-nums ${viewMode === 'directory' ? 'text-neutral-300' : 'text-neutral-500'}`}>
-              {candidatesList.length.toLocaleString('es-ES')}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setViewMode('profile')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer whitespace-nowrap shrink-0 border ${
-              viewMode === 'profile'
-                ? 'bg-brand-600 text-white border-brand-600 shadow-xs'
-                : 'bg-brand-50 hover:bg-brand-100 text-brand-800 border-brand-200'
-            }`}
-          >
-            <UserCheck className={`w-4 h-4 shrink-0 ${viewMode === 'profile' ? 'text-white' : 'text-brand-600'}`} />
-            <span>Ficha del aspirante</span>
-            <span className={`text-xs max-w-[110px] truncate hidden sm:inline ${viewMode === 'profile' ? 'text-brand-100' : 'text-brand-600'}`}>
-              · {currentDetailed.personal.nombre.split(' ')[0]}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setViewMode('forms-inbox')}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer whitespace-nowrap shrink-0 border ${
-              viewMode === 'forms-inbox'
-                ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border-indigo-200'
-            }`}
-          >
-            <Cloud className={`w-4 h-4 shrink-0 ${viewMode === 'forms-inbox' ? 'text-white' : 'text-indigo-600'}`} />
-            <span>Formularios Google</span>
-          </button>
-        </div>
-      </div>
+            ) : null}
+          </>
+        }
+        actions={
+          <>
+            <SegmentedControl
+              ariaLabel="Vista de candidatos"
+              size="md"
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { value: 'directory', label: 'Directorio' },
+                { value: 'profile', label: 'Ficha' },
+                { value: 'forms-inbox', label: 'Formularios Google' },
+              ]}
+            />
+            {viewMode === 'directory' ? (
+              <ActionMenu
+                label="Más acciones del directorio"
+                buttonText="Más"
+                items={[
+                  { label: 'Importar desde CSV', icon: <FileUp />, onSelect: () => setIsMassiveImportModalOpen(true) },
+                  { label: 'Exportar a hoja de cálculo', icon: <FileSpreadsheet />, onSelect: () => void handleExportSpreadsheet() },
+                  { label: 'Imprimir el listado', icon: <Printer />, onSelect: () => setIsDirectoryPrintModalOpen(true) },
+                  { label: 'Buscar duplicados', icon: <GitMerge />, onSelect: () => setIsDuplicatesModalOpen(true) },
+                ]}
+              />
+            ) : null}
+            <Button variant="primary" icon={<UserPlus aria-hidden="true" />} onClick={() => setIsNewCandidateModalOpen(true)}>
+              Nuevo candidato
+            </Button>
+          </>
+        }
+      />
 
       {viewMode === 'forms-inbox' ? (
         <FormImportView
@@ -1798,959 +1987,522 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
           showToast={showFeedback}
         />
       ) : viewMode === 'directory' ? (
-        /* DIRECTORIO DE CANDIDATOS */
-        <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs p-5 sm:p-6">
-          {/* Filtros y acciones en dos grupos ordenados */}
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 pb-5 mb-4 border-b border-neutral-100">
-            <div className="flex flex-wrap items-center gap-2.5 flex-1">
-              <div className="relative flex-1 min-w-[220px] max-w-xs">
-                <Search className="w-4 h-4 text-neutral-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Buscar por nombre, perfil, especialidad, colegio o DNI..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-3.5 py-2 text-sm rounded-xl border border-neutral-200 bg-neutral-50/50 focus:bg-white focus:outline-none focus:border-brand-600 text-neutral-900"
-                />
-              </div>
-
-              <select
-                aria-label="Filtrar por zona"
-                value={selectedZone}
-                onChange={(e) => setSelectedZone(e.target.value)}
-                className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border focus:outline-none focus:border-brand-600 cursor-pointer ${
-                  selectedZone !== 'todas'
-                    ? 'bg-brand-50 text-brand-900 border-brand-300'
-                    : 'bg-white text-neutral-800 border-neutral-200'
-                }`}
-              >
-                {ZONE_FILTER_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                aria-label="Filtrar por departamento o perfil"
-                value={selectedDepartment}
-                onChange={(e) => setSelectedDepartment(e.target.value)}
-                className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border focus:outline-none focus:border-brand-600 cursor-pointer ${
-                  selectedDepartment !== 'todos'
-                    ? 'bg-cyan-50 text-cyan-950 border-cyan-300'
-                    : 'bg-white text-neutral-800 border-neutral-200'
-                }`}
-              >
-                <option value="todos">Todos los departamentos y perfiles</option>
-                <optgroup label="Departamentos docentes">
-                  <option value="Educación Infantil/Primaria">Educación Infantil y Primaria</option>
-                  <option value="Educación Infantil">Educación Infantil</option>
-                  <option value="Educación Primaria">Educación Primaria</option>
-                  <option value="Secundaria y Bachillerato">Secundaria y Bachillerato</option>
-                  <option value="Departamento de Orientación">Departamento de Orientación</option>
-                  <option value="Área STEM & Nuevas Tecnologías">Área STEM & Nuevas Tecnologías</option>
-                  <option value="Idiomas">Idiomas</option>
-                </optgroup>
-                <optgroup label="No Docentes / PAS">
-                  <option value="PAS">PAS (Administración y Servicios)</option>
-                  {perfilesPasOptions.map((perfil) => (
-                    <option key={perfil} value={`perfil:${perfil}`}>
-                      {perfil}
+        <section aria-label="Directorio de candidatos" className="rounded-2xl border border-neutral-200 bg-white shadow-xs">
+          <div className="space-y-2 border-b border-neutral-100 p-4 sm:px-5">
+            <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
+              <SearchField
+                label="Buscar candidatos"
+                placeholder="Buscar por nombre, DNI, titulación o colegio"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                className="w-full xl:min-w-48 xl:flex-1"
+              />
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:flex xl:shrink-0">
+                <Select
+                  label="Zona"
+                  value={selectedZone}
+                  onChange={(event) => setSelectedZone(event.target.value)}
+                  active={selectedZone !== 'todas'}
+                  className="xl:w-44"
+                >
+                  <option value="todas">Zona</option>
+                  {ZONE_FILTER_OPTIONS.filter((opt) => opt.value !== 'todas').map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
                     </option>
                   ))}
-                </optgroup>
-              </select>
-
-              <select
-                aria-label="Filtrar por fase"
-                value={selectedStage}
-                onChange={(e) => setSelectedStage(e.target.value)}
-                className="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white text-neutral-800 border border-neutral-200 focus:outline-none focus:border-brand-600 cursor-pointer"
-              >
-                <option value="todas">Todas las fases</option>
-                <option value="revision">Revisión Curricular</option>
-                <option value="competencias">Cuestionario Competencias</option>
-                <option value="entrevista">Entrevista Dirección</option>
-                <option value="simulacion">Simulación de Clase</option>
-                <option value="oferta">Oferta Final</option>
-                <option value="contratado">Contratado</option>
-                <option value="descartado">Descartado</option>
-              </select>
-
-              <select
-                aria-label="Filtrar por notas y alertas de próximo curso"
-                value={nextCourseFilter}
-                onChange={(e) =>
-                  setNextCourseFilter(
-                    e.target.value as 'todos' | 'con-alerta' | 'alertas-vencidas' | 'con-notas'
-                  )
-                }
-                className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border focus:outline-none focus:border-amber-600 cursor-pointer ${
-                  nextCourseFilter !== 'todos'
-                    ? 'bg-amber-50 text-amber-950 border-amber-300'
-                    : 'bg-white text-neutral-800 border-neutral-200'
-                }`}
-              >
-                <option value="todos">Alertas próx. curso: Todas</option>
-                <option value="con-alerta">
-                  Con alerta activa ({nextCourseStats.activeAlertsCount})
-                </option>
-                <option value="alertas-vencidas">
-                  Alertas vencidas / hoy ({nextCourseStats.dueAlertsCount})
-                </option>
-                <option value="con-notas">
-                  Con notas o alertas próx. curso ({nextCourseStats.withNotesCount})
-                </option>
-              </select>
-
-              <select
-                aria-label="Ordenar por fecha de entrada"
-                value={dateSortOrder}
-                onChange={(e) => setDateSortOrder(e.target.value as 'default' | 'desc' | 'asc')}
-                className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border focus:outline-none focus:border-brand-600 cursor-pointer ${
-                  dateSortOrder !== 'default'
-                    ? 'bg-indigo-50 text-indigo-900 border-indigo-300'
-                    : 'bg-white text-neutral-800 border-neutral-200'
-                }`}
-              >
-                <option value="default">Orden original</option>
-                <option value="desc">Fecha entrada: Más recientes</option>
-                <option value="asc">Fecha entrada: Más antiguos</option>
-              </select>
-
-              {/* Filtro por rango de fecha (Desde / Hasta) para selección y archivo masivo */}
-              <div
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs ${
-                  hasDateRangeFilter
-                    ? 'bg-brand-50 border-brand-300 text-brand-950'
-                    : 'bg-white border-neutral-200 text-neutral-700'
-                }`}
-              >
-                <Calendar className={`w-3.5 h-3.5 shrink-0 ${hasDateRangeFilter ? 'text-brand-600' : 'text-neutral-400'}`} />
-                <label className="text-2xs font-semibold text-neutral-500" htmlFor="cand-date-from">
-                  Desde
-                </label>
+                </Select>
+                <Select
+                  label="Etapa o perfil"
+                  value={selectedDepartment}
+                  onChange={(event) => setSelectedDepartment(event.target.value)}
+                  active={selectedDepartment !== 'todos'}
+                  className="xl:w-44"
+                >
+                  <option value="todos">Etapa o perfil</option>
+                  <optgroup label="Docentes">
+                    {DEPARTMENT_FILTER_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="No docentes">
+                    <option value="PAS">Todo el personal no docente</option>
+                    {perfilesPasOptions.map((perfil) => (
+                      <option key={perfil} value={`perfil:${perfil}`}>
+                        {perfil}
+                      </option>
+                    ))}
+                  </optgroup>
+                </Select>
+                <Select
+                  label="Estado"
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value as 'todos' | CandidateStatus)}
+                  active={statusFilter !== 'todos'}
+                  className="xl:w-36"
+                >
+                  <option value="todos">Estado</option>
+                  {CANDIDATE_STATUS_OPTIONS.map((status) => (
+                    <option key={status} value={status}>
+                      {CANDIDATE_STATUS_LABEL[status]}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  label="Seguimiento del próximo curso"
+                  value={nextCourseFilter}
+                  onChange={(event) =>
+                    setNextCourseFilter(event.target.value as 'todos' | 'con-alerta' | 'alertas-vencidas' | 'con-notas')
+                  }
+                  active={nextCourseFilter !== 'todos'}
+                  className="xl:w-40"
+                >
+                  <option value="todos">Seguimiento</option>
+                  <option value="con-alerta">Con alerta ({formatCount(nextCourseStats.activeAlertsCount)})</option>
+                  <option value="alertas-vencidas">
+                    Aviso para hoy o vencido ({formatCount(nextCourseStats.dueAlertsCount)})
+                  </option>
+                  <option value="con-notas">Con notas ({formatCount(nextCourseStats.withNotesCount)})</option>
+                </Select>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="max-w-full overflow-x-auto">
+              <SegmentedControl
+                ariaLabel="Tipo de perfil"
+                value={profileRoleFilter}
+                onChange={setProfileRoleFilter}
+                options={[
+                  { value: 'all', label: 'Todos' },
+                  { value: 'docente', label: 'Docentes' },
+                  { value: 'no_docente', label: 'No docentes' },
+                  { value: 'pendiente_clasificar', label: 'Por clasificar' },
+                ]}
+              />
+              </div>
+              <div className="grid w-full grid-cols-[auto_1fr] items-center gap-2 text-sm text-neutral-600 sm:flex sm:w-auto">
+                <label htmlFor="cand-date-from">Registrados desde</label>
                 <input
                   id="cand-date-from"
                   type="date"
-                  aria-label="Fecha registro desde"
                   value={dateFrom}
-                  onChange={(e) => setDateFrom(e.target.value)}
-                  className="bg-transparent text-xs font-medium text-neutral-900 focus:outline-none cursor-pointer"
+                  onChange={(event) => setDateFrom(event.target.value)}
+                  className={cx(
+                    DATE_FILTER_CLASSES,
+                    'w-full sm:w-auto',
+                    dateFrom ? 'border-brand-300 bg-brand-50/50 text-neutral-900' : 'border-neutral-200 text-neutral-700'
+                  )}
                 />
-                <span className="text-neutral-300">–</span>
-                <label className="text-2xs font-semibold text-neutral-500" htmlFor="cand-date-to">
-                  Hasta
+                <label htmlFor="cand-date-to" className="justify-self-end">
+                  hasta
                 </label>
                 <input
                   id="cand-date-to"
                   type="date"
-                  aria-label="Fecha registro hasta"
                   value={dateTo}
-                  onChange={(e) => setDateTo(e.target.value)}
-                  className="bg-transparent text-xs font-medium text-neutral-900 focus:outline-none cursor-pointer"
+                  onChange={(event) => setDateTo(event.target.value)}
+                  className={cx(
+                    DATE_FILTER_CLASSES,
+                    'w-full sm:w-auto',
+                    dateTo ? 'border-brand-300 bg-brand-50/50 text-neutral-900' : 'border-neutral-200 text-neutral-700'
+                  )}
                 />
-                {hasDateRangeFilter && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDateFrom('');
-                      setDateTo('');
-                    }}
-                    className="p-0.5 text-neutral-400 hover:text-neutral-800 rounded cursor-pointer"
-                    title="Limpiar filtro de fechas"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
               </div>
-
-              <span className="text-xs font-medium text-neutral-500 tabular-nums whitespace-nowrap px-1">
-                {sortedCandidates.length.toLocaleString('es-ES')} de {candidatesList.length.toLocaleString('es-ES')}
-              </span>
-            </div>
-
-            {/* Píldoras de filtro rápido por perfil docente / no docente / por clasificar */}
-            <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-neutral-100 mt-3">
-              <span className="text-xs font-bold text-neutral-500 uppercase tracking-wider mr-1">Perfil candidato:</span>
-              <button
-                type="button"
-                onClick={() => setProfileRoleFilter('all')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                  profileRoleFilter === 'all'
-                    ? 'bg-neutral-900 text-white shadow-xs'
-                    : 'bg-neutral-100 hover:bg-neutral-200 text-neutral-700'
-                }`}
-              >
-                Todos ({candidatesList.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setProfileRoleFilter('docente')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                  profileRoleFilter === 'docente'
-                    ? 'bg-brand-600 text-white shadow-xs'
-                    : 'bg-brand-50 hover:bg-brand-100 text-brand-800'
-                }`}
-              >
-                Docentes
-              </button>
-              <button
-                type="button"
-                onClick={() => setProfileRoleFilter('no_docente')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                  profileRoleFilter === 'no_docente'
-                    ? 'bg-teal-600 text-white shadow-xs'
-                    : 'bg-teal-50 hover:bg-teal-100 text-teal-800'
-                }`}
-              >
-                No Docentes (PAS)
-              </button>
-              <button
-                type="button"
-                onClick={() => setProfileRoleFilter('pendiente_clasificar')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                  profileRoleFilter === 'pendiente_clasificar'
-                    ? 'bg-amber-600 text-white shadow-xs'
-                    : 'bg-amber-50 hover:bg-amber-100 text-amber-900'
-                }`}
-              >
-                Por clasificar
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 shrink-0 pt-2">
-              <button
-                type="button"
-                onClick={() => setIsNewCandidateModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
-                title="Registrar un nuevo candidato manualmente"
-              >
-                <UserPlus className="w-4 h-4 shrink-0" />
-                <span>Nuevo candidato</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsMassiveImportModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
-                title="Importar candidatos por CSV a Supabase"
-              >
-                <FileSpreadsheet className="w-4 h-4 shrink-0" />
-                <span>Importar CSV</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleExportSpreadsheet}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
-                title="Descargar el listado actual compatible con Excel y Google Sheets"
-              >
-                <FileSpreadsheet className="w-4 h-4 shrink-0" />
-                <span>Exportar a Hoja de cálculo</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsDuplicatesModalOpen(true)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0 border ${
-                  dbDuplicateCount > 0
-                    ? 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300'
-                    : 'bg-neutral-50 hover:bg-neutral-100 text-neutral-700 border-neutral-200'
-                }`}
-                title="Detectar y fusionar candidatos duplicados por DNI, Email o Nombre y Teléfono"
-              >
-                <GitMerge className={`w-4 h-4 shrink-0 ${dbDuplicateCount > 0 ? 'text-amber-700' : 'text-neutral-500'}`} />
-                <span>Duplicados</span>
-                {dbDuplicateCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-2xs font-bold tabular-nums">
-                    {dbDuplicateCount}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsDirectoryPrintModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold transition-colors shadow-2xs cursor-pointer whitespace-nowrap shrink-0"
-                title="Imprimir el listado actual o generar PDF"
-              >
-                <Printer className="w-4 h-4 shrink-0" />
-                <span>Imprimir</span>
-              </button>
+              {hasActiveDirectoryFilters ? (
+                <Button variant="ghost" size="sm" onClick={resetDirectoryFilters}>
+                  Quitar filtros
+                </Button>
+              ) : null}
             </div>
           </div>
 
-          {/* Barra rápida de Alertas y Notas para Próximo Curso / Año */}
-          {(nextCourseStats.activeAlertsCount > 0 || nextCourseStats.withNotesCount > 0) && (
-            <div className="mb-4 px-4 py-2.5 rounded-2xl bg-amber-50/70 border border-amber-200/90 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-              <div className="flex flex-wrap items-center gap-2 text-amber-950">
-                <BellRing className="w-4 h-4 text-amber-700 shrink-0" />
-                <span>
-                  Seguimiento próximo curso / año:{' '}
-                  <strong>{nextCourseStats.activeAlertsCount}</strong> alerta
-                  {nextCourseStats.activeAlertsCount === 1 ? '' : 's'} activa
-                  {nextCourseStats.activeAlertsCount === 1 ? '' : 's'}
-                  {nextCourseStats.dueAlertsCount > 0 && (
-                    <span className="ml-1.5 font-semibold text-rose-700">
-                      ({nextCourseStats.dueAlertsCount} vencida{nextCourseStats.dueAlertsCount === 1 ? '' : 's'} / hoy)
-                    </span>
-                  )}
-                  {' · '}
-                  <strong>{nextCourseStats.withNotesCount}</strong> con notas o reserva
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {nextCourseStats.activeAlertsCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setNextCourseFilter((prev) => (prev === 'con-alerta' ? 'todos' : 'con-alerta'))
-                    }
-                    className={`px-2.5 py-1 rounded-lg font-semibold border transition-colors cursor-pointer ${
-                      nextCourseFilter === 'con-alerta'
-                        ? 'bg-amber-600 text-white border-amber-600'
-                        : 'bg-white hover:bg-amber-100 text-amber-900 border-amber-300'
-                    }`}
-                  >
-                    Ver con alerta ({nextCourseStats.activeAlertsCount})
-                  </button>
-                )}
-                {nextCourseStats.dueAlertsCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setNextCourseFilter((prev) =>
-                        prev === 'alertas-vencidas' ? 'todos' : 'alertas-vencidas'
-                      )
-                    }
-                    className={`px-2.5 py-1 rounded-lg font-semibold border transition-colors cursor-pointer ${
-                      nextCourseFilter === 'alertas-vencidas'
-                        ? 'bg-rose-600 text-white border-rose-600'
-                        : 'bg-white hover:bg-rose-50 text-rose-800 border-rose-300'
-                    }`}
-                  >
-                    Vencidas / hoy ({nextCourseStats.dueAlertsCount})
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() =>
-                    setNextCourseFilter((prev) => (prev === 'con-notas' ? 'todos' : 'con-notas'))
-                  }
-                  className={`px-2.5 py-1 rounded-lg font-semibold border transition-colors cursor-pointer ${
-                    nextCourseFilter === 'con-notas'
-                      ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'bg-white hover:bg-indigo-50 text-indigo-900 border-indigo-200'
-                  }`}
-                >
-                  Con notas ({nextCourseStats.withNotesCount})
-                </button>
-                {nextCourseFilter !== 'todos' && (
-                  <button
-                    type="button"
-                    onClick={() => setNextCourseFilter('todos')}
-                    className="px-2 py-1 rounded-lg text-neutral-600 hover:text-neutral-900 hover:bg-white cursor-pointer"
-                  >
-                    Ver todos
-                  </button>
-                )}
-              </div>
+          {dbDuplicateCount > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 bg-amber-50/60 px-4 py-2.5 text-sm text-amber-900 sm:px-5">
+              <p>Hay fichas que comparten DNI o correo: pueden ser la misma persona.</p>
+              <Button size="sm" onClick={() => setIsDuplicatesModalOpen(true)}>
+                Revisar duplicados
+              </Button>
             </div>
-          )}
+          ) : null}
 
-          {/* Barra rápida de selección y archivo masivo cuando hay filtro de fecha */}
-          {hasDateRangeFilter && (
-            <div className="mb-4 px-4 py-3 rounded-2xl bg-brand-50/80 border border-brand-200 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 text-xs sm:text-sm text-brand-950">
-                <Calendar className="w-4 h-4 text-brand-600 shrink-0" />
-                <span>
-                  Filtro de fecha
-                  {dateFrom ? ` desde ${formatInputDateEs(dateFrom)}` : ''}
-                  {dateTo ? ` hasta ${formatInputDateEs(dateTo)}` : ''}:{' '}
-                  <strong className="font-bold">
-                    {sortedCandidates.length.toLocaleString('es-ES')} aspirante{sortedCandidates.length === 1 ? '' : 's'}
-                  </strong>
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 flex-wrap">
-                {sortedCandidates.length > 0 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={handleSelectAllFiltered}
-                      className="px-3 py-1.5 rounded-xl bg-white hover:bg-brand-100 text-brand-800 border border-brand-300 text-xs font-semibold transition-colors cursor-pointer"
-                    >
-                      Seleccionar todos ({sortedCandidates.length.toLocaleString('es-ES')})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openBolsaModal(sortedCandidates)}
-                      className="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
-                    >
-                      <CalendarPlus className="w-3.5 h-3.5" />
-                      <span>Incluir en Bolsa ({sortedCandidates.length.toLocaleString('es-ES')})</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openArchiveModal(sortedCandidates)}
-                      className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 shadow-2xs"
-                    >
-                      <Archive className="w-3.5 h-3.5" />
-                      <span>Archivar por fecha ({sortedCandidates.length.toLocaleString('es-ES')})</span>
-                    </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDateFrom('');
-                    setDateTo('');
-                  }}
-                  className="px-2.5 py-1.5 rounded-xl text-xs font-medium text-neutral-600 hover:text-neutral-900 hover:bg-white cursor-pointer"
-                >
-                  Quitar filtro
-                </button>
-              </div>
+          {nextCourseStats.dueAlertsCount > 0 && nextCourseFilter !== 'alertas-vencidas' ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 bg-amber-50/60 px-4 py-2.5 text-sm text-amber-900 sm:px-5">
+              <p>
+                {nextCourseStats.dueAlertsCount === 1
+                  ? 'Un aviso de seguimiento es para hoy o ya ha vencido.'
+                  : `${formatCount(nextCourseStats.dueAlertsCount)} avisos de seguimiento son para hoy o ya han vencido.`}
+              </p>
+              <Button size="sm" onClick={() => setNextCourseFilter('alertas-vencidas')}>
+                Ver {nextCourseStats.dueAlertsCount === 1 ? 'el aviso' : 'los avisos'}
+              </Button>
             </div>
-          )}
+          ) : null}
 
-          {/* Banner si Supabase está activo y hay pocos registros */}
-          {isSupabaseConfigured() && candidatesList.length < 50 && (
-            <div className="mb-5 p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-bold text-emerald-950">
-                  Base de datos Supabase conectada ({candidatesList.length} registros en vista)
-                </p>
-                <p className="text-xs text-emerald-800 mt-0.5">
-                  Puedes cargar el listado completo de aspirantes mediante importación CSV cuando lo necesites.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsMassiveImportModalOpen(true)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <FileSpreadsheet className="w-4 h-4 shrink-0" />
-                <span>Importar listado CSV</span>
-              </button>
+          {hasDateRangeFilter && selectedCandidateIds.length === 0 && sortedCandidates.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 px-4 py-2.5 text-sm text-neutral-700 sm:px-5">
+              <p>
+                {formatCount(sortedCandidates.length)}{' '}
+                {sortedCandidates.length === 1 ? 'aspirante registrado' : 'aspirantes registrados'}
+                {dateFrom ? ` desde el ${formatInputDateEs(dateFrom)}` : ''}
+                {dateTo ? ` hasta el ${formatInputDateEs(dateTo)}` : ''}.
+              </p>
+              <Button size="sm" onClick={handleSelectAllFiltered}>
+                Seleccionar {sortedCandidates.length === 1 ? 'lo' : `los ${formatCount(sortedCandidates.length)}`}
+              </Button>
             </div>
-          )}
+          ) : null}
 
-          {/* Barra de Acciones en Lote cuando hay selección */}
-          {selectedCandidateIds.length > 0 && (
-            <div className="mb-5 p-3.5 rounded-2xl bg-neutral-900 text-white flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="w-7 h-7 rounded-lg bg-brand-600 text-white font-bold text-xs flex items-center justify-center tabular-nums">
-                  {selectedCandidateIds.length}
-                </span>
-                <div className="flex items-center gap-3">
-                  <p className="text-xs sm:text-sm font-semibold text-white">
-                    {selectedCandidateIds.length} aspirante{selectedCandidateIds.length > 1 ? 's' : ''} seleccionado{selectedCandidateIds.length > 1 ? 's' : ''}
-                  </p>
+          {selectedCandidateIds.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-100 bg-brand-50/50 px-4 py-2.5 sm:px-5">
+              <p className="text-sm text-neutral-800">
+                <span className="font-medium tabular-nums">{formatCount(selectedCandidateIds.length)}</span>{' '}
+                {selectedCandidateIds.length === 1 ? 'seleccionado.' : 'seleccionados.'}
+                {allCurrentPageSelected && selectedCandidateIds.length < filteredCandidates.length ? (
                   <button
                     type="button"
-                    onClick={() => setSelectedCandidateIds([])}
-                    className="text-xs text-neutral-400 hover:text-white underline cursor-pointer"
+                    onClick={handleSelectAllFiltered}
+                    className="ml-2 font-medium text-brand-700 underline-offset-2 hover:underline"
                   >
-                    Deseleccionar
+                    Seleccionar los {formatCount(filteredCandidates.length)}
                   </button>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 flex-wrap">
+                ) : null}
                 <button
                   type="button"
-                  onClick={() => {
-                    const selectedItems = candidatesList.filter((c) => selectedCandidateIds.includes(c.id));
-                    openBolsaModal(selectedItems);
-                  }}
-                  className="px-3.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                  title="Incluir en curso sucesivo y en Archivo e Histórico → Bolsa de Reserva"
+                  onClick={() => setSelectedCandidateIds([])}
+                  className="ml-2 text-neutral-500 underline-offset-2 hover:text-neutral-900 hover:underline"
                 >
-                  <CalendarPlus className="w-3.5 h-3.5" />
-                  <span>Incluir en Bolsa ({selectedCandidateIds.length})</span>
+                  Quitar la selección
                 </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    const selectedItems = candidatesList.filter((c) => selectedCandidateIds.includes(c.id));
-                    openArchiveModal(selectedItems);
-                  }}
-                  className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                >
-                  <Archive className="w-3.5 h-3.5" />
-                  <span>Archivar ({selectedCandidateIds.length})</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => openDeleteModal(selectedCandidateIds)}
-                  className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Eliminar ({selectedCandidateIds.length})</span>
-                </button>
-
-                <button
-                  type="button"
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  icon={<Briefcase aria-hidden="true" />}
                   onClick={() => {
                     setCandidateIdsToAssign(selectedCandidateIds);
                     setIsAssignModalOpen(true);
                   }}
-                  className="px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                  title="Asignar aspirantes seleccionados a una vacante concreta"
                 >
-                  <Briefcase className="w-3.5 h-3.5" />
-                  <span>Asignar a Vacante ({selectedCandidateIds.length})</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIsDirectoryPrintModalOpen(true)}
-                  className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  Asignar a una vacante
+                </Button>
+                <Button
+                  size="sm"
+                  icon={<CalendarPlus aria-hidden="true" />}
+                  onClick={() => openBolsaModal(candidatesList.filter((c) => selectedCandidateIdSet.has(c.id)))}
                 >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Imprimir selección</span>
-                </button>
+                  Incluir en la bolsa
+                </Button>
+                <Button
+                  size="sm"
+                  icon={<Archive aria-hidden="true" />}
+                  onClick={() => openArchiveModal(candidatesList.filter((c) => selectedCandidateIdSet.has(c.id)))}
+                >
+                  Archivar
+                </Button>
+                <Button size="sm" icon={<Printer aria-hidden="true" />} onClick={() => setIsDirectoryPrintModalOpen(true)}>
+                  Imprimir
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  icon={<Trash2 aria-hidden="true" />}
+                  onClick={() => openDeleteModal(selectedCandidateIds)}
+                >
+                  Eliminar
+                </Button>
               </div>
             </div>
-          )}
+          ) : null}
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="text-xs font-semibold uppercase tracking-wider text-neutral-500 border-b border-neutral-200">
-                  <th className="pb-3 pl-2.5 w-9 text-center">
-                    <input
-                      type="checkbox"
-                      checked={paginatedCandidates.length > 0 && allCurrentPageSelected}
-                      onChange={handleToggleSelectAll}
-                      className="w-4 h-4 rounded border-neutral-300 text-brand-600 focus:ring-brand-500 cursor-pointer"
-                      title={allCurrentPageSelected ? 'Deseleccionar aspirantes de esta página' : 'Seleccionar aspirantes de esta página'}
-                    />
-                  </th>
-                  <th className="pb-3 pl-1.5 pr-3">Aspirante</th>
-                  <th className="pb-3 pr-3">Especialidad y etapa</th>
-                  <th className="pb-3 pr-3">Colegios de interés</th>
-                  <th className="pb-3 pr-3 whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={toggleDateSortOrder}
-                      className={`inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider cursor-pointer transition-colors px-2 py-1 -ml-2 rounded-lg ${
-                        dateSortOrder !== 'default'
-                          ? 'text-indigo-700 bg-indigo-50 hover:bg-indigo-100'
-                          : 'text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100'
-                      }`}
-                      title="Ordenar candidatos por fecha de entrada / registro del formulario"
+          {sortedCandidates.length === 0 ? (
+            <div className="px-6 py-14 text-center">
+              <p className="font-medium text-neutral-900">
+                {candidatesList.length === 0 ? 'Todavía no hay candidatos' : 'Ningún aspirante coincide con los filtros'}
+              </p>
+              <p className="mt-1 text-sm text-neutral-500">
+                {candidatesList.length === 0
+                  ? 'Llegan desde el formulario de Google. También puedes darlos de alta con «Nuevo candidato».'
+                  : 'Prueba con otra búsqueda o quita los filtros.'}
+              </p>
+              {hasActiveDirectoryFilters ? (
+                <Button className="mt-4" size="sm" onClick={resetDirectoryFilters}>
+                  Quitar filtros
+                </Button>
+              ) : null}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-neutral-100 text-xs text-neutral-500">
+                    <th scope="col" className="w-10 py-2.5 pl-4 sm:pl-5">
+                      <input
+                        type="checkbox"
+                        aria-label={allCurrentPageSelected ? 'Quitar la selección de esta página' : 'Seleccionar esta página'}
+                        checked={paginatedCandidates.length > 0 && allCurrentPageSelected}
+                        onChange={handleToggleSelectAll}
+                        className={CHECKBOX_CLASSES}
+                      />
+                    </th>
+                    <th scope="col" className="py-2.5 pr-3 pl-2 font-medium">
+                      Aspirante
+                    </th>
+                    <th scope="col" className="hidden px-3 py-2.5 font-medium xl:table-cell">
+                      Perfil
+                    </th>
+                    <th scope="col" className="hidden px-3 py-2.5 font-medium xl:table-cell">
+                      Colegios de interés
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={dateSortOrder === 'asc' ? 'ascending' : 'descending'}
+                      className="hidden px-3 py-2.5 font-medium lg:table-cell"
                     >
-                      <span>Fecha registro</span>
-                      {dateSortOrder === 'desc' ? (
-                        <ArrowDown className="w-3.5 h-3.5 text-indigo-600" />
-                      ) : dateSortOrder === 'asc' ? (
-                        <ArrowUp className="w-3.5 h-3.5 text-indigo-600" />
-                      ) : (
-                        <ArrowUpDown className="w-3.5 h-3.5 opacity-70" />
-                      )}
-                    </button>
-                  </th>
-                  <th className="pb-3 pr-3 whitespace-nowrap">Fase actual</th>
-                  <th className="pb-3 text-right pr-2.5 whitespace-nowrap">Acción</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-100">
-                {sortedCandidates.length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="py-14 text-center text-neutral-500">
-                      <div className="flex flex-col items-center justify-center gap-2">
-                        <Users className="w-10 h-10 text-neutral-300 mx-auto" />
-                        <p className="font-bold text-base text-neutral-900">No se encontraron aspirantes en el directorio</p>
-                        <p className="text-xs text-neutral-500 max-w-sm mx-auto">
-                          Actualmente no hay registros que coincidan con los filtros. Puedes importar datos desde Google Forms o registrar un nuevo aspirante.
-                        </p>
-                      </div>
-                    </td>
+                      <button
+                        type="button"
+                        onClick={toggleDateSortOrder}
+                        className="-mx-1 inline-flex items-center gap-1 rounded px-1 hover:text-neutral-900"
+                      >
+                        Registro
+                        {dateSortOrder === 'asc' ? (
+                          <ArrowUp className="size-3.5" aria-hidden="true" />
+                        ) : (
+                          <ArrowDown className="size-3.5" aria-hidden="true" />
+                        )}
+                        <span className="sr-only">
+                          {dateSortOrder === 'asc' ? ', primero los más antiguos' : ', primero los más recientes'}
+                        </span>
+                      </button>
+                    </th>
+                    <th scope="col" className="px-3 py-2.5 font-medium">
+                      Estado
+                    </th>
+                    <th scope="col" className="py-2.5 pr-3 pl-1 sm:pr-4">
+                      <span className="sr-only">Acciones</span>
+                    </th>
                   </tr>
-                ) : (
-                  paginatedCandidates.map((cand) => {
-                  const rawDetailed = getResolvedDetailed(cand.id) || getCandidateDetails(cand);
-                  const { healedSummary, healedDetailed } = autoHealCandidate(cand, rawDetailed);
-                  const isSelected = selectedCandidateIdSet.has(cand.id);
-                  const cleanSchools = getCleanSchools(healedDetailed.postulaA?.colegiosInteres);
-                  const primarySchool = cleanSchools[0] || '';
-                  const extraSchoolsCount = Math.max(0, cleanSchools.length - 1);
+                </thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {paginatedCandidates.map((cand) => {
+                    const rawDetailed = getResolvedDetailed(cand.id) || getCandidateDetails(cand);
+                    const { healedSummary, healedDetailed } = autoHealCandidate(cand, rawDetailed);
+                    const isSelected = selectedCandidateIdSet.has(cand.id);
+                    const cleanSchools = getCleanSchools(healedDetailed.postulaA?.colegiosInteres);
+                    const role = getCandidateProfileRole(cand, healedDetailed);
+                    const estado: CandidateStatus = healedDetailed.estadoGeneral || 'En Proceso';
+                    const residence = [healedDetailed.personal?.ciudad || healedSummary.city, healedDetailed.personal?.provincia || healedSummary.province]
+                      .map((part) => displayProperName(part))
+                      .filter((part, index, list) => part && list.indexOf(part) === index)
+                      .join(', ');
+                    const roleLine =
+                      role === 'pendiente_clasificar'
+                        ? 'Por clasificar'
+                        : role === 'no_docente'
+                        ? 'No docente'
+                        : role === 'ambos'
+                        ? 'Docente y no docente'
+                        : healedSummary.department || 'Docente';
+                    const followUpLines = getDirectoryFollowUpLines(cand, healedSummary, healedDetailed);
+                    const displayName = displayProperName(healedSummary.name);
+                    const openProfile = () => {
+                      setCurrentCandidateId(cand.id);
+                      setViewMode('profile');
+                    };
 
-                  return (
-                    <tr
-                      key={cand.id}
-                      onClick={() => {
-                        setCurrentCandidateId(cand.id);
-                        setViewMode('profile');
-                      }}
-                      className={`transition-colors cursor-pointer group ${
-                        isSelected ? 'bg-brand-50/70' : 'hover:bg-neutral-50/90'
-                      }`}
-                    >
-                      <td className="py-3.5 pl-2.5 text-center" onClick={(e) => e.stopPropagation()}>
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() => handleToggleSelectCandidate(cand.id)}
-                          className="w-4 h-4 rounded border-neutral-300 text-brand-600 focus:ring-brand-500 cursor-pointer"
-                        />
-                      </td>
-                      <td className="py-3.5 pl-1.5 pr-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-9 h-9 rounded-xl bg-neutral-900 text-amber-300 font-bold flex items-center justify-center text-xs shrink-0">
-                            {healedSummary.name[0]}
-                            {healedSummary.name.split(' ')[1]?.[0] || ''}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="font-semibold text-sm text-neutral-950 group-hover:text-brand-700 transition-colors truncate max-w-[175px]">
-                              {healedSummary.name}
-                            </p>
-                            <p className="text-xs text-neutral-500 tabular-nums mt-0.5 truncate max-w-[175px]">
-                              {healedDetailed.refId} · DNI {healedDetailed.personal.dni || 'Sin DNI'}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3.5 pr-3">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <p
-                            className="font-semibold text-[13px] text-neutral-900 line-clamp-2 whitespace-normal leading-snug max-w-[165px]"
-                            title={healedSummary.specialty}
+                    return (
+                      <tr
+                        key={cand.id}
+                        onClick={openProfile}
+                        className={cx(
+                          'group cursor-pointer transition-colors',
+                          isSelected ? 'bg-brand-50/60' : 'hover:bg-neutral-50'
+                        )}
+                      >
+                        <td className="w-10 py-3 pl-4 sm:pl-5" onClick={(event) => event.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            aria-label={`Seleccionar a ${displayName}`}
+                            checked={isSelected}
+                            onChange={() => handleToggleSelectCandidate(cand.id)}
+                            className={CHECKBOX_CLASSES}
+                          />
+                        </td>
+                        <td className="w-full max-w-0 py-3 pr-3 pl-2">
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openProfile();
+                            }}
+                            className="block max-w-full truncate text-left font-medium text-neutral-900 underline-offset-2 hover:text-brand-700 hover:underline"
                           >
-                            {healedSummary.specialty}
+                            {displayName}
+                          </button>
+                          <p className="mt-0.5 min-h-4 truncate text-xs text-neutral-500">
+                            <span className="xl:hidden">{healedSummary.specialty}</span>
+                            <span className="hidden xl:inline">{residence}</span>
                           </p>
-                          {(() => {
-                            const rType = getCandidateProfileRole(cand, healedDetailed);
-                            const b = rType === 'docente'
-                              ? { label: 'Docente', cls: 'bg-brand-50 text-brand-800 border-brand-200' }
-                              : rType === 'no_docente'
-                              ? { label: 'No Docente / PAS', cls: 'bg-teal-50 text-teal-800 border-teal-200' }
-                              : rType === 'ambos'
-                              ? { label: 'Ambos', cls: 'bg-indigo-50 text-indigo-800 border-indigo-200' }
-                              : { label: 'Por clasificar', cls: 'bg-amber-50 text-amber-900 border-amber-200' };
-                            return (
-                              <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-2xs font-bold border whitespace-nowrap ${b.cls}`}>
-                                {b.label}
-                              </span>
-                            );
-                          })()}
-                        </div>
-                        <p className="text-xs text-neutral-500 truncate max-w-[165px] mt-0.5" title={healedSummary.department}>
-                          {healedSummary.department}
-                        </p>
-                      </td>
-                      <td className="py-3.5 pr-3">
-                        {primarySchool ? (
-                          <div className="min-w-[140px] max-w-[190px]" title={cleanSchools.join(', ')}>
-                            <div className="flex items-start gap-1.5 text-[13px] font-medium text-neutral-900 leading-snug">
-                              <Building2 className="w-3.5 h-3.5 text-neutral-400 shrink-0 mt-0.5" />
-                              <span className="line-clamp-2 whitespace-normal break-words">{primarySchool}</span>
-                            </div>
-                            {extraSchoolsCount > 0 && (
-                              <p className="text-2xs text-neutral-500 pl-5 mt-0.5 leading-tight">
-                                +{extraSchoolsCount} colegio{extraSchoolsCount > 1 ? 's' : ''} más
-                              </p>
-                            )}
+                        </td>
+                        <td className="hidden px-3 py-3 xl:table-cell">
+                          <div className="max-w-56 truncate text-neutral-800" title={healedSummary.specialty}>
+                            {healedSummary.specialty}
                           </div>
-                        ) : (
-                          <span className="text-xs text-neutral-400 italic">
-                            Sin sede seleccionada
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3.5 pr-3 whitespace-nowrap">
-                        {healedSummary.appliedDate ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-mono font-semibold text-neutral-700 tabular-nums">
-                            <Calendar className="w-3.5 h-3.5 text-brand-600 shrink-0" />
-                            <span>{healedSummary.appliedDate}</span>
-                          </span>
-                        ) : (
-                          <span className="text-xs text-neutral-400 italic">Sin fecha</span>
-                        )}
-                      </td>
-                      <td className="py-3.5 pr-3 whitespace-nowrap">
-                        {(() => {
-                          const renewedTag = healedSummary.tags?.find((t) => t.startsWith('Renovado '));
-                          const hasBolsaTag = healedSummary.tags?.includes('Bolsa de Reserva');
-                          const hasArchivedBolsa = archivedBolsaCandidateIdSet.has(cand.id);
-                          const renewedTarget =
-                            cand.cursoEscolar ||
-                            healedDetailed.cursoEscolar ||
-                            (renewedTag ? renewedTag.replace('Renovado ', '') : undefined);
-                          const renewedFrom = cand.renovadoDesdeCurso || healedDetailed.renovadoDesdeCurso;
-                          const isRenewed = Boolean(
-                            renewedFrom || renewedTag || hasBolsaTag || hasArchivedBolsa
-                          );
-                          const ncSummary = getCandidateNextCourseSummary(healedDetailed, cand);
-
-                          return (
-                            <div className="flex flex-col items-start gap-1">
-                              <span
-                                className={`inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-semibold border whitespace-nowrap ${getStatusBadgeClasses(
-                                  healedDetailed.estadoGeneral
-                                )}`}
-                              >
-                                {healedDetailed.estadoGeneral}
-                              </span>
-                              {isRenewed && (
-                                <span
-                                  className="inline-flex items-center px-2 py-0.5 rounded-lg text-2xs font-semibold bg-teal-50 text-teal-800 border border-teal-200 whitespace-nowrap"
-                                  title={
-                                    renewedFrom
-                                      ? `Incluido en Bolsa para ${renewedTarget || 'curso sucesivo'} (desde ${renewedFrom}) conservando valoraciones previas`
-                                      : 'Incluido en Bolsa de Reserva'
-                                  }
-                                >
-                                  {hasBolsaTag || hasArchivedBolsa
-                                    ? `Bolsa ${renewedTarget || ''}`
-                                    : `Renovado ${renewedTarget || ''}`}
-                                </span>
-                              )}
-                              {ncSummary.hasActiveAlert && ncSummary.alert && (
-                                <span
-                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-2xs font-semibold border whitespace-nowrap ${
-                                    ncSummary.isDueOrToday
-                                      ? 'bg-rose-50 text-rose-800 border-rose-200'
-                                      : 'bg-amber-50 text-amber-900 border-amber-200'
-                                  }`}
-                                  title={[
-                                    `Alerta Curso ${ncSummary.alert.cursoObjetivo} (${ncSummary.alert.anioObjetivo})`,
-                                    ncSummary.alert.fechaAlerta ? `Aviso: ${formatIsoDateEs(ncSummary.alert.fechaAlerta)}` : '',
-                                    ncSummary.alert.motivo,
-                                    ncSummary.alert.resumen || ncSummary.latestNote?.texto || '',
-                                  ]
-                                    .filter(Boolean)
-                                    .join(' · ')}
-                                >
-                                  <BellRing className="w-3 h-3 shrink-0" />
-                                  <span>
-                                    {ncSummary.isDueOrToday ? 'Aviso hoy' : `Alerta ${ncSummary.alert.cursoObjetivo}`}
-                                  </span>
-                                </span>
-                              )}
-                              {!ncSummary.hasActiveAlert && ncSummary.notes.length > 0 && (
-                                <span
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-2xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 whitespace-nowrap"
-                                  title={ncSummary.latestNote?.texto || 'Con notas para próximo curso'}
-                                >
-                                  <StickyNote className="w-3 h-3 shrink-0" />
-                                  <span>
-                                    Nota {ncSummary.notes[0].cursoObjetivo} ({ncSummary.notes.length})
-                                  </span>
-                                </span>
-                              )}
+                          <p
+                            className={cx(
+                              'mt-0.5 max-w-56 truncate text-xs',
+                              role === 'pendiente_clasificar' ? 'text-amber-700' : 'text-neutral-500'
+                            )}
+                          >
+                            {roleLine}
+                          </p>
+                        </td>
+                        <td className="hidden px-3 py-3 xl:table-cell">
+                          {cleanSchools.length > 0 ? (
+                            <div className="max-w-48" title={cleanSchools.join('\n')}>
+                              <div className="truncate text-neutral-700">{getSchoolLabel(cleanSchools[0])}</div>
+                              {cleanSchools.length > 1 ? (
+                                <p className="mt-0.5 text-xs text-neutral-500">
+                                  y {cleanSchools.length - 1} más
+                                </p>
+                              ) : null}
                             </div>
-                          );
-                        })()}
-                      </td>
-                      <td className="py-3.5 text-right pr-2.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                        <div className="inline-flex items-center justify-end gap-1">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCandidateIdsToAssign([cand.id]);
-                              setIsAssignModalOpen(true);
-                            }}
-                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold bg-brand-50 hover:bg-brand-100 text-brand-800 border border-brand-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                            title="Asignar candidato a una vacante"
-                          >
-                            <Briefcase className="w-3.5 h-3.5 text-brand-600" />
-                            <span>Asignar</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openBolsaModal([cand])}
-                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                            title="Incluir en curso sucesivo y en Archivo e Histórico (Bolsa de Reserva)"
-                          >
-                            <CalendarPlus className="w-3.5 h-3.5" />
-                            <span>Bolsa</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openArchiveModal([cand])}
-                            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                            title="Archivar candidato y enviar al histórico"
-                          >
-                            <Archive className="w-3.5 h-3.5" />
-                            <span>Archivar</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => openDeleteModal([cand.id])}
-                            className="p-1.5 text-neutral-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                            title="Eliminar candidato definitivamente"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCurrentCandidateId(cand.id);
-                              setViewMode('profile');
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-2xs"
-                          >
-                            <span>Ver ficha</span>
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                }))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Quick notice when current page is selected to allow selecting entire database */}
-          {allCurrentPageSelected && filteredCandidates.length > paginatedCandidates.length && (
-            <div className="mt-3 py-2 px-4 bg-brand-50 border border-brand-200 rounded-xl text-xs flex items-center justify-between text-brand-900 animate-in fade-in">
-              <span>
-                Están seleccionados los <strong>{paginatedCandidates.length}</strong> aspirantes de esta página.
-              </span>
-              {selectedCandidateIds.length < filteredCandidates.length ? (
-                <button
-                  type="button"
-                  onClick={handleSelectAllFiltered}
-                  className="font-black underline hover:text-brand-700 cursor-pointer ml-3"
-                >
-                  Seleccionar los {filteredCandidates.length.toLocaleString()} aspirantes filtrados
-                </button>
-              ) : (
-                <span className="font-bold text-emerald-800">
-                  ¡Todos los {filteredCandidates.length.toLocaleString()} aspirantes están seleccionados!
-                </span>
-              )}
+                          ) : (
+                            <span className="text-neutral-400">Ninguno</span>
+                          )}
+                        </td>
+                        <td className="hidden px-3 py-3 whitespace-nowrap text-neutral-700 tabular-nums lg:table-cell">
+                          {healedSummary.appliedDate || <span className="text-neutral-400">Sin fecha</span>}
+                        </td>
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          <StatusLabel tone={CANDIDATE_STATUS_TONE[estado] || 'neutral'}>
+                            {CANDIDATE_STATUS_LABEL[estado] || estado}
+                          </StatusLabel>
+                          {followUpLines.map((line) => (
+                            <p
+                              key={line.text}
+                              title={line.title}
+                              className={cx('mt-0.5 pl-4 text-xs', line.attention ? 'text-amber-700' : 'text-neutral-500')}
+                            >
+                              {line.text}
+                            </p>
+                          ))}
+                        </td>
+                        <td className="py-3 pr-3 pl-1 text-right sm:pr-4" onClick={(event) => event.stopPropagation()}>
+                          <ActionMenu
+                            label={`Más acciones: ${displayName}`}
+                            items={[
+                              { label: 'Ver la ficha', icon: <UserRound />, onSelect: openProfile },
+                              {
+                                label: 'Asignar a una vacante',
+                                icon: <Briefcase />,
+                                onSelect: () => {
+                                  setCandidateIdsToAssign([cand.id]);
+                                  setIsAssignModalOpen(true);
+                                },
+                              },
+                              { label: 'Incluir en la bolsa', icon: <CalendarPlus />, onSelect: () => openBolsaModal([cand]) },
+                              { label: 'Archivar', icon: <Archive />, onSelect: () => openArchiveModal([cand]) },
+                              { label: 'Eliminar…', icon: <Trash2 />, tone: 'danger', onSelect: () => openDeleteModal([cand.id]) },
+                            ]}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
 
-          {/* Enterprise Pagination Controls Bar */}
-          {filteredCandidates.length > 0 && (
-            <div className="mt-5 pt-4 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-4">
-              {/* Left: Range and total information */}
-              <div className="flex items-center gap-3 text-xs text-neutral-600 font-medium">
-                <span>
-                  Mostrando <strong className="text-neutral-900 font-bold">{startIndex + 1}</strong> a{' '}
-                  <strong className="text-neutral-900 font-bold">{endIndex}</strong> de{' '}
-                  <strong className="text-neutral-900 font-bold font-mono">{filteredCandidates.length.toLocaleString()}</strong> aspirantes
-                </span>
-              </div>
-
-              {/* Center / Right: Page Size Selector + Pagination Controls */}
+          {sortedCandidates.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-100 px-4 py-3 text-sm text-neutral-600 sm:px-5">
+              <p className="tabular-nums">
+                {formatCount(startIndex + 1)} a {formatCount(endIndex)} de {formatCount(sortedCandidates.length)}
+                {sortedCandidates.length !== candidatesList.length ? ` (de ${formatCount(candidatesList.length)})` : ''}
+                {dateSortOrder === 'asc' ? ', primero los más antiguos.' : ', primero los más recientes.'}
+              </p>
               <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-1.5 text-xs text-neutral-600">
-                  <span>Filas por página:</span>
-                  <select
+                <div className="flex items-center gap-2">
+                  <span aria-hidden="true">Filas</span>
+                  <Select
+                    label="Filas por página"
                     value={pageSize}
-                    onChange={(e) => {
-                      setPageSize(Number(e.target.value));
+                    onChange={(event) => {
+                      setPageSize(Number(event.target.value));
                       setCurrentPage(1);
                     }}
-                    className="px-2 py-1.5 rounded-lg border border-neutral-300 text-xs font-bold bg-white text-neutral-800 focus:outline-none focus:border-brand-600 cursor-pointer"
+                    className="w-20"
                   >
                     <option value={25}>25</option>
                     <option value={50}>50</option>
                     <option value={100}>100</option>
                     <option value={200}>200</option>
-                  </select>
+                  </Select>
                 </div>
-
-                {/* Page Navigation */}
-                <div className="flex items-center gap-1">
+                <nav aria-label="Páginas del directorio" className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => setCurrentPage(1)}
                     disabled={safeCurrentPage <= 1}
-                    className="p-1.5 rounded-lg border border-neutral-300 text-neutral-700 hover:bg-neutral-100 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
-                    title="Primera página"
+                    aria-label="Primera página"
+                    className={PAGER_BUTTON}
                   >
-                    <ChevronsLeft className="w-4 h-4" />
+                    <ChevronsLeft aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                     disabled={safeCurrentPage <= 1}
-                    className="p-1.5 rounded-lg border border-neutral-300 text-neutral-700 hover:bg-neutral-100 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
-                    title="Página anterior"
+                    aria-label="Página anterior"
+                    className={PAGER_BUTTON}
                   >
-                    <ChevronLeft className="w-4 h-4" />
+                    <ChevronLeft aria-hidden="true" />
                   </button>
-
-                  <span className="px-3 py-1 text-xs font-bold font-mono text-neutral-800 bg-neutral-100 rounded-lg border border-neutral-200">
-                    Página {safeCurrentPage} de {totalPages}
+                  <span className="px-2 whitespace-nowrap tabular-nums">
+                    Página {formatCount(safeCurrentPage)} de {formatCount(totalPages)}
                   </span>
-
                   <button
                     type="button"
                     onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                     disabled={safeCurrentPage >= totalPages}
-                    className="p-1.5 rounded-lg border border-neutral-300 text-neutral-700 hover:bg-neutral-100 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
-                    title="Página siguiente"
+                    aria-label="Página siguiente"
+                    className={PAGER_BUTTON}
                   >
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight aria-hidden="true" />
                   </button>
                   <button
                     type="button"
                     onClick={() => setCurrentPage(totalPages)}
                     disabled={safeCurrentPage >= totalPages}
-                    className="p-1.5 rounded-lg border border-neutral-300 text-neutral-700 hover:bg-neutral-100 disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
-                    title="Última página"
+                    aria-label="Última página"
+                    className={PAGER_BUTTON}
                   >
-                    <ChevronsRight className="w-4 h-4" />
+                    <ChevronsRight aria-hidden="true" />
                   </button>
-                </div>
+                </nav>
               </div>
             </div>
-          )}
-        </div>
+          ) : null}
+        </section>
       ) : candidatesList.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-sm p-10 sm:p-14 text-center max-w-2xl mx-auto space-y-5 my-6">
-          <div className="w-16 h-16 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto shadow-inner">
-            <Users className="w-8 h-8" />
-          </div>
-          <div className="space-y-2">
-            <h3 className="text-xl sm:text-2xl font-black text-neutral-900 tracking-tight">
-              Base de Datos Preparada y Limpia
-            </h3>
-            <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed max-w-lg mx-auto">
-              Actualmente no hay candidatos registrados en la plataforma. Puedes importar respuestas directamente desde el formulario de Google vinculado o registrar nuevos docentes manualmente.
-            </p>
-          </div>
-          <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => setViewMode('forms-inbox')}
-              className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs sm:text-sm shadow-md shadow-purple-600/20 cursor-pointer transition"
-            >
-              <Cloud className="w-4 h-4 text-amber-300" />
-              <span>Bandeja Forms & Drive</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsNewCandidateModalOpen(true)}
-              className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs sm:text-sm shadow-md shadow-brand-600/20 cursor-pointer transition"
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>Nuevo Candidato Manual</span>
-            </button>
-          </div>
-        </div>
+        <section className="rounded-2xl border border-neutral-200 bg-white px-6 py-14 text-center shadow-xs">
+          <p className="font-medium text-neutral-900">Todavía no hay candidatos</p>
+          <p className="mt-1 text-sm text-neutral-500">
+            Llegan desde el formulario de Google. También puedes darlos de alta con «Nuevo candidato».
+          </p>
+          <Button className="mt-4" size="sm" onClick={() => setViewMode('forms-inbox')}>
+            Ver los formularios de Google
+          </Button>
+        </section>
       ) : (
         /* VISTA DE EXPEDIENTE DEL ASPIRANTE (5 MÓDULOS CLAROS) */
         <div className="space-y-5">
           {isLoadingCurrentCandidateProfile && (
-            <div className="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-brand-50 border border-brand-200 text-xs sm:text-sm font-semibold text-brand-900">
-              <span className="w-2 h-2 rounded-full bg-brand-600 animate-pulse" />
-              <span>Cargando expediente detallado de {activeCand?.name || 'candidato'} desde Supabase...</span>
-            </div>
+            <p role="status" className="text-sm text-neutral-500">
+              Cargando el expediente de {activeCand?.name || 'este aspirante'}…
+            </p>
           )}
           {/* 1. CABECERA EJECUTIVA */}
           <CandidateProfileHeader
@@ -2968,7 +2720,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               : sortedCandidates
           }
           theme={theme}
-          filterDescription={`Zona: ${ZONE_FILTER_OPTIONS.find((z) => z.value === selectedZone)?.label || 'Todas las zonas'} · Departamento: ${selectedDepartment === 'todos' ? 'Todos los Departamentos' : selectedDepartment} · Fase: ${selectedStage === 'todas' ? 'Todas las Fases' : selectedStage}${hasDateRangeFilter ? ` · Fecha${dateFrom ? ` desde ${formatInputDateEs(dateFrom)}` : ''}${dateTo ? ` hasta ${formatInputDateEs(dateTo)}` : ''}` : ''}${searchQuery ? ` · Búsqueda: "${searchQuery}"` : ''}`}
+          filterDescription={directoryFilterDescription}
           totalPoolCount={candidatesList.length}
         />
       )}
@@ -2991,513 +2743,359 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
         />
       )}
 
-      {/* Modal de Confirmación de Eliminación (Individual o en Lote) */}
-      {isDeleteModalOpen && (
-        <div className="fixed inset-0 z-50 bg-neutral-950/70 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border-2 border-neutral-200 space-y-5 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-800 flex items-center justify-center shrink-0">
-                <Trash2 className="w-6 h-6 text-rose-600" />
-              </div>
-              <div>
-                <h3 className="text-xl font-black text-neutral-950">
-                  ¿Eliminar {candidatesToDelete.length} candidato{candidatesToDelete.length > 1 ? 's' : ''}?
-                </h3>
-                <p className="text-xs text-neutral-500 font-medium mt-0.5">
-                  Esta acción dará de baja los expedientes seleccionados de la base de datos de Claustro.
-                </p>
-              </div>
-            </div>
+      {/* Eliminar fichas (una o varias) */}
+      <ConfirmDialog
+        open={isDeleteModalOpen}
+        tone="danger"
+        title={
+          candidatesToDelete.length === 1
+            ? '¿Eliminar esta ficha?'
+            : `¿Eliminar ${formatCount(candidatesToDelete.length)} fichas?`
+        }
+        description={
+          <>
+            {deleteDialogNames && (
+              <p>
+                {candidatesToDelete.length === 1 ? 'Se borrará la ficha de ' : 'Se borrarán las fichas de '}
+                {deleteDialogNames}.
+              </p>
+            )}
+            <p className="mt-2">
+              {candidatesToDelete.length === 1
+                ? 'No se puede deshacer. Si solo quieres apartarla del directorio, archívala.'
+                : 'No se puede deshacer. Si solo quieres apartarlas del directorio, archívalas.'}
+            </p>
+          </>
+        }
+        confirmLabel={
+          candidatesToDelete.length === 1 ? 'Eliminar' : `Eliminar ${formatCount(candidatesToDelete.length)}`
+        }
+        onConfirm={handleConfirmDelete}
+        onCancel={() => {
+          setIsDeleteModalOpen(false);
+          setCandidatesToDelete([]);
+        }}
+      />
 
-            <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200 max-h-52 overflow-y-auto space-y-2">
-              <span className="text-2xs font-black uppercase text-neutral-400 block font-mono">
-                Aspirantes que se eliminarán:
-              </span>
-              {candidatesToDelete.map((id) => {
-                const c = candidatesList.find((item) => item.id === id);
+      {/* Archivar (una o varias fichas) */}
+      <Dialog
+        open={isArchiveModalOpen && archiveCount > 0}
+        onClose={closeArchiveModal}
+        size="lg"
+        title={
+          archiveCount === 1
+            ? `Archivar a ${candidateDisplayName(candidatesToArchive[0])}`
+            : `Archivar ${formatCount(archiveCount)} candidatos`
+        }
+        description={
+          archiveCount === 1
+            ? 'Sale del directorio y pasa a Archivo con el motivo que elijas.'
+            : `${listNamesForDialog(
+                candidatesToArchive.slice(0, 5).map((c) => candidateDisplayName(c)),
+                archiveCount
+              )}. Salen del directorio y pasan a Archivo con el motivo que elijas.`
+        }
+        footer={
+          <>
+            <Button onClick={closeArchiveModal} disabled={isArchiving}>
+              Cancelar
+            </Button>
+            <Button variant="primary" type="submit" form="archive-candidates-form" disabled={isArchiving}>
+              {isArchiving
+                ? 'Archivando…'
+                : archiveMovesToNextCourse
+                ? `Pasar al curso ${archiveTargetCourseIfBolsa}`
+                : 'Archivar'}
+            </Button>
+          </>
+        }
+      >
+        <form id="archive-candidates-form" onSubmit={handleConfirmArchive} className="space-y-5">
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium text-neutral-800">Motivo</legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {ARCHIVE_REASON_KEYS.map((key) => {
+                const checked = archiveMotivo === key;
                 return (
-                  <div key={id} className="flex items-center justify-between text-xs py-1.5 border-b border-neutral-200/60 last:border-none">
-                    <span className="font-bold text-neutral-900">{c?.name || id}</span>
-                    <span className="text-2xs text-neutral-500">{c?.specialty}</span>
-                  </div>
+                  <label
+                    key={key}
+                    className={cx(
+                      'flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors',
+                      checked ? 'border-brand-500 bg-brand-50/60' : 'border-neutral-200 bg-white hover:border-neutral-300'
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="archive-reason"
+                      value={key}
+                      checked={checked}
+                      onChange={() => setArchiveMotivo(key)}
+                      className="mt-0.5 size-4 shrink-0 accent-brand-600"
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-neutral-900">{ARCHIVE_REASON_TEXT[key].label}</span>
+                      <span className="block text-xs text-neutral-500">{ARCHIVE_REASON_TEXT[key].hint}</span>
+                    </span>
+                  </label>
                 );
               })}
             </div>
+          </fieldset>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-100">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsDeleteModalOpen(false);
-                  setCandidatesToDelete([]);
-                }}
-                className="px-5 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 font-bold text-xs cursor-pointer"
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="archive-course" className={DIALOG_LABEL}>
+                Curso escolar
+              </label>
+              <select
+                id="archive-course"
+                value={archiveCurso}
+                onChange={(e) => setArchiveCurso(e.target.value)}
+                className={FIELD_CLASSES}
               >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDelete}
-                className="px-6 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs flex items-center gap-2 shadow-xs cursor-pointer active:scale-98"
+                {CURSOS_ESCOLARES.map((curso) => (
+                  <option key={curso} value={curso}>
+                    {curso}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="archive-year" className={DIALOG_LABEL}>
+                Año natural
+              </label>
+              <select
+                id="archive-year"
+                value={archiveAnio}
+                onChange={(e) => setArchiveAnio(Number(e.target.value))}
+                className={FIELD_CLASSES}
               >
-                <Trash2 className="w-4 h-4" />
-                <span>Sí, Eliminar Definitivamente ({candidatesToDelete.length})</span>
-              </button>
+                {ANIOS_NATURALES.map((anio) => (
+                  <option key={anio} value={anio}>
+                    {anio}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
-        </div>
-      )}
 
-      {/* Modal para Archivar Candidato(s) y Enviar al Histórico */}
-      {isArchiveModalOpen && (
-        <div className="fixed inset-0 z-50 bg-neutral-950/70 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-neutral-200 space-y-5 animate-in fade-in zoom-in-95 duration-200 my-8">
-            <div className="flex items-start justify-between gap-4 border-b border-neutral-100 pb-4">
-              <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center shrink-0">
-                  <Archive className="w-6 h-6 text-amber-700" />
-                </div>
+          {archiveMotivo === 'bolsa_reserva' && (
+            <div className="space-y-3">
+              <Switch
+                checked={archiveKeepActiveIfBolsa}
+                onCheckedChange={setArchiveKeepActiveIfBolsa}
+                label={`Pasar también al curso ${archiveTargetCourseIfBolsa}`}
+                description={
+                  archiveCount === 1
+                    ? `Deja el curso ${archiveCurso}, aparece en el directorio del ${archiveTargetCourseIfBolsa} y queda en la bolsa de reserva.`
+                    : `Dejan el curso ${archiveCurso}, aparecen en el directorio del ${archiveTargetCourseIfBolsa} y quedan en la bolsa de reserva.`
+                }
+              />
+              {archiveKeepActiveIfBolsa && (
                 <div>
-                  <h3 className="text-lg sm:text-xl font-bold text-neutral-950">
-                    {candidatesToArchive.length === 1
-                      ? `Archivar a ${candidatesToArchive[0].name}`
-                      : `Archivar ${candidatesToArchive.length} candidatos`}
-                  </h3>
-                  <p className="text-xs text-neutral-500 mt-0.5">
-                    Desaparecerán del directorio activo de Candidatos y pasarán a Archivo e Histórico según el motivo seleccionado.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsArchiveModalOpen(false);
-                  setCandidatesToArchive([]);
-                }}
-                className="p-2 rounded-xl text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors cursor-pointer"
-                aria-label="Cerrar modal"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleConfirmArchive} className="space-y-5">
-              {/* Resumen de candidatos si hay varios o detalle del único candidato */}
-              <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 max-h-36 overflow-y-auto space-y-1.5">
-                <span className="text-2xs font-semibold uppercase tracking-wider text-neutral-500 block">
-                  {candidatesToArchive.length === 1 ? 'Expediente a archivar:' : `Expedientes seleccionados (${candidatesToArchive.length.toLocaleString('es-ES')}):`}
-                </span>
-                {candidatesToArchive.slice(0, 50).map((cand) => (
-                  <div key={cand.id} className="flex items-center justify-between gap-2 text-xs py-1 border-b border-neutral-200/60 last:border-none">
-                    <span className="font-semibold text-neutral-900 truncate">{cand.name}</span>
-                    <span className="text-neutral-500 truncate">{cand.specialty} · {cand.department}</span>
-                  </div>
-                ))}
-                {candidatesToArchive.length > 50 && (
-                  <p className="text-2xs font-semibold text-amber-800 pt-1">
-                    ...y {(candidatesToArchive.length - 50).toLocaleString('es-ES')} aspirantes más.
-                  </p>
-                )}
-              </div>
-
-              {/* Motivo de archivo */}
-              <div className="space-y-2.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-neutral-700 block">
-                  Motivo de archivo
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {(Object.entries(MOTIVOS_CANDIDATOS_CONFIG) as [
-                    MotivoArchivoCandidato,
-                    typeof MOTIVOS_CANDIDATOS_CONFIG[MotivoArchivoCandidato]
-                  ][]).map(([key, cfg]) => {
-                    const isSelectedMotivo = archiveMotivo === key;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setArchiveMotivo(key)}
-                        className={`text-left p-3 rounded-xl border transition cursor-pointer ${
-                          isSelectedMotivo
-                            ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-500/20'
-                            : 'bg-white border-neutral-200 hover:border-amber-300 hover:bg-amber-50/30'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className={`text-xs font-bold ${isSelectedMotivo ? 'text-amber-950' : 'text-neutral-900'}`}>
-                            {cfg.label}
-                          </span>
-                          <span className={`w-3.5 h-3.5 rounded-full border flex items-center justify-center shrink-0 ${
-                            isSelectedMotivo ? 'border-amber-600 bg-amber-600' : 'border-neutral-300 bg-white'
-                          }`}>
-                            {isSelectedMotivo && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
-                          </span>
-                        </div>
-                        <p className="text-2xs text-neutral-500 mt-1 leading-snug">
-                          {cfg.desc}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Curso escolar y Año natural */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-semibold text-neutral-700 block mb-1.5">
-                    Curso escolar
+                  <label htmlFor="archive-target-course" className={DIALOG_LABEL}>
+                    Curso de destino
                   </label>
                   <select
-                    value={archiveCurso}
-                    onChange={(e) => setArchiveCurso(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white focus:outline-none focus:border-amber-500 text-sm font-medium text-neutral-900 cursor-pointer"
+                    id="archive-target-course"
+                    value={archiveTargetCourseIfBolsa}
+                    onChange={(e) => setArchiveTargetCourseIfBolsa(e.target.value)}
+                    className={cx(FIELD_CLASSES, 'sm:w-56')}
                   >
                     {CURSOS_ESCOLARES.map((curso) => (
                       <option key={curso} value={curso}>
-                        Curso {curso}
+                        {curso}
                       </option>
                     ))}
                   </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-neutral-700 block mb-1.5">
-                    Año natural
-                  </label>
-                  <select
-                    value={archiveAnio}
-                    onChange={(e) => setArchiveAnio(Number(e.target.value))}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white focus:outline-none focus:border-amber-500 text-sm font-medium text-neutral-900 cursor-pointer"
-                  >
-                    {ANIOS_NATURALES.map((anio) => (
-                      <option key={anio} value={anio}>
-                        {anio}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Opción de no-pérdida cuando se selecciona Bolsa de Reserva */}
-              {archiveMotivo === 'bolsa_reserva' && (
-                <div className="p-4 rounded-2xl bg-teal-50/80 border border-teal-200 space-y-3">
-                  <label className="flex items-start gap-2.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={archiveKeepActiveIfBolsa}
-                      onChange={(e) => setArchiveKeepActiveIfBolsa(e.target.checked)}
-                      className="mt-0.5 w-4 h-4 rounded border-teal-300 text-teal-600 focus:ring-teal-500 cursor-pointer"
-                    />
-                    <span className="text-xs text-teal-950 leading-relaxed">
-                      <strong>Incluir en el curso sucesivo + Bolsa de Reserva:</strong>{' '}
-                      retira el expediente del listado del curso actual ({archiveCurso}), lo asigna al{' '}
-                      <strong>Curso {archiveTargetCourseIfBolsa}</strong> y lo custodia también en{' '}
-                      <strong>Archivo e Histórico → Bolsa de Reserva</strong>.
-                    </span>
-                  </label>
-                  {archiveKeepActiveIfBolsa && (
-                    <div className="pl-6">
-                      <label className="block text-2xs font-semibold text-teal-900 mb-1">
-                        Curso sucesivo destino
-                      </label>
-                      <select
-                        value={archiveTargetCourseIfBolsa}
-                        onChange={(e) => setArchiveTargetCourseIfBolsa(e.target.value)}
-                        className="px-3 py-1.5 rounded-lg border border-teal-300 bg-white text-xs font-semibold text-teal-950 focus:outline-none focus:border-teal-600 cursor-pointer"
-                      >
-                        {CURSOS_ESCOLARES.map((curso) => (
-                          <option key={curso} value={curso}>
-                            Curso {curso}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
                 </div>
               )}
-
-              {/* Observaciones */}
-              <div>
-                <label className="text-xs font-semibold text-neutral-700 block mb-1.5">
-                  Observaciones (opcional)
-                </label>
-                <textarea
-                  rows={2}
-                  value={archiveObservaciones}
-                  onChange={(e) => setArchiveObservaciones(e.target.value)}
-                  placeholder="Añade una nota sobre la entrevista, motivos de cierre o disponibilidad futura..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white focus:outline-none focus:border-amber-500 text-sm text-neutral-900 resize-none"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-100">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsArchiveModalOpen(false);
-                    setCandidatesToArchive([]);
-                  }}
-                  className="px-5 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 font-semibold text-xs sm:text-sm cursor-pointer transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isArchiving}
-                  className={`px-6 py-2.5 rounded-xl disabled:opacity-60 text-white font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-xs cursor-pointer transition-colors ${
-                    archiveMotivo === 'bolsa_reserva' && archiveKeepActiveIfBolsa
-                      ? 'bg-teal-600 hover:bg-teal-700'
-                      : 'bg-amber-600 hover:bg-amber-700'
-                  }`}
-                >
-                  {archiveMotivo === 'bolsa_reserva' && archiveKeepActiveIfBolsa ? (
-                    <CalendarPlus className="w-4 h-4" />
-                  ) : (
-                    <Archive className="w-4 h-4" />
-                  )}
-                  <span>
-                    {isArchiving
-                      ? 'Procesando...'
-                      : archiveMotivo === 'bolsa_reserva' && archiveKeepActiveIfBolsa
-                      ? `Incluir en Curso ${archiveTargetCourseIfBolsa} y Bolsa (${candidatesToArchive.length})`
-                      : `Confirmar y Archivar (${candidatesToArchive.length})`}
-                  </span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal Rápido: 6. Incluir en Bolsa (Curso Sucesivo y Archivo e Histórico) */}
-      {isBolsaModalOpen && (
-        <div className="fixed inset-0 z-50 bg-neutral-950/70 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-neutral-200 space-y-5 animate-in fade-in zoom-in-95 duration-200 my-8">
-            <div className="flex items-start justify-between gap-4 border-b border-neutral-100 pb-4">
-              <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-teal-100 border border-teal-200 text-teal-800 flex items-center justify-center shrink-0">
-                  <CalendarPlus className="w-6 h-6 text-teal-700" />
-                </div>
-                <div>
-                  <h3 className="text-lg sm:text-xl font-bold text-neutral-950">
-                    {candidatesForBolsa.length === 1
-                      ? `Incluir a ${candidatesForBolsa[0].name} en Bolsa`
-                      : `Incluir ${candidatesForBolsa.length} candidatos en Bolsa`}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
-                    Incorpora al curso sucesivo y registra en Archivo e Histórico → Bolsa de Reserva sin perder datos
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsBolsaModalOpen(false);
-                  setCandidatesForBolsa([]);
-                }}
-                className="p-2 text-neutral-400 hover:text-neutral-700 rounded-xl hover:bg-neutral-100 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
             </div>
+          )}
 
-            <form onSubmit={handleConfirmBolsaModal} className="space-y-4">
-              <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 max-h-32 overflow-y-auto space-y-1.5">
-                <span className="text-2xs font-semibold uppercase tracking-wider text-neutral-500 block">
-                  {candidatesForBolsa.length === 1
-                    ? 'Expediente seleccionado:'
-                    : `${candidatesForBolsa.length.toLocaleString('es-ES')} expedientes seleccionados:`}
-                </span>
-                {candidatesForBolsa.slice(0, 40).map((cand) => (
-                  <div
-                    key={cand.id}
-                    className="flex items-center justify-between gap-2 text-xs py-1 border-b border-neutral-200/60 last:border-none"
-                  >
-                    <span className="font-semibold text-neutral-900 truncate">{cand.name}</span>
-                    <span className="text-neutral-500 truncate">{cand.specialty}</span>
-                  </div>
+          <div>
+            <label htmlFor="archive-notes" className={DIALOG_LABEL}>
+              Observaciones <span className="font-normal text-neutral-500">(opcional)</span>
+            </label>
+            <textarea
+              id="archive-notes"
+              rows={2}
+              value={archiveObservaciones}
+              onChange={(e) => setArchiveObservaciones(e.target.value)}
+              placeholder="Una nota sobre la entrevista, el motivo del cierre o su disponibilidad."
+              className={cx(TEXTAREA_CLASSES, 'resize-none')}
+            />
+          </div>
+        </form>
+      </Dialog>
+
+      {/* Incluir en la bolsa de reserva (una o varias fichas) */}
+      <Dialog
+        open={isBolsaModalOpen && bolsaCount > 0}
+        onClose={closeBolsaModal}
+        size="lg"
+        title={
+          bolsaCount === 1
+            ? `Incluir a ${candidateDisplayName(candidatesForBolsa[0])} en la bolsa`
+            : `Incluir ${formatCount(bolsaCount)} candidatos en la bolsa`
+        }
+        description={`${
+          bolsaCount > 1
+            ? `${listNamesForDialog(
+                candidatesForBolsa.slice(0, 5).map((c) => candidateDisplayName(c)),
+                bolsaCount
+              )}. `
+            : ''
+        }Se conservan las valoraciones, las entrevistas y los documentos.`}
+        footer={
+          <>
+            <Button onClick={closeBolsaModal} disabled={isSavingBolsa}>
+              Cancelar
+            </Button>
+            <Button variant="primary" type="submit" form="bolsa-form" disabled={isSavingBolsa}>
+              {isSavingBolsa ? 'Guardando…' : 'Incluir en la bolsa'}
+            </Button>
+          </>
+        }
+      >
+        <form id="bolsa-form" onSubmit={handleConfirmBolsaModal} className="space-y-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <label htmlFor="bolsa-source-course" className={DIALOG_LABEL}>
+                Curso actual
+              </label>
+              <select
+                id="bolsa-source-course"
+                value={bolsaSourceCourse}
+                onChange={(e) => {
+                  const nextSrc = e.target.value;
+                  setBolsaSourceCourse(nextSrc);
+                  setBolsaTargetCourse(getDefaultNextCourseLabel(nextSrc));
+                }}
+                className={FIELD_CLASSES}
+              >
+                {CURSOS_ESCOLARES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
                 ))}
-                {candidatesForBolsa.length > 40 && (
-                  <p className="text-2xs font-semibold text-teal-800 pt-1">
-                    ...y {(candidatesForBolsa.length - 40).toLocaleString('es-ES')} candidatos más.
-                  </p>
-                )}
-              </div>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="bolsa-target-course" className={DIALOG_LABEL}>
+                Curso de destino
+              </label>
+              <select
+                id="bolsa-target-course"
+                value={bolsaTargetCourse}
+                onChange={(e) => setBolsaTargetCourse(e.target.value)}
+                className={FIELD_CLASSES}
+              >
+                {CURSOS_ESCOLARES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="bolsa-year" className={DIALOG_LABEL}>
+                Año natural
+              </label>
+              <select
+                id="bolsa-year"
+                value={bolsaAnio}
+                onChange={(e) => setBolsaAnio(Number(e.target.value))}
+                className={FIELD_CLASSES}
+              >
+                {ANIOS_NATURALES.map((anio) => (
+                  <option key={anio} value={anio}>
+                    {anio}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-neutral-700 block mb-1">
-                    Curso actual (origen)
-                  </label>
-                  <select
-                    value={bolsaSourceCourse}
-                    onChange={(e) => {
-                      const nextSrc = e.target.value;
-                      setBolsaSourceCourse(nextSrc);
-                      setBolsaTargetCourse(getDefaultNextCourseLabel(nextSrc));
-                    }}
-                    className="w-full px-3 py-2 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white focus:outline-none focus:border-teal-600 text-sm font-medium text-neutral-900 cursor-pointer"
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium text-neutral-800">Dónde queda</legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {[
+                {
+                  keep: true,
+                  label: `En el curso ${bolsaTargetCourse} y en la bolsa`,
+                  hint: `Deja el curso ${bolsaSourceCourse} y aparece en el directorio del ${bolsaTargetCourse}.`,
+                },
+                {
+                  keep: false,
+                  label: 'Solo en la bolsa',
+                  hint: `Deja el curso ${bolsaSourceCourse} y se guarda en Archivo hasta que se recupere.`,
+                },
+              ].map((option) => {
+                const checked = bolsaKeepActive === option.keep;
+                return (
+                  <label
+                    key={String(option.keep)}
+                    className={cx(
+                      'flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors',
+                      checked ? 'border-brand-500 bg-brand-50/60' : 'border-neutral-200 bg-white hover:border-neutral-300'
+                    )}
                   >
-                    {CURSOS_ESCOLARES.map((c) => (
-                      <option key={c} value={c}>
-                        Curso {c}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-neutral-700 block mb-1">
-                    Curso sucesivo destino
-                  </label>
-                  <select
-                    value={bolsaTargetCourse}
-                    onChange={(e) => setBolsaTargetCourse(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl border border-teal-300 bg-teal-50/50 focus:bg-white focus:outline-none focus:border-teal-600 text-sm font-semibold text-teal-950 cursor-pointer"
-                  >
-                    {CURSOS_ESCOLARES.map((c) => (
-                      <option key={c} value={c}>
-                        Curso {c}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-neutral-700 block mb-1">
-                    Año natural
-                  </label>
-                  <select
-                    value={bolsaAnio}
-                    onChange={(e) => setBolsaAnio(Number(e.target.value))}
-                    className="w-full px-3 py-2 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white focus:outline-none focus:border-teal-600 text-sm font-medium text-neutral-900 cursor-pointer"
-                  >
-                    {ANIOS_NATURALES.map((anio) => (
-                      <option key={anio} value={anio}>
-                        {anio}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setBolsaKeepActive(true)}
-                  className={`text-left p-3.5 rounded-xl border transition cursor-pointer ${
-                    bolsaKeepActive
-                      ? 'bg-teal-50 border-teal-500 ring-2 ring-teal-500/20'
-                      : 'bg-white border-neutral-200 hover:border-teal-300'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-teal-950">
-                      Pasar a Curso {bolsaTargetCourse} + Bolsa de Reserva
-                    </span>
-                    <CheckCircle2
-                      className={`w-4 h-4 shrink-0 ${bolsaKeepActive ? 'text-teal-600' : 'text-neutral-300'}`}
+                    <input
+                      type="radio"
+                      name="bolsa-destination"
+                      checked={checked}
+                      onChange={() => setBolsaKeepActive(option.keep)}
+                      className="mt-0.5 size-4 shrink-0 accent-brand-600"
                     />
-                  </div>
-                  <p className="text-2xs text-neutral-600 mt-1 leading-snug">
-                    Desaparece del listado del curso {bolsaSourceCourse}, queda asignado al Curso {bolsaTargetCourse} y guardado en Archivo e Histórico → Bolsa de Reserva.
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setBolsaKeepActive(false)}
-                  className={`text-left p-3.5 rounded-xl border transition cursor-pointer ${
-                    !bolsaKeepActive
-                      ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-500/20'
-                      : 'bg-white border-neutral-200 hover:border-amber-300'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-neutral-900">
-                      Mover solo a Bolsa de Reserva (Archivo)
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium text-neutral-900">{option.label}</span>
+                      <span className="block text-xs text-neutral-500">{option.hint}</span>
                     </span>
-                    <CheckCircle2
-                      className={`w-4 h-4 shrink-0 ${!bolsaKeepActive ? 'text-amber-600' : 'text-neutral-300'}`}
-                    />
-                  </div>
-                  <p className="text-2xs text-neutral-600 mt-1 leading-snug">
-                    Desaparece del listado del curso {bolsaSourceCourse} y queda custodiado íntegro en Archivo e Histórico → Bolsa de Reserva hasta su activación.
-                  </p>
-                </button>
-              </div>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
 
+          <div>
+            <label htmlFor="bolsa-notes" className={DIALOG_LABEL}>
+              Nota para el próximo curso <span className="font-normal text-neutral-500">(opcional)</span>
+            </label>
+            <textarea
+              id="bolsa-notes"
+              rows={2}
+              value={bolsaObservaciones}
+              onChange={(e) => setBolsaObservaciones(e.target.value)}
+              placeholder={`Por ejemplo: confirma su interés para el curso ${bolsaTargetCourse}.`}
+              className={cx(TEXTAREA_CLASSES, 'resize-none')}
+            />
+          </div>
+
+          <div className="space-y-3">
+            <Switch
+              checked={bolsaActivateAlert}
+              onCheckedChange={setBolsaActivateAlert}
+              label={`Avisar para el curso ${bolsaTargetCourse}`}
+              description="El aviso aparece en Seguimiento el día que elijas."
+            />
+            {bolsaActivateAlert && (
               <div>
-                <label className="text-xs font-semibold text-neutral-700 block mb-1">
-                  Observaciones / nota de disponibilidad para próximo curso (opcional)
+                <label htmlFor="bolsa-alert-date" className={DIALOG_LABEL}>
+                  Fecha del aviso
                 </label>
-                <textarea
-                  rows={2}
-                  value={bolsaObservaciones}
-                  onChange={(e) => setBolsaObservaciones(e.target.value)}
-                  placeholder={`Ej. Confirmado interés para el curso ${bolsaTargetCourse}...`}
-                  className="w-full px-3.5 py-2 rounded-xl border border-neutral-200 bg-neutral-50 focus:bg-white focus:outline-none focus:border-teal-600 text-sm text-neutral-900 resize-none"
+                <input
+                  id="bolsa-alert-date"
+                  type="date"
+                  value={bolsaAlertDate}
+                  onChange={(e) => setBolsaAlertDate(e.target.value)}
+                  className={cx(FIELD_CLASSES, 'sm:w-56')}
                 />
               </div>
-
-              <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-                <label className="inline-flex items-center gap-2 text-amber-950 font-medium cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={bolsaActivateAlert}
-                    onChange={(e) => setBolsaActivateAlert(e.target.checked)}
-                    className="w-4 h-4 rounded border-amber-300 text-amber-600 focus:ring-amber-500 cursor-pointer"
-                  />
-                  <span>Activar alerta de seguimiento para Curso {bolsaTargetCourse}</span>
-                </label>
-                {bolsaActivateAlert && (
-                  <div className="flex items-center gap-2">
-                    <span className="text-2xs font-semibold text-amber-900">Fecha aviso:</span>
-                    <input
-                      type="date"
-                      value={bolsaAlertDate}
-                      onChange={(e) => setBolsaAlertDate(e.target.value)}
-                      className="px-2.5 py-1 rounded-lg border border-amber-300 bg-white text-xs font-medium text-neutral-900"
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center gap-2.5 text-xs text-emerald-950">
-                <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-                <span>
-                  Se mantienen íntegras las valoraciones del tribunal, entrevistas y documentación previa.
-                </span>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-3 border-t border-neutral-100">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsBolsaModalOpen(false);
-                    setCandidatesForBolsa([]);
-                  }}
-                  className="px-5 py-2.5 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-800 font-semibold text-xs sm:text-sm cursor-pointer transition-colors"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSavingBolsa}
-                  className="px-6 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-semibold text-xs sm:text-sm flex items-center gap-2 shadow-xs cursor-pointer transition-colors"
-                >
-                  <CalendarPlus className="w-4 h-4" />
-                  <span>
-                    {isSavingBolsa
-                      ? 'Guardando...'
-                      : `Confirmar Inclusión (${candidatesForBolsa.length})`}
-                  </span>
-                </button>
-              </div>
-            </form>
+            )}
           </div>
-        </div>
-      )}
+        </form>
+      </Dialog>
 
       {/* Massive CSV Import Modal */}
       {isMassiveImportModalOpen && (
@@ -3510,7 +3108,9 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
           detailedMap={resolvedDetailedMapForModals}
           archivedCandidates={archivedCandidates}
           onSuccess={(count) => {
-            showFeedback(`¡Importación completada! Se han registrado ${count.toLocaleString()} aspirantes docentes en Supabase.`);
+            showFeedback(
+              `Importación terminada: ${formatCount(count)} ${count === 1 ? 'aspirante registrado' : 'aspirantes registrados'}.`
+            );
           }}
         />
       )}
@@ -3563,11 +3163,11 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
             setIsAssignModalOpen(false);
             setCandidateIdsToAssign([]);
           }}
-          candidateNames={candidateIdsToAssign.map((id) => {
-            const c = candidatesList.find((item) => item.id === id);
-            const det = getResolvedDetailed(id);
-            return det ? `${det.personal.nombre} ${det.personal.apellidos}` : c?.name || id;
-          })}
+          candidateNames={candidateIdsToAssign
+            .slice(0, 5)
+            .map((id) => candidateDisplayName(candidatesList.find((item) => item.id === id)))
+            .filter(Boolean)}
+          candidateCount={candidateIdsToAssign.length}
           vacancies={vacancies}
           onConfirmAssign={handleConfirmAssignToVacancy}
         />
@@ -3639,13 +3239,14 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
         );
       })()}
 
-      {/* Floating Action / Toast Feedback */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-neutral-900 text-white text-sm font-bold px-5 py-3.5 rounded-2xl shadow-2xl border border-neutral-700 animate-in fade-in slide-in-from-bottom-2 duration-200 flex items-center gap-3">
-          <Sparkles className="w-5 h-5 text-amber-400" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      {/* Aviso flotante: la región existe siempre para que los lectores de pantalla lo anuncien */}
+      <div aria-live="polite" className="pointer-events-none fixed right-4 bottom-4 z-[60] sm:right-6 sm:bottom-6">
+        {toastMessage ? (
+          <div className="max-w-sm rounded-xl bg-neutral-900 px-4 py-3 text-sm text-white shadow-lg animate-rise-in">
+            {toastMessage}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 };

@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
-import { MoreHorizontal } from 'lucide-react';
+import { ChevronDown, MoreHorizontal } from 'lucide-react';
+import { buttonClasses } from './Button';
 import { cx } from './cx';
 
 export interface ActionMenuItem {
@@ -16,6 +17,8 @@ interface ActionMenuProps {
   items: ActionMenuItem[];
   /** Texto accesible del botón, p. ej. «Más acciones: Maestro de infantil». */
   label: string;
+  /** Texto del botón, p. ej. «Más». Sin él, el botón es «⋯» (acciones de una fila). */
+  buttonText?: string;
   className?: string;
 }
 
@@ -29,7 +32,7 @@ type MenuPosition = { left: number; top?: number; bottom?: number };
  * no lo recorte el scroll de la tabla; se abre hacia arriba si abajo no cabe. Teclado:
  * flechas, Inicio, Fin y Escape.
  */
-export const ActionMenu: React.FC<ActionMenuProps> = ({ items, label, className }) => {
+export const ActionMenu: React.FC<ActionMenuProps> = ({ items, label, buttonText, className }) => {
   const [open, setOpen] = React.useState(false);
   const [position, setPosition] = React.useState<MenuPosition | null>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
@@ -117,7 +120,7 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, label, className 
         ref={triggerRef}
         type="button"
         aria-label={label}
-        title="Más acciones"
+        title={buttonText ? undefined : 'Más acciones'}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -132,13 +135,24 @@ export const ActionMenu: React.FC<ActionMenuProps> = ({ items, label, className 
             setOpen(true);
           }
         }}
-        className={cx(
-          'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900',
-          open && 'bg-neutral-100 text-neutral-900',
-          className
-        )}
+        className={
+          buttonText
+            ? buttonClasses('secondary', 'md', cx(open && 'bg-neutral-50', className))
+            : cx(
+                'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900',
+                open && 'bg-neutral-100 text-neutral-900',
+                className
+              )
+        }
       >
-        <MoreHorizontal className="size-4" aria-hidden="true" />
+        {buttonText ? (
+          <>
+            {buttonText}
+            <ChevronDown aria-hidden="true" />
+          </>
+        ) : (
+          <MoreHorizontal className="size-4" aria-hidden="true" />
+        )}
       </button>
       {open && position
         ? createPortal(

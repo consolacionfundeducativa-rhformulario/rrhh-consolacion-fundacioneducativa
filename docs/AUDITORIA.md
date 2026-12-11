@@ -7,8 +7,8 @@ medido, lo que se ha hecho en cada PR y lo que queda pendiente, en orden. Para a
 decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la hoja de ruta.
 
 > Numeración: aquí las PR se cuentan por bloques. En GitHub, la PR 1 es la #2, la PR 2 la #3, la
-> PR 3 la #4, las PR 4 y 5 (sistema de diseño: Panel y Vacantes) van juntas en la #5 y la PR 6
-> (formulario de vacante y criba) es la #6.
+> PR 3 la #4, las PR 4 y 5 (sistema de diseño: Panel y Vacantes) van juntas en la #5, la PR 6
+> (formulario de vacante y criba) es la #6 y la PR 7 (directorio de Candidatos) es la #7.
 
 ---
 
@@ -20,7 +20,7 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 | 2 | Carga relámpago: capa de datos con caché local, sincronización incremental y troceado del código | ✅ Hecho (PR 2) · falta ejecutar el SQL (§ 5) |
 | 3 | Motor de propuesta automática de candidatos: rápido, coherente y explicable | ✅ Hecho (PR 3) |
 | 4 | Sistema de diseño (1.ª parte): tokens, componentes base, Panel y barra lateral; copia de seguridad real | ✅ Hecho (PR 4) |
-| 5 | Sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ En curso: Vacantes (PR 5), formulario de vacante y criba (PR 6) hechos; sigue Candidatos (§ 6) |
+| 5 | Sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ En curso: Vacantes (PR 5), formulario de vacante y criba (PR 6) y directorio de Candidatos (PR 7) hechos; sigue la ficha del candidato (§ 6) |
 | 6 | Flujos de trabajo y simplificación de funciones (Ajustes, lo último) | Pendiente |
 | — | Autenticación y seguridad de acceso a datos (RLS) | 🕊️ Aplazado a petición del equipo: se revisará más adelante |
 
@@ -440,6 +440,51 @@ candidatos por paso); marcar DECA; la vacante no docente («Educador social»); 
 1.024 y 390 px; 0 escrituras y sin errores. Rastreo de tics en toda la aplicación: 290, 44 y 159 →
 **245, 44 y 154**.
 
+### PR 7 · Candidatos: directorio (sistema de diseño, cuarta parte)
+
+Objetivo: encontrar a un aspirante, ver de un vistazo su perfil y su estado, y actuar sobre uno o
+sobre muchos sin que la pantalla se salga por los lados.
+
+| | Antes | Ahora |
+|---|---|---|
+| Cabecera | Tres pestañas grandes, una descripción de dos líneas y, junto a los filtros, cuatro botones de colores distintos (azul, morado, verde y blanco), el último cortado por la derecha | «Directorio, Ficha, Formularios Google», un menú «Más» (importar desde CSV, exportar a hoja de cálculo, imprimir el listado, buscar duplicados) y un solo botón principal: «Nuevo candidato» |
+| Filtros | Cinco desplegables apilados de anchos distintos, uno por «fase» que no filtraba nada (todas las fichas están en la misma), y el perfil en cuatro píldoras de colores | Una fila: buscador, Zona, Etapa o perfil, Estado (En proceso, Entrevistado, Apto, Contratado, Descartado) y Seguimiento, con cuántas fichas hay en cada opción. Debajo, Todos, Docentes, No docentes y Por clasificar, y el rango de fechas de registro. «Quitar filtros» aparece cuando hay alguno puesto |
+| Avisos | Una franja fija («Seguimiento próximo curso / año: 1 alerta activa · 1 con notas o reserva») | Solo cuando hace falta: una línea ámbar si hay fichas que comparten DNI o correo («Revisar duplicados») y otra si hay avisos de seguimiento para hoy o vencidos |
+| Filas | Avatar con iniciales, referencia y DNI a la vista, píldora «Docente», el colegio cortado, la fecha en letra de máquina y tres botones de colores que se salían por la derecha | Nombre con mayúsculas de nombre propio aunque se escribiera todo en mayúsculas, y residencia; perfil (titulación y etapa, «Por clasificar» en ámbar); colegios de interés por su nombre corto («Tortosa y 1 más»); fecha de registro; estado con su punto de color y las notas de seguimiento. Las acciones, en el menú «⋯» de cada fila. El DNI ya no se enseña en la lista, pero se puede buscar por él |
+| Selección | Botones de colores | Barra de marca: «2 seleccionados», «Seleccionar los 3530», y Asignar a una vacante, Incluir en la bolsa, Archivar, Imprimir y Eliminar |
+| Pie | «Mostrando 1 a 25 de 3,530», con coma inglesa | «1 a 25 de 3530, primero los más recientes», filas por página y paginación con nombres para lectores de pantalla |
+| Ancho | A 1.440 px la página medía 1.642 px de ancho | Sin desbordes a 1.440, 1.280, 1.024 y 390 px |
+| Ventanas de la fila | Eliminar, archivar, incluir en la bolsa y asignar a una vacante: iconos grandes de colores, rótulos en mayúsculas y botones ámbar, verde azulado o con destellos; ninguna se cerraba con Escape | Todas con la ventana común: Escape, foco dentro y de vuelta al cerrar. Eliminar dice a quién se borra y empieza en «Cancelar». Archivar: siete motivos en lenguaje llano, curso y año y, si es bolsa de reserva, el interruptor «Pasar también al curso 2027/28». La bolsa: cursos, «Dónde queda» y el aviso de seguimiento con su fecha. Asignar: las vacantes abiertas por su nombre y su colegio |
+
+**Arreglos**
+- Las pestañas Docentes, No docentes y Por clasificar no estaban entre lo que recalcula la lista ni
+  entre lo que vuelve a la página 1: a veces no filtraban hasta que cambiaba otra cosa.
+- Si falla el borrado en Supabase, las fichas vuelven a la lista; antes desaparecían igualmente.
+- Las ventanas se pintan dentro de la pantalla que las abre; si esa pantalla separa sus bloques con
+  `space-y-*`, la ventana recibía un margen de 20 px y el fondo oscuro no llegaba abajo. Corregido en
+  `Dialog` y, para las ventanas que aún son las antiguas, con una regla en `index.css`.
+- Avisos en castellano llano y con las cifras en español: «Ficha eliminada.», «La ficha de… pasa al
+  curso 2027/28 y queda en la bolsa de reserva.», «Importación terminada: N aspirantes
+  registrados.»; sin «/a», sin flechas y sin nombrar Supabase. El aviso flotante es el de Vacantes y
+  lo anuncian los lectores de pantalla.
+
+**Piezas nuevas del sistema**: `displayProperName` (en `utils/displayText.ts`) pasa a nombre propio
+lo que se escribió todo en mayúsculas («CASTELLÓN DE LA PLANA» → «Castellón de la Plana»,
+«VILA-REAL» → «Vila-Real»), respeta partículas y apóstrofos y no toca lo que ya trae minúsculas.
+`ActionMenu` admite `buttonText` para un menú con texto («Más») además del «⋯».
+
+**Más ligero**: el directorio pasa de 3.651 a 3.252 líneas y de 342 a 313 KB.
+
+**Verificación**: `tsc --noEmit` ✔ · `vite build` ✔ · pruebas en el navegador con los datos reales y
+las escrituras bloqueadas ✔: Estado «Contratado» (2 fichas); Por clasificar (2) desde la página 2,
+que vuelve a la 1; Docentes (3464) y No docentes (478); orden por fecha en los dos sentidos;
+seleccionar 2, la página entera y las 3530, y quitar la selección; los menús de la fila y «Más»; las
+cuatro ventanas, de una ficha y de varias (abrir, revisar, cerrar con Escape o «Cancelar»); el rango
+de fechas (65 fichas del 1 al 10 de diciembre); una búsqueda sin resultados; abrir la ficha desde el
+nombre y volver. Abrir el directorio 0,15 s, buscar 0,6 s, abrir una ficha 1,6 s. Vacantes, igual que
+antes. 0 escrituras y sin errores. Rastreo de tics en toda la aplicación: 245, 44 y 154 →
+**235, 43 y 147**.
+
 ---
 
 ## 5. Pendiente de aplicar en Supabase (PR 2)
@@ -486,7 +531,9 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   para cambiar de vista. `destructive` (rojo lleno) solo para el botón que confirma un borrado.
 - `Dialog` para toda ventana nueva (título, descripción, cuerpo y pie con las acciones a la
   derecha); `ConfirmDialog` antes de cualquier acción que no se pueda deshacer.
-- `ActionMenu` («⋯») para las acciones secundarias de una fila: la fila solo enseña datos.
+- `ActionMenu` («⋯») para las acciones secundarias de una fila: la fila solo enseña datos. Con
+  `buttonText` sirve también para el menú «Más» de una cabecera, que guarda las acciones de
+  uso ocasional (importar, exportar, imprimir) y deja un solo botón principal.
 - `StatusLabel` para estados: un punto de color y el texto, sin píldoras.
 - `SearchField` y `Select` para las barras de filtros: misma altura (36 px) y el filtro aplicado
   se marca con el color de marca.
@@ -495,18 +542,24 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   varias a la vez; los filtros que se activan y desactivan, con `ToggleChip`.
 - Toda ventana grande usa `useDialogPanel`: el foco entra al abrir y vuelve al cerrar, y Escape
   cierra (si hay cambios sin guardar, se pregunta antes con `ConfirmDialog`).
+- Las ventanas se pintan en su sitio, sin portal: una capa `fixed inset-0` no debe llevar margen
+  (lo garantiza una regla de `index.css`).
+- Los avisos flotantes van en una región `aria-live` que existe siempre, con el texto solo, sin
+  icono; cada aviso nuevo reinicia el temporizador (Vacantes y Candidatos).
 - **Lo que exporta `ui/index.ts` entra en el JavaScript inicial.** Las piezas grandes (ventana,
   menú, campos) se importan por su ruta desde las pantallas que se cargan aparte.
 - **Textos**: los títulos escritos en mayúsculas se muestran en tipo oración con
   `displayCase` (respeta siglas); los centros, por su nombre corto (`schoolShortName`); los años,
-  con `yearsLabel` («1 año», «3 años»). Los datos se separan con comas o en líneas, nunca con «·».
+  con `yearsLabel` («1 año», «3 años»); los nombres de personas y lugares escritos en mayúsculas,
+  con `displayProperName`. Los datos se separan con comas o en líneas, nunca con «·». Las cifras,
+  con `formatCount` (cifras en español: «3530», «10.000»), nunca con `toLocaleString()` sin idioma.
 
 **Lo que queda, por orden de uso** (checklist en [`DSB-REPASO.md`](DSB-REPASO.md))
 1. ~~Vacantes (docentes y no docentes)~~: hecho en la PR 5.
 2. ~~Formulario de vacante y criba~~: hecho en la PR 6. Queda trocear el formulario (2.726 líneas)
    en bloques y repasar las fichas imprimibles, que se dejan para el paso de impresión.
-3. Candidatos: directorio (barra de filtros de anchos distintos, acciones que se salen por la
-   derecha), ficha y altas.
+3. Candidatos: ~~directorio~~ (hecho en la PR 7); quedan la ficha del aspirante y las altas
+   (nuevo candidato, importar desde CSV, Formularios Google y la ventana de duplicados).
 4. Calendario (la cabecera se parte en dos líneas), Informes (botones de siete colores), Comparar
    (pestañas de colores que se desbordan), Archivo («1 cursos registrados»; «Borrado total» en la
    cabecera, demasiado a mano) y la búsqueda por palabras.
@@ -534,6 +587,8 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
 ### Datos
 - Hay 1 candidato importado a partir de la fila de cabecera de un CSV ("Marca temporal" en
   `raw_data`): revisar y eliminar.
+- Hay 2 fichas que comparten DNI y correo: la misma persona inscrita dos veces. El directorio
+  avisa; se revisan en *Más → Buscar duplicados*.
 - Los cambios hechos fuera de la aplicación sin tocar `updated_at` solo se recogen en la descarga
   completa diaria hasta que se ejecute el SQL de la PR 2 (§ 5).
 - ~~El panel muestra "3.459 docentes · 200 PAS" (3.659) con 3.530 candidatos activos~~: resuelto en
@@ -556,6 +611,16 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
 - El formulario de vacante ya se abre en 0,5 s (PR 5) y se cierra con Escape (PR 6), pero sigue
   siendo un único componente de 2.726 líneas. Trocearlo por bloques (datos, perfil, criterios,
   estado, candidatos y criba) cuando haya que volver a tocarlo.
+- La ventana de duplicados no se cierra con Escape y sigue con el estilo antiguo, igual que
+  «Nuevo candidato» e «Importar desde CSV»: van con el bloque de altas.
+- Los avisos de la ficha y de las altas siguen diciendo «Supabase», «registrado/a» o «¡…!»; se
+  reescriben con esas pantallas.
+- Cada pantalla pinta su propio aviso flotante (App, Ajustes, Informes, Calendario, Comparar,
+  Archivo y las ventanas de impresión), casi todos con destellos y sin anunciarse a los lectores de
+  pantalla. Con el marco común, convertir el de Vacantes y Candidatos en componente de `ui/`.
+- Al archivar, si falla la escritura en Supabase, `App.tsx` avisa del error pero no lo devuelve, y
+  la pantalla dice además «archivada». Hay que decidir allí si se deshace el movimiento y devolver
+  el error a quien archiva.
 - Cinco pantallas más (Informes, Archivo, Calendario, la cita y el formulario) copian y reordenan
   la lista de centros cada una por su cuenta; al rehacerlas, usar una sola lista ordenada.
 - El tema de color guarda campos que ya no usa nadie (degradados de la antigua cabecera, estilo del

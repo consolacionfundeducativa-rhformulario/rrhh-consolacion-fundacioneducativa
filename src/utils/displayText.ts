@@ -35,6 +35,27 @@ export function displayCase(text?: string | null): string {
     .replace(/(^|[.!?]\s+)(\p{Ll})/gu, (_match, before: string, letter: string) => before + letter.toLocaleUpperCase('es'));
 }
 
+const PARTICULAS_NOMBRE = new Set(['de', 'del', 'la', 'las', 'los', 'y', 'i', 'e', 'da', 'do', 'dos', 'van', 'von']);
+
+/**
+ * Nombres de persona o de lugar tecleados enteros en mayúsculas («CASTELLÓN DE LA PLANA»,
+ * «VILA-REAL») se muestran con mayúscula inicial y las partículas en minúscula
+ * («Castellón de la Plana», «Vila-Real»). Si ya mezcla mayúsculas y minúsculas, se deja.
+ */
+export function displayProperName(text?: string | null): string {
+  const raw = (text || '').trim().replace(/\s+/g, ' ');
+  if (!raw || /\p{Ll}/u.test(raw) || !/\p{Lu}/u.test(raw)) return raw;
+  return raw
+    .toLocaleLowerCase('es')
+    .split(' ')
+    .map((word, index) =>
+      index > 0 && PARTICULAS_NOMBRE.has(word)
+        ? word
+        : word.replace(/(^|[-'’])(\p{Ll})/gu, (_match, before: string, letter: string) => before + letter.toLocaleUpperCase('es'))
+    )
+    .join(' ');
+}
+
 const VALORES_DE_RELLENO = new Set([
   '-', '—', 'n/a', 'na', 'no aplica', 'no procede', 'no requiere', 'ninguna', 'ninguno', 'otra', 'otro',
   'otra / no aplica', 'otra/no aplica', 'sin especificar',
