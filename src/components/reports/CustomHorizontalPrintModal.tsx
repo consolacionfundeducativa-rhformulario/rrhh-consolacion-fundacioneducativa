@@ -39,7 +39,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     category: 'identificacion',
     defaultSelected: true,
     minWidth: '70px',
-    render: (c) => <span className="font-mono font-bold text-neutral-800 text-[10px]">{c.refId}</span>,
+    render: (c) => <span className="font-mono font-bold text-neutral-800 text-2xs">{c.refId}</span>,
     toCsv: (c) => c.refId
   },
   {
@@ -48,7 +48,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     category: 'identificacion',
     defaultSelected: true,
     minWidth: '130px',
-    render: (c) => <span className="font-bold text-neutral-950 text-[11px] leading-tight block">{c.nombre}</span>,
+    render: (c) => <span className="font-bold text-neutral-950 text-2xs leading-tight block">{c.nombre}</span>,
     toCsv: (c) => c.nombre
   },
   {
@@ -57,7 +57,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     category: 'identificacion',
     defaultSelected: true,
     minWidth: '80px',
-    render: (c) => <span className="font-mono text-[10px] text-neutral-600">{c.dni}</span>,
+    render: (c) => <span className="font-mono text-2xs text-neutral-600">{c.dni}</span>,
     toCsv: (c) => c.dni
   },
   {
@@ -66,7 +66,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     category: 'identificacion',
     defaultSelected: false,
     minWidth: '95px',
-    render: (c) => <span className="font-mono text-[10px] text-neutral-700">{c.telefono}</span>,
+    render: (c) => <span className="font-mono text-2xs text-neutral-700">{c.telefono}</span>,
     toCsv: (c) => c.telefono
   },
   {
@@ -75,7 +75,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     category: 'identificacion',
     defaultSelected: false,
     minWidth: '130px',
-    render: (c) => <span className="text-[10px] text-neutral-700 truncate block max-w-[130px]">{c.email}</span>,
+    render: (c) => <span className="text-2xs text-neutral-700 truncate block max-w-[130px]">{c.email}</span>,
     toCsv: (c) => c.email
   },
   {
@@ -84,7 +84,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     category: 'titulacion',
     defaultSelected: true,
     minWidth: '135px',
-    render: (c) => <span className="text-[10px] font-medium text-neutral-900 leading-tight block">{c.titulacionPrincipal}</span>,
+    render: (c) => <span className="text-2xs font-medium text-neutral-900 leading-tight block">{c.titulacionPrincipal}</span>,
     toCsv: (c) => c.titulacionPrincipal
   },
   {
@@ -95,7 +95,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     minWidth: '75px',
     render: (c) => (
       <span
-        className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+        className={`px-1.5 py-0.5 rounded text-2xs font-bold ${
           c.masterDocente ? 'bg-emerald-100 text-emerald-800' : 'bg-neutral-100 text-neutral-600'
         }`}
       >
@@ -112,7 +112,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     minWidth: '65px',
     render: (c) => (
       <span
-        className={`px-1.5 py-0.5 rounded text-[9px] font-black ${
+        className={`px-1.5 py-0.5 rounded text-2xs font-black ${
           c.deca ? 'bg-purple-100 text-purple-900 border border-purple-200' : 'bg-neutral-100 text-neutral-600'
         }`}
       >
@@ -130,7 +130,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     render: (c) => (
       <div className="flex flex-wrap gap-0.5">
         {c.idiomas.map((i) => (
-          <span key={i} className="px-1 py-0.2 rounded text-[9px] font-bold bg-brand-50 text-brand-800 border border-brand-200">
+          <span key={i} className="px-1 py-0.2 rounded text-2xs font-bold bg-brand-50 text-brand-800 border border-brand-200">
             {i}
           </span>
         ))}
@@ -144,7 +144,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     category: 'destino',
     defaultSelected: true,
     minWidth: '85px',
-    render: (c) => <span className="text-[10px] font-black text-brand-900">{c.etapaLabel}</span>,
+    render: (c) => <span className="text-2xs font-black text-brand-900">{c.etapaLabel}</span>,
     toCsv: (c) => c.etapaLabel
   },
   {
@@ -153,7 +153,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     category: 'destino',
     defaultSelected: true,
     minWidth: '115px',
-    render: (c) => <span className="text-[10px] font-semibold text-neutral-900 leading-tight block">{c.asignatura}</span>,
+    render: (c) => <span className="text-2xs font-semibold text-neutral-900 leading-tight block">{c.asignatura}</span>,
     toCsv: (c) => c.asignatura
   },
   {
@@ -162,7 +162,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     category: 'destino',
     defaultSelected: true,
     minWidth: '125px',
-    render: (c) => <span className="text-[10px] text-neutral-700 leading-tight block">{c.colegioPreferente.split('(')[0]}</span>,
+    render: (c) => <span className="text-2xs text-neutral-700 leading-tight block">{c.colegioPreferente.split('(')[0]}</span>,
     toCsv: (c) => c.colegioPreferente
   },
   {
@@ -171,7 +171,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     category: 'evaluacion',
     defaultSelected: false,
     minWidth: '65px',
-    render: (c) => <span className="text-[10px] font-mono text-neutral-800">{c.experienciaAnios} a.</span>,
+    render: (c) => <span className="text-2xs font-mono text-neutral-800">{c.experienciaAnios} a.</span>,
     toCsv: (c) => `${c.experienciaAnios} años`
   },
   {
@@ -181,7 +181,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     defaultSelected: true,
     minWidth: '65px',
     render: (c) => (
-      <span className="font-mono font-black text-[10px] text-brand-900 bg-brand-50 px-1.5 py-0.5 rounded border border-brand-200">
+      <span className="font-mono font-black text-2xs text-brand-900 bg-brand-50 px-1.5 py-0.5 rounded border border-brand-200">
         {c.puntuacion}★
       </span>
     ),
@@ -194,7 +194,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     defaultSelected: true,
     minWidth: '85px',
     render: (c) => (
-      <span className="text-[10px] font-bold text-neutral-900 block leading-tight">
+      <span className="text-2xs font-bold text-neutral-900 block leading-tight">
         {c.estado}
       </span>
     ),
@@ -206,7 +206,7 @@ export const AVAILABLE_FIELDS: FieldDefinition[] = [
     category: 'evaluacion',
     defaultSelected: false,
     minWidth: '85px',
-    render: (c) => <span className="font-mono text-[9px] text-neutral-600">{c.fechaInscripcion}</span>,
+    render: (c) => <span className="font-mono text-2xs text-neutral-600">{c.fechaInscripcion}</span>,
     toCsv: (c) => c.fechaInscripcion
   }
 ];
@@ -367,8 +367,8 @@ export const CustomHorizontalPrintModal: React.FC<CustomHorizontalPrintModalProp
         }
       `}</style>
 
-      <div className="fixed inset-0 z-50 bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static">
-        <div className="bg-white rounded-3xl max-w-6xl w-full my-4 shadow-2xl border-2 border-neutral-300 animate-in fade-in zoom-in-95 duration-200 max-h-[95vh] flex flex-col overflow-hidden">
+      <div className="fixed inset-0 z-50 bg-neutral-950/75 flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static">
+        <div className="bg-white rounded-2xl max-w-6xl w-full my-4 shadow-2xl border-2 border-neutral-300 animate-in fade-in zoom-in-95 duration-200 max-h-[95vh] flex flex-col overflow-hidden">
           
           {/* Top Bar Header */}
           <div className="px-6 py-4 bg-neutral-900 text-white flex flex-wrap items-center justify-between gap-3 shrink-0 no-print">
@@ -378,7 +378,7 @@ export const CustomHorizontalPrintModal: React.FC<CustomHorizontalPrintModalProp
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-amber-300 bg-white/10 px-2 py-0.5 rounded-md">
+                  <span className="text-2xs font-black uppercase tracking-wider text-amber-300 bg-white/10 px-2 py-0.5 rounded-lg">
                     ORIENTACIÓN HORIZONTAL (LANDSCAPE)
                   </span>
                   <span className="text-xs text-neutral-300 font-semibold">
@@ -396,7 +396,7 @@ export const CustomHorizontalPrintModal: React.FC<CustomHorizontalPrintModalProp
                 type="button"
                 disabled={isExporting}
                 onClick={handleDownloadPdf}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-white text-xs font-black transition-all cursor-pointer shadow-xs active:scale-98 ${
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-white text-xs font-black transition cursor-pointer shadow-xs active:scale-98 ${
                   isExporting ? 'bg-emerald-700 opacity-80 cursor-wait' : 'bg-emerald-600 hover:bg-emerald-700'
                 }`}
                 title="Generar y descargar PDF oficial en horizontal"
@@ -408,7 +408,7 @@ export const CustomHorizontalPrintModal: React.FC<CustomHorizontalPrintModalProp
               <button
                 type="button"
                 onClick={handleExportCustomCsv}
-                className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-black transition-all cursor-pointer shadow-xs active:scale-98"
+                className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-black transition cursor-pointer shadow-xs active:scale-98"
                 title="Descargar solo las columnas seleccionadas en formato CSV"
               >
                 <FileSpreadsheet className="w-4 h-4 text-emerald-300" />
@@ -418,7 +418,7 @@ export const CustomHorizontalPrintModal: React.FC<CustomHorizontalPrintModalProp
               <button
                 type="button"
                 onClick={handlePrintLandscape}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer active:scale-98"
+                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition shadow-xs cursor-pointer active:scale-98"
                 title="Lanzar diálogo de impresión de Windows/Mac en orientación apaisada"
               >
                 <Printer className="w-4 h-4" />
@@ -491,7 +491,7 @@ export const CustomHorizontalPrintModal: React.FC<CustomHorizontalPrintModalProp
                     key={field.id}
                     type="button"
                     onClick={() => handleToggleField(field.id)}
-                    className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-all flex items-center gap-1.5 cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 cursor-pointer ${
                       isChecked
                         ? 'bg-brand-600 text-white border-brand-600 shadow-2xs'
                         : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-400'
@@ -540,23 +540,23 @@ export const CustomHorizontalPrintModal: React.FC<CustomHorizontalPrintModalProp
                       <h1 className="font-serif text-base font-black text-brand-950 tracking-tight leading-tight">
                         {fundacion.nombreFundacion}
                       </h1>
-                      <p className="text-[11px] font-bold text-brand-800 uppercase tracking-wider">
+                      <p className="text-2xs font-bold text-brand-800 uppercase tracking-wider">
                         Fundación Educativa · Departamento de Selección y Talento Docente
                       </p>
-                      <p className="text-[10px] text-neutral-500 mt-0.5">
+                      <p className="text-2xs text-neutral-500 mt-0.5">
                         CIF: {fundacion.cif} · {fundacion.direccionSede} · Tel: {fundacion.telefono}
                       </p>
                     </div>
                   </div>
 
                   <div className="text-right shrink-0">
-                    <span className="inline-block font-mono font-black text-[11px] px-2.5 py-0.5 rounded bg-neutral-100 border border-neutral-300 text-neutral-800">
+                    <span className="inline-block font-mono font-black text-2xs px-2.5 py-0.5 rounded bg-neutral-100 border border-neutral-300 text-neutral-800">
                       INF-HORIZ-2026/27
                     </span>
                     <p className="text-xs text-neutral-600 font-semibold mt-1">
                       Fecha: {new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })}
                     </p>
-                    <p className="text-[10px] text-emerald-800 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 mt-0.5 inline-block">
+                    <p className="text-2xs text-emerald-800 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 mt-0.5 inline-block">
                       Formato Apaisado (Landscape A4)
                     </p>
                   </div>
@@ -579,9 +579,9 @@ export const CustomHorizontalPrintModal: React.FC<CustomHorizontalPrintModalProp
 
                 {/* 2. Custom Horizontal Table */}
                 <div className="overflow-x-auto border border-neutral-300 rounded-xl">
-                  <table className="w-full text-left text-[10px] border-collapse">
+                  <table className="w-full text-left text-2xs border-collapse">
                     <thead>
-                      <tr className="bg-brand-900 text-white uppercase text-[9px] font-black tracking-wider">
+                      <tr className="bg-brand-900 text-white uppercase text-2xs font-black tracking-wider">
                         {activeFields.map((f) => (
                           <th
                             key={f.id}
@@ -625,19 +625,19 @@ export const CustomHorizontalPrintModal: React.FC<CustomHorizontalPrintModalProp
               </div>
 
               {/* 3. Footer with Legal & Signatures */}
-              <div className="mt-8 pt-4 border-t border-neutral-200 text-[11px] text-neutral-500 flex items-center justify-between">
+              <div className="mt-8 pt-4 border-t border-neutral-200 text-2xs text-neutral-500 flex items-center justify-between">
                 <div>
                   <p className="font-semibold text-neutral-700">
                     Claustro · Plataforma Oficial de Recursos Humanos y Selección Docente
                   </p>
-                  <p className="text-[10px] text-neutral-400">
+                  <p className="text-2xs text-neutral-400">
                     Documento confidencial conforme a la Ley Orgánica 3/2018 de Protección de Datos Personales (LOPD-GDD).
                   </p>
                 </div>
 
                 <div className="text-right">
                   <div className="h-10 w-44 border-b border-dotted border-neutral-400 mb-1 ml-auto"></div>
-                  <span className="text-[10px] font-bold text-neutral-600 block">
+                  <span className="text-2xs font-bold text-neutral-600 block">
                     Firma / Sello Dirección de Selección
                   </span>
                 </div>

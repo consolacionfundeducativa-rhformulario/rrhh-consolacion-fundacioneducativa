@@ -1173,7 +1173,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       key={tab.id}
                       type="button"
                       onClick={() => setActiveTab(tab.id)}
-                      className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      className={`w-full flex items-center justify-between gap-3 p-2.5 rounded-xl border text-left transition cursor-pointer ${
                         isSelected
                           ? palette.activeCard
                           : `bg-white border-neutral-200 text-neutral-800 ${palette.hoverBorder}`
@@ -1197,7 +1197,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         </div>
                       </div>
                       <span
-                        className={`text-xs font-semibold px-2 py-0.5 rounded-md whitespace-nowrap shrink-0 tabular-nums ${
+                        className={`text-xs font-semibold px-2 py-0.5 rounded-lg whitespace-nowrap shrink-0 tabular-nums ${
                           isSelected
                             ? palette.activeBadge
                             : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
@@ -1450,7 +1450,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {filteredSchools.map((school) => (
                 <div
                   key={school.id}
-                  className="bg-white rounded-2xl border border-neutral-200 p-5 shadow-2xs hover:border-brand-400 transition-all flex flex-col justify-between group"
+                  className="bg-white rounded-2xl border border-neutral-200 p-5 shadow-2xs hover:border-brand-400 transition flex flex-col justify-between group"
                 >
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2">
@@ -1523,7 +1523,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         school.etapasImpartidas.map((et) => (
                           <span
                             key={et}
-                            className="text-xs font-medium px-2 py-0.5 rounded-md bg-brand-50 text-brand-900 border border-brand-200"
+                            className="text-xs font-medium px-2 py-0.5 rounded-lg bg-brand-50 text-brand-900 border border-brand-200"
                           >
                             {et}
                           </span>
@@ -1715,7 +1715,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   >
                     <span className="text-xs font-semibold truncate mr-2">{label}</span>
                     <span
-                      className={`text-xs font-semibold px-2 py-0.5 rounded-md shrink-0 tabular-nums ${
+                      className={`text-xs font-semibold px-2 py-0.5 rounded-lg shrink-0 tabular-nums ${
                         isSelected
                           ? 'bg-white/20 text-white'
                           : 'bg-white text-neutral-700 border border-neutral-200'
@@ -1863,7 +1863,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                             {item.etapasIds.map((stageId) => {
                               const stage = (dropdownsData['etapas'] || []).find((it) => it.id === stageId);
                               return stage ? (
-                                <span key={stage.id} className="px-2 py-0.5 rounded-md bg-brand-50 text-brand-800 border border-brand-200 text-xs font-medium">
+                                <span key={stage.id} className="px-2 py-0.5 rounded-lg bg-brand-50 text-brand-800 border border-brand-200 text-xs font-medium">
                                   {stage.name.split('(')[0].trim()}
                                 </span>
                               ) : null;
@@ -2120,12 +2120,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         {item.name}
                       </span>
                       {item.notes && (
-                        <span className="text-[11px] text-neutral-500 block truncate" title={item.notes}>
+                        <span className="text-2xs text-neutral-500 block truncate" title={item.notes}>
                           {item.notes}
                         </span>
                       )}
                     </div>
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-sky-100 text-sky-900 border border-sky-200 shrink-0">
+                    <span className="text-2xs font-semibold px-2 py-0.5 rounded-lg bg-sky-100 text-sky-900 border border-sky-200 shrink-0">
                       Tribunal
                     </span>
                   </div>
@@ -2530,13 +2530,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {ADMIN_EMAILS.map((adm) => (
                   <span
                     key={adm}
-                    className="px-2 py-0.5 rounded-md bg-white border border-neutral-200 font-mono text-[11px] text-neutral-800"
+                    className="px-2 py-0.5 rounded-lg bg-white border border-neutral-200 font-mono text-2xs text-neutral-800"
                   >
                     {adm}
                   </span>
                 ))}
               </div>
-              <span className="text-[11px] text-neutral-500 whitespace-nowrap">
+              <span className="text-2xs text-neutral-500 whitespace-nowrap">
                 {users.length} {users.length === 1 ? 'usuario registrado' : 'usuarios registrados'}
               </span>
             </div>
@@ -2582,7 +2582,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 <span className="font-semibold text-sm text-neutral-950 block truncate">{usr.nombre}</span>
                                 <span className="text-xs text-neutral-500 font-mono block truncate">{usr.email}</span>
                                 {usr.notas && (
-                                  <span className="text-[11px] text-neutral-400 block truncate mt-0.5">{usr.notas}</span>
+                                  <span className="text-2xs text-neutral-400 block truncate mt-0.5">{usr.notas}</span>
                                 )}
                               </div>
                             </div>
@@ -2605,7 +2605,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               type="button"
                               onClick={() => void handleToggleUserActive(usr)}
                               title={usr.activo ? 'Pulsa para desactivar acceso' : 'Pulsa para reactivar acceso'}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-2xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                                 !usr.activo
                                   ? 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100'
                                   : isAccepted
@@ -2627,14 +2627,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => void handleDeleteUser(usr.id)}
-                                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
+                                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-2xs font-bold cursor-pointer"
                                 >
                                   Eliminar
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setConfirmDeleteUserId(null)}
-                                  className="px-2 py-1 rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-100 text-[11px] font-medium cursor-pointer"
+                                  className="px-2 py-1 rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-100 text-2xs font-medium cursor-pointer"
                                 >
                                   No
                                 </button>
@@ -2801,7 +2801,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* Modal Crear Nueva Taxonomía / Examinador */}
       {isAddTaxModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/50 backdrop-blur-xs animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/50 animate-in fade-in duration-200">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-neutral-200 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
               <div className="flex items-center gap-3">

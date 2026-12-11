@@ -78,15 +78,15 @@ export const AddDropdownItemModal: React.FC<AddDropdownItemModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border-2 border-neutral-200 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 bg-neutral-950/60 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border-2 border-neutral-200 space-y-4 animate-in fade-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center font-bold">
               <ListFilter className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-[11px] font-black uppercase text-brand-700">
+              <span className="text-2xs font-black uppercase text-brand-700">
                 {categoryLabel}
               </span>
               <h3 className="text-base font-black text-neutral-950">
@@ -144,7 +144,7 @@ export const AddDropdownItemModal: React.FC<AddDropdownItemModalProps> = ({
               <button
                 type="button"
                 onClick={() => setActive(!active)}
-                className={`w-full py-2 px-3 rounded-xl border-2 font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`w-full py-2 px-3 rounded-xl border-2 font-bold transition cursor-pointer flex items-center justify-center gap-1.5 ${
                   active
                     ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
                     : 'bg-neutral-100 border-neutral-300 text-neutral-500'
@@ -173,7 +173,7 @@ export const AddDropdownItemModal: React.FC<AddDropdownItemModalProps> = ({
                           : [...prev, stage.id]
                       );
                     }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all border-2 cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition border-2 cursor-pointer ${
                       etapasIds.includes(stage.id)
                         ? 'bg-brand-600 text-white border-brand-600'
                         : 'bg-neutral-50 text-neutral-700 border-neutral-200'

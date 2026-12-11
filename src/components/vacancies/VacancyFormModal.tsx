@@ -1248,7 +1248,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center ${
+      className={`fixed inset-0 z-50 bg-neutral-950/60 flex items-center justify-center ${
         isFullScreen ? 'p-0' : 'p-2 sm:p-4 overflow-y-auto'
       }`}
     >
@@ -1256,7 +1256,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         className={`bg-white shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200 ${
           isFullScreen
             ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
-            : 'rounded-3xl max-w-6xl w-full my-2 shadow-2xl border-2 border-neutral-200 max-h-[94vh]'
+            : 'rounded-2xl max-w-6xl w-full my-2 shadow-2xl border-2 border-neutral-200 max-h-[94vh]'
         }`}
       >
         {/* Modal Header */}
@@ -1268,7 +1268,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
           }`}
         >
           <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30 text-white shadow-xs">
+            <div className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center border border-white/30 text-white shadow-xs">
               <Briefcase className="w-6 h-6" />
             </div>
             <div>
@@ -1329,15 +1329,15 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         </div>
 
         {/* Barra de resumen en vivo sincronizada con las columnas del listado */}
-        <div className="px-6 py-3 bg-slate-50 border-b border-neutral-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs shrink-0">
+        <div className="px-6 py-3 bg-neutral-50 border-b border-neutral-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs shrink-0">
           <div>
-            <span className="text-[10px] font-bold uppercase text-neutral-500 block">Colegio</span>
+            <span className="text-2xs font-bold uppercase text-neutral-500 block">Colegio</span>
             <span className="font-bold text-neutral-900 truncate block">
               {formData.codigoColegio ? `${formData.codigoColegio} · ${formData.nombreColegio.split('(')[0].trim()}` : 'Sin seleccionar'}
             </span>
           </div>
           <div>
-            <span className="text-[10px] font-bold uppercase text-neutral-500 block">
+            <span className="text-2xs font-bold uppercase text-neutral-500 block">
               {isPasVacancy ? 'Categoría' : 'Etapas'}
             </span>
             <span className="font-bold text-neutral-900 truncate block">
@@ -1349,7 +1349,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
             </span>
           </div>
           <div>
-            <span className="text-[10px] font-bold uppercase text-neutral-500 block">
+            <span className="text-2xs font-bold uppercase text-neutral-500 block">
               {isPasVacancy ? 'Palabras CV (PDF)' : 'Especialidad y Titulación'}
             </span>
             <span className="font-bold text-neutral-900 truncate block" title={especialidadResumen}>
@@ -1357,24 +1357,24 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
             </span>
           </div>
           <div>
-            <span className="text-[10px] font-bold uppercase text-neutral-500 block">Prioridad</span>
+            <span className="text-2xs font-bold uppercase text-neutral-500 block">Prioridad</span>
             <span className="font-bold text-neutral-900 truncate block">
               {currentPriorityConfig ? currentPriorityConfig.label : 'Sin seleccionar'}
             </span>
           </div>
           <div>
-            <span className="text-[10px] font-bold uppercase text-neutral-500 block">Estado del Proceso</span>
+            <span className="text-2xs font-bold uppercase text-neutral-500 block">Estado del Proceso</span>
             <span className="font-bold text-neutral-900 truncate block">
               {currentStatusConfig.label}
             </span>
           </div>
           <div>
-            <span className="text-[10px] font-bold uppercase text-neutral-500 block">Responsable</span>
+            <span className="text-2xs font-bold uppercase text-neutral-500 block">Responsable</span>
             <span className="font-bold text-neutral-900 truncate block" title={formData.responsableSeleccion || 'Sin asignar'}>
               {formData.responsableSeleccion || 'Sin asignar'}
             </span>
           </div>
-          <div className="col-span-2 sm:col-span-3 lg:col-span-6 pt-1.5 border-t border-neutral-200/70 flex flex-wrap items-center gap-2 text-[11px]">
+          <div className="col-span-2 sm:col-span-3 lg:col-span-6 pt-1.5 border-t border-neutral-200/70 flex flex-wrap items-center gap-2 text-2xs">
             <span className="font-bold uppercase text-neutral-500 mr-1">Criterios:</span>
             <span
               className={`px-2 py-0.5 rounded font-semibold border ${
@@ -1424,7 +1424,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
           {/* ========================================================
               BLOQUE 1: IDENTIFICACIÓN Y UBICACIÓN
              ======================================================== */}
-          <div className="p-6 rounded-3xl bg-brand-50/50 border-2 border-brand-200/90 shadow-2xs space-y-5">
+          <div className="p-6 rounded-2xl bg-brand-50/50 border-2 border-brand-200/90 shadow-2xs space-y-5">
             <div className="flex items-center gap-3 pb-3 border-b border-brand-200">
               <div className="w-8 h-8 rounded-xl bg-brand-600 text-white font-black text-sm flex items-center justify-center shadow-xs">
                 1
@@ -1450,7 +1450,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     <button
                       type="button"
                       onClick={handleRegenerateRegistrationNumber}
-                      className="text-[10px] font-bold text-brand-700 hover:underline cursor-pointer"
+                      className="text-2xs font-bold text-brand-700 hover:underline cursor-pointer"
                     >
                       Recalcular código
                     </button>
@@ -1462,7 +1462,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                   value={formData.numRegistro}
                   className="w-full px-4 py-3 text-sm font-mono font-black rounded-2xl border-2 border-neutral-300 bg-neutral-200/80 text-neutral-800 cursor-not-allowed"
                 />
-                <p className="text-[11px] text-neutral-500 font-medium mt-1">
+                <p className="text-2xs text-neutral-500 font-medium mt-1">
                   Formato:{' '}
                   <span className="font-mono">
                     {isPasVacancy
@@ -1493,7 +1493,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     </option>
                   ))}
                 </select>
-                <p className="text-[11px] text-neutral-500 font-medium mt-1">
+                <p className="text-2xs text-neutral-500 font-medium mt-1">
                   Año lectivo integrado en el código.
                 </p>
               </div>
@@ -1512,7 +1512,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     className="w-full px-4 py-3 text-sm font-mono font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950 shadow-2xs"
                   />
                 </div>
-                <p className="text-[11px] text-neutral-500 font-medium mt-1">
+                <p className="text-2xs text-neutral-500 font-medium mt-1">
                   Fecha oficial de alta en registro.
                 </p>
               </div>
@@ -1522,7 +1522,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                 <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center justify-between">
                   <span>Código del Colegio *</span>
                   <span
-                    className="text-[10px] text-brand-800 font-bold bg-brand-100 px-2 py-0.5 rounded-full border border-brand-200"
+                    className="text-2xs text-brand-800 font-bold bg-brand-100 px-2 py-0.5 rounded-full border border-brand-200"
                     title="Sincronizado en tiempo real con Ajustes > Ficha del centro"
                   >
                     * Nutre desde Ajustes
@@ -1548,7 +1548,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     ))}
                   </select>
                 </div>
-                <p className="text-[11px] text-neutral-500 font-medium mt-1">
+                <p className="text-2xs text-neutral-500 font-medium mt-1">
                   {formData.codigoColegio ? (
                     <>
                       Código oficial en Ajustes: <span className="font-mono font-bold text-brand-700">{formData.codigoColegio}</span>
@@ -1572,7 +1572,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                   placeholder="Ej. Maestro/a de Educación Infantil, Profesor/a de Matemáticas..."
                   className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950 shadow-2xs placeholder:text-neutral-400"
                 />
-                <p className="text-[11px] text-neutral-500 font-medium mt-1">
+                <p className="text-2xs text-neutral-500 font-medium mt-1">
                   Denominación oficial de la plaza ofertada.
                 </p>
               </div>
@@ -1583,7 +1583,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                   type="button"
                   onClick={handleToggleOrdenProximidad}
                   aria-pressed={Boolean(formData.ordenProximidadGeografica)}
-                  className={`w-full p-4 rounded-2xl border-2 text-left transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer ${
+                  className={`w-full p-4 rounded-2xl border-2 text-left transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer ${
                     formData.ordenProximidadGeografica
                       ? 'border-teal-600 bg-teal-50/90 shadow-xs'
                       : 'border-brand-200/80 bg-white hover:border-teal-400 hover:bg-teal-50/30'
@@ -1627,7 +1627,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
           {/* ========================================================
               BLOQUE 2: PERFIL Y CLASIFICACIÓN DEL PUESTO / PALABRAS EN CV (PDF)
              ======================================================== */}
-          <div className="p-6 rounded-3xl bg-emerald-50/50 border-2 border-emerald-200/90 shadow-2xs space-y-5">
+          <div className="p-6 rounded-2xl bg-emerald-50/50 border-2 border-emerald-200/90 shadow-2xs space-y-5">
             <div className="flex items-center gap-3 pb-3 border-b border-emerald-200">
               <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white font-black text-sm flex items-center justify-center shadow-xs">
                 2
@@ -1652,7 +1652,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                 <div className="md:col-span-8 space-y-2">
                   <label className="block text-xs font-black text-teal-950 uppercase tracking-wider flex items-center justify-between gap-2">
                     <span>Palabras clave a buscar en el CV (PDF) *</span>
-                    <span className="text-[11px] font-bold text-teal-800 bg-teal-100 px-2.5 py-0.5 rounded-full border border-teal-200">
+                    <span className="text-2xs font-bold text-teal-800 bg-teal-100 px-2.5 py-0.5 rounded-full border border-teal-200">
                       Coincidencias actuales: {funnelStats.stepCvKeywords}
                     </span>
                   </label>
@@ -1677,7 +1677,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-teal-300 focus:outline-none focus:border-teal-600 bg-white text-neutral-950 shadow-2xs placeholder:text-neutral-400"
                   />
                   <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    <span className="text-[11px] font-bold text-neutral-500 mr-1">Sugerencias:</span>
+                    <span className="text-2xs font-bold text-neutral-500 mr-1">Sugerencias:</span>
                     {NO_DOCENTE_KEYWORD_SUGGESTIONS.map((kw) => {
                       const currentList = (formData.keywordsCv || '')
                         .split(/[,;\n]+/)
@@ -1706,7 +1706,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                               setCribaOptions((prev) => ({ ...prev, enforceCvKeywords: true }));
                             }
                           }}
-                          className={`px-2 py-0.5 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                          className={`px-2 py-0.5 rounded-lg text-2xs font-bold border transition-colors cursor-pointer ${
                             isAdded
                               ? 'bg-teal-600 text-white border-teal-700'
                               : 'bg-white text-neutral-700 border-neutral-200 hover:border-teal-400 hover:bg-teal-50'
@@ -1717,7 +1717,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                       );
                     })}
                   </div>
-                  <p className="text-[11px] text-neutral-600 font-medium">
+                  <p className="text-2xs text-neutral-600 font-medium">
                     Separe varias palabras por comas o espacios. El sistema buscará cualquiera de estas palabras leyendo el texto extraído de los currículums en PDF y documentos adjuntos.
                   </p>
                 </div>
@@ -1750,7 +1750,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-black text-neutral-800 uppercase tracking-wider mb-1.5">
+                      <label className="block text-2xs font-black text-neutral-800 uppercase tracking-wider mb-1.5">
                         Exp. mínima
                       </label>
                       <select
@@ -1766,7 +1766,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-black text-neutral-800 uppercase tracking-wider mb-1.5">
+                      <label className="block text-2xs font-black text-neutral-800 uppercase tracking-wider mb-1.5">
                         Plazas *
                       </label>
                       <input
@@ -1810,7 +1810,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
               <div className="md:col-span-12">
                 <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2.5 flex items-center justify-between gap-2 flex-wrap">
                   <span>Etapa Educativa / Área (puede seleccionar varias etapas) *</span>
-                  <span className="text-[11px] font-bold text-emerald-900 bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-300">
+                  <span className="text-2xs font-bold text-emerald-900 bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-300">
                     {selectedDocenteEtapas.length === 0
                       ? 'Ninguna seleccionada'
                       : `${selectedDocenteEtapas.length} ${selectedDocenteEtapas.length === 1 ? 'etapa' : 'etapas'}: ${selectedDocenteEtapas.join(' · ')}`}
@@ -1825,14 +1825,14 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                         type="button"
                         onClick={() => handleToggleEtapa(opt.id)}
                         aria-pressed={isSelected}
-                        className={`p-3 rounded-2xl border-2 text-left transition-all flex items-center gap-2.5 cursor-pointer ${
+                        className={`p-3 rounded-2xl border-2 text-left transition flex items-center gap-2.5 cursor-pointer ${
                           isSelected
                             ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
                             : 'border-neutral-200 bg-white text-neutral-800 hover:border-emerald-400 hover:bg-emerald-50/50'
                         }`}
                       >
                         <span
-                          className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
+                          className={`w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 ${
                             isSelected
                               ? 'border-white bg-white text-emerald-700'
                               : 'border-neutral-300 bg-neutral-50'
@@ -1845,7 +1845,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                             {opt.shortLabel}
                           </span>
                           <span
-                            className={`text-[11px] font-medium block truncate ${
+                            className={`text-2xs font-medium block truncate ${
                               isSelected ? 'text-emerald-50' : 'text-neutral-500'
                             }`}
                           >
@@ -1856,7 +1856,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     );
                   })}
                 </div>
-                <p className="text-[11px] text-neutral-500 font-medium mt-1.5">
+                <p className="text-2xs text-neutral-500 font-medium mt-1.5">
                   Selecciona una o varias etapas educativas (ej. Secundaria y Bachillerato). La primera etapa seleccionada forma parte del código de registro.
                 </p>
               </div>
@@ -1868,7 +1868,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     <GraduationCap className="w-4 h-4 text-emerald-700" />
                     <span>Especialidad y Titulaciones Requeridas *</span>
                   </span>
-                  <span className="text-[11px] text-neutral-500 font-medium">
+                  <span className="text-2xs text-neutral-500 font-medium">
                     Incluye Especialidad/Asignatura, 1ª Titulación y 2ª Titulación
                   </span>
                 </div>
@@ -1884,7 +1884,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                   <div className="md:col-span-12">
                     <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-1.5 flex items-center justify-between">
                       <span>Especialidad / Asignatura / Perfil *</span>
-                      <span className="text-[10px] text-neutral-500 font-medium">
+                      <span className="text-2xs text-neutral-500 font-medium">
                         Catálogo o texto libre
                       </span>
                     </label>
@@ -1935,7 +1935,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                             Catálogo
                           </button>
                         </div>
-                        <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-emerald-900 cursor-pointer select-none">
+                        <label className="inline-flex items-center gap-2 text-2xs font-semibold text-emerald-900 cursor-pointer select-none">
                           <input
                             type="checkbox"
                             checked={saveCustomAsignaturaToCatalog}
@@ -1961,7 +1961,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                       placeholder="Ej. Grado en Matemáticas, Grado en Educación Primaria..."
                       className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-emerald-600 bg-white text-neutral-950 shadow-2xs placeholder:text-neutral-400"
                     />
-                    <p className="text-[11px] text-neutral-500 font-medium mt-1">
+                    <p className="text-2xs text-neutral-500 font-medium mt-1">
                       Titulación principal o preferente para cubrir la especialidad.
                     </p>
                   </div>
@@ -1979,7 +1979,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                       placeholder="Ej. Grado en Física, Ingeniería Industrial, Mención Inglés..."
                       className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-emerald-600 bg-white text-neutral-950 shadow-2xs placeholder:text-neutral-400"
                     />
-                    <p className="text-[11px] text-neutral-500 font-medium mt-1">
+                    <p className="text-2xs text-neutral-500 font-medium mt-1">
                       Segunda titulación válida o habilitación complementaria en la criba.
                     </p>
                   </div>
@@ -1993,7 +1993,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                 </label>
                 <div className="grid grid-cols-2 gap-3">
                   <label
-                    className={`flex items-center gap-3 p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
+                    className={`flex items-center gap-3 p-3.5 rounded-2xl border-2 cursor-pointer transition ${
                       formData.requiereMasterHabilitacion
                         ? 'border-emerald-500 bg-emerald-50/80 shadow-2xs'
                         : 'border-neutral-200 bg-white hover:bg-neutral-50'
@@ -2008,12 +2008,12 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     />
                     <div>
                       <span className="text-sm font-black text-neutral-950 block">Sí (Requerido)</span>
-                      <span className="text-[11px] text-neutral-500">Máster de Profesorado o CAP</span>
+                      <span className="text-2xs text-neutral-500">Máster de Profesorado o CAP</span>
                     </div>
                   </label>
 
                   <label
-                    className={`flex items-center gap-3 p-3.5 rounded-2xl border-2 cursor-pointer transition-all ${
+                    className={`flex items-center gap-3 p-3.5 rounded-2xl border-2 cursor-pointer transition ${
                       !formData.requiereMasterHabilitacion
                         ? 'border-emerald-500 bg-emerald-50/80 shadow-2xs'
                         : 'border-neutral-200 bg-white hover:bg-neutral-50'
@@ -2028,7 +2028,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     />
                     <div>
                       <span className="text-sm font-black text-neutral-950 block">No (No requerido)</span>
-                      <span className="text-[11px] text-neutral-500">Magisterio o exento</span>
+                      <span className="text-2xs text-neutral-500">Magisterio o exento</span>
                     </div>
                   </label>
                 </div>
@@ -2050,7 +2050,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                   <option value="3">3 años</option>
                   <option value="5">+5 años</option>
                 </select>
-                <p className="text-[11px] text-neutral-500 font-medium mt-1">
+                <p className="text-2xs text-neutral-500 font-medium mt-1">
                   Años en puestos afines.
                 </p>
               </div>
@@ -2068,7 +2068,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                   onChange={(e) => setFormData({ ...formData, plazas: parseInt(e.target.value, 10) || 1 })}
                   className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-emerald-600 bg-white text-neutral-950 shadow-2xs"
                 />
-                <p className="text-[11px] text-neutral-500 font-medium mt-1">
+                <p className="text-2xs text-neutral-500 font-medium mt-1">
                   Vacantes a cubrir.
                 </p>
               </div>
@@ -2085,13 +2085,13 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                       <span className="text-xs font-black text-neutral-900 uppercase tracking-wide block">
                         5. DECA
                       </span>
-                      <span className="text-[11px] text-neutral-500">
+                      <span className="text-2xs text-neutral-500">
                         Declaración Eclesiástica de Competencia Académica
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <label
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition ${
                           formData.requiereDeca
                             ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
                             : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
@@ -2107,7 +2107,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                         <span>Sí requerido</span>
                       </label>
                       <label
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition ${
                           !formData.requiereDeca
                             ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
                             : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
@@ -2131,13 +2131,13 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                       <span className="text-xs font-black text-neutral-900 uppercase tracking-wide block">
                         6a. Catalán / Valenciano
                       </span>
-                      <span className="text-[11px] text-neutral-500">
+                      <span className="text-2xs text-neutral-500">
                         Acreditación oficial o Capacitació
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <label
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition ${
                           formData.requiereCatalan
                             ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
                             : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
@@ -2153,7 +2153,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                         <span>Sí requerido</span>
                       </label>
                       <label
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition ${
                           !formData.requiereCatalan
                             ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
                             : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
@@ -2177,13 +2177,13 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                       <span className="text-xs font-black text-neutral-900 uppercase tracking-wide block">
                         6b. Inglés
                       </span>
-                      <span className="text-[11px] text-neutral-500">
+                      <span className="text-2xs text-neutral-500">
                         Titulación o nivel acreditado B2 / C1 / C2
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <label
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition ${
                           formData.requiereIngles
                             ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
                             : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
@@ -2199,7 +2199,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                         <span>Sí requerido</span>
                       </label>
                       <label
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition ${
                           !formData.requiereIngles
                             ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
                             : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
@@ -2223,13 +2223,13 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                       <span className="text-xs font-black text-neutral-900 uppercase tracking-wide block">
                         6c. Francés
                       </span>
-                      <span className="text-[11px] text-neutral-500">
+                      <span className="text-2xs text-neutral-500">
                         Segunda lengua extranjera acreditada
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <label
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition ${
                           formData.requiereFrances
                             ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
                             : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
@@ -2245,7 +2245,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                         <span>Sí requerido</span>
                       </label>
                       <label
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition-all ${
+                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition ${
                           !formData.requiereFrances
                             ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
                             : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
@@ -2271,7 +2271,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
           {/* ========================================================
               BLOQUE 3: MOTIVOS Y CANALIZACIÓN DE RECLUTAMIENTO
              ======================================================== */}
-          <div className="p-6 rounded-3xl bg-amber-50/50 border-2 border-amber-200/90 shadow-2xs space-y-5">
+          <div className="p-6 rounded-2xl bg-amber-50/50 border-2 border-amber-200/90 shadow-2xs space-y-5">
             <div className="flex items-center gap-3 pb-3 border-b border-amber-200">
               <div className="w-8 h-8 rounded-xl bg-amber-500 text-white font-black text-sm flex items-center justify-center shadow-xs">
                 3
@@ -2304,7 +2304,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     </option>
                   ))}
                 </select>
-                <p className="text-[11px] text-neutral-500 font-medium mt-1">
+                <p className="text-2xs text-neutral-500 font-medium mt-1">
                   Causa laboral que origina la vacante.
                 </p>
               </div>
@@ -2326,7 +2326,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     </option>
                   ))}
                 </select>
-                <p className="text-[11px] text-neutral-500 font-medium mt-1">
+                <p className="text-2xs text-neutral-500 font-medium mt-1">
                   Interna, externa o sustitución temporal.
                 </p>
               </div>
@@ -2348,7 +2348,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     </option>
                   ))}
                 </select>
-                <p className="text-[11px] text-neutral-500 font-medium mt-1">
+                <p className="text-2xs text-neutral-500 font-medium mt-1">
                   Canal prioritario de captación.
                 </p>
               </div>
@@ -2358,7 +2358,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
           {/* ========================================================
               BLOQUE 4: ESTADO Y SEGUIMIENTO DEL PROCESO
              ======================================================== */}
-          <div className="p-6 rounded-3xl bg-purple-50/50 border-2 border-purple-200/90 shadow-2xs space-y-5">
+          <div className="p-6 rounded-2xl bg-purple-50/50 border-2 border-purple-200/90 shadow-2xs space-y-5">
             <div className="flex items-center gap-3 pb-3 border-b border-purple-200">
               <div className="w-8 h-8 rounded-xl bg-purple-600 text-white font-black text-sm flex items-center justify-center shadow-xs">
                 4
@@ -2386,7 +2386,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                       key={st.id}
                       type="button"
                       onClick={() => setFormData({ ...formData, estadoProceso: st.id })}
-                      className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black border-2 transition-all flex items-center gap-2 cursor-pointer ${
+                      className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black border-2 transition flex items-center gap-2 cursor-pointer ${
                         isSelected
                           ? 'border-purple-600 bg-purple-600 text-white shadow-sm scale-102'
                           : 'border-neutral-200 bg-white text-neutral-700 hover:border-purple-300 hover:bg-purple-50'
@@ -2444,7 +2444,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                         key={p}
                         type="button"
                         onClick={() => setFormData({ ...formData, prioridad: p })}
-                        className={`p-3 rounded-2xl border-2 text-center text-xs font-black transition-all cursor-pointer ${
+                        className={`p-3 rounded-2xl border-2 text-center text-xs font-black transition cursor-pointer ${
                           isSelected
                             ? `${colorScheme} shadow-xs scale-102 ring-2 ring-offset-1 ${
                                 p === 'Alta' ? 'ring-rose-500' : p === 'Media' ? 'ring-amber-500' : 'ring-emerald-500'
@@ -2453,7 +2453,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                         }`}
                       >
                         <span className="block text-sm">{p}</span>
-                        <span className="text-[10px] font-semibold opacity-75">
+                        <span className="text-2xs font-semibold opacity-75">
                           {p === 'Alta' ? 'Urgente' : p === 'Media' ? 'Planificada' : 'Ordinaria'}
                         </span>
                       </button>
@@ -2473,7 +2473,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                   onChange={(e) => setFormData({ ...formData, fechaLimite: e.target.value })}
                   className="w-full px-4 py-3 text-sm font-mono font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-purple-600 bg-white text-neutral-950 shadow-2xs"
                 />
-                <p className="text-[11px] text-neutral-500 font-medium mt-1">
+                <p className="text-2xs text-neutral-500 font-medium mt-1">
                   Fecha de cierre para recepción de candidaturas.
                 </p>
               </div>
@@ -2485,7 +2485,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     <UserCheck className="w-3.5 h-3.5 text-purple-600" />
                     <span>Responsable de Selección</span>
                   </span>
-                  <span className="text-[10px] font-medium text-neutral-500">
+                  <span className="text-2xs font-medium text-neutral-500">
                     Ajustes → 3. Examinadores / Tribunal
                   </span>
                 </label>
@@ -2521,7 +2521,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     </button>
                   )}
                 </div>
-                <p className="text-[11px] text-neutral-500 font-medium mt-1">
+                <p className="text-2xs text-neutral-500 font-medium mt-1">
                   Opcional. Persona encargada de entrevistas y seguimiento en el centro.
                 </p>
               </div>
@@ -2559,7 +2559,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                       type="button"
                       disabled={activeCribaEvaluations.length === 0}
                       onClick={handleAssignRecommended}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
                         activeCribaEvaluations.length > 0
                           ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-xs cursor-pointer'
                           : 'bg-neutral-100 text-neutral-400 border border-neutral-200 cursor-not-allowed'
@@ -2577,7 +2577,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                       <button
                         type="button"
                         onClick={handleRemoveAllAssigned}
-                        className="px-3 py-2 rounded-xl text-neutral-600 hover:text-rose-700 hover:bg-rose-50 border border-neutral-300 bg-white text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer"
+                        className="px-3 py-2 rounded-xl text-neutral-600 hover:text-rose-700 hover:bg-rose-50 border border-neutral-300 bg-white text-xs font-semibold transition flex items-center gap-1 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>Limpiar</span>
@@ -2587,7 +2587,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsCandidateCatalogExpanded(!isCandidateCatalogExpanded)}
-                      className="px-3 py-2 rounded-xl bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-300 text-xs font-semibold transition-all cursor-pointer"
+                      className="px-3 py-2 rounded-xl bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-300 text-xs font-semibold transition cursor-pointer"
                     >
                       {isCandidateCatalogExpanded ? 'Ocultar lista' : 'Ver lista'}
                     </button>
@@ -2606,7 +2606,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                         >
                           <div className="min-w-0">
                             <p className="font-bold text-xs text-neutral-950 truncate">{cand.name}</p>
-                            <p className="text-[11px] text-neutral-500 truncate">
+                            <p className="text-2xs text-neutral-500 truncate">
                               {cand.specialty}
                               {ev ? ` · ${ev.afinidad}% afinidad` : ''}
                             </p>
@@ -2748,12 +2748,12 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     {/* Criba ordenada */}
                     <div className="space-y-2 pt-2 border-t border-neutral-100">
                       {isLoadingAllDetails && (
-                        <div className="px-3 py-1.5 rounded-lg bg-brand-50 border border-brand-200 text-[11px] font-semibold text-brand-800">
+                        <div className="px-3 py-1.5 rounded-lg bg-brand-50 border border-brand-200 text-2xs font-semibold text-brand-800">
                           Cargando expedientes detallados para afinar la criba...
                         </div>
                       )}
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="text-[11px] font-semibold text-neutral-600">
+                        <span className="text-2xs font-semibold text-neutral-600">
                           {isPasVacancy
                             ? 'Criba Vacante No Docente (1. Colegio/Zona → 2. Solo No Docentes → 3. Palabras en CV PDF):'
                             : 'Criba ordenada (1. Colegio → 2. Zona residencia → 3. Etapa → 4. Titulación → 5. Máster → 6. Idiomas):'}
@@ -2764,7 +2764,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                             onClick={() => toggleCribaStep('sortByResidenceProximity')}
                             aria-pressed={Boolean(cribaOptions.sortByResidenceProximity)}
                             title="Ordenar los candidatos de más cercano a más lejano según su localidad/provincia de residencia respecto al colegio de la vacante"
-                            className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
+                            className={`px-2.5 py-1 rounded-lg border text-2xs font-bold flex items-center gap-1 cursor-pointer transition ${
                               cribaOptions.sortByResidenceProximity
                                 ? 'bg-teal-600 text-white border-teal-700 shadow-2xs hover:bg-teal-700'
                                 : 'bg-white text-neutral-700 border-neutral-300 hover:border-teal-400 hover:text-teal-800'
@@ -2782,7 +2782,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                               type="button"
                               onClick={() => toggleCribaStep('enforceExperiencia')}
                               aria-pressed={effectiveCribaFlags.enforceExperiencia}
-                              className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
+                              className={`px-2.5 py-1 rounded-lg border text-2xs font-bold flex items-center gap-1 cursor-pointer transition ${
                                 effectiveCribaFlags.enforceExperiencia
                                   ? 'bg-amber-500 text-white border-amber-600 shadow-2xs hover:bg-amber-600'
                                   : 'bg-white text-neutral-500 border-dashed border-neutral-300 hover:border-neutral-400'
@@ -2809,7 +2809,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                     activeStepsSummary,
                                   })
                                 }
-                                className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                                className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-2xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
                                 title="Exportar esta criba a Excel (.csv) con datos y lugar de residencia"
                               >
                                 <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -2818,7 +2818,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setIsCribaPrintOpen(true)}
-                                className="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                                className="px-2.5 py-1 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-2xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
                                 title="Imprimir o descargar PDF en formato DIN A4 de la criba realizada"
                               >
                                 <Printer className="w-3.5 h-3.5" />
@@ -2908,7 +2908,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
 
                         return (
                           <div
-                            className={`grid gap-2 text-[11px] ${
+                            className={`grid gap-2 text-2xs ${
                               isPasVacancy
                                 ? 'grid-cols-1 sm:grid-cols-3'
                                 : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
@@ -2921,7 +2921,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                 onClick={() => toggleCribaStep(step.key)}
                                 aria-pressed={step.active}
                                 title={`${step.num}. ${step.label} (${step.active ? 'Activo — clic para omitir' : 'Omitido — clic para activar'})`}
-                                className={`px-2.5 py-2 rounded-xl border flex items-center justify-between gap-1.5 cursor-pointer transition-all ${
+                                className={`px-2.5 py-2 rounded-xl border flex items-center justify-between gap-1.5 cursor-pointer transition ${
                                   step.active
                                     ? 'bg-brand-600 text-white border-brand-700 shadow-sm ring-1 ring-brand-500/25 font-bold hover:bg-brand-700'
                                     : 'bg-neutral-100/80 text-neutral-400 border-dashed border-neutral-300 font-medium hover:bg-white hover:border-neutral-400 hover:text-neutral-600'
@@ -2938,7 +2938,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                   <span className="truncate">{step.num}. {step.label}</span>
                                 </span>
                                 <span
-                                  className={`font-mono font-black tabular-nums px-1.5 py-0.5 rounded text-[10px] shrink-0 ${
+                                  className={`font-mono font-black tabular-nums px-1.5 py-0.5 rounded text-2xs shrink-0 ${
                                     step.active
                                       ? step.count > 0
                                         ? 'bg-white text-brand-700'
@@ -2982,7 +2982,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                             >
                               <div className="flex items-start gap-3 min-w-0 flex-1">
                                 <div
-                                  className={`w-5 h-5 mt-0.5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                                  className={`w-5 h-5 mt-0.5 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
                                     isAssigned
                                       ? 'border-purple-600 bg-purple-600 text-white'
                                       : 'border-neutral-300 bg-white'
@@ -2993,17 +2993,17 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
 
                                 <div className="min-w-0 flex-1 space-y-1.5">
                                   <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="text-[11px] font-mono font-bold text-neutral-400">
+                                    <span className="text-2xs font-mono font-bold text-neutral-400">
                                       #{idx + 1}
                                     </span>
                                     <span className="font-bold text-sm text-neutral-950">{cand.name}</span>
                                     {ev.passesCore6Criba && ev.passesExperiencia ? (
-                                      <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                                      <span className="text-2xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
                                         {isPasVacancy ? `Apto No Docente · ${ev.afinidad}%` : `Apto 6/6 · ${ev.afinidad}%`}
                                       </span>
                                     ) : (
                                       <span
-                                        className="text-[11px] font-medium text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200"
+                                        className="text-2xs font-medium text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200"
                                         title={ev.failedReasons.join(' | ')}
                                       >
                                         {ev.failedReasons[0] || `Afinidad ${ev.afinidad}%`}
@@ -3013,7 +3013,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
 
                                   {isPasVacancy ? (
                                     <div className="space-y-1">
-                                      <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
+                                      <div className="flex items-center gap-1.5 flex-wrap text-2xs">
                                         <span className={ev.passesZona ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
                                           {ev.passesZona ? '✓' : '✕'} 1.Zona
                                         </span>
@@ -3063,13 +3063,13 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                         </span>
                                       </div>
                                       {ev.cvKeywordSnippet && (
-                                        <p className="text-[11px] text-teal-950 bg-teal-50/80 border border-teal-200 rounded-lg px-2.5 py-1 line-clamp-2">
+                                        <p className="text-2xs text-teal-950 bg-teal-50/80 border border-teal-200 rounded-lg px-2.5 py-1 line-clamp-2">
                                           <strong className="text-teal-800">CV/PDF:</strong> {ev.cvKeywordSnippet}
                                         </p>
                                       )}
                                     </div>
                                   ) : (
-                                    <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
+                                    <div className="flex items-center gap-1.5 flex-wrap text-2xs">
                                       <span className={ev.passesZona ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
                                         {ev.passesZona ? '✓' : '✕'} 1.Colegio
                                       </span>
@@ -3102,11 +3102,11 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                     ) : (
                                       <span className="truncate">{ev.candidateExperienceYears} años exp.</span>
                                     )}
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 shrink-0">
-                                      <MapPin className="w-3 h-3 text-slate-500" />
+                                    <span className="inline-flex items-center gap-1 text-2xs font-semibold text-neutral-700 bg-neutral-100 px-2 py-0.5 rounded-lg border border-neutral-200 shrink-0">
+                                      <MapPin className="w-3 h-3 text-neutral-500" />
                                       <span>Residencia: {ev.candidateResidence || 'No especificada'}</span>
                                       {ev.residenceProximityTier > 0 && (
-                                        <span className="ml-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                                        <span className="ml-1 px-1.5 py-0.2 rounded text-2xs font-bold bg-teal-50 text-teal-800 border border-teal-200">
                                           {ev.residenceProximityLabel}
                                         </span>
                                       )}
@@ -3175,7 +3175,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
             <button
               type="button"
               onClick={(e) => handleSubmit(e as any)}
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-black transition-all shadow-md shadow-brand-600/30 active:scale-98 cursor-pointer"
+              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-black transition shadow-md shadow-brand-600/30 active:scale-98 cursor-pointer"
             >
               <Save className="w-4 h-4" />
               <span>Guardar Vacante</span>

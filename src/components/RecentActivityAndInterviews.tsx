@@ -37,7 +37,7 @@ export const RecentActivityAndInterviews: React.FC<RecentActivityAndInterviewsPr
   );
 
   return (
-    <div className="bg-gradient-to-br from-emerald-50/60 via-white to-teal-50/40 rounded-3xl p-6 sm:p-7 border border-emerald-200/80 shadow-xs mb-8">
+    <div className="bg-gradient-to-br from-emerald-50/60 via-white to-teal-50/40 rounded-2xl p-6 sm:p-7 border border-emerald-200/80 shadow-xs mb-8">
       {/* Header with Tab switcher */}
       <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-emerald-100/80">
         <div>
@@ -53,7 +53,7 @@ export const RecentActivityAndInterviews: React.FC<RecentActivityAndInterviewsPr
           <div className="flex items-center bg-neutral-100 p-1.5 rounded-2xl text-xs sm:text-sm font-bold">
             <button
               onClick={() => setActiveTab('entrevistas')}
-              className={`px-4 py-2 rounded-xl transition-all flex items-center gap-2 ${
+              className={`px-4 py-2 rounded-xl transition flex items-center gap-2 ${
                 activeTab === 'entrevistas'
                   ? 'bg-brand-600 text-white shadow-sm font-extrabold'
                   : 'text-neutral-600 hover:text-neutral-900'
@@ -64,7 +64,7 @@ export const RecentActivityAndInterviews: React.FC<RecentActivityAndInterviewsPr
             </button>
             <button
               onClick={() => setActiveTab('candidatos')}
-              className={`px-4 py-2 rounded-xl transition-all flex items-center gap-2 ${
+              className={`px-4 py-2 rounded-xl transition flex items-center gap-2 ${
                 activeTab === 'candidatos'
                   ? 'bg-brand-600 text-white shadow-sm font-extrabold'
                   : 'text-neutral-600 hover:text-neutral-900'
@@ -108,7 +108,7 @@ export const RecentActivityAndInterviews: React.FC<RecentActivityAndInterviewsPr
                 return (
                   <div
                     key={interview.id}
-                    className="bg-neutral-50/70 hover:bg-neutral-50 border-2 border-neutral-200/90 rounded-2xl p-5 flex flex-col justify-between transition-all hover:border-brand-400 hover:shadow-sm group"
+                    className="bg-neutral-50/70 hover:bg-neutral-50 border-2 border-neutral-200/90 rounded-2xl p-5 flex flex-col justify-between transition hover:border-brand-400 hover:shadow-sm group"
                   >
                     <div>
                       <div className="flex items-center justify-between text-xs sm:text-sm">
@@ -188,7 +188,7 @@ export const RecentActivityAndInterviews: React.FC<RecentActivityAndInterviewsPr
                 <div
                   key={candidate.id}
                   onClick={() => onOpenCandidateDetail(candidate)}
-                  className="p-5 rounded-2xl border-2 border-neutral-200/90 hover:border-brand-400 bg-white hover:bg-neutral-50/70 transition-all cursor-pointer shadow-xs group flex flex-col justify-between"
+                  className="p-5 rounded-2xl border-2 border-neutral-200/90 hover:border-brand-400 bg-white hover:bg-neutral-50/70 transition cursor-pointer shadow-xs group flex flex-col justify-between"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-3">

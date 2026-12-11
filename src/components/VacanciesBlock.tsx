@@ -37,7 +37,7 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
   ];
 
   return (
-    <div className="bg-gradient-to-br from-amber-50/60 via-white to-orange-50/40 rounded-3xl p-6 sm:p-7 border border-amber-200/80 shadow-xs flex flex-col justify-between h-full">
+    <div className="bg-gradient-to-br from-amber-50/60 via-white to-orange-50/40 rounded-2xl p-6 sm:p-7 border border-amber-200/80 shadow-xs flex flex-col justify-between h-full">
       <div>
         {/* Block Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-amber-100/80">
@@ -108,13 +108,13 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
                 return (
                   <div
                     key={vac.id}
-                    className="p-3.5 rounded-2xl bg-white/85 border border-amber-100/80 hover:border-amber-300 hover:bg-white transition-all cursor-pointer"
+                    className="p-3.5 rounded-2xl bg-white/85 border border-amber-100/80 hover:border-amber-300 hover:bg-white transition cursor-pointer"
                     onClick={onViewAllVacancies}
                   >
                     <div className="flex items-center justify-between gap-2 text-xs sm:text-sm mb-1.5">
                       <div className="flex items-center gap-2 min-w-0">
                         {vac.numRegistro && (
-                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-700 border border-neutral-200 shrink-0">
+                          <span className="font-mono text-2xs font-bold px-1.5 py-0.5 rounded bg-neutral-100 text-neutral-700 border border-neutral-200 shrink-0">
                             {vac.numRegistro}
                           </span>
                         )}
@@ -125,13 +125,13 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
                           ({schoolCity || vac.etapa || '—'})
                         </span>
                       </div>
-                      <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-700 shrink-0">
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-lg bg-neutral-100 text-neutral-700 shrink-0">
                         {vac.estadoProceso || 'Abierta'}
                       </span>
                     </div>
                     <div className="w-full bg-neutral-100 rounded-full h-2 overflow-hidden flex">
                       <div
-                        className={`h-full rounded-full transition-all duration-700 ${
+                        className={`h-full rounded-full transition-[width] duration-700 ${
                           isCovered ? 'bg-emerald-500 w-full' : 'bg-brand-600 w-1/2'
                         }`}
                       />

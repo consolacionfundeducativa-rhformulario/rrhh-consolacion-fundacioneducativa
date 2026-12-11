@@ -236,8 +236,8 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-4xl w-full p-6 sm:p-8 shadow-2xl border border-neutral-200 animate-in fade-in zoom-in-95 duration-200 my-auto flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+      <div className="bg-white rounded-2xl max-w-4xl w-full p-6 sm:p-8 shadow-2xl border border-neutral-200 animate-in fade-in zoom-in-95 duration-200 my-auto flex flex-col max-h-[92vh]">
         {/* Header Bar */}
         <div className="flex items-start justify-between pb-4 border-b border-neutral-100 shrink-0">
           <div className="flex items-center gap-3.5">
@@ -249,7 +249,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                 <h3 className="text-xl sm:text-2xl font-black text-neutral-950 tracking-tight">
                   Importador Masivo CSV (hasta 5.000 filas)
                 </h3>
-                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-300 flex items-center gap-1">
+                <span className="text-2xs font-black uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-300 flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                   <span>Base de datos Supabase</span>
                 </span>
@@ -279,7 +279,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setInputMode('file')}
-                    className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg transition-all cursor-pointer ${
+                    className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg transition cursor-pointer ${
                       inputMode === 'file'
                         ? 'bg-white text-neutral-900 shadow-xs font-black'
                         : 'text-neutral-500 hover:text-neutral-900'
@@ -291,7 +291,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setInputMode('paste')}
-                    className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg transition-all cursor-pointer ${
+                    className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg transition cursor-pointer ${
                       inputMode === 'paste'
                         ? 'bg-white text-neutral-900 shadow-xs font-black'
                         : 'text-neutral-500 hover:text-neutral-900'
@@ -306,7 +306,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                   <button
                     type="button"
                     onClick={handleLoadSample}
-                    className="flex items-center gap-1.5 text-xs font-semibold text-neutral-600 hover:text-neutral-900 bg-neutral-50 hover:bg-neutral-100 px-2.5 py-1.5 rounded-lg border border-neutral-200 transition-all cursor-pointer"
+                    className="flex items-center gap-1.5 text-xs font-semibold text-neutral-600 hover:text-neutral-900 bg-neutral-50 hover:bg-neutral-100 px-2.5 py-1.5 rounded-lg border border-neutral-200 transition cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                     <span>Ejemplo (3 filas)</span>
@@ -318,7 +318,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                 /* Drag and drop upload zone */
                 <div
                   onClick={() => fileInputRef.current?.click()}
-                  className={`border-2 border-dashed rounded-3xl p-8 text-center cursor-pointer transition-all hover:bg-neutral-50 ${
+                  className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition hover:bg-neutral-50 ${
                     fileName
                       ? 'border-purple-500 bg-purple-50/20'
                       : 'border-neutral-300 hover:border-neutral-400'
@@ -390,7 +390,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
             <div className="space-y-4">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200/90">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-neutral-500 block">
+                  <span className="text-2xs font-black uppercase tracking-wider text-neutral-500 block">
                     Total Filas Válidas
                   </span>
                   <span className="text-2xl font-black text-neutral-950 font-mono mt-0.5 block">
@@ -399,7 +399,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 block">
+                  <span className="text-2xs font-black uppercase tracking-wider text-emerald-700 block">
                     Con DECA Acreditada
                   </span>
                   <span className="text-2xl font-black text-emerald-900 font-mono mt-0.5 block">
@@ -408,7 +408,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-brand-50 border border-brand-200">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-brand-700 block">
+                  <span className="text-2xs font-black uppercase tracking-wider text-brand-700 block">
                     Con Idiomas B2/C1
                   </span>
                   <span className="text-2xl font-black text-brand-900 font-mono mt-0.5 block">
@@ -417,7 +417,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                 </div>
 
                 <div className="p-3.5 rounded-2xl bg-purple-50 border border-purple-200">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-purple-700 block">
+                  <span className="text-2xs font-black uppercase tracking-wider text-purple-700 block">
                     Enlace CV Drive
                   </span>
                   <span className="text-2xl font-black text-purple-900 font-mono mt-0.5 block">
@@ -466,7 +466,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                 <div className="overflow-x-auto max-h-56">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
-                      <tr className="bg-neutral-50 text-[10px] font-black uppercase tracking-wider text-neutral-500 border-b border-neutral-200">
+                      <tr className="bg-neutral-50 text-2xs font-black uppercase tracking-wider text-neutral-500 border-b border-neutral-200">
                         <th className="py-2.5 pl-4 pr-2">DNI</th>
                         <th className="py-2.5 px-3">Nombre Completo</th>
                         <th className="py-2.5 px-3">Titulación</th>
@@ -490,11 +490,11 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                           </td>
                           <td className="py-2 px-2 text-center">
                             {cand.detailed.titulacion.master.deca ? (
-                              <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-2xs font-bold">
                                 Sí
                               </span>
                             ) : (
-                              <span className="text-neutral-400 text-[10px]">No</span>
+                              <span className="text-neutral-400 text-2xs">No</span>
                             )}
                           </td>
                           <td className="py-2 px-2 text-brand-700 font-bold">
@@ -509,13 +509,13 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                                 href={cand.detailed.driveFolderUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="inline-flex items-center gap-1 text-[11px] font-bold text-purple-700 hover:text-purple-900 hover:underline"
+                                className="inline-flex items-center gap-1 text-2xs font-bold text-purple-700 hover:text-purple-900 hover:underline"
                               >
                                 <span>Ver CV</span>
                                 <ExternalLink className="w-3 h-3" />
                               </a>
                             ) : (
-                              <span className="text-neutral-400 text-[10px]">-</span>
+                              <span className="text-neutral-400 text-2xs">-</span>
                             )}
                           </td>
                         </tr>
@@ -529,7 +529,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
 
           {/* Step 3: Live Progress during Ingestion */}
           {isImporting && importProgress && (
-            <div className="p-6 rounded-3xl bg-neutral-900 text-white space-y-4 shadow-xl">
+            <div className="p-6 rounded-2xl bg-neutral-900 text-white space-y-4 shadow-xl">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-xl bg-purple-600 text-white flex items-center justify-center animate-spin">
@@ -552,13 +552,13 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
               {/* Progress bar */}
               <div className="w-full bg-neutral-800 rounded-full h-3.5 overflow-hidden p-0.5 border border-neutral-700">
                 <div
-                  className="bg-gradient-to-r from-purple-500 to-indigo-400 h-full rounded-full transition-all duration-200"
+                  className="bg-gradient-to-r from-purple-500 to-indigo-400 h-full rounded-full transition-[width] duration-200"
                   style={{ width: `${importProgress.percentage}%` }}
                 />
               </div>
 
               {importProgress.currentCandidateName && (
-                <p className="text-[11px] text-neutral-400 truncate">
+                <p className="text-2xs text-neutral-400 truncate">
                   Último registro procesado: <strong className="text-white">{importProgress.currentCandidateName}</strong>
                 </p>
               )}
@@ -570,7 +570,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
             <div>
               {importResult.successCount === 0 ? (
                 /* Total Failure / Quota Exceeded Card */
-                <div className="p-8 rounded-3xl bg-rose-50 border-2 border-rose-300 text-center space-y-4 my-2">
+                <div className="p-8 rounded-2xl bg-rose-50 border-2 border-rose-300 text-center space-y-4 my-2">
                   <div className="w-16 h-16 rounded-full bg-rose-600 text-white flex items-center justify-center mx-auto shadow-lg shadow-rose-600/30">
                     <AlertTriangle className="w-9 h-9" />
                   </div>
@@ -586,7 +586,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                   {/* Errors display */}
                   {importResult.errors && importResult.errors.length > 0 && (
                     <div className="text-left bg-white/90 p-4 rounded-2xl border border-rose-200 text-xs font-mono text-rose-900 max-h-40 overflow-y-auto space-y-1">
-                      <p className="font-bold text-rose-950 uppercase font-sans text-[11px]">
+                      <p className="font-bold text-rose-950 uppercase font-sans text-2xs">
                         Diagnóstico de importación:
                       </p>
                       {importResult.errors.slice(0, 5).map((err, i) => (
@@ -614,7 +614,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                 </div>
               ) : importResult.errorCount > 0 ? (
                 /* Partial Import Card */
-                <div className="p-8 rounded-3xl bg-amber-50 border-2 border-amber-300 text-center space-y-4 my-2">
+                <div className="p-8 rounded-2xl bg-amber-50 border-2 border-amber-300 text-center space-y-4 my-2">
                   <div className="w-16 h-16 rounded-full bg-amber-500 text-white flex items-center justify-center mx-auto shadow-lg shadow-amber-500/30">
                     <AlertTriangle className="w-9 h-9" />
                   </div>
@@ -647,7 +647,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                 </div>
               ) : (
                 /* Complete Success Card */
-                <div className="p-8 rounded-3xl bg-emerald-50 border-2 border-emerald-300 text-center space-y-4 my-2">
+                <div className="p-8 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-center space-y-4 my-2">
                   <div className="w-16 h-16 rounded-full bg-emerald-600 text-white flex items-center justify-center mx-auto shadow-lg shadow-emerald-600/30">
                     <CheckCircle2 className="w-9 h-9" />
                   </div>
@@ -669,7 +669,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                     <button
                       type="button"
                       onClick={onClose}
-                      className="px-6 py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm shadow-md shadow-emerald-700/20 cursor-pointer transition-all flex items-center gap-2"
+                      className="px-6 py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white font-black text-sm shadow-md shadow-emerald-700/20 cursor-pointer transition flex items-center gap-2"
                     >
                       <span>Ver Candidatos en el Directorio</span>
                       <ArrowRight className="w-4 h-4" />
@@ -677,7 +677,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                     <button
                       type="button"
                       onClick={resetAll}
-                      className="px-4 py-3 rounded-2xl bg-white hover:bg-neutral-100 text-emerald-900 border border-emerald-300 font-bold text-xs cursor-pointer transition-all"
+                      className="px-4 py-3 rounded-2xl bg-white hover:bg-neutral-100 text-emerald-900 border border-emerald-300 font-bold text-xs cursor-pointer transition"
                     >
                       Importar otro archivo
                     </button>
@@ -711,7 +711,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                 type="button"
                 onClick={handleStartImport}
                 disabled={isImporting}
-                className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-black text-xs sm:text-sm shadow-md shadow-purple-700/25 cursor-pointer transition-all active:scale-98 disabled:opacity-50"
+                className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-black text-xs sm:text-sm shadow-md shadow-purple-700/25 cursor-pointer transition active:scale-98 disabled:opacity-50"
               >
                 {isImporting ? (
                   <>

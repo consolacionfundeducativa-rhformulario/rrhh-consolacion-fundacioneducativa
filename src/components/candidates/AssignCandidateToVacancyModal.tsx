@@ -39,8 +39,8 @@ export const AssignCandidateToVacancyModal: React.FC<AssignCandidateToVacancyMod
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-950/65 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-neutral-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 bg-neutral-950/65 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-neutral-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         <div className="px-6 py-5 bg-neutral-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-brand-600 text-white">
@@ -120,7 +120,7 @@ export const AssignCandidateToVacancyModal: React.FC<AssignCandidateToVacancyMod
               type="button"
               disabled={!selectedVacancyId || loading || activeVacancies.length === 0}
               onClick={handleAssign}
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-xs sm:text-sm font-black transition-all shadow-md cursor-pointer"
+              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-xs sm:text-sm font-black transition shadow-md cursor-pointer"
             >
               <Sparkles className="w-4 h-4 text-amber-300" />
               <span>{loading ? 'Asignando...' : `Asignar (${candidateNames.length})`}</span>

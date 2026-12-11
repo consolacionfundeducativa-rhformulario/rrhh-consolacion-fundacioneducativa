@@ -138,13 +138,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Mobile backdrop */}
       {isOpenMobile && (
         <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-xs z-40 lg:hidden"
+          className="fixed inset-0 bg-black/60 z-40 lg:hidden"
           onClick={onCloseMobile}
         />
       )}
 
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-72 ${theme.sidebarBg} text-white flex flex-col justify-between transition-all duration-300 border-r border-white/10 lg:translate-x-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+        className={`fixed top-0 bottom-0 left-0 z-50 w-72 ${theme.sidebarBg} text-white flex flex-col justify-between transition duration-300 border-r border-white/10 lg:translate-x-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
           isOpenMobile ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         } shadow-xl`}
       >
@@ -163,7 +163,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <h1 className="text-xl font-black tracking-tight text-white font-sans flex items-center gap-2 leading-tight">
                   Consolación
                 </h1>
-                <p className="text-[11px] tracking-[0.18em] font-extrabold text-amber-300/90 uppercase mt-0.5">
+                <p className="text-2xs tracking-[0.18em] font-extrabold text-amber-300/90 uppercase mt-0.5">
                   Fundación Educativa
                 </p>
               </div>
@@ -172,7 +172,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
           {/* Navigation Items with integrated Keyword Search inside Menú Principal */}
           <nav className="px-3.5 py-3 space-y-0.5">
-            <p className="px-2.5 pb-1 text-[11px] font-black uppercase tracking-wider text-white/50">
+            <p className="px-2.5 pb-1 text-2xs font-black uppercase tracking-wider text-white/50">
               Menú Principal
             </p>
 
@@ -195,7 +195,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 Buscar por palabras en candidatos, PDF o documentos
               </label>
               <div
-                className={`group relative flex items-center rounded-xl border transition-all ${
+                className={`group relative flex items-center rounded-xl border transition ${
                   currentNav === 'busqueda'
                     ? 'bg-white text-neutral-950 border-amber-300 ring-2 ring-amber-300/50 shadow-sm'
                     : 'bg-white/10 text-white border-white/20 focus-within:bg-white focus-within:text-neutral-950 focus-within:border-white'
@@ -239,7 +239,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 ) : null}
                 <button
                   type="submit"
-                  className={`mr-1.5 px-2 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer shrink-0 ${
+                  className={`mr-1.5 px-2 py-1 rounded-lg text-2xs font-bold transition-colors cursor-pointer shrink-0 ${
                     currentNav === 'busqueda'
                       ? 'bg-brand-600 text-white hover:bg-brand-700'
                       : 'bg-white/15 hover:bg-white/25 text-white group-focus-within:bg-brand-600 group-focus-within:text-white'
@@ -260,7 +260,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     onSelectNav(item.id);
                     onCloseMobile();
                   }}
-                  className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-sm font-bold transition-all group ${
+                  className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-sm font-bold transition group ${
                     isActive
                       ? `${theme.sidebarActiveBg} shadow-sm`
                       : 'text-white/80 hover:text-white hover:bg-white/10'
@@ -279,7 +279,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                   {item.badge && (
                     <span
-                      className={`text-[11px] font-mono px-2 py-0.5 rounded-full shrink-0 ${item.badgeColor}`}
+                      className={`text-2xs font-mono px-2 py-0.5 rounded-full shrink-0 ${item.badgeColor}`}
                     >
                       {item.badge}
                     </span>
@@ -307,7 +307,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <span className="truncate">Recordatorios y Avisos</span>
               </div>
               {remindersCount > 0 && (
-                <span className="text-[11px] font-mono font-bold tabular-nums px-2 py-0.5 rounded-full bg-rose-500 text-white shrink-0">
+                <span className="text-2xs font-mono font-bold tabular-nums px-2 py-0.5 rounded-full bg-rose-500 text-white shrink-0">
                   {remindersCount}
                 </span>
               )}
@@ -320,7 +320,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
               <span className="truncate">Colegios Consolación</span>
             </div>
-            <p className="text-[11px] text-white/70 mt-0.5 truncate">
+            <p className="text-2xs text-white/70 mt-0.5 truncate">
               Convocatoria 26/27
             </p>
           </div>
@@ -335,7 +335,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   className="w-9 h-9 rounded-xl object-cover border border-amber-300 shadow-md shrink-0"
                 />
               ) : (
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-400 to-amber-200 text-slate-950 font-black flex items-center justify-center text-xs shadow-md shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-400 to-amber-200 text-neutral-950 font-black flex items-center justify-center text-xs shadow-md shrink-0">
                   {user?.displayName ? (
                     user.displayName
                       .split(' ')
@@ -352,10 +352,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <p className="text-xs font-bold text-white truncate">
                   {user?.displayName || 'Administrador'}
                 </p>
-                <p className="text-[11px] text-white/60 truncate font-mono">
+                <p className="text-2xs text-white/60 truncate font-mono">
                   {user?.email || 'admin@colegiosconsolacion.com'}
                 </p>
-                <span className="inline-block mt-0.5 text-[10px] font-black uppercase text-amber-300 bg-amber-400/20 px-1.5 py-0.5 rounded border border-amber-400/30">
+                <span className="inline-block mt-0.5 text-2xs font-black uppercase text-amber-300 bg-amber-400/20 px-1.5 py-0.5 rounded border border-amber-400/30">
                   Administrador
                 </span>
               </div>

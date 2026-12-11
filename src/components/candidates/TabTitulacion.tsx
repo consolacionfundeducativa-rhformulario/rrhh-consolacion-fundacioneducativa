@@ -547,7 +547,7 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
                     },
                   })
                 }
-                className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-left text-xs font-semibold transition-all cursor-pointer ${
+                className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-left text-xs font-semibold transition cursor-pointer ${
                   titulacion.especialidades.infantil
                     ? 'bg-brand-50 border-brand-400 text-brand-900'
                     : 'bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-50'
@@ -576,7 +576,7 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
                     },
                   })
                 }
-                className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-left text-xs font-semibold transition-all cursor-pointer ${
+                className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border text-left text-xs font-semibold transition cursor-pointer ${
                   titulacion.especialidades.primaria
                     ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
                     : 'bg-white border-neutral-200 text-neutral-700 hover:bg-neutral-50'
@@ -762,7 +762,7 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
                   master: { ...titulacion.master, deca: true },
                 })
               }
-              className={`py-2.5 px-3 rounded-xl border text-xs font-semibold transition-all inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`py-2.5 px-3 rounded-xl border text-xs font-semibold transition inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                 hasDeca
                   ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
                   : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-50'
@@ -780,7 +780,7 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
                   master: { ...titulacion.master, deca: false },
                 })
               }
-              className={`py-2.5 px-3 rounded-xl border text-xs font-semibold transition-all inline-flex items-center justify-center cursor-pointer ${
+              className={`py-2.5 px-3 rounded-xl border text-xs font-semibold transition inline-flex items-center justify-center cursor-pointer ${
                 !hasDeca
                   ? 'bg-neutral-800 text-white border-neutral-800 shadow-2xs'
                   : 'bg-white text-neutral-700 border-neutral-200 hover:bg-neutral-50'
@@ -931,7 +931,7 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
                     },
                   })
                 }
-                className={`w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                className={`w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                   titulacion.idiomas.certificadoCapacitacion
                     ? 'bg-teal-50 border-teal-400 text-teal-900'
                     : 'bg-neutral-50 border-neutral-200 text-neutral-700 hover:bg-neutral-100'
@@ -986,7 +986,7 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <span
-                    className={`text-xs font-semibold px-2 py-0.5 rounded-md border ${doc.badgeColor}`}
+                    className={`text-xs font-semibold px-2 py-0.5 rounded-lg border ${doc.badgeColor}`}
                   >
                     {doc.badge}
                   </span>
@@ -1046,7 +1046,7 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
 
       {/* MODAL DE PREVISUALIZACIÓN DE ARCHIVO */}
       {previewDoc && (
-        <div className="fixed inset-0 bg-neutral-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+        <div className="fixed inset-0 bg-neutral-950/70 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl border border-neutral-200">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-200">
               <div className="flex items-center gap-2.5 min-w-0">

@@ -151,12 +151,12 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
       `}</style>
 
       <div
-        className="fixed inset-0 z-50 bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static"
+        className="fixed inset-0 z-50 bg-neutral-950/75 flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
       >
-        <div className="bg-white rounded-3xl max-w-6xl w-full my-4 shadow-2xl border-2 border-neutral-300 flex flex-col overflow-hidden max-h-[96vh]">
+        <div className="bg-white rounded-2xl max-w-6xl w-full my-4 shadow-2xl border-2 border-neutral-300 flex flex-col overflow-hidden max-h-[96vh]">
           {/* Top Control Bar (Never Printed) */}
           <div className="px-5 sm:px-6 py-4 bg-neutral-950 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 border-b border-neutral-800 no-print">
             <div className="flex items-center gap-3">
@@ -165,7 +165,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-black uppercase tracking-wider text-amber-300 bg-white/10 px-2 py-0.5 rounded-md">
+                  <span className="text-2xs font-black uppercase tracking-wider text-amber-300 bg-white/10 px-2 py-0.5 rounded-lg">
                     VISTA PREVIA DE IMPRESIÓN OFICIAL
                   </span>
                   <span className="text-xs text-neutral-300 font-semibold hidden sm:inline">
@@ -182,7 +182,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
               <button
                 type="button"
                 onClick={handlePrint}
-                className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer active:scale-98 shrink-0"
+                className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition shadow-xs cursor-pointer active:scale-98 shrink-0"
               >
                 <Printer className="w-4 h-4" />
                 <span>Imprimir Listado</span>
@@ -203,7 +203,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-neutral-800 hover:bg-rose-600 hover:border-rose-600 text-white text-xs font-black border border-neutral-700 transition-all cursor-pointer shrink-0 shadow-xs"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-neutral-800 hover:bg-rose-600 hover:border-rose-600 text-white text-xs font-black border border-neutral-700 transition cursor-pointer shrink-0 shadow-xs"
                 aria-label="Cerrar modal"
                 title="Salir del listado de impresión (Tecla ESC)"
               >
@@ -220,7 +220,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
             <button
               type="button"
               onClick={() => setAnonymousMode(!anonymousMode)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 font-black transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 font-black transition cursor-pointer ${
                 anonymousMode
                   ? 'bg-purple-700 text-white border-purple-700 shadow-xs'
                   : 'bg-white text-neutral-800 border-neutral-300 hover:border-purple-400'
@@ -346,20 +346,20 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
                     <p className="text-xs font-bold text-brand-800 uppercase tracking-wider mt-0.5">
                       {fundacion.subtituloFundacion}
                     </p>
-                    <p className="text-[10px] sm:text-[11px] text-neutral-500 mt-0.5">
+                    <p className="text-2xs sm:text-2xs text-neutral-500 mt-0.5">
                       CIF: {fundacion.cif} · {fundacion.direccionSede} · Tel: {fundacion.telefono}
                     </p>
                   </div>
                 </div>
 
                 <div className="text-right shrink-0">
-                  <span className="inline-block font-mono font-black text-[11px] px-2.5 py-1 rounded bg-neutral-100 border border-neutral-300 text-neutral-800">
+                  <span className="inline-block font-mono font-black text-2xs px-2.5 py-1 rounded bg-neutral-100 border border-neutral-300 text-neutral-800">
                     COD: CLAU-LIST-{new Date().getFullYear()}
                   </span>
-                  <p className="text-[11px] text-neutral-500 font-semibold mt-1">
+                  <p className="text-2xs text-neutral-500 font-semibold mt-1">
                     Fecha emisión: {new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' })}
                   </p>
-                  <p className="text-[9px] text-emerald-800 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 mt-1 inline-block">
+                  <p className="text-2xs text-emerald-800 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 mt-1 inline-block">
                     ✓ Verificado RGPD Docente
                   </p>
                 </div>
@@ -383,7 +383,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
                   </div>
                 </div>
 
-                <div className="mt-2.5 pt-2.5 border-t border-neutral-200 text-[11px] text-neutral-600 flex flex-wrap items-center gap-x-4 gap-y-1">
+                <div className="mt-2.5 pt-2.5 border-t border-neutral-200 text-2xs text-neutral-600 flex flex-wrap items-center gap-x-4 gap-y-1">
                   <span><strong>Filtros aplicados:</strong> {filterDescription}</span>
                   <span><strong>Fase:</strong> Convocatoria Activa</span>
                   <span><strong>Bolsa de Trabajo:</strong> Oficial Colegios Consolación</span>
@@ -394,7 +394,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs border border-neutral-300">
                   <thead>
-                    <tr className="bg-neutral-100 text-neutral-800 font-black uppercase text-[10px] tracking-wider border-b border-neutral-300">
+                    <tr className="bg-neutral-100 text-neutral-800 font-black uppercase text-2xs tracking-wider border-b border-neutral-300">
                       <th className="py-2.5 px-2 border-r border-neutral-300 w-8 text-center">Nº</th>
                       <th className="py-2.5 px-2 border-r border-neutral-300 w-16">Ref.</th>
                       <th className="py-2.5 px-2.5 border-r border-neutral-300">
@@ -420,7 +420,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
                       )}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-neutral-200 text-[11px]">
+                  <tbody className="divide-y divide-neutral-200 text-2xs">
                     {candidates.map((cand, idx) => {
                       const detailed = getCandidateDetails(cand);
                       return (
@@ -431,48 +431,48 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
                           <td className="py-2 px-2 border-r border-neutral-200 text-center font-bold text-neutral-500">
                             {idx + 1}
                           </td>
-                          <td className="py-2 px-2 border-r border-neutral-200 font-mono text-[10px] text-neutral-700">
+                          <td className="py-2 px-2 border-r border-neutral-200 font-mono text-2xs text-neutral-700">
                             {detailed.refId || `#${cand.id.replace('cand-', '')}`}
                           </td>
                           <td className="py-2 px-2.5 border-r border-neutral-200 font-bold text-neutral-900">
                             {anonymousMode ? `CAND-CIEGO-${cand.id.toUpperCase()}` : cand.name}
                           </td>
                           {includeDni && (
-                            <td className="py-2 px-2 border-r border-neutral-200 font-mono text-[10px] text-neutral-600">
+                            <td className="py-2 px-2 border-r border-neutral-200 font-mono text-2xs text-neutral-600">
                               {anonymousMode ? '••••••••X' : detailed.personal.dni || '—'}
                             </td>
                           )}
                           {includeContact && !anonymousMode && (
-                            <td className="py-2 px-2 border-r border-neutral-200 text-[10px] text-neutral-600">
+                            <td className="py-2 px-2 border-r border-neutral-200 text-2xs text-neutral-600">
                               <span className="block truncate max-w-[130px]">{cand.email}</span>
                               <span className="text-neutral-500 font-mono">{cand.phone}</span>
                             </td>
                           )}
                           <td className="py-2 px-2.5 border-r border-neutral-200">
                             <span className="font-semibold text-neutral-900 block leading-tight">{cand.specialty}</span>
-                            <span className="text-[10px] text-neutral-500 block">{cand.department}</span>
+                            <span className="text-2xs text-neutral-500 block">{cand.department}</span>
                           </td>
                           {includeTitulacion && (
-                            <td className="py-2 px-2 border-r border-neutral-200 text-[10px]">
+                            <td className="py-2 px-2 border-r border-neutral-200 text-2xs">
                               <span className="block truncate max-w-[140px] text-neutral-800 font-medium">
                                 {cand.education.split('+')[0]}
                               </span>
-                              <span className="inline-block px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-800 font-bold border border-emerald-200 text-[9px] mt-0.5">
+                              <span className="inline-block px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-800 font-bold border border-emerald-200 text-2xs mt-0.5">
                                 DECA: Sí
                               </span>
                             </td>
                           )}
                           {includeIdiomas && (
-                            <td className="py-2 px-2 border-r border-neutral-200 text-center font-bold text-brand-900 text-[10px]">
+                            <td className="py-2 px-2 border-r border-neutral-200 text-center font-bold text-brand-900 text-2xs">
                               {cand.bilingualLevel?.replace('Cambridge ', '') || 'B2 First'}
                             </td>
                           )}
-                          <td className="py-2 px-2 border-r border-neutral-200 font-semibold text-neutral-700 text-[10px]">
-                            <span className="inline-block px-2 py-0.5 rounded bg-neutral-100 border border-neutral-200 text-[10px]">
+                          <td className="py-2 px-2 border-r border-neutral-200 font-semibold text-neutral-700 text-2xs">
+                            <span className="inline-block px-2 py-0.5 rounded bg-neutral-100 border border-neutral-200 text-2xs">
                               {cand.stageLabel}
                             </span>
                           </td>
-                          <td className="py-2 px-2 border-r border-neutral-200 font-mono text-[10px] text-neutral-700">
+                          <td className="py-2 px-2 border-r border-neutral-200 font-mono text-2xs text-neutral-700">
                             {cand.appliedDate || '—'}
                           </td>
                           {includeRating && (
@@ -494,7 +494,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
                   <span className="text-neutral-600">Total: <strong>{candidates.length}</strong></span>
                   <span className="text-neutral-600">Media Baremación: <strong>{(candidates.reduce((a, b) => a + b.rating, 0) / (candidates.length || 1)).toFixed(2)}</strong> / 5.0</span>
                 </div>
-                <div className="text-neutral-500 text-[11px]">
+                <div className="text-neutral-500 text-2xs">
                   Filtro activo: {filterDescription} · Generado el {new Date().toLocaleDateString('es-ES')}
                 </div>
               </div>
@@ -503,30 +503,30 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
             {/* Official Signatures Block */}
             {includeFirma && (
               <div className="mt-8 pt-6 border-t border-neutral-300 print-break-inside-avoid">
-                <p className="text-[10px] text-neutral-500 uppercase tracking-wider font-bold mb-6 text-center">
+                <p className="text-2xs text-neutral-500 uppercase tracking-wider font-bold mb-6 text-center">
                   DILIGENCIA Y CERTIFICACIÓN OFICIAL DEL TRIBUNAL DE EVALUACIÓN Y SELECCIÓN DOCENTE
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 text-center text-xs">
                   <div>
                     <div className="h-16 border-b border-dashed border-neutral-400 mb-2"></div>
                     <p className="font-bold text-neutral-900">Fdo: Dirección Pedagógica</p>
-                    <p className="text-[10px] text-neutral-500">Fundación Educativa</p>
+                    <p className="text-2xs text-neutral-500">Fundación Educativa</p>
                   </div>
                   <div>
                     <div className="h-16 border-b border-dashed border-neutral-400 mb-2"></div>
                     <p className="font-bold text-neutral-900">Fdo: Tribunal de Selección</p>
-                    <p className="text-[10px] text-neutral-500">Comisión de Evaluación</p>
+                    <p className="text-2xs text-neutral-500">Comisión de Evaluación</p>
                   </div>
                   <div className="col-span-2 sm:col-span-1">
                     <div className="h-16 border-b border-dashed border-neutral-400 mb-2 flex items-center justify-center">
-                      <span className="text-[10px] text-neutral-400 font-mono">[ Sello Oficial ]</span>
+                      <span className="text-2xs text-neutral-400 font-mono">[ Sello Oficial ]</span>
                     </div>
                     <p className="font-bold text-neutral-900">Sello de la Institución</p>
-                    <p className="text-[10px] text-neutral-500">Colegios Consolación</p>
+                    <p className="text-2xs text-neutral-500">Colegios Consolación</p>
                   </div>
                 </div>
 
-                <div className="mt-6 text-center text-[10px] text-neutral-400">
+                <div className="mt-6 text-center text-2xs text-neutral-400">
                   Este listado es confidencial y para uso exclusivo del proceso de selección interna de la Fundación Educativa Colegios Consolación conforme a la LOMLOE y RGPD.
                 </div>
               </div>
@@ -545,7 +545,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
             <button
               type="button"
               onClick={handlePrint}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black shadow-xs transition-all cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black shadow-xs transition cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               <span>Imprimir</span>
@@ -554,7 +554,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
               type="button"
               disabled={isExporting}
               onClick={handleDownloadPdf}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-bold transition cursor-pointer ${
                 isExporting ? 'bg-emerald-700 opacity-80' : 'bg-emerald-600 hover:bg-emerald-700'
               }`}
             >
@@ -564,7 +564,7 @@ export const DirectoryPrintModal: React.FC<DirectoryPrintModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black transition-all cursor-pointer shadow-xs"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black transition cursor-pointer shadow-xs"
             >
               <X className="w-4 h-4" />
               <span>Salir / Volver</span>

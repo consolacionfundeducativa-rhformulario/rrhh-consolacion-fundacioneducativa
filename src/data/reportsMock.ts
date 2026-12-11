@@ -51,7 +51,7 @@ export const TAXONOMY_MATERIAS: TaxonomyTag[] = [
   { id: 'asig-plastica', name: 'Educación Plástica, Visual y Dibujo', category: 'materia', colorBg: 'bg-pink-100', colorText: 'text-pink-900', colorBorder: 'border-pink-300' },
   { id: 'asig-musica', name: 'Música y Artes Escénicas', category: 'materia', colorBg: 'bg-rose-100', colorText: 'text-rose-900', colorBorder: 'border-rose-300' },
   { id: 'asig-tecnologia', name: 'Tecnología, Programación y Robótica', category: 'materia', colorBg: 'bg-cyan-100', colorText: 'text-cyan-900', colorBorder: 'border-cyan-300' },
-  { id: 'asig-economia', name: 'Economía, ADE y Empresa', category: 'materia', colorBg: 'bg-slate-100', colorText: 'text-slate-900', colorBorder: 'border-slate-300' },
+  { id: 'asig-economia', name: 'Economía, ADE y Empresa', category: 'materia', colorBg: 'bg-neutral-100', colorText: 'text-neutral-900', colorBorder: 'border-neutral-300' },
   { id: 'asig-orientacion', name: 'Orientación Educativa, Psicopedagogía y PT/AL', category: 'materia', colorBg: 'bg-purple-100', colorText: 'text-purple-900', colorBorder: 'border-purple-300' },
   { id: 'asig-clasicas', name: 'Latín, Griego y Cultura Clásica', category: 'materia', colorBg: 'bg-amber-100', colorText: 'text-amber-900', colorBorder: 'border-amber-300' },
   { id: 'asig-fp', name: 'Formación Profesional y Ciclos', category: 'materia', colorBg: 'bg-indigo-100', colorText: 'text-indigo-900', colorBorder: 'border-indigo-300' },

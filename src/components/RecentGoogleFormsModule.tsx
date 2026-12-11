@@ -793,7 +793,7 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
   return (
     <section
       aria-label="Últimos formularios registrados de Google Forms"
-      className="bg-gradient-to-br from-sky-50/70 via-white to-cyan-50/45 rounded-3xl p-6 sm:p-7 border border-sky-200/80 mb-8"
+      className="bg-gradient-to-br from-sky-50/70 via-white to-cyan-50/45 rounded-2xl p-6 sm:p-7 border border-sky-200/80 mb-8"
     >
       {/* Cabecera */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-sky-100/90">
@@ -1202,7 +1202,7 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
                         <p className="text-xs text-neutral-600 mt-0.5 leading-snug max-w-[300px]">
                           {entry.validationReason}
                         </p>
-                        <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 mt-1 text-[11px] text-neutral-500">
+                        <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 mt-1 text-2xs text-neutral-500">
                           {entry.checks.map((chk) => (
                             <span
                               key={chk.key}

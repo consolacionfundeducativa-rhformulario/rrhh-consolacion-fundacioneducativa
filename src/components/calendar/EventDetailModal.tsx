@@ -389,8 +389,8 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-3xl w-full shadow-2xl border-2 border-neutral-200 overflow-hidden flex flex-col my-4 max-h-[92vh] animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 bg-neutral-950/60 flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border-2 border-neutral-200 overflow-hidden flex flex-col my-4 max-h-[92vh] animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="px-6 py-4.5 bg-neutral-900 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
@@ -398,7 +398,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
               <Calendar className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-[10px] font-black uppercase tracking-wider text-brand-400 block">
+              <span className="text-2xs font-black uppercase tracking-wider text-brand-400 block">
                 Agenda Institucional · Colegios Consolación
               </span>
               <h3 className="text-base sm:text-lg font-black tracking-tight text-white">
@@ -430,7 +430,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                     key={preset.id}
                     type="button"
                     onClick={() => handleApplyPreset(preset)}
-                    className="px-3.5 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-900 border border-brand-200 text-xs font-bold transition-all shadow-2xs cursor-pointer flex items-center gap-1.5"
+                    className="px-3.5 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-900 border border-brand-200 text-xs font-bold transition shadow-2xs cursor-pointer flex items-center gap-1.5"
                   >
                     <CalendarPlus className="w-3.5 h-3.5 text-brand-600" />
                     <span>{preset.label}</span>
@@ -583,7 +583,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                       key={mod.id}
                       type="button"
                       onClick={() => setFormData({ ...formData, locationType: mod.id as any })}
-                      className={`p-3 rounded-2xl border-2 text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                      className={`p-3 rounded-2xl border-2 text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
                         isSel
                           ? 'border-brand-600 bg-brand-50/80 text-brand-950 shadow-xs'
                           : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
@@ -713,7 +713,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                         >
                           <div className="min-w-0 pr-2">
                             <span className="font-bold text-xs truncate block">{cName}</span>
-                            <span className="text-[11px] text-neutral-500 truncate block">
+                            <span className="text-2xs text-neutral-500 truncate block">
                               {cand.specialty || cand.department || 'Sin especialidad'} · {cand.email || '—'}
                             </span>
                           </div>
@@ -791,7 +791,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                     key={examinerName}
                     type="button"
                     onClick={() => handleToggleInterviewer(examinerName)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 border ${
                       isSelected
                         ? 'bg-brand-600 text-white border-brand-600 shadow-xs'
                         : 'bg-white text-neutral-700 border-neutral-200 hover:border-brand-300'
@@ -880,7 +880,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                   <h4 className="text-xs sm:text-sm font-black text-brand-950">
                     Notificación de Convocatoria por Correo Electrónico
                   </h4>
-                  <p className="text-[11px] text-brand-800">
+                  <p className="text-2xs text-brand-800">
                     {formData.linkedType === 'candidato' && formData.linkedName
                       ? `Se notificará automáticamente a ${formData.linkedName}`
                       : 'Envío de fecha, hora y detalles de la cita al candidato o miembro del tribunal'}
@@ -909,7 +909,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                   <div
                     key={opt.id}
                     onClick={() => setEmailNotificationMode(opt.id as any)}
-                    className={`p-3 rounded-xl border-2 cursor-pointer transition-all ${
+                    className={`p-3 rounded-xl border-2 cursor-pointer transition ${
                       isSelected
                         ? 'border-brand-600 bg-white text-brand-950 shadow-xs ring-1 ring-brand-500/20'
                         : 'border-brand-200/60 bg-brand-50/40 text-brand-900 hover:bg-brand-50'
@@ -919,7 +919,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                       <span className="font-bold text-xs">{opt.title}</span>
                       {isSelected && <CheckCircle className="w-3.5 h-3.5 text-brand-600 shrink-0" />}
                     </div>
-                    <span className="text-[10px] text-neutral-600 block leading-relaxed">{opt.desc}</span>
+                    <span className="text-2xs text-neutral-600 block leading-relaxed">{opt.desc}</span>
                   </div>
                 );
               })}
@@ -935,15 +935,15 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
 
           {/* Modal de Vista Previa de Plantilla de Correo */}
           {emailPreviewOpen && (
-            <div className="fixed inset-0 z-60 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-              <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border-2 border-neutral-200 space-y-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="fixed inset-0 z-60 bg-neutral-950/60 flex items-center justify-center p-4 overflow-y-auto">
+              <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border-2 border-neutral-200 space-y-4 animate-in fade-in zoom-in-95 duration-150">
                 <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
                   <div className="flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center font-bold">
                       <Mail className="w-5 h-5" />
                     </div>
                     <div>
-                      <span className="text-[10px] font-black uppercase text-brand-700">Fundación Educativa Colegios Consolación</span>
+                      <span className="text-2xs font-black uppercase text-brand-700">Fundación Educativa Colegios Consolación</span>
                       <h3 className="text-base font-black text-neutral-950">Vista Previa · Convocatoria Oficial</h3>
                     </div>
                   </div>
@@ -958,13 +958,13 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
 
                 <div className="p-4 rounded-2xl bg-neutral-50 border border-neutral-200 space-y-3 text-xs text-neutral-800">
                   <div>
-                    <strong className="text-neutral-500 block text-[10px] uppercase">Asunto:</strong>
+                    <strong className="text-neutral-500 block text-2xs uppercase">Asunto:</strong>
                     <span className="font-bold text-neutral-950">
                       Convocatoria oficial: {formData.title || 'Entrevista de selección'} · Colegios Consolación
                     </span>
                   </div>
                   <div>
-                    <strong className="text-neutral-500 block text-[10px] uppercase">Destinatario:</strong>
+                    <strong className="text-neutral-500 block text-2xs uppercase">Destinatario:</strong>
                     <span className="font-mono text-neutral-900">
                       {selectedLinkedCandidate?.email || formData.linkedName ? `${formData.linkedName || 'Candidato'} <${selectedLinkedCandidate?.email || 'aspirante@colegiosconsolacion.com'}>` : 'candidato@colegiosconsolacion.com'}
                     </span>
@@ -981,7 +981,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                       {formData.meetUrl && <p>💻 <strong>Videollamada:</strong> <a href={formData.meetUrl} target="_blank" rel="noreferrer" className="text-brand-600 underline">{formData.meetUrl}</a></p>}
                     </div>
                     {formData.notes && <p><strong>Instrucciones:</strong> {formData.notes}</p>}
-                    <p className="text-[11px] text-neutral-500 pt-1">
+                    <p className="text-2xs text-neutral-500 pt-1">
                       Por favor, confirme su asistencia respondiendo a este mensaje o pulsando en el panel de su ficha. Atentamente, Departamento de Selección.
                     </p>
                   </div>
@@ -1084,7 +1084,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
             <button
               type="submit"
               form="event-form"
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-black transition-all shadow-md shadow-brand-600/30 active:scale-98 cursor-pointer"
+              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-black transition shadow-md shadow-brand-600/30 active:scale-98 cursor-pointer"
             >
               <Save className="w-4 h-4" />
               <span>{eventToEdit ? 'Actualizar Evento' : 'Guardar Evento'}</span>

@@ -118,8 +118,8 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-      <div className="bg-white rounded-3xl shadow-2xl border border-neutral-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 animate-in fade-in">
+      <div className="bg-white rounded-2xl shadow-2xl border border-neutral-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="px-6 py-5 bg-neutral-900 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -386,7 +386,7 @@ export const NewCandidateModal: React.FC<NewCandidateModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-black text-xs transition-all shadow-md shadow-brand-500/20 cursor-pointer flex items-center gap-2 active:scale-98"
+              className="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-black text-xs transition shadow-md shadow-brand-500/20 cursor-pointer flex items-center gap-2 active:scale-98"
             >
               <UserPlus className="w-4 h-4" />
               <span>Guardar y Registrar Candidato</span>

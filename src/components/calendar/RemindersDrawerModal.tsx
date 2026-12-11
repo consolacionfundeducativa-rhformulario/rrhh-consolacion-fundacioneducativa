@@ -76,7 +76,7 @@ export const RemindersDrawerModal: React.FC<RemindersDrawerModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-neutral-950/55 backdrop-blur-xs flex justify-end"
+      className="fixed inset-0 z-50 bg-neutral-950/55 flex justify-end"
       onClick={onClose}
     >
       <div
@@ -120,7 +120,7 @@ export const RemindersDrawerModal: React.FC<RemindersDrawerModalProps> = ({
               <button
                 type="button"
                 onClick={() => setFilterTab('activos')}
-                className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   filterTab === 'activos'
                     ? 'bg-brand-600 text-white'
                     : 'text-neutral-600 hover:text-neutral-900'
@@ -131,7 +131,7 @@ export const RemindersDrawerModal: React.FC<RemindersDrawerModalProps> = ({
               <button
                 type="button"
                 onClick={() => setFilterTab('todos')}
-                className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   filterTab === 'todos'
                     ? 'bg-brand-600 text-white'
                     : 'text-neutral-600 hover:text-neutral-900'
@@ -154,7 +154,7 @@ export const RemindersDrawerModal: React.FC<RemindersDrawerModalProps> = ({
               )}
 
             {browserNotificationPermission === 'granted' && (
-              <span className="text-[11px] font-semibold text-emerald-700 inline-flex items-center gap-1">
+              <span className="text-2xs font-semibold text-emerald-700 inline-flex items-center gap-1">
                 <CheckCircle className="w-3.5 h-3.5" />
                 <span>Avisos PC activos</span>
               </span>
@@ -162,7 +162,7 @@ export const RemindersDrawerModal: React.FC<RemindersDrawerModalProps> = ({
           </div>
 
           {notifFeedback && (
-            <p className="text-[11px] font-semibold text-brand-900">{notifFeedback}</p>
+            <p className="text-2xs font-semibold text-brand-900">{notifFeedback}</p>
           )}
         </div>
 
@@ -196,7 +196,7 @@ export const RemindersDrawerModal: React.FC<RemindersDrawerModalProps> = ({
                     <span>{item.reminderLabel}</span>
                   </span>
                   {item.isDueNow && (
-                    <span className="text-[11px] font-bold text-amber-900">
+                    <span className="text-2xs font-bold text-amber-900">
                       Aviso activo
                     </span>
                   )}

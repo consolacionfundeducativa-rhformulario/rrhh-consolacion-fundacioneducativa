@@ -213,7 +213,7 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
                   type="button"
                   key={n.id}
                   onClick={() => handleToggleNivel(n.id)}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-left transition-all cursor-pointer ${
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-left transition cursor-pointer ${
                     isChecked
                       ? 'bg-brand-50 border-brand-400 text-brand-950 font-semibold'
                       : 'bg-neutral-50/70 border-neutral-200 text-neutral-800 hover:bg-neutral-100 font-medium'
@@ -282,7 +282,7 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
                   type="button"
                   key={col}
                   onClick={() => handleToggleColegio(col)}
-                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl border text-left transition cursor-pointer ${
                     isChecked
                       ? 'bg-emerald-50 border-emerald-400 text-emerald-950 font-semibold'
                       : 'bg-neutral-50/70 border-neutral-200 text-neutral-800 hover:bg-neutral-100 font-medium'
@@ -338,7 +338,7 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
             <button
               type="button"
               onClick={() => onChange({ ...postulaA, practicasCurriculares: true })}
-              className={`py-2.5 px-4 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+              className={`py-2.5 px-4 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                 postulaA.practicasCurriculares === true
                   ? 'bg-amber-600 text-white border-amber-600 shadow-2xs'
                   : 'bg-neutral-50 text-neutral-800 border-neutral-200 hover:bg-neutral-100'
@@ -355,7 +355,7 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
                   centroPracticas: '',
                 })
               }
-              className={`py-2.5 px-4 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+              className={`py-2.5 px-4 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                 postulaA.practicasCurriculares === false
                   ? 'bg-neutral-800 text-white border-neutral-800 shadow-2xs'
                   : 'bg-neutral-50 text-neutral-800 border-neutral-200 hover:bg-neutral-100'

@@ -155,12 +155,12 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
         }
       `}</style>
       <div
-        className="fixed inset-0 z-50 bg-neutral-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static"
+        className="fixed inset-0 z-50 bg-neutral-950/75 flex items-center justify-center p-2 sm:p-4 overflow-y-auto print:bg-white print:p-0 print:static"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
       >
-        <div className="bg-white rounded-3xl max-w-6xl w-full my-4 shadow-2xl border-2 border-neutral-300 animate-in fade-in zoom-in-95 duration-150 max-h-[95vh] flex flex-col overflow-hidden">
+        <div className="bg-white rounded-2xl max-w-6xl w-full my-4 shadow-2xl border-2 border-neutral-300 animate-in fade-in zoom-in-95 duration-150 max-h-[95vh] flex flex-col overflow-hidden">
           {/* Top bar */}
           <div className="px-5 sm:px-6 py-4 bg-neutral-950 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0 border-b border-neutral-800 no-print">
           <div className="flex items-center gap-3">
@@ -169,7 +169,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] font-black uppercase tracking-wider text-amber-300 bg-white/10 px-2 py-0.5 rounded-md">
+                <span className="text-2xs font-black uppercase tracking-wider text-amber-300 bg-white/10 px-2 py-0.5 rounded-lg">
                   INFORME COMPARATIVO COMPLETO · A4 HORIZONTAL
                 </span>
                 <span className="text-xs text-neutral-300 font-semibold">
@@ -186,7 +186,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
             <button
               type="button"
               onClick={handlePrint}
-              className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition-all shadow-xs cursor-pointer active:scale-98 shrink-0"
+              className="flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition shadow-xs cursor-pointer active:scale-98 shrink-0"
             >
               <Printer className="w-4 h-4" />
               <span>Imprimir A4</span>
@@ -205,7 +205,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-neutral-800 hover:bg-rose-600 hover:border-rose-600 text-white text-xs font-black border border-neutral-700 transition-all cursor-pointer shrink-0 shadow-xs"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-neutral-800 hover:bg-rose-600 hover:border-rose-600 text-white text-xs font-black border border-neutral-700 transition cursor-pointer shrink-0 shadow-xs"
               title="Salir de la vista previa (Tecla ESC)"
             >
               <X className="w-4 h-4" />
@@ -237,7 +237,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
                   <p className="text-xs font-black text-brand-800 uppercase tracking-widest mt-1">
                     {activeReport?.title || 'Claustro · Informe Técnico Comparativo de Selección'}
                   </p>
-                  <p className="text-[11px] text-neutral-600 mt-0.5">
+                  <p className="text-2xs text-neutral-600 mt-0.5">
                     {referenceVacancy
                       ? `Vacante de referencia: ${referenceVacancy.numRegistro} · ${referenceVacancy.puestoVacante} (${referenceVacancy.nombreColegio})`
                       : activeReport?.vacancyTitle
@@ -254,7 +254,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
                 <p className="text-xs text-neutral-500 font-semibold mt-1">
                   Fecha emisión: {new Date().toLocaleDateString('es-ES')}
                 </p>
-                <p className="text-[10px] text-emerald-800 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 mt-1 inline-block">
+                <p className="text-2xs text-emerald-800 font-bold bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 mt-1 inline-block">
                   {activeReport?.status ? `✓ ${activeReport.status}` : '✓ Informe Comparativo Completo'}
                 </p>
               </div>
@@ -266,12 +266,12 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
                 <h2 className="text-xs font-black uppercase tracking-wider text-brand-950">
                   1. Matriz Comparativa Integral: Encaje, Formación, Idiomas y Destino ({candidates.length} aspirantes)
                 </h2>
-                <span className="text-[10px] text-neutral-500 font-semibold">
+                <span className="text-2xs text-neutral-500 font-semibold">
                   Todos los bloques de evaluación integrados
                 </span>
               </div>
 
-              <table className="w-full text-left text-[11px] border-collapse border border-neutral-300">
+              <table className="w-full text-left text-2xs border-collapse border border-neutral-300">
                 <thead>
                   <tr className="bg-neutral-100 text-neutral-800 border-b border-neutral-300">
                     <th className="py-2 px-2.5 font-bold w-44 bg-neutral-200/70">Criterio Evaluado</th>
@@ -294,12 +294,12 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
                     })}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-200 text-[10.5px]">
+                <tbody className="divide-y divide-neutral-200 text-2xs">
                   <tr>
                     <td className="py-1.5 px-2.5 font-bold text-neutral-700 bg-neutral-50">Ref / Fase actual</td>
                     {candidates.map((c) => (
                       <td key={c.id} className="py-1.5 px-2.5 text-center font-semibold border-l border-neutral-200">
-                        <span className="font-mono text-[10px]">{c.refId}</span> · <strong>{c.status}</strong>
+                        <span className="font-mono text-2xs">{c.refId}</span> · <strong>{c.status}</strong>
                       </td>
                     ))}
                   </tr>
@@ -333,7 +333,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
                     {candidates.map((c) => (
                       <td key={c.id} className="py-1.5 px-2.5 text-neutral-900 border-l border-neutral-200 align-top">
                         <strong className="block">{c.titulacionPrincipal}</strong>
-                        <span className="text-[10px] text-neutral-500">{c.universidad}</span>
+                        <span className="text-2xs text-neutral-500">{c.universidad}</span>
                       </td>
                     ))}
                   </tr>
@@ -366,7 +366,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
                             : 'Sin idiomas acreditados'}
                         </span>
                         {c.capacitacionValenciano && (
-                          <span className="text-[9.5px] font-bold text-purple-800">
+                          <span className="text-2xs font-bold text-purple-800">
                             ✓ Capacitació en Valenciano
                           </span>
                         )}
@@ -427,7 +427,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
                   2. Evaluación Competencial (7 Ejes) y Aspectos Pedagógicos Clave (Escala 1 a 5)
                 </h2>
 
-                <table className="w-full text-left text-[10.5px] border-collapse border border-neutral-300">
+                <table className="w-full text-left text-2xs border-collapse border border-neutral-300">
                   <thead>
                     <tr className="bg-emerald-50 text-emerald-950 border-b border-neutral-300">
                       <th className="py-1.5 px-2.5 font-bold">Dimensión Evaluada</th>
@@ -458,7 +458,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
                       </tr>
                     ))}
                     <tr className="bg-amber-50/60 border-t-2 border-neutral-300">
-                      <td colSpan={candidates.length + 1} className="py-1 px-2.5 font-black text-[10px] uppercase tracking-wider text-amber-950">
+                      <td colSpan={candidates.length + 1} className="py-1 px-2.5 font-black text-2xs uppercase tracking-wider text-amber-950">
                         Aspectos Pedagógicos Clave
                       </td>
                     </tr>
@@ -483,7 +483,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
 
               {/* Right: Labeled SVG Radar Chart */}
               <div className="col-span-12 lg:col-span-4 p-3.5 rounded-xl border border-neutral-300 bg-neutral-50/70 flex flex-col items-center justify-between">
-                <span className="text-[11px] font-black uppercase text-neutral-800 tracking-wider text-center block mb-1">
+                <span className="text-2xs font-black uppercase text-neutral-800 tracking-wider text-center block mb-1">
                   Radar Comparativo (7 Ejes)
                 </span>
 
@@ -586,7 +586,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
                     const palette = CANDIDATE_COLOR_PALETTES[idx % CANDIDATE_COLOR_PALETTES.length];
                     const letter = String.fromCharCode(65 + idx);
                     return (
-                      <span key={c.id} className="text-[10px] font-bold flex items-center gap-1 text-neutral-800">
+                      <span key={c.id} className="text-2xs font-bold flex items-center gap-1 text-neutral-800">
                         <span className={`w-2.5 h-2.5 rounded-full ${palette.accentBar}`} />
                         <span>({letter}) {c.name.split(' ')[0]}</span>
                       </span>
@@ -603,13 +603,13 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
                   3. Propuesta de Selección, Conclusiones y Notas del Equipo Evaluador
                 </span>
                 {recommendedName && (
-                  <span className="text-[11px] font-bold text-emerald-900 bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 rounded-md">
+                  <span className="text-2xs font-bold text-emerald-900 bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 rounded-lg">
                     Propuesta destacada: {recommendedName}
                   </span>
                 )}
               </div>
 
-              <p className="text-[11px] text-neutral-800 leading-relaxed bg-white p-3 rounded-lg border border-indigo-100">
+              <p className="text-2xs text-neutral-800 leading-relaxed bg-white p-3 rounded-lg border border-indigo-100">
                 {activeReport?.conclusion?.trim()
                   ? activeReport.conclusion.trim()
                   : `Comparativa técnica realizada sobre ${candidates.length} aspirantes${
@@ -621,21 +621,21 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
 
               {reportNotes.length > 0 ? (
                 <div className="space-y-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-900 block">
+                  <span className="text-2xs font-bold uppercase tracking-wider text-indigo-900 block">
                     Notas registradas por el equipo ({reportNotes.length}):
                   </span>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                     {reportNotes.map((n) => (
                       <div
                         key={n.id}
-                        className="bg-white rounded-lg p-2.5 border border-neutral-200 text-[10.5px]"
+                        className="bg-white rounded-lg p-2.5 border border-neutral-200 text-2xs"
                       >
                         <div className="flex items-center justify-between gap-2 text-neutral-500 mb-0.5">
                           <span className="font-bold text-neutral-900">{n.authorName}</span>
                           <span>{new Date(n.createdAt).toLocaleDateString('es-ES')}</span>
                         </div>
                         {n.candidateName && (
-                          <span className="inline-block text-[9.5px] font-bold text-indigo-800 bg-indigo-50 px-1.5 py-0.5 rounded mb-1">
+                          <span className="inline-block text-2xs font-bold text-indigo-800 bg-indigo-50 px-1.5 py-0.5 rounded mb-1">
                             Sobre: {n.candidateName}
                           </span>
                         )}
@@ -645,13 +645,13 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
                   </div>
                 </div>
               ) : (
-                <p className="text-[10.5px] text-neutral-600 italic">
+                <p className="text-2xs text-neutral-600 italic">
                   No se han añadido notas individuales adicionales en este informe.
                 </p>
               )}
 
               {reportSharedWith.length > 0 && (
-                <p className="text-[10.5px] text-indigo-950">
+                <p className="text-2xs text-indigo-950">
                   <strong>Compartido con el equipo:</strong> {reportSharedWith.join(' · ')}
                 </p>
               )}
@@ -662,7 +662,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
               <span className="text-xs font-black text-neutral-900 uppercase tracking-wider block mb-1">
                 4. Diligencia y Firmas del Tribunal Técnico de Selección:
               </span>
-              <p className="text-[11px] text-neutral-700 leading-relaxed font-serif">
+              <p className="text-2xs text-neutral-700 leading-relaxed font-serif">
                 A la vista de los perfiles competenciales analizados, la acreditación de méritos académicos, la solvencia pedagógica y el alineamiento con el ideario pastoral y carácter propio de {fundacion.nombreFundacion}, se documenta el presente dictamen comparativo para resolución de la Dirección y Equipo de Titularidad.
               </p>
 
@@ -670,18 +670,18 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
                 <div>
                   <div className="w-48 border-b border-neutral-400 mx-auto mb-1"></div>
                   <span className="font-bold text-neutral-900 block">Dirección de Recursos Humanos y Selección</span>
-                  <span className="text-[10px] text-neutral-500">{fundacion.nombreFundacion}</span>
+                  <span className="text-2xs text-neutral-500">{fundacion.nombreFundacion}</span>
                 </div>
                 <div>
                   <div className="w-48 border-b border-neutral-400 mx-auto mb-1"></div>
                   <span className="font-bold text-neutral-900 block">Equipo de Titularidad / Dirección Pedagógica</span>
-                  <span className="text-[10px] text-neutral-500">Red de Centros Educativos Consolación</span>
+                  <span className="text-2xs text-neutral-500">Red de Centros Educativos Consolación</span>
                 </div>
               </div>
             </div>
 
             {/* Print Footer note */}
-            <div className="pt-2 border-t border-neutral-200 flex items-center justify-between text-[10px] text-neutral-400">
+            <div className="pt-2 border-t border-neutral-200 flex items-center justify-between text-2xs text-neutral-400">
               <span>Claustro · Informe Comparativo Completo · Formato DIN A4 Apaisado</span>
               <span>Documento confidencial amparado por la normativa de protección de datos (RGPD).</span>
             </div>
@@ -699,7 +699,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
             <button
               type="button"
               onClick={handlePrint}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black shadow-xs transition-all cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black shadow-xs transition cursor-pointer"
             >
               <Printer className="w-4 h-4" />
               <span>Imprimir A4</span>
@@ -708,7 +708,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
               type="button"
               disabled={isExporting}
               onClick={handleDownloadPdf}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-bold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-bold transition cursor-pointer ${
                 isExporting ? 'bg-emerald-700 opacity-80 cursor-wait' : 'bg-emerald-600 hover:bg-emerald-700'
               }`}
             >
@@ -718,7 +718,7 @@ export const ComparePrintModal: React.FC<ComparePrintModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black transition-all cursor-pointer shadow-xs"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black transition cursor-pointer shadow-xs"
             >
               <X className="w-4 h-4" />
               <span>Salir / Volver</span>

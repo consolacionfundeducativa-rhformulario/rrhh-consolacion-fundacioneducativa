@@ -53,12 +53,12 @@ export const ScheduledReportModal: React.FC<ScheduledReportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-2xl w-full my-6 shadow-2xl border-2 border-neutral-200 animate-in fade-in zoom-in-95 duration-200 overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-neutral-950/60 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+      <div className="bg-white rounded-2xl max-w-2xl w-full my-6 shadow-2xl border-2 border-neutral-200 animate-in fade-in zoom-in-95 duration-200 overflow-hidden">
         {/* Header */}
         <div className="px-6 py-5 bg-gradient-to-r from-brand-700 via-indigo-600 to-brand-800 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30 text-white">
+            <div className="w-11 h-11 rounded-2xl bg-white/20 flex items-center justify-center border border-white/30 text-white">
               <Mail className="w-5 h-5" />
             </div>
             <div>
@@ -95,14 +95,14 @@ export const ScheduledReportModal: React.FC<ScheduledReportModalProps> = ({
                   key={opt.id}
                   type="button"
                   onClick={() => setFrecuencia(opt.id as any)}
-                  className={`p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                  className={`p-3.5 rounded-2xl border-2 text-left transition cursor-pointer ${
                     frecuencia === opt.id
                       ? 'border-brand-600 bg-brand-50/80 text-brand-950 shadow-xs ring-2 ring-brand-500/20'
                       : 'border-neutral-200 bg-white text-neutral-800 hover:bg-neutral-50'
                   }`}
                 >
                   <span className="text-xs font-black block">{opt.title}</span>
-                  <span className="text-[11px] text-neutral-500 font-medium">{opt.desc}</span>
+                  <span className="text-2xs text-neutral-500 font-medium">{opt.desc}</span>
                 </button>
               ))}
             </div>
@@ -145,7 +145,7 @@ export const ScheduledReportModal: React.FC<ScheduledReportModalProps> = ({
               onChange={(e) => setDestinatarios(e.target.value)}
               className="w-full px-4 py-3 text-xs sm:text-sm font-medium rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-900 shadow-2xs"
             />
-            <p className="text-[11px] text-neutral-500 mt-1">
+            <p className="text-2xs text-neutral-500 mt-1">
               Recibirán el informe ejecutivo con estadísticas y el documento PDF membretado anexo.
             </p>
           </div>
@@ -196,7 +196,7 @@ export const ScheduledReportModal: React.FC<ScheduledReportModalProps> = ({
             </button>
             <button
               type="submit"
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-black transition-all shadow-md shadow-brand-600/30 active:scale-98 cursor-pointer"
+              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-black transition shadow-md shadow-brand-600/30 active:scale-98 cursor-pointer"
             >
               <Send className="w-4 h-4" />
               <span>Activar Envío Programado</span>

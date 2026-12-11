@@ -244,7 +244,7 @@ export const KeywordSearchView: React.FC<KeywordSearchViewProps> = ({
 
           <div className="text-xs text-neutral-500 flex items-center gap-2 shrink-0 tabular-nums flex-wrap">
             {isLoadingAllDetails && (
-              <span className="px-2 py-0.5 rounded-md bg-brand-50 text-brand-700 border border-brand-200 font-semibold">
+              <span className="px-2 py-0.5 rounded-lg bg-brand-50 text-brand-700 border border-brand-200 font-semibold">
                 Indexando expedientes completos...
               </span>
             )}
@@ -277,7 +277,7 @@ export const KeywordSearchView: React.FC<KeywordSearchViewProps> = ({
               <button
                 type="button"
                 onClick={() => onQueryChange('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-neutral-400 hover:text-neutral-700 rounded-md cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-neutral-400 hover:text-neutral-700 rounded-lg cursor-pointer"
                 aria-label="Limpiar búsqueda"
               >
                 <X className="w-4 h-4" />
@@ -580,7 +580,7 @@ export const KeywordSearchView: React.FC<KeywordSearchViewProps> = ({
                         ) : null}
                         <span>{sec.label}</span>
                         {sec.docName && (
-                          <span className="font-mono text-[11px] text-neutral-600">
+                          <span className="font-mono text-2xs text-neutral-600">
                             ({sec.docName})
                           </span>
                         )}
@@ -595,7 +595,7 @@ export const KeywordSearchView: React.FC<KeywordSearchViewProps> = ({
                           href={sec.driveUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 hover:underline shrink-0"
+                          className="inline-flex items-center gap-1 text-2xs font-semibold text-brand-700 hover:underline shrink-0"
                         >
                           <span>Abrir archivo</span>
                           <ExternalLink className="w-3 h-3" />

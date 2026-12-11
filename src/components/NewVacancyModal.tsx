@@ -30,7 +30,7 @@ export const NewVacancyModal: React.FC<NewVacancyModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-neutral-200 animate-in fade-in zoom-in-95 duration-200">
         <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
           <div className="flex items-center gap-2.5">
@@ -112,7 +112,7 @@ export const NewVacancyModal: React.FC<NewVacancyModalProps> = ({
                   type="button"
                   key={p}
                   onClick={() => setPriority(p)}
-                  className={`flex-1 py-2 text-xs font-semibold rounded-lg capitalize border transition-all ${
+                  className={`flex-1 py-2 text-xs font-semibold rounded-lg capitalize border transition ${
                     priority === p
                       ? p === 'alta'
                         ? 'bg-rose-50 text-rose-700 border-rose-300'
@@ -138,7 +138,7 @@ export const NewVacancyModal: React.FC<NewVacancyModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs transition-colors"
+              className="px-4 py-2 bg-neutral-900 hover:bg-neutral-800 text-white font-bold text-xs rounded-xl shadow-xs transition-colors"
             >
               Publicar Convocatoria
             </button>

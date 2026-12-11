@@ -16,7 +16,7 @@ export const THEME_OPTIONS: ThemeConfig[] = [
     bannerGradient: 'from-brand-700/95 via-indigo-600/90 to-brand-800/90',
     bannerBg: 'bg-gradient-to-r from-brand-700 via-indigo-600 to-brand-800',
     bannerTextColor: 'text-white',
-    bannerAccent: 'bg-amber-400 hover:bg-amber-300 text-slate-950',
+    bannerAccent: 'bg-amber-400 hover:bg-amber-300 text-neutral-950',
     borderSubtle: 'border-brand-200',
     fontHeading: 'font-sans font-bold',
   },

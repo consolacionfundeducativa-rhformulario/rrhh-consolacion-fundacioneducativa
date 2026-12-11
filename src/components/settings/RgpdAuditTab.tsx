@@ -188,7 +188,7 @@ export const RgpdAuditTab: React.FC<RgpdAuditTabProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-white p-6 rounded-3xl border-2 border-neutral-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="bg-white p-6 rounded-2xl border-2 border-neutral-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3.5">
           <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-800 flex items-center justify-center shrink-0">
             <ShieldAlert className="w-6 h-6" />
@@ -213,7 +213,7 @@ export const RgpdAuditTab: React.FC<RgpdAuditTabProps> = ({
             type="button"
             disabled={expiredList.length === 0 || isExecuting}
             onClick={() => void handleRunBatchArchival()}
-            className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs sm:text-sm font-black transition-all shadow-md cursor-pointer active:scale-98"
+            className="flex items-center gap-2 px-5 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs sm:text-sm font-black transition shadow-md cursor-pointer active:scale-98"
           >
             <Play className="w-4 h-4 fill-white" />
             <span>{isExecuting ? 'Archivando...' : `Archivar ${expiredList.length} Vencidos Ahora`}</span>
@@ -270,7 +270,7 @@ export const RgpdAuditTab: React.FC<RgpdAuditTabProps> = ({
       </div>
 
       {/* Detailed List of Expired Candidates */}
-      <div className="bg-white rounded-3xl border-2 border-neutral-200 shadow-xs overflow-hidden space-y-4">
+      <div className="bg-white rounded-2xl border-2 border-neutral-200 shadow-xs overflow-hidden space-y-4">
         <div className="p-5 sm:p-6 border-b border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-neutral-50/80">
           <div>
             <h4 className="text-base font-black text-neutral-900">
@@ -329,7 +329,7 @@ export const RgpdAuditTab: React.FC<RgpdAuditTabProps> = ({
                         {item.antiguedadDias !== -1 ? `${item.antiguedadDias} días (> 365 días)` : 'Sin fecha válida'}
                       </td>
                       <td className="py-3.5 px-3 text-center">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-100 text-rose-900 text-[11px] font-black border border-rose-300">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-100 text-rose-900 text-2xs font-black border border-rose-300">
                           <AlertCircle className="w-3 h-3" />
                           <span>Vencido RGPD</span>
                         </span>

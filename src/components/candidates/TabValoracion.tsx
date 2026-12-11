@@ -352,7 +352,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
           <button
             type="button"
             onClick={() => setActiveTabMode('entrevista')}
-            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all cursor-pointer text-left ${
+            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition cursor-pointer text-left ${
               activeTabMode === 'entrevista'
                 ? 'bg-white text-neutral-950 shadow-xs border border-purple-200'
                 : 'text-neutral-600 hover:text-neutral-900 hover:bg-white/60'
@@ -380,7 +380,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
           <button
             type="button"
             onClick={() => setActiveTabMode('baremo-auto')}
-            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-all cursor-pointer text-left ${
+            className={`flex items-center gap-3 px-4 py-3 rounded-lg transition cursor-pointer text-left ${
               activeTabMode === 'baremo-auto'
                 ? 'bg-white text-neutral-950 shadow-xs border border-brand-200'
                 : 'text-neutral-600 hover:text-neutral-900 hover:bg-white/60'
@@ -568,7 +568,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
                   </div>
 
                   <div className="pt-2.5 border-t border-neutral-200/70 flex items-center justify-between text-xs">
-                    <span className="font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                    <span className="font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg">
                       {ev.dictamen}
                     </span>
                     <strong className="font-mono font-bold text-indigo-900 tabular-nums">
@@ -749,7 +749,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
               <button
                 type="button"
                 onClick={() => handleSwitchTipoPuesto('docente')}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                   tipoPuesto === 'docente'
                     ? 'bg-brand-600 text-white shadow-2xs'
                     : 'text-neutral-700 hover:text-neutral-950'
@@ -762,7 +762,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
               <button
                 type="button"
                 onClick={() => handleSwitchTipoPuesto('pas')}
-                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
                   tipoPuesto === 'pas'
                     ? 'bg-emerald-600 text-white shadow-2xs'
                     : 'text-neutral-700 hover:text-neutral-950'
@@ -890,7 +890,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
                             {criterio.nombre}
                           </h5>
                           <span
-                            className={`text-xs font-semibold px-2 py-0.5 rounded-md border ${prioInfo.badge}`}
+                            className={`text-xs font-semibold px-2 py-0.5 rounded-lg border ${prioInfo.badge}`}
                           >
                             {prioInfo.label}
                           </span>
@@ -960,7 +960,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
 
       {/* MODAL PARA AGREGAR NUEVA VALORACIÓN */}
       {isAddEvalOpen && (
-        <div className="fixed inset-0 z-50 bg-neutral-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-neutral-950/60 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-neutral-200 space-y-5">
             <div className="flex items-center justify-between pb-3 border-b border-neutral-100">
               <div className="flex items-center gap-2.5">

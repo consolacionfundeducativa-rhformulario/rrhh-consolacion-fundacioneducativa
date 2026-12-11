@@ -62,7 +62,7 @@ export const DistributionBlock: React.FC<DistributionBlockProps> = ({
   const circumference = 2 * Math.PI * radius;
 
   return (
-    <div className="bg-gradient-to-br from-brand-50/65 via-white to-indigo-50/45 rounded-3xl p-6 sm:p-7 border border-brand-200/80 shadow-xs flex flex-col justify-between h-full">
+    <div className="bg-gradient-to-br from-brand-50/65 via-white to-indigo-50/45 rounded-2xl p-6 sm:p-7 border border-brand-200/80 shadow-xs flex flex-col justify-between h-full">
       <div>
         {/* Block Header with Segmented Filter */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-brand-100/80">
@@ -82,7 +82,7 @@ export const DistributionBlock: React.FC<DistributionBlockProps> = ({
                 setViewMode('stage');
                 setHoveredIndex(null);
               }}
-              className={`px-4 py-2 rounded-xl transition-all ${
+              className={`px-4 py-2 rounded-xl transition ${
                 viewMode === 'stage'
                   ? 'bg-brand-600 text-white shadow-sm font-extrabold'
                   : 'text-neutral-600 hover:text-neutral-900'
@@ -95,7 +95,7 @@ export const DistributionBlock: React.FC<DistributionBlockProps> = ({
                 setViewMode('source');
                 setHoveredIndex(null);
               }}
-              className={`px-4 py-2 rounded-xl transition-all ${
+              className={`px-4 py-2 rounded-xl transition ${
                 viewMode === 'source'
                   ? 'bg-brand-600 text-white shadow-sm font-extrabold'
                   : 'text-neutral-600 hover:text-neutral-900'
@@ -155,7 +155,7 @@ export const DistributionBlock: React.FC<DistributionBlockProps> = ({
                         strokeWidth={isHovered ? 28 : 24}
                         strokeDasharray={strokeDasharray}
                         strokeDashoffset={strokeDashoffset}
-                        className="transition-all duration-300 cursor-pointer"
+                        className="transition duration-300 cursor-pointer"
                         onMouseEnter={() => setHoveredIndex(idx)}
                         onMouseLeave={() => setHoveredIndex(null)}
                       />
@@ -196,7 +196,7 @@ export const DistributionBlock: React.FC<DistributionBlockProps> = ({
                     key={idx}
                     onMouseEnter={() => setHoveredIndex(idx)}
                     onMouseLeave={() => setHoveredIndex(null)}
-                    className={`p-2.5 rounded-2xl transition-all cursor-pointer border ${
+                    className={`p-2.5 rounded-2xl transition cursor-pointer border ${
                       isHovered
                         ? 'bg-neutral-50 border-neutral-300 shadow-xs'
                         : 'border-transparent hover:bg-neutral-50/70'
@@ -228,7 +228,7 @@ export const DistributionBlock: React.FC<DistributionBlockProps> = ({
                     {/* Horizontal Bar with larger height */}
                     <div className="w-full bg-neutral-100 rounded-full h-2.5 mt-2 overflow-hidden">
                       <div
-                        className="h-full rounded-full transition-all duration-500"
+                        className="h-full rounded-full transition-[width] duration-500"
                         style={{
                           width: `${item.percentage}%`,
                           backgroundColor: item.color,

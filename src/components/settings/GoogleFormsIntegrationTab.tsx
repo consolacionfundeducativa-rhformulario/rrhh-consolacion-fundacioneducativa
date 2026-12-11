@@ -270,7 +270,7 @@ export const GoogleFormsIntegrationTab: React.FC<GoogleFormsIntegrationTabProps>
               <h3 className="text-base sm:text-lg font-bold text-neutral-950">
                 Google Forms → Supabase (Push Instantáneo)
               </h3>
-              <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-md inline-flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-lg inline-flex items-center gap-1.5">
                 <Send className="w-3 h-3" />
                 <span>{hasPushLogs ? 'Push Instantáneo Activo' : 'Push Directo (Sin Sondeos)'}</span>
               </span>
@@ -366,7 +366,7 @@ export const GoogleFormsIntegrationTab: React.FC<GoogleFormsIntegrationTabProps>
                 <FileText className="w-4 h-4 text-purple-600" />
                 <span>1. Link del Google Forms</span>
               </span>
-              <span className="text-[11px] font-mono text-purple-800 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
+              <span className="text-2xs font-mono text-purple-800 bg-purple-50 px-2 py-0.5 rounded-lg border border-purple-200">
                 ID: {formId.slice(0, 14)}…
               </span>
             </div>
@@ -431,11 +431,11 @@ export const GoogleFormsIntegrationTab: React.FC<GoogleFormsIntegrationTabProps>
                 <span>2. Link al Excel vinculado al Google Forms</span>
               </span>
               {googleSettings.linkedSheetId ? (
-                <span className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                <span className="text-2xs font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200">
                   Detectado automáticamente
                 </span>
               ) : (
-                <span className="text-[11px] font-medium text-neutral-600 bg-neutral-100 px-2 py-0.5 rounded-md border border-neutral-200">
+                <span className="text-2xs font-medium text-neutral-600 bg-neutral-100 px-2 py-0.5 rounded-lg border border-neutral-200">
                   Pulsa «Conectar» o pega el enlace
                 </span>
               )}
@@ -592,7 +592,7 @@ export const GoogleFormsIntegrationTab: React.FC<GoogleFormsIntegrationTabProps>
               </div>
             </div>
 
-            <pre className="p-4 rounded-xl bg-neutral-950 text-neutral-200 font-mono text-[11px] overflow-x-auto max-h-64 border border-neutral-800">
+            <pre className="p-4 rounded-xl bg-neutral-950 text-neutral-200 font-mono text-2xs overflow-x-auto max-h-64 border border-neutral-800">
               {activeCodeTab === 'appscript' ? generatedAppsScript : MIGRATION_SQL_SNIPPET}
             </pre>
           </div>
@@ -608,11 +608,11 @@ export const GoogleFormsIntegrationTab: React.FC<GoogleFormsIntegrationTabProps>
                 <Database className="w-4 h-4 text-sky-600" />
                 <span>3. Registros Recientes (Orden Decreciente) y Estado en Supabase</span>
               </h4>
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 tabular-nums">
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 tabular-nums">
                 {successCount} correctos en Supabase
               </span>
               <span
-                className={`text-xs font-semibold px-2.5 py-0.5 rounded-md border tabular-nums ${
+                className={`text-xs font-semibold px-2.5 py-0.5 rounded-lg border tabular-nums ${
                   errorCount > 0
                     ? 'bg-rose-50 text-rose-800 border-rose-200'
                     : 'bg-neutral-50 text-neutral-600 border-neutral-200'
@@ -714,7 +714,7 @@ export const GoogleFormsIntegrationTab: React.FC<GoogleFormsIntegrationTabProps>
                         </td>
                         <td className="py-3 px-4">
                           <div className="font-semibold text-neutral-950">{log.candidateName || 'Sin nombre'}</div>
-                          <div className="text-[11px] text-neutral-500 font-mono">
+                          <div className="text-2xs text-neutral-500 font-mono">
                             {log.candidateEmail || log.responseId || log.id}
                           </div>
                         </td>
@@ -723,12 +723,12 @@ export const GoogleFormsIntegrationTab: React.FC<GoogleFormsIntegrationTabProps>
                         </td>
                         <td className="py-3 px-4 whitespace-nowrap">
                           {isErr ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-rose-100 text-rose-900 border border-rose-300 font-semibold">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-rose-100 text-rose-900 border border-rose-300 font-semibold">
                               <XCircle className="w-3.5 h-3.5" />
                               <span>Error en Supabase</span>
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               <span>Guardado en Supabase</span>
                             </span>
@@ -778,10 +778,10 @@ export const GoogleFormsIntegrationTab: React.FC<GoogleFormsIntegrationTabProps>
                                   <strong>Error exacto:</strong> {log.errorMessage}
                                 </div>
                               )}
-                              <div className="text-[11px] font-semibold text-neutral-400">
+                              <div className="text-2xs font-semibold text-neutral-400">
                                 Respuesta recibida desde Google Forms ({log.responseId || log.id}):
                               </div>
-                              <pre className="text-[11px] font-mono overflow-x-auto max-h-56 text-emerald-300">
+                              <pre className="text-2xs font-mono overflow-x-auto max-h-56 text-emerald-300">
                                 {JSON.stringify(log.rawPayload || {}, null, 2)}
                               </pre>
                             </div>

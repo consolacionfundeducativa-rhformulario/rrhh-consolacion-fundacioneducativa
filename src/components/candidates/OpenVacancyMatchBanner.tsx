@@ -138,7 +138,7 @@ export const OpenVacancyMatchBanner: React.FC<OpenVacancyMatchBannerProps> = ({
   const remaining = matches.length - featured.length;
 
   return (
-    <div className="mb-6 p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-purple-900 via-indigo-900 to-slate-900 text-white shadow-xl border border-purple-500/30 flex flex-col lg:flex-row lg:items-center justify-between gap-4 animate-in fade-in duration-300">
+    <div className="mb-6 p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-purple-900 via-indigo-900 to-neutral-900 text-white shadow-xl border border-purple-500/30 flex flex-col lg:flex-row lg:items-center justify-between gap-4 animate-in fade-in duration-300">
       <div className="flex items-start gap-3.5">
         <div className="w-10 h-10 rounded-2xl bg-amber-400 text-neutral-950 flex items-center justify-center shrink-0 font-black shadow-md mt-0.5">
           <Sparkles className="w-5 h-5 fill-neutral-950" />
@@ -162,12 +162,12 @@ export const OpenVacancyMatchBanner: React.FC<OpenVacancyMatchBannerProps> = ({
             type="button"
             onClick={() => onOpenVacancyCriba(buildDefaultCribaContext(item.vacancy))}
             title={`Abrir la criba de ${item.vacancy.numRegistro || item.vacancy.puestoVacante}`}
-            className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs sm:text-sm font-bold transition-all cursor-pointer backdrop-blur-md"
+            className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs sm:text-sm font-bold transition cursor-pointer"
           >
             <Briefcase className="w-4 h-4 text-amber-300" />
             <div className="text-left">
               <p className="font-black text-white truncate max-w-[180px]">{item.vacancy.puestoVacante}</p>
-              <p className="text-[11px] text-amber-200 font-semibold">
+              <p className="text-2xs text-amber-200 font-semibold">
                 {item.matchCount} {item.matchCount === 1 ? 'candidato apto' : 'candidatos aptos'}
               </p>
             </div>
@@ -178,7 +178,7 @@ export const OpenVacancyMatchBanner: React.FC<OpenVacancyMatchBannerProps> = ({
           <button
             type="button"
             onClick={onOpenVacancies}
-            className="px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold text-purple-100 hover:text-white hover:bg-white/10 transition-all cursor-pointer"
+            className="px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold text-purple-100 hover:text-white hover:bg-white/10 transition cursor-pointer"
           >
             {remaining === 1 ? 'y 1 vacante más' : `y ${remaining} vacantes más`}
           </button>

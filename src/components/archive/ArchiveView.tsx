@@ -641,7 +641,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
         <button
           type="button"
           onClick={() => setActiveTabType('all')}
-          className={`text-left bg-white rounded-2xl p-4 sm:p-5 border transition-all cursor-pointer flex items-center justify-between ${
+          className={`text-left bg-white rounded-2xl p-4 sm:p-5 border transition cursor-pointer flex items-center justify-between ${
             activeTabType === 'all'
               ? 'border-neutral-900 ring-1 ring-neutral-900/15 shadow-xs'
               : 'border-neutral-200 hover:border-neutral-300'
@@ -664,7 +664,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
         <button
           type="button"
           onClick={() => setActiveTabType('vacante')}
-          className={`text-left bg-white rounded-2xl p-4 sm:p-5 border transition-all cursor-pointer flex items-center justify-between ${
+          className={`text-left bg-white rounded-2xl p-4 sm:p-5 border transition cursor-pointer flex items-center justify-between ${
             activeTabType === 'vacante'
               ? 'border-amber-500 ring-1 ring-amber-500/20 shadow-xs'
               : 'border-neutral-200 hover:border-amber-300'
@@ -687,7 +687,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
         <button
           type="button"
           onClick={() => setActiveTabType('candidato')}
-          className={`text-left bg-white rounded-2xl p-4 sm:p-5 border transition-all cursor-pointer flex items-center justify-between ${
+          className={`text-left bg-white rounded-2xl p-4 sm:p-5 border transition cursor-pointer flex items-center justify-between ${
             activeTabType === 'candidato'
               ? 'border-brand-600 ring-1 ring-brand-600/20 shadow-xs'
               : 'border-neutral-200 hover:border-brand-300'
@@ -1187,7 +1187,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
 
       {/* MODAL: Archivar Nuevo Registro */}
       {isNewArchiveModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 animate-in fade-in">
           <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-neutral-200 space-y-5 animate-in zoom-in-95">
             <div className="flex items-center justify-between pb-3.5 border-b border-neutral-100">
               <div className="flex items-center gap-3">
@@ -1388,7 +1388,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
 
       {/* MODAL: Detalle de Expediente Histórico */}
       {selectedItemForDetail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 animate-in fade-in">
           <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-neutral-200 space-y-5 animate-in zoom-in-95">
             <div className="flex items-center justify-between pb-3.5 border-b border-neutral-100">
               <div className="flex items-center gap-3">
@@ -1481,7 +1481,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                               <p className="text-neutral-600 mt-0.5 leading-snug">{entry.observaciones}</p>
                             )}
                           </div>
-                          <span className="font-mono text-[11px] text-neutral-500 shrink-0 tabular-nums">
+                          <span className="font-mono text-2xs text-neutral-500 shrink-0 tabular-nums">
                             {entry.fecha}
                           </span>
                         </div>
@@ -1546,7 +1546,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
 
       {/* MODAL: Renovar Candidato(s) para Nuevo Curso Escolar */}
       {renewModalRecords && renewModalRecords.length > 0 && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/55 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/55 animate-in fade-in">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-neutral-200 space-y-5 animate-in zoom-in-95">
             <div className="flex items-center justify-between pb-3.5 border-b border-neutral-100">
               <div className="flex items-center gap-3">
@@ -1573,7 +1573,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
 
             <form onSubmit={handleExecuteRenew} className="space-y-4">
               <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 max-h-36 overflow-y-auto space-y-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 block">
+                <span className="text-2xs font-semibold uppercase tracking-wider text-neutral-500 block">
                   {renewModalRecords.length === 1
                     ? 'Candidato a renovar:'
                     : `${renewModalRecords.length} candidatos seleccionados:`}
@@ -1588,7 +1588,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                   </div>
                 ))}
                 {renewModalRecords.length > 30 && (
-                  <p className="text-[11px] font-semibold text-teal-800 pt-1">
+                  <p className="text-2xs font-semibold text-teal-800 pt-1">
                     ...y {renewModalRecords.length - 30} candidatos más.
                   </p>
                 )}
@@ -1652,7 +1652,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
 
       {/* MODAL: Propuestas y Criterios de Archivo */}
       {isProposalsModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/50 animate-in fade-in">
           <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-neutral-200 space-y-5 animate-in zoom-in-95">
             <div className="flex items-center justify-between pb-3.5 border-b border-neutral-100">
               <div className="flex items-center gap-3">
@@ -1705,7 +1705,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
       )}
       {/* MODAL: Confirmación de Borrado Definitivo (Selección o Borrado Total) */}
       {(isTotalDeleteModal || (deleteModalRecords && deleteModalRecords.length > 0)) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/65 backdrop-blur-xs animate-in fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/65 animate-in fade-in">
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-neutral-200 space-y-5 animate-in zoom-in-95">
             <div className="flex items-start justify-between gap-3 pb-3.5 border-b border-neutral-100">
               <div className="flex items-center gap-3">
@@ -1761,7 +1761,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                       <span className="font-bold text-xs block">
                         Solo filtrados visibles ({visibleCandidateRecords.length})
                       </span>
-                      <span className="text-[11px] text-neutral-500 mt-0.5 block">
+                      <span className="text-2xs text-neutral-500 mt-0.5 block">
                         Borra únicamente los candidatos mostrados con los filtros actuales
                       </span>
                     </button>
@@ -1777,7 +1777,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                       <span className="font-bold text-xs block">
                         Todo el archivo ({archivedCandidates.length})
                       </span>
-                      <span className="text-[11px] text-neutral-500 mt-0.5 block">
+                      <span className="text-2xs text-neutral-500 mt-0.5 block">
                         Vacía todos los candidatos de Archivo e Histórico
                       </span>
                     </button>
@@ -1792,7 +1792,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
 
             {totalModalTargetRecords.length > 0 && (
               <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200 max-h-44 overflow-y-auto space-y-1.5">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500 block">
+                <span className="text-2xs font-semibold uppercase tracking-wider text-neutral-500 block">
                   Candidatos que se borrarán definitivamente:
                 </span>
                 {totalModalTargetRecords.slice(0, 25).map((rec) => (
@@ -1807,7 +1807,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                   </div>
                 ))}
                 {totalModalTargetRecords.length > 25 && (
-                  <p className="text-[11px] font-semibold text-rose-700 pt-1">
+                  <p className="text-2xs font-semibold text-rose-700 pt-1">
                     ...y {totalModalTargetRecords.length - 25} candidatos más.
                   </p>
                 )}

@@ -120,7 +120,7 @@ export const PlaceholderView: React.FC<PlaceholderViewProps> = ({
     ajustes: {
       title: 'Ajustes',
       subtitle: 'Configuración de la plataforma, roles, plantillas y baremos',
-      icon: <Settings className="w-8 h-8 text-slate-700" />,
+      icon: <Settings className="w-8 h-8 text-neutral-700" />,
       specs: [
         'Gestión de usuarios y permisos (Dirección, Jefatura de Estudios, Tribunales)',
         'Personalización de criterios de baremo y rúbricas de evaluación',
@@ -149,10 +149,10 @@ export const PlaceholderView: React.FC<PlaceholderViewProps> = ({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+              <span className="text-2xs font-bold uppercase tracking-wider text-neutral-400">
                 MÓDULO PREPARADO
               </span>
-              <span className="text-[10px] font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200">
+              <span className="text-2xs font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200">
                 Estructura lista
               </span>
             </div>
@@ -194,7 +194,7 @@ export const PlaceholderView: React.FC<PlaceholderViewProps> = ({
           <div className="mt-6 flex justify-end">
             <button
               onClick={onBackToPanel}
-              className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors"
+              className="px-5 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white font-semibold text-xs rounded-xl shadow-xs transition-colors"
             >
               Ir a la vista "Panel"
             </button>

@@ -278,7 +278,7 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-white p-6 sm:p-7 rounded-3xl border-2 border-neutral-200/90 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+      <div className="bg-white p-6 sm:p-7 rounded-2xl border-2 border-neutral-200/90 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div>
           <div className="flex items-center gap-2.5">
             <span className="text-xs font-black uppercase tracking-wider text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full border border-emerald-200 flex items-center gap-1.5">
@@ -313,7 +313,7 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
         {/* =========================================================================
             BLOQUE 1: EXPORTAR DATOS (JSON / CSV)
            ========================================================================= */}
-        <div className="bg-white rounded-3xl p-6 sm:p-7 border-2 border-neutral-200/90 shadow-xs flex flex-col justify-between space-y-5">
+        <div className="bg-white rounded-2xl p-6 sm:p-7 border-2 border-neutral-200/90 shadow-xs flex flex-col justify-between space-y-5">
           <div>
             <div className="w-12 h-12 rounded-2xl bg-brand-100 text-brand-800 flex items-center justify-center font-bold mb-4 shadow-2xs">
               <Download className="w-6 h-6 text-brand-700" />
@@ -330,42 +330,42 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
               <button
                 type="button"
                 onClick={handleExportFullJson}
-                className="w-full px-4 py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition-all cursor-pointer shadow-xs flex items-center justify-between active:scale-98"
+                className="w-full px-4 py-3 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-black transition cursor-pointer shadow-xs flex items-center justify-between active:scale-98"
               >
                 <div className="flex items-center gap-2.5">
                   <Database className="w-4 h-4 text-brand-200" />
                   <span>Base de Datos Completa (JSON)</span>
                 </div>
-                <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded font-mono">.json</span>
+                <span className="text-2xs bg-white/20 px-2 py-0.5 rounded font-mono">.json</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleExportCandidatesCsv}
-                className="w-full px-4 py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black transition-all cursor-pointer shadow-xs flex items-center justify-between active:scale-98"
+                className="w-full px-4 py-3 rounded-2xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black transition cursor-pointer shadow-xs flex items-center justify-between active:scale-98"
               >
                 <div className="flex items-center gap-2.5">
                   <FileSpreadsheet className="w-4 h-4 text-emerald-200" />
                   <span>{MOCK_CANDIDATES.length} Candidatos para Excel (CSV)</span>
                 </div>
-                <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded font-mono">.csv</span>
+                <span className="text-2xs bg-white/20 px-2 py-0.5 rounded font-mono">.csv</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleExportVacanciesCsv}
-                className="w-full px-4 py-3 rounded-2xl bg-neutral-100 hover:bg-neutral-200 text-neutral-900 border border-neutral-300 text-xs font-black transition-all cursor-pointer flex items-center justify-between"
+                className="w-full px-4 py-3 rounded-2xl bg-neutral-100 hover:bg-neutral-200 text-neutral-900 border border-neutral-300 text-xs font-black transition cursor-pointer flex items-center justify-between"
               >
                 <div className="flex items-center gap-2.5">
                   <FileText className="w-4 h-4 text-neutral-700" />
                   <span>Vacantes y Convocatorias (CSV)</span>
                 </div>
-                <span className="text-[10px] bg-neutral-300 text-neutral-800 px-2 py-0.5 rounded font-mono">.csv</span>
+                <span className="text-2xs bg-neutral-300 text-neutral-800 px-2 py-0.5 rounded font-mono">.csv</span>
               </button>
             </div>
           </div>
 
-          <div className="pt-4 border-t border-neutral-100 text-[11px] text-neutral-500">
+          <div className="pt-4 border-t border-neutral-100 text-2xs text-neutral-500">
             ✓ Formato compatible con Alexia, Excel, Google Sheets y sistemas ERP colegiales.
           </div>
         </div>
@@ -373,7 +373,7 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
         {/* =========================================================================
             BLOQUE 2: GUARDAR DATOS / CREAR COPIA (SNAPSHOT)
            ========================================================================= */}
-        <div className="bg-white rounded-3xl p-6 sm:p-7 border-2 border-neutral-200/90 shadow-xs flex flex-col justify-between space-y-5">
+        <div className="bg-white rounded-2xl p-6 sm:p-7 border-2 border-neutral-200/90 shadow-xs flex flex-col justify-between space-y-5">
           <div>
             <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-bold mb-4 shadow-2xs">
               <Save className="w-6 h-6 text-emerald-700" />
@@ -388,7 +388,7 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
 
             <div className="space-y-3 mt-5">
               <div>
-                <label className="block text-[11px] font-black uppercase text-neutral-500 mb-1.5 font-mono">
+                <label className="block text-2xs font-black uppercase text-neutral-500 mb-1.5 font-mono">
                   Etiqueta de la Copia (Opcional):
                 </label>
                 <input
@@ -404,7 +404,7 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
                 type="button"
                 onClick={handleCreateSnapshot}
                 disabled={isCreatingSnapshot}
-                className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition-all cursor-pointer shadow-xs flex items-center justify-center gap-2 active:scale-98 disabled:opacity-50"
+                className="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black transition cursor-pointer shadow-xs flex items-center justify-center gap-2 active:scale-98 disabled:opacity-50"
               >
                 <Save className={`w-4 h-4 ${isCreatingSnapshot ? 'animate-spin' : ''}`} />
                 <span>{isCreatingSnapshot ? 'Guardando Snapshot...' : '💾 Guardar Copia de Seguridad Ahora'}</span>
@@ -412,7 +412,7 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
             </div>
           </div>
 
-          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 font-medium flex items-center gap-2">
+          <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-2xs text-emerald-900 font-medium flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>Última copia registrada: <strong>{snapshots[0]?.timestamp || 'Hoy'}</strong></span>
           </div>
@@ -421,7 +421,7 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
         {/* =========================================================================
             BLOQUE 3: RESTAURAR COPIA (RESTORE BACKUP)
            ========================================================================= */}
-        <div className="bg-white rounded-3xl p-6 sm:p-7 border-2 border-neutral-200/90 shadow-xs flex flex-col justify-between space-y-5">
+        <div className="bg-white rounded-2xl p-6 sm:p-7 border-2 border-neutral-200/90 shadow-xs flex flex-col justify-between space-y-5">
           <div>
             <div className="w-12 h-12 rounded-2xl bg-purple-100 text-purple-800 flex items-center justify-center font-bold mb-4 shadow-2xs">
               <RotateCcw className="w-6 h-6 text-purple-700" />
@@ -446,13 +446,13 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
 
               <label
                 htmlFor="restore-file-input"
-                className="w-full p-4 rounded-2xl border-2 border-dashed border-purple-300 hover:border-purple-500 bg-purple-50/50 hover:bg-purple-50 transition-all cursor-pointer flex flex-col items-center justify-center text-center gap-2"
+                className="w-full p-4 rounded-2xl border-2 border-dashed border-purple-300 hover:border-purple-500 bg-purple-50/50 hover:bg-purple-50 transition cursor-pointer flex flex-col items-center justify-center text-center gap-2"
               >
                 <Upload className="w-6 h-6 text-purple-700" />
                 <span className="text-xs font-black text-purple-950">
                   Seleccionar archivo de copia (.json)
                 </span>
-                <span className="text-[10px] text-neutral-500">
+                <span className="text-2xs text-neutral-500">
                   Haz clic para examinar tu ordenador
                 </span>
               </label>
@@ -468,26 +468,26 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
                 >
                   <div className="flex items-center justify-between text-xs font-bold">
                     <span className="truncate max-w-[170px]">{uploadedFilePreview.fileName}</span>
-                    <span className="font-mono text-[10px]">{uploadedFilePreview.fileSizeKb} KB</span>
+                    <span className="font-mono text-2xs">{uploadedFilePreview.fileSizeKb} KB</span>
                   </div>
 
                   {uploadedFilePreview.isValid ? (
                     <div className="mt-2 space-y-2">
-                      <p className="text-[11px] text-emerald-800">
+                      <p className="text-2xs text-emerald-800">
                         ✓ Estructura de backup verificada ({uploadedFilePreview.parsedData?.data?.candidates?.length || 10} candidatos listos).
                       </p>
                       <button
                         type="button"
                         onClick={handleApplyUploadedBackup}
                         disabled={isRestoring}
-                        className="w-full py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                        className="w-full py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5"
                       >
                         <RotateCcw className={`w-3.5 h-3.5 ${isRestoring ? 'animate-spin' : ''}`} />
                         <span>{isRestoring ? 'Restaurando...' : 'Aplicar Restauración'}</span>
                       </button>
                     </div>
                   ) : (
-                    <p className="text-[11px] text-rose-700 mt-1 font-semibold">
+                    <p className="text-2xs text-rose-700 mt-1 font-semibold">
                       {uploadedFilePreview.errorMsg}
                     </p>
                   )}
@@ -496,14 +496,14 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-neutral-100 text-[11px] text-neutral-500">
+          <div className="pt-4 border-t border-neutral-100 text-2xs text-neutral-500">
             ⚠️ La restauración actualiza los candidatos y vacantes en la memoria del sistema.
           </div>
         </div>
       </div>
 
       {/* Snapshot History Table */}
-      <div className="bg-white rounded-3xl border-2 border-neutral-200/90 shadow-xs p-6 sm:p-7 space-y-5">
+      <div className="bg-white rounded-2xl border-2 border-neutral-200/90 shadow-xs p-6 sm:p-7 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-neutral-100">
           <div>
             <h4 className="text-lg font-black text-neutral-950">
@@ -537,7 +537,7 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
                   <td colSpan={6} className="py-10 text-center text-neutral-500 text-xs">
                     <Database className="w-8 h-8 text-neutral-300 mx-auto mb-2" />
                     <p className="font-bold text-neutral-700">No hay copias de seguridad previas registradas</p>
-                    <p className="text-[11px] text-neutral-400 mt-0.5">El historial está limpio. Puedes crear un punto de control en cualquier momento con el botón "Guardar Copia de Seguridad Ahora".</p>
+                    <p className="text-2xs text-neutral-400 mt-0.5">El historial está limpio. Puedes crear un punto de control en cualquier momento con el botón "Guardar Copia de Seguridad Ahora".</p>
                   </td>
                 </tr>
               ) : (
@@ -557,7 +557,7 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
                   </td>
                   <td className="py-4">
                     <span
-                      className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full ${
+                      className={`text-2xs font-black uppercase px-2.5 py-0.5 rounded-full ${
                         snap.type === 'manual'
                           ? 'bg-brand-100 text-brand-900 border border-brand-200'
                           : 'bg-neutral-100 text-neutral-700 border border-neutral-300'
@@ -577,7 +577,7 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
                       <button
                         type="button"
                         onClick={() => setSelectedSnapshotForRestore(snap)}
-                        className="px-3 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-900 font-black text-xs transition-all cursor-pointer border border-purple-200 flex items-center gap-1 shadow-2xs"
+                        className="px-3 py-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-900 font-black text-xs transition cursor-pointer border border-purple-200 flex items-center gap-1 shadow-2xs"
                         title="Restaurar base de datos a este punto"
                       >
                         <RotateCcw className="w-3.5 h-3.5 text-purple-700" />
@@ -587,7 +587,7 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
                       <button
                         type="button"
                         onClick={handleExportFullJson}
-                        className="p-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-bold transition-all cursor-pointer"
+                        className="p-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-bold transition cursor-pointer"
                         title="Descargar archivo JSON de esta copia"
                       >
                         <Download className="w-3.5 h-3.5" />
@@ -596,7 +596,7 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
                       <button
                         type="button"
                         onClick={() => handleDeleteSnapshot(snap.id, snap.name)}
-                        className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold transition-all cursor-pointer"
+                        className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold transition cursor-pointer"
                         title="Eliminar del historial"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -612,8 +612,8 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
 
       {/* Confirmation Modal for Snapshot Restore */}
       {selectedSnapshotForRestore && (
-        <div className="fixed inset-0 z-50 bg-neutral-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border-2 border-neutral-200 space-y-6 animate-in fade-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-50 bg-neutral-950/70 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border-2 border-neutral-200 space-y-6 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-center gap-3.5">
               <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-900 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-6 h-6 text-amber-700" />

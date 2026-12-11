@@ -355,18 +355,18 @@ export const ExcelImportSchoolsModal: React.FC<ExcelImportSchoolsModalProps> = (
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-950/70 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-white rounded-3xl max-w-4xl w-full my-6 shadow-2xl border-2 border-neutral-200 animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[92vh] overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-neutral-950/70 flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+      <div className="bg-white rounded-2xl max-w-4xl w-full my-6 shadow-2xl border-2 border-neutral-200 animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[92vh] overflow-hidden">
         {/* Cabecera */}
-        <div className="px-6 py-5 bg-gradient-to-r from-emerald-800 via-teal-900 to-slate-900 text-white flex items-center justify-between shrink-0">
+        <div className="px-6 py-5 bg-gradient-to-r from-emerald-800 via-teal-900 to-neutral-900 text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20">
+            <div className="w-11 h-11 rounded-2xl bg-white/10 flex items-center justify-center border border-white/20">
               <FileSpreadsheet className="w-6 h-6 text-emerald-300" />
             </div>
             <div>
               <h2 className="text-lg sm:text-xl font-black tracking-tight flex items-center gap-2">
                 Importar Datos de Colegios desde Excel
-                <span className="text-[10px] bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">
+                <span className="text-2xs bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">
                   XLSX / CSV / Portapapeles
                 </span>
               </h2>
@@ -391,7 +391,7 @@ export const ExcelImportSchoolsModal: React.FC<ExcelImportSchoolsModalProps> = (
             <button
               type="button"
               onClick={() => setActiveTab('upload')}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-2 transition cursor-pointer ${
                 activeTab === 'upload'
                   ? 'bg-emerald-700 text-white shadow-xs'
                   : 'bg-white text-neutral-600 hover:bg-neutral-100 border border-neutral-200'
@@ -404,7 +404,7 @@ export const ExcelImportSchoolsModal: React.FC<ExcelImportSchoolsModalProps> = (
             <button
               type="button"
               onClick={() => setActiveTab('paste')}
-              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-2 transition cursor-pointer ${
                 activeTab === 'paste'
                   ? 'bg-emerald-700 text-white shadow-xs'
                   : 'bg-white text-neutral-600 hover:bg-neutral-100 border border-neutral-200'
@@ -420,7 +420,7 @@ export const ExcelImportSchoolsModal: React.FC<ExcelImportSchoolsModalProps> = (
                 setActiveTab('preset');
                 handleLoadMasterPreset();
               }}
-              className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition cursor-pointer ${
                 activeTab === 'preset'
                   ? 'bg-brand-700 text-white shadow-xs'
                   : 'bg-white text-brand-800 hover:bg-brand-50 border border-brand-200'
@@ -435,7 +435,7 @@ export const ExcelImportSchoolsModal: React.FC<ExcelImportSchoolsModalProps> = (
           <button
             type="button"
             onClick={handleDownloadTemplate}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-neutral-300 text-neutral-700 hover:bg-neutral-100 text-xs font-bold transition-all shadow-2xs cursor-pointer ml-auto"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-neutral-300 text-neutral-700 hover:bg-neutral-100 text-xs font-bold transition shadow-2xs cursor-pointer ml-auto"
             title="Descargar una plantilla con las columnas exactas preparadas"
           >
             <Download className="w-3.5 h-3.5 text-neutral-600" />
@@ -467,7 +467,7 @@ export const ExcelImportSchoolsModal: React.FC<ExcelImportSchoolsModalProps> = (
             <div className="space-y-4">
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-emerald-300 hover:border-emerald-500 bg-emerald-50/40 hover:bg-emerald-50/70 transition-all rounded-3xl p-8 text-center cursor-pointer group"
+                className="border-2 border-dashed border-emerald-300 hover:border-emerald-500 bg-emerald-50/40 hover:bg-emerald-50/70 transition rounded-2xl p-8 text-center cursor-pointer group"
               >
                 <input
                   ref={fileInputRef}
@@ -502,7 +502,7 @@ export const ExcelImportSchoolsModal: React.FC<ExcelImportSchoolsModalProps> = (
                 <label className="block text-xs font-bold text-neutral-700">
                   Pega aquí las filas y columnas copiadas directamente de Excel (Ctrl + V):
                 </label>
-                <span className="text-[11px] text-neutral-400 font-medium">
+                <span className="text-2xs text-neutral-400 font-medium">
                   Detecta automáticamente separadores de celdas
                 </span>
               </div>
@@ -554,7 +554,7 @@ export const ExcelImportSchoolsModal: React.FC<ExcelImportSchoolsModalProps> = (
                   <span className="font-black text-sm text-neutral-900">
                     Vista previa de datos ({parsedRows.length} filas detectadas)
                   </span>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                  <span className="text-2xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                     Listo para aplicar
                   </span>
                 </div>
@@ -608,7 +608,7 @@ export const ExcelImportSchoolsModal: React.FC<ExcelImportSchoolsModalProps> = (
                         <td className="py-2 px-3 font-bold text-neutral-900">
                           {row.nombre || '—'}
                           {row.ciudad && (
-                            <span className="block text-[10px] text-neutral-500 font-normal">
+                            <span className="block text-2xs text-neutral-500 font-normal">
                               {row.ciudad} {row.provincia ? `(${row.provincia})` : ''}
                             </span>
                           )}
@@ -622,10 +622,10 @@ export const ExcelImportSchoolsModal: React.FC<ExcelImportSchoolsModalProps> = (
                         <td className="py-2 px-3 text-neutral-800 font-semibold">
                           {row.tutorRrhhNombre || <span className="text-neutral-400 italic">Sin asignar</span>}
                         </td>
-                        <td className="py-2 px-3 text-neutral-600 font-mono text-[11px] truncate max-w-[160px]" title={row.tutorRrhhEmail}>
+                        <td className="py-2 px-3 text-neutral-600 font-mono text-2xs truncate max-w-[160px]" title={row.tutorRrhhEmail}>
                           {row.tutorRrhhEmail || <span className="text-neutral-400 italic">—</span>}
                         </td>
-                        <td className="py-2 px-3 text-[11px] text-brand-700 font-medium">
+                        <td className="py-2 px-3 text-2xs text-brand-700 font-medium">
                           {row.etapas || 'INF, PRIM, SEC'}
                         </td>
                       </tr>
@@ -657,7 +657,7 @@ export const ExcelImportSchoolsModal: React.FC<ExcelImportSchoolsModalProps> = (
               type="button"
               disabled={parsedRows.length === 0}
               onClick={handleApply}
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-black transition-all shadow-md active:scale-98 cursor-pointer ${
+              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-black transition shadow-md active:scale-98 cursor-pointer ${
                 parsedRows.length > 0
                   ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20'
                   : 'bg-neutral-300 text-neutral-500 cursor-not-allowed'

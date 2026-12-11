@@ -1721,13 +1721,13 @@ export default function App() {
   // Auth Loading state
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center p-6 text-white space-y-4">
+      <div className="min-h-screen bg-neutral-900 flex flex-col items-center justify-center p-6 text-white space-y-4">
         <div className="w-16 h-16 rounded-2xl bg-white p-2 border border-white/20 shadow-2xl flex items-center justify-center animate-pulse">
           <img src={fundacion.logoUrl || DEFAULT_SYSTEM_LOGO_URL} alt="Logo" className="w-full h-full object-contain" />
         </div>
         <div className="text-center">
           <p className="font-bold text-base text-white">Verificando credenciales institucionales...</p>
-          <p className="text-xs text-slate-400 mt-1">Colegios Consolación · Claustro Talento</p>
+          <p className="text-xs text-neutral-400 mt-1">Colegios Consolación · Claustro Talento</p>
         </div>
       </div>
     );
@@ -1815,7 +1815,7 @@ export default function App() {
                     <span className="font-black text-base text-neutral-900 block leading-tight">
                       Consolación
                     </span>
-                    <span className="text-[9px] font-extrabold tracking-wider text-neutral-500 uppercase">
+                    <span className="text-2xs font-extrabold tracking-wider text-neutral-500 uppercase">
                       Fundación Educativa
                     </span>
                   </div>
@@ -1830,7 +1830,7 @@ export default function App() {
                   >
                     <Bell className="w-5 h-5" />
                     {activeRemindersCount > 0 && (
-                      <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-mono font-bold flex items-center justify-center tabular-nums">
+                      <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-2xs font-mono font-bold flex items-center justify-center tabular-nums">
                         {activeRemindersCount}
                       </span>
                     )}
@@ -2407,7 +2407,7 @@ export default function App() {
 
       {/* Floating Notification Toast */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-xl border border-slate-700 animate-in fade-in slide-in-from-bottom-2 duration-200 flex items-center gap-2">
+        <div className="fixed bottom-6 right-6 z-50 bg-neutral-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-xl border border-neutral-700 animate-in fade-in slide-in-from-bottom-2 duration-200 flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-amber-400" />
           <span>{toastMessage}</span>
         </div>

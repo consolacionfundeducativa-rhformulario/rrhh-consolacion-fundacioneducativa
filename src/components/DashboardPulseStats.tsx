@@ -251,7 +251,7 @@ export const DashboardPulseStats: React.FC<DashboardPulseStatsProps> = ({
             <span aria-hidden="true"> · </span>
             Mes: <strong className="text-neutral-900">{stats.thisMonthCount}</strong>
           </span>
-          <ChevronRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-brand-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+          <ChevronRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-brand-600 group-hover:translate-x-0.5 transition shrink-0" />
         </div>
       </button>
 
@@ -298,7 +298,7 @@ export const DashboardPulseStats: React.FC<DashboardPulseStatsProps> = ({
               ? `${stats.todayInterviewsCount} hoy · ${stats.upcomingInterviewsCount} pendientes`
               : `${stats.completedInterviewsCount} entrevistas completadas`}
           </span>
-          <ChevronRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+          <ChevronRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition shrink-0" />
         </div>
       </button>
 
@@ -333,15 +333,15 @@ export const DashboardPulseStats: React.FC<DashboardPulseStatsProps> = ({
 
           <div className="mt-2.5 h-1.5 w-full rounded-full bg-neutral-100 overflow-hidden flex">
             <div
-              className="h-full bg-brand-600 transition-all duration-300"
+              className="h-full bg-brand-600 transition-[width] duration-300"
               style={{ width: `${stats.docentePct}%` }}
             />
             <div
-              className="h-full bg-violet-500 transition-all duration-300"
+              className="h-full bg-violet-500 transition-[width] duration-300"
               style={{ width: `${stats.pasPct}%` }}
             />
             <div
-              className="h-full bg-indigo-300 transition-all duration-300"
+              className="h-full bg-indigo-300 transition-[width] duration-300"
               style={{ width: `${stats.bothPct}%` }}
             />
           </div>
@@ -353,7 +353,7 @@ export const DashboardPulseStats: React.FC<DashboardPulseStatsProps> = ({
               ? `${stats.bothCount} optan a docente y PAS`
               : `${stats.docentePct}% docentes · ${stats.pasPct}% PAS`}
           </span>
-          <ChevronRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-violet-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+          <ChevronRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-violet-600 group-hover:translate-x-0.5 transition shrink-0" />
         </div>
       </button>
 
@@ -407,7 +407,7 @@ export const DashboardPulseStats: React.FC<DashboardPulseStatsProps> = ({
               ? `Top etapa: ${stats.topEtapa.label} (${stats.topEtapa.count})`
               : `${stats.schoolsCoveredCount} centros con interés`}
           </span>
-          <ChevronRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-amber-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+          <ChevronRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-amber-600 group-hover:translate-x-0.5 transition shrink-0" />
         </div>
       </button>
     </section>
