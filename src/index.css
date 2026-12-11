@@ -161,6 +161,15 @@
   }
 }
 
+/*
+ * Las ventanas se pintan en su sitio, dentro de la pantalla que las abre. Si esa pantalla
+ * separa a sus hijos con space-y-*, la capa fija recibiría ese margen y el fondo oscuro
+ * no llegaría al borde inferior. Fuera de las capas de Tailwind para que gane siempre.
+ */
+.fixed.inset-0 {
+  margin: 0;
+}
+
 @media print {
   body {
     background: #ffffff !important;

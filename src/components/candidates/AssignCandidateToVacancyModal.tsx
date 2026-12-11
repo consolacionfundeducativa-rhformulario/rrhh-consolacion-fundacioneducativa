@@ -1,136 +1,125 @@
-import React, { useState } from 'react';
-import { X, Briefcase, CheckCircle, Sparkles, Building, MapPin } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
 import { VacancyItem } from '../../types';
-import { isNonTeachingVacancy } from '../../utils/vacancyMatching';
 import { isVacancyActive } from '../../utils/vacancyStatus';
+import { vacancyPlace, vacancyProfileSummary, vacancyTitle } from '../../utils/vacancyDisplay';
+import { getSchoolsSettings } from '../../utils/fundacionStorage';
+import { joinEs } from '../../utils/displayText';
+import { formatCount } from '../panel/panelDates';
+import { Button } from '../ui';
+import { Dialog } from '../ui/Dialog';
+import { FIELD_CLASSES } from '../ui/Field';
 
 interface AssignCandidateToVacancyModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Los primeros nombres, tal como salen en el directorio (basta con cinco). */
   candidateNames: string[];
+  /** Cuántos candidatos se asignan en total. */
+  candidateCount: number;
   vacancies: VacancyItem[];
+  /** Si falla, avisa y lanza el error: la ventana sigue abierta para reintentar. */
   onConfirmAssign: (vacancyId: string) => Promise<void>;
 }
 
+/** Asigna uno o varios candidatos del directorio a una vacante abierta. */
 export const AssignCandidateToVacancyModal: React.FC<AssignCandidateToVacancyModalProps> = ({
   isOpen,
   onClose,
   candidateNames,
+  candidateCount,
   vacancies,
   onConfirmAssign,
 }) => {
-  const activeVacancies = vacancies.filter(isVacancyActive);
-  // La selección inicial sale de la misma lista que se muestra: antes podía quedar
-  // elegida una vacante cerrada que no aparecía en el desplegable.
-  const [selectedVacancyId, setSelectedVacancyId] = useState<string>(activeVacancies[0]?.id || '');
+  const schools = useMemo(() => getSchoolsSettings(), []);
+  // Solo vacantes abiertas o en selección. Si dos se llamarían igual, se añade su referencia.
+  const options = useMemo(() => {
+    const active = vacancies.filter(isVacancyActive);
+    const labels = active.map((vac) => [vacancyTitle(vac), vacancyPlace(vac, schools)].filter(Boolean).join(', '));
+    const repeated = new Set(labels.filter((label, index) => labels.indexOf(label) !== index));
+    return active.map((vac, index) => ({
+      vac,
+      label: repeated.has(labels[index]) && vac.numRegistro ? `${labels[index]} (${vac.numRegistro})` : labels[index],
+    }));
+  }, [vacancies, schools]);
+  const [selectedVacancyId, setSelectedVacancyId] = useState<string>(options[0]?.vac.id || '');
   const [loading, setLoading] = useState(false);
 
-  if (!isOpen) return null;
+  const target = options.find((option) => option.vac.id === selectedVacancyId)?.vac;
+  const assigned = target ? new Set(target.candidateIds || []).size : 0;
+  const shownNames = candidateNames.slice(0, 5);
+  const rest = candidateCount - shownNames.length;
+  const namesText = rest > 0 ? `${shownNames.join(', ')} y ${formatCount(rest)} más` : joinEs(shownNames);
+  const targetLine = target
+    ? `${[
+        vacancyProfileSummary(target),
+        assigned === 0
+          ? 'Todavía sin candidatos asignados'
+          : assigned === 1
+          ? '1 candidato asignado'
+          : `${formatCount(assigned)} candidatos asignados`,
+      ]
+        .filter(Boolean)
+        .join('. ')}.`
+    : '';
 
-  const targetVacancy = vacancies.find((v) => v.id === selectedVacancyId);
-  const targetIsNoDocente = targetVacancy ? isNonTeachingVacancy(targetVacancy) : false;
+  const close = () => {
+    if (!loading) onClose();
+  };
 
   const handleAssign = async () => {
-    if (!selectedVacancyId) return;
+    if (!target) return;
     setLoading(true);
     try {
-      await onConfirmAssign(selectedVacancyId);
+      await onConfirmAssign(target.id);
       onClose();
+    } catch {
+      // Quien asigna ya ha avisado del error; la ventana sigue abierta para reintentar.
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-neutral-950/65 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-neutral-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        <div className="px-6 py-5 bg-neutral-900 text-white flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-brand-600 text-white">
-              <Briefcase className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-black">Asignar Candidato a Vacante</h3>
-              <p className="text-xs text-neutral-300">
-                {candidateNames.length === 1
-                  ? `Aspirante: ${candidateNames[0]}`
-                  : `${candidateNames.length} aspirantes seleccionados`}
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors cursor-pointer"
+    <Dialog
+      open={isOpen}
+      onClose={close}
+      title="Asignar a una vacante"
+      description={candidateCount === 1 ? namesText : `${formatCount(candidateCount)} candidatos: ${namesText}.`}
+      footer={
+        <>
+          <Button onClick={close} disabled={loading}>
+            Cancelar
+          </Button>
+          <Button variant="primary" onClick={handleAssign} disabled={!target || loading}>
+            {loading ? 'Asignando…' : 'Asignar'}
+          </Button>
+        </>
+      }
+    >
+      {options.length === 0 ? (
+        <p className="text-sm text-neutral-600">
+          No hay vacantes abiertas. Abre una en Vacantes para poder asignar candidatos.
+        </p>
+      ) : (
+        <div>
+          <label htmlFor="assign-vacancy" className="mb-1.5 block text-sm font-medium text-neutral-800">
+            Vacante
+          </label>
+          <select
+            id="assign-vacancy"
+            value={selectedVacancyId}
+            onChange={(e) => setSelectedVacancyId(e.target.value)}
+            className={FIELD_CLASSES}
           >
-            <X className="w-5 h-5" />
-          </button>
+            {options.map(({ vac, label }) => (
+              <option key={vac.id} value={vac.id}>
+                {label}
+              </option>
+            ))}
+          </select>
+          {targetLine && <p className="mt-2 text-sm text-neutral-600">{targetLine}</p>}
         </div>
-
-        <div className="p-6 space-y-5">
-          <div className="space-y-2">
-            <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider">
-              Seleccionar plaza / vacante de destino
-            </label>
-            <select
-              value={selectedVacancyId}
-              onChange={(e) => setSelectedVacancyId(e.target.value)}
-              className="w-full px-3.5 py-3 rounded-2xl border-2 border-neutral-300 text-sm font-bold text-neutral-900 bg-white focus:outline-none focus:border-brand-600 shadow-2xs cursor-pointer"
-            >
-              {activeVacancies.length === 0 ? (
-                <option value="">No hay vacantes abiertas disponibles</option>
-              ) : (
-                activeVacancies.map((vac) => (
-                  <option key={vac.id} value={vac.id}>
-                    [{vac.numRegistro}] {isNonTeachingVacancy(vac) ? '[No Docente] ' : ''}{vac.puestoVacante} — {vac.nombreColegio}
-                  </option>
-                ))
-              )}
-            </select>
-          </div>
-
-          {targetVacancy && (
-            <div className="p-4 rounded-2xl bg-brand-50 border border-brand-200 space-y-2 text-xs">
-              <div className="flex items-center gap-2 text-brand-900 font-bold">
-                <Building className="w-4 h-4 text-brand-600 shrink-0" />
-                <span>{targetVacancy.nombreColegio}</span>
-              </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-neutral-600">
-                <span>Ref: <strong className="font-mono text-neutral-900">{targetVacancy.numRegistro}</strong></span>
-                {targetIsNoDocente ? (
-                  <>
-                    <span>Categoría: <strong className="text-teal-800">No Docente</strong></span>
-                    {targetVacancy.keywordsCv && (
-                      <span>Palabras CV: <strong className="text-neutral-900">{targetVacancy.keywordsCv}</strong></span>
-                    )}
-                  </>
-                ) : (
-                  <span>Etapa: <strong className="font-neutral-900">{targetVacancy.etapa}</strong></span>
-                )}
-                <span>Inscritos actuales: <strong className="font-neutral-900">{targetVacancy.totalCandidatos || targetVacancy.candidateIds?.length || 0}</strong></span>
-              </div>
-            </div>
-          )}
-
-          <div className="flex items-center justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-5 py-2.5 rounded-xl border border-neutral-300 text-neutral-700 hover:bg-neutral-50 text-xs font-bold transition-colors cursor-pointer"
-            >
-              Cancelar
-            </button>
-            <button
-              type="button"
-              disabled={!selectedVacancyId || loading || activeVacancies.length === 0}
-              onClick={handleAssign}
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-xs sm:text-sm font-black transition shadow-md cursor-pointer"
-            >
-              <Sparkles className="w-4 h-4 text-amber-300" />
-              <span>{loading ? 'Asignando...' : `Asignar (${candidateNames.length})`}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
+      )}
+    </Dialog>
   );
 };

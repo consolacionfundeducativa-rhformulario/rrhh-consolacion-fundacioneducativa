@@ -24,7 +24,7 @@ export function SegmentedControl<T extends string>({ value, onChange, options, a
             onClick={() => onChange(opt.value)}
             className={cx(
               'rounded-md font-medium whitespace-nowrap transition-colors',
-              size === 'sm' ? 'px-3 py-1 text-xs' : 'px-3.5 py-1.5 text-sm',
+              size === 'sm' ? 'px-2.5 py-1 text-xs sm:px-3' : 'px-3.5 py-1.5 text-sm',
               selected ? 'bg-white text-neutral-900 shadow-xs' : 'text-neutral-600 hover:text-neutral-900'
             )}
           >
