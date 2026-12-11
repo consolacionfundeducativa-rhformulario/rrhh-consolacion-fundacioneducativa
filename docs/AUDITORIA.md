@@ -18,8 +18,8 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 | 1 | Limpieza del repositorio y protección de datos personales | ✅ Hecho (PR 1) |
 | 2 | Carga relámpago: capa de datos con caché local, sincronización incremental y troceado del código | ✅ Hecho (PR 2) · falta ejecutar el SQL (§ 5) |
 | 3 | Motor de propuesta automática de candidatos: rápido, coherente y explicable | ✅ Hecho (PR 3) |
-| 4 | Sistema de diseño (1.ª parte): tokens, componentes base, Panel y barra lateral | ✅ Hecho (PR 4) |
-| 5 | Copia de seguridad real (hoy es simulada, § 7) y sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ Siguiente (§ 6) |
+| 4 | Sistema de diseño (1.ª parte): tokens, componentes base, Panel y barra lateral; copia de seguridad real | ✅ Hecho (PR 4) |
+| 5 | Sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ Siguiente (§ 6) |
 | 6 | Flujos de trabajo y simplificación de funciones (Ajustes, lo último) | Pendiente |
 | — | Autenticación y seguridad de acceso a datos (RLS) | 🕊️ Aplazado a petición del equipo: se revisará más adelante |
 
@@ -307,6 +307,18 @@ etiquetas decorativas («PDF / Excel», «Radar 360°», «Cursos», «18 sedes�
 «Convocatoria 26/27», la etiqueta «Administrador» (todo el que entra lo es) y la franja de color del
 elemento activo; cerrar sesión pasa a un botón junto al usuario.
 
+**Copia de seguridad real** (*Ajustes → Copias de seguridad*). La pantalla era simulada: exportaba
+una lista de ejemplo vacía (0 candidatos y 0 vacantes), sus «puntos de restauración» no se guardaban
+en ningún sitio (con un tamaño al azar) y «Restaurar» decía «restaurada con éxito» sin hacer nada.
+Ahora descarga una copia completa en JSON (candidatos con su ficha, vacantes, archivo, calendario y
+ajustes) y las vacantes en CSV, y avisa de que el archivo lleva datos personales. Recuperar desde una
+copia se hace en Supabase: desde el navegador podría sobrescribir el trabajo de otras personas. Prueba
+con los datos reales: 3.536 candidatos (todos con ficha), 16 vacantes, 28 registros de archivo, 6
+citas y 18 colegios; 12,8 MB en 0,25 s.
+
+En la ficha, *Vacante específica a la que aplica* leía la misma lista vacía y mostraba «Candidatura
+espontánea» aunque la ficha dijera otra cosa: ahora ofrece las vacantes activas y conserva lo guardado.
+
 **Rastreo de tics de interfaz** (`sloplint`, toda la aplicación): 635 fallos, 67 reflejos y 236 avisos
 antes; **306, 50 y 164** después. Lo que queda está en las pantallas de la segunda parte.
 
@@ -377,14 +389,9 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
 
 ## 7. Hallazgos pendientes (por prioridad)
 
-### ⚠️ Funciones que dicen funcionar y no lo hacen (siguiente bloque)
-- **La copia de seguridad de *Ajustes* es simulada.** «Exportar copia completa» descarga un archivo
-  con **0 candidatos y 0 vacantes** (lee una lista de ejemplo vacía), los «puntos de restauración» no se
-  guardan en ningún sitio (y su tamaño es un número al azar) y «Restaurar» muestra «restaurada con
-  éxito» sin hacer nada. Nadie debe confiar en ella como copia. Se sustituirá por una exportación real
-  (JSON y CSV desde los datos cargados) y se quitará lo que no existe.
-- En la ficha del candidato, *Postula a* ofrece un desplegable de vacantes que lee la misma lista de
-  ejemplo vacía.
+### ~~Funciones que decían funcionar y no lo hacían~~ (resuelto en la PR 4)
+- ~~La copia de seguridad de *Ajustes* era simulada~~ y ~~*Vacante específica* leía una lista
+  vacía~~: ver PR 4.
 
 ### Seguridad y RGPD (bloque de autenticación, aplazado)
 1. **RLS "permitir todo"** con la clave pública (§ 2.2). Hay que pasar a políticas basadas en el
