@@ -47,6 +47,9 @@ import {
   exportCribaToSpreadsheet,
 } from './VacancyCribaPrintModal';
 
+/** Filas de la criba que se pintan de cada vez. */
+const CRIBA_ROW_BATCH = 50;
+
 interface VacancyCandidateMatchModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -202,6 +205,12 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
   );
 
   const vacancyEtapas = useMemo(() => getVacancyEtapas(vacancy), [vacancy]);
+
+  // Filas que se pintan: en tandas, para no montar miles de filas de golpe («ranking completo»).
+  const [rowLimit, setRowLimit] = useState(CRIBA_ROW_BATCH);
+  useEffect(() => {
+    setRowLimit(CRIBA_ROW_BATCH);
+  }, [isOpen, evaluations, cribaOptions, searchQuery]);
 
   if (!isOpen) return null;
 
@@ -1004,7 +1013,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
               </div>
             </div>
           ) : (
-            filteredEvaluations.map((ev, index) => {
+            filteredEvaluations.slice(0, rowLimit).map((ev, index) => {
               const isAssigned = assignedCandidateIds.includes(ev.candidate.id);
               const passesFull6 = ev.passesCore6Criba;
 
@@ -1325,6 +1334,20 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                 </div>
               );
             })
+          )}
+          {filteredEvaluations.length > rowLimit && (
+            <div className="flex items-center justify-between gap-3 px-6 py-3 text-sm">
+              <span className="text-neutral-500 tabular-nums">
+                Se muestran {rowLimit.toLocaleString('es-ES')} de {filteredEvaluations.length.toLocaleString('es-ES')}
+              </span>
+              <button
+                type="button"
+                onClick={() => setRowLimit((n) => n + CRIBA_ROW_BATCH)}
+                className="rounded-lg border border-neutral-200 bg-white px-3 py-1.5 font-medium text-neutral-800 shadow-xs transition-colors hover:bg-neutral-50"
+              >
+                Mostrar {Math.min(CRIBA_ROW_BATCH, filteredEvaluations.length - rowLimit)} más
+              </button>
+            </div>
           )}
         </div>
 

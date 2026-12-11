@@ -164,6 +164,9 @@ const TITULACION_SUGGESTIONS: string[] = [
   'Técnico Superior en Educación Infantil',
 ];
 
+/** Filas de la criba que se pintan de cada vez. */
+const CRIBA_ROW_BATCH = 50;
+
 interface VacancyFormModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -290,6 +293,8 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     [availableCandidates]
   );
   const [candidateSearchQuery, setCandidateSearchQuery] = useState(initialCribaState?.searchQuery ?? '');
+  // Filas de la criba que se pintan: en tandas, para no montar miles de filas de golpe.
+  const [criteriaRowLimit, setCriteriaRowLimit] = useState(CRIBA_ROW_BATCH);
   const [candidateTabFilter, setCandidateTabFilter] = useState<'all' | 'assigned' | 'recommended'>(
     initialCribaState?.candidateTabFilter ?? 'recommended'
   );
@@ -612,6 +617,11 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     candidateEvaluations.forEach((ev) => map.set(ev.candidate.id, ev));
     return map;
   }, [candidateEvaluations]);
+
+  // Al cambiar la vacante, los filtros o la búsqueda se vuelve a la primera tanda.
+  useEffect(() => {
+    setCriteriaRowLimit(CRIBA_ROW_BATCH);
+  }, [isOpen, candidateEvaluations, cribaOptions, candidateTabFilter, candidateSearchQuery]);
 
   const funnelStats = useMemo(
     () => computeCribaFunnelStats(candidateEvaluations, cribaOptions, schools),
@@ -2968,7 +2978,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                           </p>
                         </div>
                       ) : (
-                        filteredEvaluations.map((ev, idx) => {
+                        filteredEvaluations.slice(0, criteriaRowLimit).map((ev, idx) => {
                           const cand = ev.candidate;
                           const isAssigned = assignedCandidateIds.includes(cand.id);
 
@@ -3145,6 +3155,21 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                         })
                       )}
                     </div>
+                    {filteredEvaluations.length > criteriaRowLimit && (
+                      <div className="mt-3 flex items-center justify-between gap-3 text-sm">
+                        <span className="text-neutral-500 tabular-nums">
+                          Se muestran {criteriaRowLimit.toLocaleString('es-ES')} de{' '}
+                          {filteredEvaluations.length.toLocaleString('es-ES')}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setCriteriaRowLimit((n) => n + CRIBA_ROW_BATCH)}
+                          className="rounded-lg border border-neutral-200 bg-white px-3 py-1.5 font-medium text-neutral-800 shadow-xs transition-colors hover:bg-neutral-50"
+                        >
+                          Mostrar {Math.min(CRIBA_ROW_BATCH, filteredEvaluations.length - criteriaRowLimit)} más
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
