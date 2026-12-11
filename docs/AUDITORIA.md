@@ -8,7 +8,8 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 
 > Numeración: aquí las PR se cuentan por bloques. En GitHub, la PR 1 es la #2, la PR 2 la #3, la
 > PR 3 la #4, las PR 4 y 5 (sistema de diseño: Panel y Vacantes) van juntas en la #5, la PR 6
-> (formulario de vacante y criba) es la #6 y la PR 7 (directorio de Candidatos) es la #7.
+> (formulario de vacante y criba) es la #6, la PR 7 (directorio de Candidatos) es la #7 y la PR 8
+> (ficha del aspirante) es la #8.
 
 ---
 
@@ -20,7 +21,7 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 | 2 | Carga relámpago: capa de datos con caché local, sincronización incremental y troceado del código | ✅ Hecho (PR 2) · falta ejecutar el SQL (§ 5) |
 | 3 | Motor de propuesta automática de candidatos: rápido, coherente y explicable | ✅ Hecho (PR 3) |
 | 4 | Sistema de diseño (1.ª parte): tokens, componentes base, Panel y barra lateral; copia de seguridad real | ✅ Hecho (PR 4) |
-| 5 | Sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ En curso: Vacantes (PR 5), formulario de vacante y criba (PR 6) y directorio de Candidatos (PR 7) hechos; sigue la ficha del candidato (§ 6) |
+| 5 | Sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ En curso: Vacantes (PR 5), formulario de vacante y criba (PR 6), directorio de Candidatos (PR 7) y marco de la ficha con sus datos personales (PR 8) hechos; siguen las demás pestañas de la ficha (§ 6) |
 | 6 | Flujos de trabajo y simplificación de funciones (Ajustes, lo último) | Pendiente |
 | — | Autenticación y seguridad de acceso a datos (RLS) | 🕊️ Aplazado a petición del equipo: se revisará más adelante |
 
@@ -485,6 +486,56 @@ nombre y volver. Abrir el directorio 0,15 s, buscar 0,6 s, abrir una ficha 1,6 s
 antes. 0 escrituras y sin errores. Rastreo de tics en toda la aplicación: 245, 44 y 154 →
 **235, 43 y 147**.
 
+### PR 8 · Candidatos: la ficha del aspirante (sistema de diseño, quinta parte)
+
+Objetivo: que la ficha diga solo lo que es verdad, que se recorra sin perderse y que ningún cambio
+se pierda sin avisar.
+
+| | Antes | Ahora |
+|---|---|---|
+| Datos inventados | «★ 4.8 / 5.0» en todas las fichas (la nota vale 4,8 en las 3.537 y la escala del baremo es sobre 10); «Inglés B2» cuando no constaba el nivel; «Identidad verificada» siempre; «✓ Documento en expediente», un nombre de archivo, «2.4 MB» y «Subido: 15/09/2026» aunque no hubiera nada; botones de ver y descargar el CV que solo enseñaban un mensaje | Ni nota ni estrellas. Los idiomas, solo si consta un nivel de verdad («Inglés B1», «Valenciano C1»). Sin sellos ni archivos de ejemplo: el bloque del CV dice si hay un CV en Drive (y lo abre) y si la búsqueda por palabras ya lo lee |
+| Cabecera | Volver, «Ref: GF/2026» en letra de máquina, un buscador «Cambiar aspirante», «1 / 3530» y un botón verde «Guardar»; avatar con iniciales; siete botones de seis colores (Carpeta Drive, Imprimir dossier, Asignar a Vacante, Citar / Evento, Alerta próx. curso, Archivar y la fase) | «Volver al directorio» (o «Volver a la criba») y «3 de 65»: anterior y siguiente recorren la lista del directorio **con sus filtros y su orden**. El nombre; el puesto y los colegios por su nombre corto («Burriana, Nules y 4 más»); DNI, correo y teléfono (se pueden pulsar); registro, DECA, idiomas y citas. A la derecha: el estado con su punto de color, «Asignar a una vacante», «Citar» y «Más» (abrir el CV o la carpeta de Drive, imprimir la ficha o solo la pestaña abierta, archivar) |
+| Carpeta de Drive | Si la ficha no tenía enlace, abría la carpeta general de la Fundación filtrada por el apellido | Solo se ofrece si hay enlace propio: «Abrir el CV en Drive» (3.535 fichas enlazan el CV del formulario) o «Abrir la carpeta de Drive» |
+| Aviso de próximo curso | Franja rosa, ámbar o índigo con la fecha en letra de máquina, «·» y «Atendida» | Una línea ámbar («Aviso para el curso 2027/28 el 01/05/2027.») con «Marcar como atendido» y «Ver el seguimiento»; las notas sin aviso, en gris |
+| Pestañas | Seis botones de seis colores numerados («1. Personal» … «6. Próx. Curso / Bolsa»), una línea de explicación y un botón ámbar de imprimir | Pestañas de verdad (flechas, Inicio y Fin), subrayadas en el color de marca: Datos personales, Titulación, Candidatura, Documentación, Valoración y Próximo curso |
+| Guardar | Dos botones verdes «Guardar» siempre a la vista, sin saber si había algo que guardar | Al cambiar algo aparece abajo «Hay cambios sin guardar en esta ficha.» con «Descartar» y «Guardar cambios», el único botón principal. «Nuevo candidato» pasa a secundario en la ficha |
+| Salir con cambios | Anterior, siguiente, volver, cambiar de vista o de sección del menú lateral: los cambios se perdían sin avisar | «¿Salir sin guardar?» con «Seguir editando» (donde empieza el foco) y «Salir sin guardar», como en el formulario de vacante. Cerrar o recargar la pestaña también pregunta |
+| Datos personales | Rótulos en mayúsculas, iconos dentro de los campos, campos de 48 px con letra de máquina, asteriscos de obligatorio que nada comprobaba y ayudas de relleno | `FormField` y `FIELD_CLASSES`: «Identidad y contacto» en tres columnas y «Currículum». El navegador ya no autocompleta con los datos de quien usa la aplicación |
+| Foto | Bloque grande con degradado e iniciales; la foto se guardaba a tamaño original dentro de la ficha | Un botón «Añadir una foto»; se reduce a 320 px antes de guardarla |
+
+**Arreglos**
+- Cambiar el nombre, el correo o el teléfono en la ficha y guardar no llegaba al directorio ni a
+  las columnas de la base de datos (solo al expediente). Ahora se guardan en los dos sitios.
+- Cambiar el estado o un aviso de próximo curso guardaba de paso los cambios a medio hacer de la
+  ficha. Ahora guarda solo ese cambio; lo demás sigue pendiente en la barra.
+- Si fallaba el cambio de estado, decía «actualizado» igualmente. Ahora lo dice y vuelve al
+  estado anterior.
+- `App.tsx` daba por guardada una ficha antes de guardarla y la dejaba así si fallaba; ahora
+  primero guarda (también para la lectura de CV desde Drive en Vacantes).
+- Al guardar una ficha sin resumen se inventaban 2 años de experiencia, inglés B2 y nota 4,8.
+  Ahora esos datos quedan vacíos.
+- Las pestañas 2 a 5 decían «Paso N de 5» con seis pestañas: fuera.
+
+**Piezas nuevas del sistema**: `FormField` (etiqueta, campo y ayuda enlazada), `StatusDot`,
+`ActionMenu` con `checked` (elegir un estado, con la opción marcada y el foco en ella) y
+`buttonIcon`; `candidates/candidateStatus.ts` con los estados y `languageLevel`.
+
+**Más ligero**: la cabecera pasa de 691 a 351 líneas, Datos personales de 436 a 307 y la parte de
+Candidatos de 313 a 292 KB.
+
+**Verificación**: `tsc --noEmit` ✔ · `vite build` ✔ · pruebas en el navegador con los datos reales y
+las escrituras bloqueadas ✔ (37 comprobaciones): sin nota, estrellas ni inglés inventado; «3 de
+3530» y, con el filtro Contratado, «1 de 2»; menú «Más» (abrir el CV, imprimir la ficha o la
+pestaña, archivar) y Escape; menú de estado con cinco opciones, la actual marcada y con el foco, y
+sin conexión avisa y vuelve al anterior; pestañas con flechas, Inicio y Fin; cambiar el teléfono
+saca la barra y lo pone en la cabecera; «Descartar» lo deja como estaba; anterior y siguiente
+preguntan (Escape sigue en la ficha; «Salir sin guardar» pasa a la siguiente sin los cambios);
+guardar sin conexión lo dice y la barra sigue; el menú lateral pregunta antes de ir a Vacantes; de
+la criba a la ficha y «Volver a la criba». Sin desbordes a 390 px. Directorio, flujos del
+directorio y Vacantes, igual que antes. Las únicas escrituras intentadas son las dos que la prueba
+hace fallar a propósito; sin errores. Abrir una ficha: 0,05 s. Rastreo de tics en toda la
+aplicación: 235, 43 y 147 → **223, 41 y 147**.
+
 ---
 
 ## 5. Pendiente de aplicar en Supabase (PR 2)
@@ -546,6 +597,16 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   (lo garantiza una regla de `index.css`).
 - Los avisos flotantes van en una región `aria-live` que existe siempre, con el texto solo, sin
   icono; cada aviso nuevo reinicia el temporizador (Vacantes y Candidatos).
+- Las partes de una ficha son pestañas de verdad (`role="tab"`, flechas, Inicio y Fin),
+  subrayadas en el color de marca, sin números ni colores.
+- Un formulario que se edita en la propia página (la ficha) no se guarda solo: al cambiar algo
+  aparece abajo «Hay cambios sin guardar» con «Descartar» y «Guardar cambios», que es entonces el
+  único botón principal. Salir pregunta antes («¿Salir sin guardar?», «Seguir editando»). Lo que
+  se cambia con un clic (un estado, un aviso) se guarda al momento y solo eso.
+- Para elegir un estado, `ActionMenu` con `checked` y el punto del estado en el botón
+  (`buttonIcon` con `StatusDot`). Etiqueta, campo y ayuda, con `FormField`.
+- **Nunca se rellena un dato que falta**: ni notas, ni niveles, ni archivos, fechas o sellos de
+  ejemplo. Si no consta, no se enseña (o se dice que no consta).
 - **Lo que exporta `ui/index.ts` entra en el JavaScript inicial.** Las piezas grandes (ventana,
   menú, campos) se importan por su ruta desde las pantallas que se cargan aparte.
 - **Textos**: los títulos escritos en mayúsculas se muestran en tipo oración con
@@ -558,8 +619,11 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
 1. ~~Vacantes (docentes y no docentes)~~: hecho en la PR 5.
 2. ~~Formulario de vacante y criba~~: hecho en la PR 6. Queda trocear el formulario (2.726 líneas)
    en bloques y repasar las fichas imprimibles, que se dejan para el paso de impresión.
-3. Candidatos: ~~directorio~~ (hecho en la PR 7); quedan la ficha del aspirante y las altas
-   (nuevo candidato, importar desde CSV, Formularios Google y la ventana de duplicados).
+3. Candidatos: ~~directorio~~ (hecho en la PR 7) y ~~marco de la ficha y datos personales~~ (PR 8);
+   quedan las pestañas Titulación, Candidatura, Documentación, Valoración y Próximo curso (aún con
+   títulos grandes, tarjetas de colores y botones propios; Titulación tiene su modo «Editar» con
+   otro «Guardar cambios») y las altas (nuevo candidato, importar desde CSV, Formularios Google y
+   la ventana de duplicados).
 4. Calendario (la cabecera se parte en dos líneas), Informes (botones de siete colores), Comparar
    (pestañas de colores que se desbordan), Archivo («1 cursos registrados»; «Borrado total» en la
    cabecera, demasiado a mano) y la búsqueda por palabras.
@@ -598,6 +662,26 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   o su zona. Si el formulario no ofrece la Sede, conviene añadirla; mientras tanto, en la criba de esa
   vacante se puede cambiar el criterio *Colegio* por *Zona de residencia*. No se ha cambiado la regla:
   es una decisión del equipo.
+- **La nota (`rating`) vale 4,8 en las 3.537 fichas**: es un valor de relleno, no una valoración, y
+  ninguna ficha tiene baremo calculado. La ficha ya no la enseña; aún sale con estrellas en
+  Comparar, en el listado imprimible del directorio («Media Baremación … / 5.0»), en la ficha
+  imprimible de la vacante, en `CandidateModal` y en la importación de *Ajustes*. Se quita con esas
+  pantallas.
+- **Idiomas descolocados en las fichas importadas antes del formulario actual.** En las 144 fichas
+  que guardan la respuesta original del formulario, los idiomas coinciden. En el resto, el inglés
+  dice «Sí» o «No» y el francés trae un nivel en 2.824 fichas (el 80 %); en 1.217 se responde «No»
+  al inglés pero se da la entidad que lo certifica (Cambridge, EOI…). Parece que al importar el CSV
+  antiguo las columnas se desplazaron y el «nivel de francés» sea en realidad el de inglés. La
+  ficha ya solo enseña niveles de verdad y no el francés, pero **la criba sí los usa**: da por
+  bueno el inglés con un «Sí» y, en una vacante que pida francés, lo daría por acreditado a 2.824
+  personas.
+  Conviene revisarlo con el CSV original antes de fiarse del idioma en la criba.
+- El script de Google Forms (`supabase.ts`) y la importación de CSV (`csvParser.ts`) ponen
+  `bilingual_level = C1` cuando hay valenciano o catalán, aunque no conste el inglés, y si no hay
+  CV dejan como enlace de Drive la carpeta general. Se corrige con *Ajustes* y las altas.
+- 18 fichas tienen en la lista un nombre distinto del de sus datos personales (y una, las mismas
+  palabras en otro orden). La cabecera de la ficha usa el de la lista; al cambiar el nombre en la
+  ficha y guardar, se igualan.
 - **Ningún candidato tiene todavía el texto de su CV leído** (0 de 3.536). La búsqueda por palabras
   clave de las vacantes no docentes trabaja solo con el perfil (titulación, vacante pedida,
   comentarios). Para que lea los CV hay que pulsar *Leer PDFs de CV (Drive)* en la criba de una
@@ -613,8 +697,9 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   estado, candidatos y criba) cuando haya que volver a tocarlo.
 - La ventana de duplicados no se cierra con Escape y sigue con el estilo antiguo, igual que
   «Nuevo candidato» e «Importar desde CSV»: van con el bloque de altas.
-- Los avisos de la ficha y de las altas siguen diciendo «Supabase», «registrado/a» o «¡…!»; se
-  reescriben con esas pantallas.
+- Los avisos de las pestañas de la ficha (titulación, documentación, valoración y próximo curso) y
+  de las altas siguen diciendo «Supabase», «registrado/a» o «¡…!»; se reescriben con esas
+  pantallas. Los de guardar y cambiar el estado ya están en castellano llano (PR 8).
 - Cada pantalla pinta su propio aviso flotante (App, Ajustes, Informes, Calendario, Comparar,
   Archivo y las ventanas de impresión), casi todos con destellos y sin anunciarse a los lectores de
   pantalla. Con el marco común, convertir el de Vacantes y Candidatos en componente de `ui/`.

@@ -314,10 +314,7 @@ export const TabValoracion: React.FC<TabValoracionProps> = ({
       <div className="pb-5 border-b border-neutral-100 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <span className="text-xs font-semibold text-purple-700">
-              Paso 5 de 5 · Valoración y baremación
-            </span>
-            <h3 className="text-xl font-bold text-neutral-950 mt-0.5">
+            <h3 className="text-xl font-bold text-neutral-950">
               Evaluación y dictamen del aspirante
             </h3>
             <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">

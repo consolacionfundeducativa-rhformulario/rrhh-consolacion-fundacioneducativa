@@ -181,10 +181,7 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange, va
     <div className="bg-white rounded-2xl border border-neutral-200/90 shadow-2xs p-6 sm:p-8 space-y-8">
       {/* Cabecera */}
       <div className="pb-5 border-b border-neutral-100">
-        <span className="text-xs font-semibold text-amber-700">
-          Paso 3 de 5 · Disponibilidad, etapas y colegios de interés
-        </span>
-        <h3 className="text-xl font-bold text-neutral-950 mt-0.5">
+        <h3 className="text-xl font-bold text-neutral-950">
           Preferencia de postulación y centros
         </h3>
         <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">

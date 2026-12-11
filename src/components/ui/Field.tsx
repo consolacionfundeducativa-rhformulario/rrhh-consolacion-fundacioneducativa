@@ -74,3 +74,35 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(function 
     </div>
   );
 });
+
+interface FormFieldProps {
+  /** Debe coincidir con el `id` del campo (se le pone solo si no lo trae). */
+  id: string;
+  label: React.ReactNode;
+  /** Texto de ayuda bajo el campo; se enlaza con él para los lectores de pantalla. */
+  hint?: React.ReactNode;
+  className?: string;
+  children: React.ReactElement<{ id?: string; 'aria-describedby'?: string }>;
+}
+
+/** Etiqueta, campo y ayuda, siempre con la misma medida. */
+export const FormField: React.FC<FormFieldProps> = ({ id, label, hint, className, children }) => {
+  const hintId = hint ? `${id}-ayuda` : undefined;
+  const field = React.cloneElement(children, {
+    id: children.props.id || id,
+    'aria-describedby': [children.props['aria-describedby'], hintId].filter(Boolean).join(' ') || undefined,
+  });
+  return (
+    <div className={cx('min-w-0', className)}>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium text-neutral-800">
+        {label}
+      </label>
+      {field}
+      {hint ? (
+        <p id={hintId} className="mt-1.5 text-xs text-neutral-500">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+};

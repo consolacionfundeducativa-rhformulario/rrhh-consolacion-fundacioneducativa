@@ -318,10 +318,7 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({
       {/* 1. CABECERA LIMPIA */}
       <div className="pb-5 border-b border-neutral-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <span className="text-xs font-semibold text-emerald-700">
-            Paso 2 de 5 · Titulación, formación e idiomas
-          </span>
-          <h3 className="text-xl font-bold text-neutral-950 mt-0.5">
+          <h3 className="text-xl font-bold text-neutral-950">
             Currículum académico de {candName}
           </h3>
           <p className="text-xs sm:text-sm text-neutral-500 mt-0.5">
