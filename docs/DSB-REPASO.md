@@ -28,6 +28,8 @@ Al retomar: seguir por la primera casilla sin marcar. Un commit por pantalla y p
       `checked` y `buttonIcon`) (PR 8).
 - [x] Pestañas de verdad y barra de cambios sin guardar: se usan en la ficha del aspirante
       (§ 6 de la auditoría). Se sacan a `ui/` cuando las pida otra pantalla.
+- [x] Casilla con su etiqueta y su ayuda (`CheckboxField`) y ayuda en ámbar para avisar de un dato
+      que parece descolocado (`FormField` con `hintTone="attention"`) (PR 9).
 - [ ] Tabla y estado vacío como componentes: Vacantes y Candidatos ya se dibujan igual (cabecera
       gris, filas con separador, menú «⋯» al final, estado vacío con «Quitar filtros»), pero cada
       una lo escribe a mano. Se sacan a `ui/` cuando los pida una tercera pantalla (Archivo o
@@ -45,7 +47,8 @@ Al retomar: seguir por la primera casilla sin marcar. Un commit por pantalla y p
 | 4 | Vacante: formulario y criba | `vacancies/VacancyFormModal.tsx`, `vacancies/VacancyCandidateMatchModal.tsx`, `vacancies/CandidateColegiosInteresBadge.tsx` | [x] PR 6 (queda trocear el formulario) |
 | 5 | Candidatos: directorio | `candidates/CandidatesView.tsx`, `candidates/AssignCandidateToVacancyModal.tsx` | [x] PR 7 |
 | 6 | Candidatos: ficha del aspirante (cabecera, pestañas, guardar y datos personales) | `candidates/CandidateProfileHeader.tsx`, `candidates/TabPersonal.tsx`, `candidates/candidateStatus.ts` | [x] PR 8 |
-| 6b | Candidatos: resto de pestañas de la ficha | `candidates/TabTitulacion.tsx`, `candidates/TabPostulaA.tsx`, `candidates/TabAdministracion.tsx`, `candidates/TabValoracion.tsx`, `candidates/TabIncluirBolsa.tsx`, `CandidateModal.tsx` | [ ] siguiente |
+| 6b | Candidatos: pestañas Titulación, Candidatura y Documentación | `candidates/TabTitulacion.tsx`, `candidates/TabPostulaA.tsx`, `candidates/TabAdministracion.tsx`, `candidates/fichaHints.ts` | [x] PR 9 |
+| 6c | Candidatos: pestañas Valoración y Próximo curso, y la vista previa de un candidato | `candidates/TabValoracion.tsx`, `candidates/TabIncluirBolsa.tsx`, `CandidateModal.tsx` | [ ] siguiente |
 | 7 | Candidatos: altas e importación | `candidates/NewCandidateModal.tsx`, `candidates/MassiveCsvImportModal.tsx`, `candidates/FormImportView.tsx`, `candidates/DuplicateCandidatesPanel.tsx` | [ ] |
 | 8 | Calendario | `calendar/CalendarView.tsx`, `calendar/EventDetailModal.tsx` | [ ] |
 | 9 | Listados e informes | `reports/ReportsView.tsx`, `reports/ScheduledReportModal.tsx` | [ ] |
@@ -66,6 +69,7 @@ Al retomar: seguir por la primera casilla sin marcar. Un commit por pantalla y p
 | Después de la PR 6 (formulario y criba) | 245 | 44 | 154 |
 | Después de la PR 7 (directorio de Candidatos) | 235 | 43 | 147 |
 | Después de la PR 8 (ficha: marco y datos personales) | 223 | 41 | 147 |
+| Después de la PR 9 (Titulación, Candidatura y Documentación) | 223 | 40 | 142 |
 
 Los más repetidos antes de empezar: rótulos en mayúsculas espaciadas (271), `transition-all` (250),
 letra monoespaciada fuera de códigos, efecto cristal, paleta sin tokens, puntitos «·» entre datos,
