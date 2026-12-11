@@ -19,7 +19,7 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 | 2 | Carga relámpago: capa de datos con caché local, sincronización incremental y troceado del código | ✅ Hecho (PR 2) · falta ejecutar el SQL (§ 5) |
 | 3 | Motor de propuesta automática de candidatos: rápido, coherente y explicable | ✅ Hecho (PR 3) |
 | 4 | Sistema de diseño (1.ª parte): tokens, componentes base, Panel y barra lateral; copia de seguridad real | ✅ Hecho (PR 4) |
-| 5 | Sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ Siguiente (§ 6) |
+| 5 | Sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ En curso: Vacantes hecho (PR 5); sigue el formulario de vacante (§ 6) |
 | 6 | Flujos de trabajo y simplificación de funciones (Ajustes, lo último) | Pendiente |
 | — | Autenticación y seguridad de acceso a datos (RLS) | 🕊️ Aplazado a petición del equipo: se revisará más adelante |
 
@@ -335,6 +335,61 @@ de Supabase y no tiene datos de prueba, así que se usaron los datos reales (3.5
 16 vacantes) como caso de mucho volumen, y la lectura del código para los estados vacíos (sin
 vacantes, sin citas, sin inscripciones).
 
+### PR 5 · Vacantes (sistema de diseño, segunda parte)
+
+Objetivo: que la lista de vacantes se lea de un vistazo, que cada acción esté donde se busca y que
+abrir una vacante sea inmediato.
+
+**Lista de vacantes** (docentes y no docentes comparten pantalla)
+
+| | Antes | Ahora |
+|---|---|---|
+| Cabecera | «+ + Nueva Vacante», rótulo en mayúsculas, cifras con degradados | Título, curso y un solo botón principal, «Nueva vacante»; en no docentes, «Leer CV de Drive» como secundario |
+| Cifras | Totales sin acción | Abiertas, En selección, **Plazo vencido** (en ámbar si hay alguna) y Cubiertas; cada cifra filtra la lista |
+| Vista | Tabla o tarjetas, a elegir | Solo tabla: las tarjetas decían lo mismo con menos vacantes por pantalla |
+| Filtros | Estado, centro, etapa, prioridad y «Perfil» | Buscador, estado, centro, etapa y prioridad. «Perfil» ofrecía categorías de personal no docente en la lista docente y nunca encontraba nada; el buscador ya lo cubre |
+| Títulos | Tal cual se escribieron («ACOLLIDA PRIMARIA», «maestro frances») | En tipo oración al mostrarlos («Acollida primaria»), respetando siglas (PT, AL, DECA, ESO…). Lo guardado no cambia |
+| Fila | Nº de registro, nombre completo del colegio, píldoras de prioridad, siete iconos | Puesto y lo que pide (sin repetir lo que ya dice el título), centro abreviado («Reus»), estado con su punto de color y prioridad, plazo (en ámbar si ha vencido o vence hoy), aptos (abre la criba) y asignados (abre la lista). El nº de registro queda en la ficha |
+| Orden | El de la base de datos | Primero las que siguen buscando a alguien, por plazo |
+| Acciones | Iconos en cada fila | Pulsar la fila abre la vacante; lo demás, en el menú «⋯» (criba, asignados, editar, ficha, archivar, eliminar) |
+| Eliminar | Borraba sin preguntar | Pide confirmación y recuerda que archivar se puede deshacer desde *Archivo e histórico* |
+| Avisos | «Guardado en Supabase», emojis | Frases llanas: «Vacante Infantil guardada.», «No se ha podido guardar la vacante. Revisa la conexión e inténtalo de nuevo.» |
+
+**Aptos al instante.** El recuento de aptos se guarda en memoria al calcularlo en el Panel: al pasar
+a Vacantes aparece a la vez que la tabla (0,1 s) y es el mismo número.
+
+**Abrir una vacante, de 2,8 s a 0,5 s.** Al abrir el formulario se evalúan los 3.536 candidatos para
+su criba, y cada vez se volvían a normalizar los mismos textos miles de veces: nombres de colegios,
+colegios de interés («Colegio Ntra. Sra. Consolación-Burriana» lo eligen cientos de personas) y
+nombres con tildes. Ahora cada texto se resuelve una vez y se recuerda. Son funciones puras: los
+aptos de las 16 vacantes salen idénticos. El formulario evalúa además con la misma lista de centros
+que el Panel y la criba (antes usaba una copia reordenada, que no aprovechaba lo ya calculado).
+
+| | Antes | Ahora |
+|---|---|---|
+| Editar una vacante (después de pasar por el Panel) | 1,1 s | 0,5 s |
+| Nueva vacante | 1,1 s | 0,2 s |
+| Abrir la criba | 0,7 s | 0,4 s |
+| Editar una vacante nada más entrar | 2,8 s, con el navegador bloqueado 2 s | 0,9 s |
+
+Las mismas memorias aceleran *Candidatos* (corrige las tildes de cada nombre al pintarlo) y el
+recuento del Panel. Además, el formulario, la criba, la ficha imprimible y la cita se descargan al
+abrirlos, con precarga en segundo plano: el código de la pantalla de Vacantes baja de 188 KB a 33 KB.
+
+**Piezas nuevas del sistema** (`src/components/ui/`): `Dialog` (ventana con el foco dentro, Escape y
+fondo que cierra), `ConfirmDialog`, `ActionMenu` (menú «⋯» que se maneja con el teclado y se abre
+hacia arriba si abajo no cabe), `StatusLabel` (punto y texto), `SearchField` y `Select`, y el botón
+`destructive`, solo para confirmar borrados. Para mostrar datos: `utils/displayText.ts` (tipo
+oración respetando siglas), `utils/schoolDisplay.ts` (nombre corto del centro) y
+`utils/vacancyDisplay.ts` (título, lugar, requisitos y plazo de una vacante).
+
+**Verificación**: `tsc --noEmit` ✔ · `vite build` ✔ · pruebas en el navegador con los datos reales y
+las escrituras bloqueadas ✔: menú con teclado (el foco entra al primer elemento y vuelve al botón con
+Escape), confirmación de borrado (el foco empieza en «Cancelar»), ventana de asignados, la cifra
+«Plazo vencido» como filtro (3 de 13), buscador, formulario y criba que abren y cierran; sin
+desbordes a 1.280, 1.024 y 390 px; 0 escrituras y sin errores. Rastreo de tics en toda la aplicación:
+306, 50 y 164 → **290, 44 y 159**.
+
 ---
 
 ## 5. Pendiente de aplicar en Supabase (PR 2)
@@ -378,12 +433,23 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
 - `Section`: bloque blanco con borde fino, título, acciones y pie («Ver todas →»).
 - `StatCard`: una cifra con su explicación; si se puede pulsar, es un botón de verdad.
 - `Button` (`primary`, `secondary`, `ghost`, `danger`; tamaños 32 y 40 px) y `SegmentedControl`
-  para cambiar de vista.
+  para cambiar de vista. `destructive` (rojo lleno) solo para el botón que confirma un borrado.
+- `Dialog` para toda ventana nueva (título, descripción, cuerpo y pie con las acciones a la
+  derecha); `ConfirmDialog` antes de cualquier acción que no se pueda deshacer.
+- `ActionMenu` («⋯») para las acciones secundarias de una fila: la fila solo enseña datos.
+- `StatusLabel` para estados: un punto de color y el texto, sin píldoras.
+- `SearchField` y `Select` para las barras de filtros: misma altura (36 px) y el filtro aplicado
+  se marca con el color de marca.
+- **Lo que exporta `ui/index.ts` entra en el JavaScript inicial.** Las piezas grandes (ventana,
+  menú, campos) se importan por su ruta desde las pantallas que se cargan aparte.
+- **Textos**: los títulos escritos en mayúsculas se muestran en tipo oración con
+  `displayCase` (respeta siglas); los centros, por su nombre corto (`schoolShortName`).
 
 **Lo que queda, por orden de uso** (checklist en [`DSB-REPASO.md`](DSB-REPASO.md))
-1. Vacantes (docentes y no docentes): cabecera con `PageHeader` (hoy «+ + Nueva Vacante» y rótulo
-   en mayúsculas), cuatro cifras como en el Panel y una tabla legible (hoy los textos se pisan).
-2. Formulario de vacante y criba.
+1. ~~Vacantes (docentes y no docentes)~~: hecho en la PR 5.
+2. Formulario de vacante y criba: que Escape lo cierre (avisando si hay cambios sin guardar),
+   trocear el componente de 3.200 líneas y llevarlo al sistema (cabecera a todo color, botones de
+   colores, píldoras de estado).
 3. Candidatos: directorio (barra de filtros de anchos distintos, acciones que se salen por la
    derecha), ficha y altas.
 4. Calendario (la cabecera se parte en dos líneas), Informes (botones de siete colores), Comparar
@@ -432,8 +498,10 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   *Ajustes*.
 
 ### Interfaz (bloques 5 y 6)
-- El formulario de vacante tarda ~1 s en abrirse: es un único componente de 3.200 líneas que se
-  pinta entero. Al rehacerlo, trocearlo por bloques. Además, la tecla Escape no lo cierra.
+- El formulario de vacante ya se abre en 0,5 s (PR 5), pero sigue siendo un único componente de
+  3.200 líneas y la tecla Escape no lo cierra. Al rehacerlo, trocearlo por bloques.
+- Cinco pantallas más (Informes, Archivo, Calendario, la cita y el formulario) copian y reordenan
+  la lista de centros cada una por su cuenta; al rehacerlas, usar una sola lista ordenada.
 - El tema de color guarda campos que ya no usa nadie (degradados de la antigua cabecera, estilo del
   elemento activo de la barra lateral); solo los lee la vista previa de *Ajustes → Apariencia*. Se
   limpiarán con *Ajustes*.

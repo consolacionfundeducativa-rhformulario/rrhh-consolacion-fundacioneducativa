@@ -16,8 +16,10 @@ Al retomar: seguir por la primera casilla sin marcar. Un commit por pantalla y p
       foco visible, movimiento reducido (PR 4).
 - [x] Componentes base en `src/components/ui/`: `Button`, `PageHeader`, `Section`, `StatCard`,
       `SegmentedControl` (PR 4).
-- [ ] Componentes que faltan al llegar a las tablas: etiqueta de estado, campo y desplegable, barra
-      de filtros, tabla, estado vacío y marco de ventana.
+- [x] Etiqueta de estado (`StatusLabel`), buscador y desplegable (`Field`), ventana (`Dialog`),
+      confirmación (`ConfirmDialog`), menú de acciones (`ActionMenu`) y botón `destructive` (PR 5).
+- [ ] Tabla y estado vacío como componentes: hoy viven dentro de Vacantes; se sacan a `ui/` cuando
+      Candidatos los necesite.
 
 ## 1. Pantallas (por orden de uso)
 
@@ -26,8 +28,8 @@ Al retomar: seguir por la primera casilla sin marcar. Un commit por pantalla y p
 | 1 | Marco común: barra lateral | `Sidebar.tsx` | [x] PR 4 |
 | 1b | Marco común: buscador, avisos, cerrar sesión | `SearchModal.tsx`, `calendar/RemindersDrawerModal.tsx`, `LogoutModal.tsx` | [ ] |
 | 2 | Panel | `DashboardHeader.tsx`, `panel/*`, `VacanciesBlock.tsx`, `RecentGoogleFormsModule.tsx` | [x] PR 4 |
-| 3 | Vacantes (docentes y no docentes) | `vacancies/VacanciesView.tsx` | [ ] siguiente |
-| 4 | Vacante: formulario y criba | `vacancies/VacancyFormModal.tsx`, `vacancies/VacancyCandidateMatchModal.tsx`, `vacancies/CandidateColegiosInteresBadge.tsx` | [ ] |
+| 3 | Vacantes (docentes y no docentes) | `vacancies/VacanciesView.tsx` | [x] PR 5 |
+| 4 | Vacante: formulario y criba | `vacancies/VacancyFormModal.tsx`, `vacancies/VacancyCandidateMatchModal.tsx`, `vacancies/CandidateColegiosInteresBadge.tsx` | [ ] siguiente |
 | 5 | Candidatos: directorio | `candidates/CandidatesView.tsx` | [ ] |
 | 6 | Candidatos: ficha del aspirante | `candidates/CandidateProfileHeader.tsx`, `candidates/Tab*.tsx`, `CandidateModal.tsx` | [ ] |
 | 7 | Candidatos: altas e importación | `candidates/NewCandidateModal.tsx`, `candidates/MassiveCsvImportModal.tsx`, `candidates/FormImportView.tsx`, `candidates/DuplicateCandidatesPanel.tsx`, `candidates/AssignCandidateToVacancyModal.tsx` | [ ] |
@@ -46,10 +48,12 @@ Al retomar: seguir por la primera casilla sin marcar. Un commit por pantalla y p
 |---------|-------:|---------:|-------:|
 | Antes de la PR 4 | 635 | 67 | 236 |
 | Después de la PR 4 | 306 | 50 | 164 |
+| Después de la PR 5 (Vacantes) | 290 | 44 | 159 |
 
 Los más repetidos antes de empezar: rótulos en mayúsculas espaciadas (271), `transition-all` (250),
 letra monoespaciada fuera de códigos, efecto cristal, paleta sin tokens, puntitos «·» entre datos,
 emojis, degradados y rótulos sobre los títulos. Se vuelve a medir al cerrar cada bloque.
 
-Falsos positivos conocidos: «sin estilo de foco» (el foco es global, en `index.css`) y «paleta por
-defecto» con `neutral-*` (es nuestra gama cálida, redefinida como token).
+Falsos positivos conocidos: «sin estilo de foco» (el foco es global, en `index.css`), «paleta por
+defecto» con `neutral-*` (es nuestra gama cálida, redefinida como token) y «animación sin
+alternativa para movimiento reducido» (también es global, en `index.css`).
