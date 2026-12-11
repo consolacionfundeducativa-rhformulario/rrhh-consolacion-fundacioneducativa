@@ -316,6 +316,12 @@ copia se hace en Supabase: desde el navegador podría sobrescribir el trabajo de
 con los datos reales: 3.536 candidatos (todos con ficha), 16 vacantes, 28 registros de archivo, 6
 citas y 18 colegios; 12,8 MB en 0,25 s.
 
+**Criba sin bloqueos.** El formulario de vacante y la criba pintaban de golpe todas las filas (hasta
+3.536, cada una con decenas de elementos): abrir el formulario de una vacante nueva tardaba 4,8 s y, la
+segunda vez, la página se quedaba congelada más de 30 s. Ahora se pintan en tandas de 50 («Mostrar 50
+más»); contadores, «Asignar mostrados», «Autoseleccionar» e impresión siguen usando la lista entera.
+Abrir el formulario: **2,4 s la primera vez** (incluye descargar su código) **y 1 s las siguientes**.
+
 En la ficha, *Vacante específica a la que aplica* leía la misma lista vacía y mostraba «Candidatura
 espontánea» aunque la ficha dijera otra cosa: ahora ofrece las vacantes activas y conserva lo guardado.
 
@@ -426,6 +432,8 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   *Ajustes*.
 
 ### Interfaz (bloques 5 y 6)
+- El formulario de vacante tarda ~1 s en abrirse: es un único componente de 3.200 líneas que se
+  pinta entero. Al rehacerlo, trocearlo por bloques. Además, la tecla Escape no lo cierra.
 - El tema de color guarda campos que ya no usa nadie (degradados de la antigua cabecera, estilo del
   elemento activo de la barra lateral); solo los lee la vista previa de *Ajustes → Apariencia*. Se
   limpiarán con *Ajustes*.
