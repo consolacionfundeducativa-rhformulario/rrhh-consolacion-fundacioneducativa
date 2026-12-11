@@ -42,6 +42,7 @@ import {
   ShieldAlert
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
+import { downscaleImageDataUrl } from '../../utils/imageResize';
 import { ArchiveRecordCandidate, Candidate, CandidateDetailed, ThemeConfig, ThemeId, VacancyItem } from '../../types';
 import { setConfiguredDriveRootFolderId } from '../../services/googleDrive';
 import { DEFAULT_SYSTEM_LOGO_URL } from '../ConsolacionLogo';
@@ -512,8 +513,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     if (file) {
       const reader = new FileReader();
       reader.onload = async (uploadEvent) => {
-        const result = uploadEvent.target?.result as string;
-        if (result) {
+        const rawResult = uploadEvent.target?.result as string;
+        if (rawResult) {
+          // El logo se guarda a 512 px como máximo: se ve igual y pesa varias veces menos.
+          const result = await downscaleImageDataUrl(rawResult, 512);
           const updated = { ...fundacionSettings, logoUrl: result };
           if (await persistFundacionSettings(updated)) {
             setFundacionSettings(updated);

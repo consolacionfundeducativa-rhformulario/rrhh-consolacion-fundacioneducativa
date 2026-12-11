@@ -13,12 +13,8 @@ import {
 import { Candidate, CandidateDetailed, VacancyItem, CalendarEvent, ArchiveRecordCandidate, ArchiveRecordVacancy, ComparativeReport, GoogleFormSyncLog } from '../types';
 import {
   getSupabaseClient,
-  fetchCandidatesFromSupabase,
   fetchCandidateDetailedFromSupabase,
   fetchCandidatesDetailedBatchFromSupabase,
-  fetchCandidateSummaryById,
-  getCachedCandidatesSummarySync,
-  mapSupabaseRowToCandidateSummary,
   fetchSchoolsFromSupabase,
   fetchVacanciesFromSupabase,
   invalidateCandidatesCache,
@@ -30,7 +26,6 @@ import {
   saveSchoolToSupabase,
   deleteSchoolFromSupabase,
   upsertSchoolsToSupabase,
-  fetchAppRecords,
   upsertAppRecord,
   deleteAppRecord,
   deleteAppRecords,
@@ -40,13 +35,14 @@ import {
   deleteGoogleFormSyncLogsFromSupabase,
   FetchSyncLogsResult,
 } from './supabase';
+import {
+  applyServerCandidateRow,
+  refreshCandidateRecord,
+  removeCandidateRecords,
+  syncCandidates,
+} from './candidateStore';
 
-export {
-  fetchCandidateDetailedFromSupabase,
-  fetchCandidatesDetailedBatchFromSupabase,
-  fetchCandidateSummaryById,
-  getCachedCandidatesSummarySync,
-};
+export { fetchCandidateDetailedFromSupabase, fetchCandidatesDetailedBatchFromSupabase };
 
 export interface BatchImportProgress {
   total: number;
@@ -59,13 +55,23 @@ export interface BatchImportProgress {
 
 let tableChannelSeq = 0;
 
+/** Lee una tabla y la vuelve a leer cuando cambia (agrupando ráfagas de cambios en una sola lectura). */
 function subscribeTable<T>(table: string, read: () => Promise<T>, callback: (value: T) => void): () => void {
   let active = true;
+  let timer = 0;
   const refresh = () => read().then((value) => { if (active) callback(value); }).catch((error) => console.error(`[Supabase] ${table}`, error));
+  const scheduleRefresh = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => void refresh(), 300);
+  };
   void refresh();
   const channel = getSupabaseClient()?.channel(`data-${table}-${++tableChannelSeq}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table }, refresh).subscribe();
-  return () => { active = false; if (channel) void getSupabaseClient()?.removeChannel(channel); };
+    .on('postgres_changes', { event: '*', schema: 'public', table }, scheduleRefresh).subscribe();
+  return () => {
+    active = false;
+    window.clearTimeout(timer);
+    if (channel) void getSupabaseClient()?.removeChannel(channel);
+  };
 }
 
 export async function ensureSchoolsInitialized(): Promise<void> {
@@ -81,64 +87,42 @@ export function subscribeSchools(callback: (schools: SchoolRecord[]) => void): (
 export const saveSchool = saveSchoolToSupabase;
 export const deleteSchool = deleteSchoolFromSupabase;
 
-export interface CandidateRealtimePatch {
-  eventType: 'INSERT' | 'UPDATE' | 'DELETE';
-  candidateId: string;
-  summary?: Candidate | null;
-}
-
-export function subscribeCandidatesRealtime(handlers: {
-  onPatch: (patch: CandidateRealtimePatch) => void;
-  onFallbackRefresh?: () => void;
-}): () => void {
+/**
+ * Cambios en tiempo real de la tabla `candidates`. Cada aviso actualiza la réplica local
+ * (candidateStore), que a su vez avisa a la aplicación. Si el aviso llega sin la fila completa,
+ * se descarga solo esa fila; si llega sin identificador, se sincroniza por diferencias.
+ */
+export function subscribeCandidatesRealtime(): () => void {
   let active = true;
   let fallbackTimer = 0;
 
   const channel = getSupabaseClient()
     ?.channel(`data-candidates-rt-${++tableChannelSeq}`)
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'candidates' },
-      async (payload: any) => {
-        if (!active) return;
-        const eventType = payload?.eventType as 'INSERT' | 'UPDATE' | 'DELETE' | undefined;
-        const newRow = payload?.new;
-        const oldRow = payload?.old;
-        const candidateId: string | undefined = newRow?.id || oldRow?.id;
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'candidates' }, (payload: any) => {
+      if (!active) return;
+      const eventType = payload?.eventType as 'INSERT' | 'UPDATE' | 'DELETE' | undefined;
+      const newRow = payload?.new;
+      const candidateId: string | undefined = newRow?.id || payload?.old?.id;
 
-        if (!candidateId || !eventType) {
-          window.clearTimeout(fallbackTimer);
-          fallbackTimer = window.setTimeout(() => {
-            if (!active) return;
-            invalidateCandidatesCache();
-            handlers.onFallbackRefresh?.();
-          }, 400);
-          return;
-        }
-
-        invalidateCandidatesCache([candidateId]);
-
-        if (eventType === 'DELETE') {
-          handlers.onPatch({ eventType: 'DELETE', candidateId });
-          return;
-        }
-
-        // If payload.new has summary columns, map directly; otherwise fetch single summary row
-        let summary: Candidate | null = null;
-        if (newRow && typeof newRow.name === 'string') {
-          summary = mapSupabaseRowToCandidateSummary(newRow);
-        } else {
-          summary = await fetchCandidateSummaryById(candidateId).catch(() => null);
-        }
-
-        if (!active) return;
-        if (summary) {
-          handlers.onPatch({ eventType, candidateId, summary });
-        } else {
-          handlers.onFallbackRefresh?.();
-        }
+      if (!candidateId || !eventType) {
+        window.clearTimeout(fallbackTimer);
+        fallbackTimer = window.setTimeout(() => {
+          if (active) void syncCandidates().catch((error) => console.error('[Supabase] candidates', error));
+        }, 400);
+        return;
       }
-    )
+
+      invalidateCandidatesCache([candidateId]);
+      if (eventType === 'DELETE') {
+        removeCandidateRecords([candidateId]);
+        return;
+      }
+      if (newRow && typeof newRow.name === 'string' && newRow.detailed !== undefined) {
+        applyServerCandidateRow(newRow);
+      } else {
+        void refreshCandidateRecord(candidateId).catch((error) => console.error('[Supabase] candidates', error));
+      }
+    })
     .subscribe();
 
   return () => {
@@ -148,22 +132,6 @@ export function subscribeCandidatesRealtime(handlers: {
   };
 }
 
-export function subscribeCandidates(callback: (candidates: Candidate[], detailed: Record<string, CandidateDetailed>) => void): () => void {
-  const read = () => fetchCandidatesFromSupabase();
-  let active = true;
-  let realtimeTimer = 0;
-  const refresh = (force = false) => {
-    if (force) invalidateCandidatesCache();
-    void read().then((result) => { if (active) callback(result.candidates, result.detailedMap); }).catch((error) => console.error('[Supabase] candidates', error));
-  };
-  void refresh();
-  const channel = getSupabaseClient()?.channel(`data-candidates-${++tableChannelSeq}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'candidates' }, () => {
-      window.clearTimeout(realtimeTimer);
-      realtimeTimer = window.setTimeout(() => refresh(true), 400);
-    }).subscribe();
-  return () => { active = false; window.clearTimeout(realtimeTimer); if (channel) void getSupabaseClient()?.removeChannel(channel); };
-}
 export const subscribeVacancies = (callback: (vacancies: VacancyItem[]) => void) => subscribeTable('vacancies', fetchVacanciesFromSupabase, callback);
 
 export async function saveCandidate(candidate: Candidate, detailed?: CandidateDetailed, raw?: Record<string, any>): Promise<void> {
@@ -187,38 +155,67 @@ export const deleteEvent = (id: string) => deleteAppRecord('events', id);
 export const subscribeComparativeReports = (cb: (items: ComparativeReport[]) => void) => subscribeAppRecords('comparative_reports', cb);
 export const saveComparativeReport = (record: ComparativeReport) => upsertAppRecord('comparative_reports', record);
 export const deleteComparativeReport = (id: string) => deleteAppRecord('comparative_reports', id);
-export const subscribeFundacionSettings = (cb: (value: FundacionSettings) => void) => subscribeAppRecords<FundacionSettings & { id: string }>('settings', (rows) => cb(rows.find((r) => r.id === 'fundacion') || INITIAL_FUNDACION_SETTINGS));
+export const subscribeFundacionSettings = (cb: (value: FundacionSettings) => void) => {
+  let lastRow: unknown;
+  return subscribeAppRecords<FundacionSettings & { id: string }>('settings', (rows) => {
+    const row = rows.find((r) => r.id === 'fundacion');
+    // El registro de la fundación puede pesar cientos de KB (logo): solo se avisa si cambia.
+    if (row && row === lastRow) return;
+    lastRow = row;
+    cb(row || INITIAL_FUNDACION_SETTINGS);
+  });
+};
 export const saveFundacionSettingsRemote = (value: FundacionSettings) => upsertAppRecord('settings', { ...value, id: 'fundacion' });
 
-export const subscribeGoogleFormsSettings = (cb: (value: GoogleIntegrationSettings) => void) => {
+/**
+ * Suscripción a un ajuste que vive en `app_records` (y, por compatibilidad, también en la tabla
+ * heredada `settings`). La primera entrega combina ambas fuentes con `onInitial`; los cambios
+ * posteriores llegan por `onAppChange`. Todos los ajustes comparten una sola descarga y un solo
+ * canal en tiempo real.
+ */
+function subscribeSettingWithLegacy<T>(
+  id: string,
+  onInitial: (appRow: T | null, legacyRow: T | null) => void,
+  onAppChange: (appRow: T) => void
+): () => void {
   let active = true;
-  void (async () => {
-    const [appRows, legacyRow] = await Promise.all([
-      fetchAppRecords<GoogleIntegrationSettings & { id: string }>('settings').catch(() => []),
-      readLegacySettingsRow<GoogleIntegrationSettings>('google_forms_config'),
-    ]);
-    const appRow = appRows.find((r) => r.id === 'google_forms_config') || null;
-    if (!active) return;
-    if (appRow || legacyRow) {
-      const merged =
-        appRow && legacyRow
-          ? { ...INITIAL_GOOGLE_SETTINGS, ...legacyRow, ...appRow }
-          : { ...INITIAL_GOOGLE_SETTINGS, ...(appRow || legacyRow) };
-      cb(merged);
+  let legacyRow: T | null | undefined;
+  let appRow: T | null | undefined;
+  let initialSent = false;
+  const maybeSendInitial = () => {
+    if (!active || initialSent || legacyRow === undefined || appRow === undefined) return;
+    initialSent = true;
+    onInitial(appRow, legacyRow);
+  };
+  void readLegacySettingsRow<T>(id).then((row) => {
+    legacyRow = row;
+    maybeSendInitial();
+  });
+  const unsubscribe = subscribeAppRecords<T & { id: string }>('settings', (rows) => {
+    const found = (rows.find((r) => r.id === id) as T | undefined) ?? null;
+    if (!initialSent) {
+      appRow = found;
+      maybeSendInitial();
+      return;
     }
-  })();
-
-  const unsub = subscribeAppRecords<GoogleIntegrationSettings & { id: string }>('settings', (rows) => {
-    const found = rows.find((r) => r.id === 'google_forms_config');
-    if (found) {
-      cb({ ...INITIAL_GOOGLE_SETTINGS, ...found });
-    }
+    if (found && active) onAppChange(found);
   });
   return () => {
     active = false;
-    unsub();
+    unsubscribe();
   };
-};
+}
+
+export const subscribeGoogleFormsSettings = (cb: (value: GoogleIntegrationSettings) => void) =>
+  subscribeSettingWithLegacy<GoogleIntegrationSettings & { id?: string }>(
+    'google_forms_config',
+    (appRow, legacyRow) => {
+      if (appRow || legacyRow) {
+        cb({ ...INITIAL_GOOGLE_SETTINGS, ...(legacyRow || {}), ...(appRow || {}) });
+      }
+    },
+    (appRow) => cb({ ...INITIAL_GOOGLE_SETTINGS, ...appRow })
+  );
 
 export const saveGoogleFormsSettingsRemote = async (value: GoogleIntegrationSettings): Promise<void> => {
   const payload = { ...value, id: 'google_forms_config' };
@@ -241,25 +238,42 @@ export const saveGoogleFormsSettingsRemote = async (value: GoogleIntegrationSett
   }
 };
 
-async function readLegacySettingsRow<T>(id: string): Promise<T | null> {
+const LEGACY_SETTINGS_IDS = ['google_forms_config', 'dropdowns_config', 'taxonomies_config', 'users_access_config'];
+let legacySettingsCache: { at: number; promise: Promise<Map<string, { data: any; updated_at: string | null }>> } | null = null;
+
+/** Lee de una vez todos los ajustes de la tabla heredada `settings` (se reutiliza 10 s). */
+function readAllLegacySettingsRows(): Promise<Map<string, { data: any; updated_at: string | null }>> {
+  if (legacySettingsCache && Date.now() - legacySettingsCache.at < 10_000) return legacySettingsCache.promise;
   const client = getSupabaseClient();
-  if (!client) return null;
-  try {
-    const { data, error } = await client
-      .from('settings')
-      .select('data, updated_at')
-      .eq('id', id)
-      .maybeSingle();
-    if (!error && data?.data) {
-      return {
-        ...(data.data as Record<string, any>),
-        updatedAt: (data.data as any)?.updatedAt || data.updated_at || undefined,
-      } as T;
+  if (!client) return Promise.resolve(new Map());
+  const promise = (async () => {
+    const map = new Map<string, { data: any; updated_at: string | null }>();
+    try {
+      const { data, error } = await client
+        .from('settings')
+        .select('id, data, updated_at')
+        .in('id', LEGACY_SETTINGS_IDS);
+      if (!error) {
+        for (const row of (data as any[]) || []) {
+          if (row?.id) map.set(row.id, { data: row.data, updated_at: row.updated_at ?? null });
+        }
+      }
+    } catch {
+      // la tabla heredada es opcional
     }
-  } catch {
-    // ignore fallback read errors
-  }
-  return null;
+    return map;
+  })();
+  legacySettingsCache = { at: Date.now(), promise };
+  return promise;
+}
+
+async function readLegacySettingsRow<T>(id: string): Promise<T | null> {
+  const row = (await readAllLegacySettingsRows()).get(id);
+  if (!row?.data) return null;
+  return {
+    ...(row.data as Record<string, any>),
+    updatedAt: (row.data as any)?.updatedAt || row.updated_at || undefined,
+  } as T;
 }
 
 async function writeLegacySettingsRow(id: string, payload: Record<string, any>, updatedAt: string): Promise<boolean> {
@@ -269,6 +283,7 @@ async function writeLegacySettingsRow(id: string, payload: Record<string, any>, 
     const { error } = await client
       .from('settings')
       .upsert({ id, data: payload, updated_at: updatedAt }, { onConflict: 'id' });
+    legacySettingsCache = null;
     return !error;
   } catch {
     return false;
@@ -296,25 +311,19 @@ export const subscribeDropdownsSettings = (cb: (value: DropdownSettingsBundle) =
     });
   };
 
-  void (async () => {
-    const [legacyRow, appRows] = await Promise.all([
-      readLegacySettingsRow<DropdownSettingsBundle & { updatedAt?: string }>('dropdowns_config'),
-      fetchAppRecords<DropdownSettingsBundle & { id: string; updatedAt?: string }>('settings').catch(() => []),
-    ]);
-    const appRow = appRows.find((r) => r.id === 'dropdowns_config') || null;
-    if (appRow && legacyRow) {
-      emitIfValid(pickNewerUpdatedAt(appRow.updatedAt, legacyRow.updatedAt) === 'b' ? legacyRow : appRow);
-    } else {
-      emitIfValid(appRow || legacyRow);
+  return subscribeSettingWithLegacy<DropdownSettingsBundle & { updatedAt?: string }>(
+    'dropdowns_config',
+    (appRow, legacyRow) => {
+      if (appRow && legacyRow) {
+        emitIfValid(pickNewerUpdatedAt(appRow.updatedAt, legacyRow.updatedAt) === 'b' ? legacyRow : appRow);
+      } else {
+        emitIfValid(appRow || legacyRow);
+      }
+    },
+    (appRow) => {
+      if (appRow.data) emitIfValid(appRow);
     }
-  })();
-
-  return subscribeAppRecords<DropdownSettingsBundle & { id: string; updatedAt?: string }>('settings', (rows) => {
-    const found = rows.find((r) => r.id === 'dropdowns_config');
-    if (found && found.data) {
-      emitIfValid(found);
-    }
-  });
+  );
 };
 
 export const saveDropdownsSettingsRemote = async (value: DropdownSettingsBundle): Promise<void> => {
@@ -350,25 +359,19 @@ export const subscribeTaxonomiesSettings = (cb: (items: TaxonomyColorSetting[], 
     cb(candidate.items, candidate.updatedAt);
   };
 
-  void (async () => {
-    const [legacyRow, appRows] = await Promise.all([
-      readLegacySettingsRow<{ items?: TaxonomyColorSetting[]; updatedAt?: string }>('taxonomies_config'),
-      fetchAppRecords<{ id: string; items?: TaxonomyColorSetting[]; updatedAt?: string }>('settings').catch(() => []),
-    ]);
-    const appRow = appRows.find((r) => r.id === 'taxonomies_config') || null;
-    if (appRow && legacyRow) {
-      emitIfValid(pickNewerUpdatedAt(appRow.updatedAt, legacyRow.updatedAt) === 'b' ? legacyRow : appRow);
-    } else {
-      emitIfValid(appRow || legacyRow);
+  return subscribeSettingWithLegacy<{ items?: TaxonomyColorSetting[]; updatedAt?: string }>(
+    'taxonomies_config',
+    (appRow, legacyRow) => {
+      if (appRow && legacyRow) {
+        emitIfValid(pickNewerUpdatedAt(appRow.updatedAt, legacyRow.updatedAt) === 'b' ? legacyRow : appRow);
+      } else {
+        emitIfValid(appRow || legacyRow);
+      }
+    },
+    (appRow) => {
+      if (Array.isArray(appRow.items) && appRow.items.length > 0) emitIfValid(appRow);
     }
-  })();
-
-  return subscribeAppRecords<{ id: string; items?: TaxonomyColorSetting[]; updatedAt?: string }>('settings', (rows) => {
-    const found = rows.find((r) => r.id === 'taxonomies_config');
-    if (found && Array.isArray(found.items) && found.items.length > 0) {
-      emitIfValid(found);
-    }
-  });
+  );
 };
 
 export const saveTaxonomiesSettingsRemote = async (
@@ -401,25 +404,19 @@ export const subscribeUsersAccessSettings = (cb: (items: UserPermissionItem[], u
     cb(candidate.items, candidate.updatedAt);
   };
 
-  void (async () => {
-    const [legacyRow, appRows] = await Promise.all([
-      readLegacySettingsRow<{ items?: UserPermissionItem[]; updatedAt?: string }>('users_access_config'),
-      fetchAppRecords<{ id: string; items?: UserPermissionItem[]; updatedAt?: string }>('settings').catch(() => []),
-    ]);
-    const appRow = appRows.find((r) => r.id === 'users_access_config') || null;
-    if (appRow && legacyRow) {
-      emitIfValid(pickNewerUpdatedAt(appRow.updatedAt, legacyRow.updatedAt) === 'b' ? legacyRow : appRow);
-    } else {
-      emitIfValid(appRow || legacyRow);
+  return subscribeSettingWithLegacy<{ items?: UserPermissionItem[]; updatedAt?: string }>(
+    'users_access_config',
+    (appRow, legacyRow) => {
+      if (appRow && legacyRow) {
+        emitIfValid(pickNewerUpdatedAt(appRow.updatedAt, legacyRow.updatedAt) === 'b' ? legacyRow : appRow);
+      } else {
+        emitIfValid(appRow || legacyRow);
+      }
+    },
+    (appRow) => {
+      if (Array.isArray(appRow.items)) emitIfValid(appRow);
     }
-  })();
-
-  return subscribeAppRecords<{ id: string; items?: UserPermissionItem[]; updatedAt?: string }>('settings', (rows) => {
-    const found = rows.find((r) => r.id === 'users_access_config');
-    if (found && Array.isArray(found.items)) {
-      emitIfValid(found);
-    }
-  });
+  );
 };
 
 export const saveUsersAccessSettingsRemote = async (
@@ -446,10 +443,3 @@ export const upsertGoogleFormSyncLogs = (logs: GoogleFormSyncLog[]) => upsertGoo
 export const deleteGoogleFormSyncLogs = (ids: string[]) => deleteGoogleFormSyncLogsFromSupabase(ids);
 export const subscribeGoogleFormSyncLogs = (callback: (result: FetchSyncLogsResult) => void) =>
   subscribeTable('google_form_sync_logs', () => fetchGoogleFormSyncLogsFromSupabase(150), callback);
-
-export async function deleteAllCandidates(): Promise<number> {
-  const { candidates } = await fetchCandidatesFromSupabase();
-  await deleteMultipleCandidatesFromSupabase(candidates.map((candidate) => candidate.id));
-  return candidates.length;
-}
-

@@ -24,13 +24,8 @@ import {
   deduplicateIncomingBatch,
   DeduplicatedBatchResult,
 } from '../../utils/candidateDuplicates';
-import {
-  fetchAppRecords,
-  fetchCandidatesDetailedBatchFromSupabase,
-  fetchCandidatesFromSupabase,
-  invalidateCandidatesCache,
-  isSupabaseConfigured,
-} from '../../services/supabase';
+import { fetchAppRecords, isSupabaseConfigured } from '../../services/supabase';
+import { getFreshCandidateDataset } from '../../services/candidateStore';
 import {
   batchUpsertCandidates,
   BatchImportProgress
@@ -189,14 +184,12 @@ export const CsvImporterTab: React.FC<CsvImporterTabProps> = ({
       let liveArchived = archivedCandidates;
       if (isSupabaseConfigured()) {
         try {
-          invalidateCandidatesCache();
-          const [activeRes, detailedBatchRes, archRes] = await Promise.all([
-            fetchCandidatesFromSupabase({ forceRefresh: true }),
-            fetchCandidatesDetailedBatchFromSupabase({ forceRefresh: true }),
+          const [freshRes, archRes] = await Promise.all([
+            getFreshCandidateDataset(),
             fetchAppRecords<ArchiveRecordCandidate>('archived_candidates').catch(() => liveArchived),
           ]);
-          liveCandidates = activeRes.candidates;
-          liveDetailed = detailedBatchRes;
+          liveCandidates = freshRes.candidates;
+          liveDetailed = freshRes.detailedMap;
           liveArchived = archRes;
         } catch {
           // Fallback to provided props

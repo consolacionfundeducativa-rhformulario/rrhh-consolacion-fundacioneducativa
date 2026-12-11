@@ -1426,6 +1426,28 @@ function evaluateSpecialtyMatch(
   );
 }
 
+/**
+ * La reparación de una ficha (autoHeal) solo depende del propio candidato, no de la vacante:
+ * se calcula una vez por ficha y se reutiliza al evaluarla contra todas las vacantes.
+ * La caché se indexa por el objeto de la ficha; si la ficha o el resumen cambian, son objetos
+ * nuevos y se vuelve a calcular.
+ */
+const healedCandidateCache = new WeakMap<
+  CandidateDetailed,
+  { summary: Candidate; healed: ReturnType<typeof autoHealCandidate> }
+>();
+
+function getHealedCandidate(
+  cand: Candidate,
+  detailed: CandidateDetailed
+): ReturnType<typeof autoHealCandidate> {
+  const cached = healedCandidateCache.get(detailed);
+  if (cached && cached.summary === cand) return cached.healed;
+  const healed = autoHealCandidate(cand, detailed);
+  healedCandidateCache.set(detailed, { summary: cand, healed });
+  return healed;
+}
+
 export function evaluateCandidateForVacancy(
   cand: Candidate,
   detailedInput: CandidateDetailed | undefined,
@@ -1434,7 +1456,7 @@ export function evaluateCandidateForVacancy(
 ): CandidateVacancyEvaluation {
   const schools = schoolsInput && schoolsInput.length > 0 ? schoolsInput : getSchoolsSettings();
   const baseDetailed = detailedInput || cand.detailedData || getCandidateDetails(cand);
-  const { healedSummary, healedDetailed } = autoHealCandidate(cand, baseDetailed);
+  const { healedSummary, healedDetailed } = getHealedCandidate(cand, baseDetailed);
 
   // --------------------------------------------------------------------------
   // CRITERIO 1: COLEGIO ELEGIDO (ZONA)

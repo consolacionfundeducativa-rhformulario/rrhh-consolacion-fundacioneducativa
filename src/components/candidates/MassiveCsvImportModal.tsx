@@ -32,13 +32,8 @@ import {
   deduplicateIncomingBatch,
   DeduplicatedBatchResult,
 } from '../../utils/candidateDuplicates';
-import {
-  fetchAppRecords,
-  fetchCandidatesDetailedBatchFromSupabase,
-  fetchCandidatesFromSupabase,
-  invalidateCandidatesCache,
-  isSupabaseConfigured,
-} from '../../services/supabase';
+import { fetchAppRecords, isSupabaseConfigured } from '../../services/supabase';
+import { getFreshCandidateDataset } from '../../services/candidateStore';
 import {
   batchUpsertCandidates,
   BatchImportProgress
@@ -171,14 +166,12 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
 
       if (isSupabaseConfigured()) {
         try {
-          invalidateCandidatesCache();
-          const [activeRes, detailedBatchRes, archRes] = await Promise.all([
-            fetchCandidatesFromSupabase({ forceRefresh: true }),
-            fetchCandidatesDetailedBatchFromSupabase({ forceRefresh: true }),
+          const [freshRes, archRes] = await Promise.all([
+            getFreshCandidateDataset(),
             fetchAppRecords<ArchiveRecordCandidate>('archived_candidates').catch(() => liveArchived),
           ]);
-          liveCandidates = activeRes.candidates;
-          liveDetailedMap = detailedBatchRes;
+          liveCandidates = freshRes.candidates;
+          liveDetailedMap = freshRes.detailedMap;
           liveArchived = archRes;
         } catch {
           // Fallback to props if network check fails

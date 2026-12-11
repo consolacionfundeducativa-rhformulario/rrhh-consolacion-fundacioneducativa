@@ -10,14 +10,13 @@ import {
 } from '../utils/candidateDuplicates';
 import {
   fetchAppRecords,
-  fetchCandidatesDetailedBatchFromSupabase,
-  fetchCandidatesFromSupabase,
   fetchGoogleFormSyncLogsFromSupabase,
   invalidateCandidatesCache,
   saveCandidateToSupabase,
   upsertGoogleFormSyncLogsToSupabase,
   verifyGoogleFormsSupabaseHealth,
 } from './supabase';
+import { getFreshCandidateDataset } from './candidateStore';
 import { saveGoogleFormsSettingsRemote } from './supabaseData';
 import { clearWorkspaceAccessToken } from './workspaceTokenStore';
 
@@ -351,13 +350,12 @@ export async function syncGoogleFormToSupabase(params: {
     }
 
     // 3b. Cargar índice actual de candidatos activos y archivados para control automático de duplicados por DNI / Email
-    invalidateCandidatesCache();
-    const [activeRes, existingDetailedMap, archivedCandidates] = await Promise.all([
-      fetchCandidatesFromSupabase({ forceRefresh: true }),
-      fetchCandidatesDetailedBatchFromSupabase({ forceRefresh: true }),
+    const [activeRes, archivedCandidates] = await Promise.all([
+      getFreshCandidateDataset(),
       fetchAppRecords<ArchiveRecordCandidate>('archived_candidates').catch(() => [] as ArchiveRecordCandidate[]),
     ]);
     const existingActiveCandidates = activeRes.candidates;
+    const existingDetailedMap = activeRes.detailedMap;
     const lookupIndex = buildCandidateLookupIndex(
       existingActiveCandidates,
       existingDetailedMap,
@@ -567,13 +565,11 @@ export async function retrySyncLogToSupabase(log: GoogleFormSyncLog): Promise<Go
     let finalSummary = healedSummary;
     let finalDetailed = healedDetailed;
     try {
-      invalidateCandidatesCache();
-      const [activeRes, detailedBatchRes, archRes] = await Promise.all([
-        fetchCandidatesFromSupabase({ forceRefresh: true }).catch(() => ({ candidates: [], detailedMap: {} })),
-        fetchCandidatesDetailedBatchFromSupabase({ forceRefresh: true }).catch(() => ({})),
+      const [activeRes, archRes] = await Promise.all([
+        getFreshCandidateDataset().catch(() => ({ candidates: [], detailedMap: {} })),
         fetchAppRecords<ArchiveRecordCandidate>('archived_candidates').catch(() => []),
       ]);
-      const index = buildCandidateLookupIndex(activeRes.candidates, detailedBatchRes, archRes);
+      const index = buildCandidateLookupIndex(activeRes.candidates, activeRes.detailedMap, archRes);
       const dupMatch = findDuplicateMatch(healedSummary, healedDetailed, index);
       if (dupMatch) {
         const merged = mergeCandidateRecords(

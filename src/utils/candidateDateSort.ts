@@ -186,5 +186,14 @@ export function dedupeCandidatesById<T extends { id?: string }>(list: readonly T
 export function sortCandidatesByRegistrationDateDesc<T extends Pick<Candidate, 'appliedDate' | 'registeredAt'>>(
   list: readonly T[]
 ): T[] {
-  return [...list].sort(compareCandidateRegistrationDateDesc);
+  // Calcula la fecha de cada candidato una sola vez (no en cada comparación) y ordena de forma
+  // estable: mismo resultado que compareCandidateRegistrationDateDesc, mucho más rápido.
+  const keyed = list.map((item) => ({ item, ms: getCandidateRegistrationMs(item) }));
+  keyed.sort((a, b) => {
+    if (a.ms === -1 && b.ms === -1) return 0;
+    if (a.ms === -1) return 1;
+    if (b.ms === -1) return -1;
+    return b.ms - a.ms;
+  });
+  return keyed.map((entry) => entry.item);
 }
