@@ -82,8 +82,13 @@ export function vacancyDetailLine(vac: VacancyItem): string {
   return requirements.length > 0 ? `Requiere ${joinEs(requirements)}` : '';
 }
 
-/** Requisitos marcados en la vacante, en palabras. */
-export function vacancyRequirements(vac: VacancyItem): string[] {
+type RequirementFlags = Pick<
+  VacancyItem,
+  'requiereMasterHabilitacion' | 'requiereDeca' | 'requiereCatalan' | 'requiereIngles' | 'requiereFrances'
+>;
+
+/** Requisitos marcados en la vacante (o en el formulario que se está editando), en palabras. */
+export function vacancyRequirements(vac: RequirementFlags & Parameters<typeof isNonTeachingVacancy>[0]): string[] {
   const list: string[] = [];
   if (!isNonTeachingVacancy(vac) && vac.requiereMasterHabilitacion) list.push('máster de habilitación');
   if (!isNonTeachingVacancy(vac) && vac.requiereDeca) list.push('DECA');

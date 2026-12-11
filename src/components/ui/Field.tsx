@@ -5,6 +5,14 @@ import { cx } from './cx';
 const CONTROL =
   'h-9 w-full rounded-lg border bg-white text-sm shadow-xs transition-colors hover:border-neutral-300 focus:border-brand-500 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-400';
 
+/** Campo de formulario de una línea (texto, número, fecha o desplegable nativo). */
+export const FIELD_CLASSES =
+  'h-10 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-900 shadow-xs transition-colors placeholder:text-neutral-400 hover:border-neutral-300 focus:border-brand-500 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-neutral-500';
+
+/** Área de texto con el mismo aspecto que los campos de una línea. */
+export const TEXTAREA_CLASSES =
+  'w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 shadow-xs transition-colors placeholder:text-neutral-400 hover:border-neutral-300 focus:border-brand-500';
+
 interface SearchFieldProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'> {
   /** Nombre accesible del buscador. */
   label: string;

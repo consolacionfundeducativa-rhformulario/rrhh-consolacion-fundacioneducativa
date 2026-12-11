@@ -52,3 +52,8 @@ export function joinEs(items: string[]): string {
   if (list.length <= 1) return list[0] || '';
   return `${list.slice(0, -1).join(', ')} y ${list[list.length - 1]}`;
 }
+
+/** «1 año», «3 años». */
+export function yearsLabel(years: number): string {
+  return years === 1 ? '1 año' : `${years} años`;
+}
