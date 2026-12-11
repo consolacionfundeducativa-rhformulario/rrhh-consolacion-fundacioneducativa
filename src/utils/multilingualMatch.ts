@@ -1,3 +1,5 @@
+import { memoizeShortText } from './memo';
+
 /**
  * Multilingual matching and normalization utility for Castellano, Valenciano, and Catalán.
  * Ensures CV parsing, candidate classification, keyword search, Criba matching, and Drive queries
@@ -143,15 +145,19 @@ const PHRASE_EQUIVALENTS: string[][] = [];
  * - Apostrophes (`l'`, `d'`, `s'`, `n'`, etc.) -> space so elided nouns match cleanly
  * - Collapses extra whitespace
  */
-export function normalizeMultilingualText(value: unknown): string {
-  return String(value ?? '')
+const normalizeShortText = memoizeShortText((text) =>
+  text
     .toLowerCase()
     .replace(/l[·•.]l/g, 'll')
     .replace(/['’´`]/g, ' ')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/\s+/g, ' ')
-    .trim();
+    .trim()
+);
+
+export function normalizeMultilingualText(value: unknown): string {
+  return normalizeShortText(String(value ?? ''));
 }
 
 // Build fast lookup map from equivalence groups once at module init

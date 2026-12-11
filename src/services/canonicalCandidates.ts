@@ -12,6 +12,10 @@ import {
   mapEtapaAndNiveles,
   normHeader,
 } from '../utils/csvParser';
+import { memoizeShortText } from '../utils/memo';
+
+/** Medio centenar de sustituciones por texto: se memoriza, porque los mismos textos se corrigen una y otra vez. */
+const healShortText = memoizeShortText(healBrokenSpanishTextUncached, 300);
 
 /**
  * Heals broken Spanish accented characters, replacement symbols (Mojibake / \uFFFD)
@@ -19,6 +23,10 @@ import {
  */
 export function healBrokenSpanishText(str: string): string {
   if (!str) return '';
+  return healShortText(str);
+}
+
+function healBrokenSpanishTextUncached(str: string): string {
   return cleanAccentedText(str)
     // Replacement chars & mojibake
     .replace(/[\uFFFD]/g, '')

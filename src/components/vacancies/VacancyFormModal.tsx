@@ -590,12 +590,17 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
 
   const deferredVacancyForEval = React.useDeferredValue(effectiveVacancyForEval);
 
+  // La criba se calcula con la misma lista de centros que el Panel y la criba de la lista
+  // (la de Ajustes, sin reordenar): mismos resultados y cachés compartidas. `schools`, ordenada
+  // por código, queda para los desplegables. Se relee cuando Ajustes cambia los centros.
+  const matchSchools = useMemo(() => getSchoolsSettings(), [schools]);
+
   // Evaluación completa de criba (Zona/Interés CV, Titulación/Etapa, Experiencia y Requisitos)
   // Debe ejecutarse antes de cualquier `return null` para mantener constante el orden de hooks en React.
   const candidateEvaluations = useMemo(() => {
     if (!isOpen) return [];
     const list = candidatePool.map((cand) =>
-      evaluateCandidateForVacancy(cand, candidateDetailedMap?.[cand.id], deferredVacancyForEval, schools)
+      evaluateCandidateForVacancy(cand, candidateDetailedMap?.[cand.id], deferredVacancyForEval, matchSchools)
     );
     list.sort((a, b) =>
       compareCandidateEvaluations(a, b, {
@@ -608,7 +613,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     candidatePool,
     candidateDetailedMap,
     deferredVacancyForEval,
-    schools,
+    matchSchools,
     cribaOptions.sortByResidenceProximity,
   ]);
 
@@ -624,13 +629,13 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   }, [isOpen, candidateEvaluations, cribaOptions, candidateTabFilter, candidateSearchQuery]);
 
   const funnelStats = useMemo(
-    () => computeCribaFunnelStats(candidateEvaluations, cribaOptions, schools),
-    [candidateEvaluations, cribaOptions, schools]
+    () => computeCribaFunnelStats(candidateEvaluations, cribaOptions, matchSchools),
+    [candidateEvaluations, cribaOptions, matchSchools]
   );
 
   const targetVacancySchool = useMemo(
-    () => selectedFilterSchool || resolveSchoolRecord(formData.codigoColegio, formData.nombreColegio, schools),
-    [selectedFilterSchool, formData.codigoColegio, formData.nombreColegio, schools]
+    () => selectedFilterSchool || resolveSchoolRecord(formData.codigoColegio, formData.nombreColegio, matchSchools),
+    [selectedFilterSchool, formData.codigoColegio, formData.nombreColegio, matchSchools]
   );
 
   const isPasVacancy = vacancyMode === 'no_docente' || isNonTeachingVacancy(formData);
@@ -921,7 +926,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   );
 
   const activeCribaEvaluations = candidateEvaluations.filter((ev) =>
-    matchesCribaOptions(ev, cribaOptions, schools)
+    matchesCribaOptions(ev, cribaOptions, matchSchools)
   );
 
   const locationDropdownValue = cribaOptions.filterSchoolId
@@ -1005,7 +1010,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         return assignedCandidateIds.includes(cand.id);
       }
       if (candidateTabFilter === 'recommended') {
-        return matchesCribaOptions(ev, cribaOptions, schools);
+        return matchesCribaOptions(ev, cribaOptions, matchSchools);
       }
       return true;
     })

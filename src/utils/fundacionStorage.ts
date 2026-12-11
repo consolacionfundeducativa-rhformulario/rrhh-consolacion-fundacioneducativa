@@ -952,10 +952,27 @@ const SCHOOL_CITY_PATTERNS_BY_CODIGO: Record<string, RegExp> = {
   '18': /\bzaragoza\b/,
 };
 
+/**
+ * Nombre, ciudad y código de cada ficha de centro ya normalizados. Las fichas no se modifican en
+ * el sitio (Ajustes guarda fichas nuevas), así que basta con calcularlo una vez por ficha.
+ */
+const schoolTextCache = new WeakMap<SchoolRecord, { name: string; city: string; code: string }>();
+
+const getSchoolTexts = (school: SchoolRecord) => {
+  let texts = schoolTextCache.get(school);
+  if (!texts) {
+    texts = {
+      name: normSchoolText(school.nombre),
+      city: normSchoolText(school.ciudad),
+      code: (school.codigo || '').trim().padStart(2, '0'),
+    };
+    schoolTextCache.set(school, texts);
+  }
+  return texts;
+};
+
 const scoreSchoolTextMatch = (school: SchoolRecord, rawNameNorm: string, baseNameNorm: string): number => {
-  const sName = normSchoolText(school.nombre);
-  const sCity = normSchoolText(school.ciudad);
-  const sCode = (school.codigo || '').trim().padStart(2, '0');
+  const { name: sName, city: sCity, code: sCode } = getSchoolTexts(school);
 
   if (sName === rawNameNorm || (baseNameNorm && sName === baseNameNorm)) {
     return 100;
@@ -1001,6 +1018,13 @@ const scoreSchoolTextMatch = (school: SchoolRecord, rawNameNorm: string, baseNam
 };
 
 /**
+ * Resoluciones ya hechas, por lista de centros. Cada candidato declara colegios con textos que
+ * se repiten entre cientos de candidatos: así cada texto se resuelve una sola vez.
+ */
+const schoolResolutionCache = new WeakMap<SchoolRecord[], Map<string, SchoolRecord | undefined>>();
+const SCHOOL_RESOLUTION_CACHE_LIMIT = 5000;
+
+/**
  * Resuelve la ficha de centro vigente en Ajustes (getSchoolsSettings) a partir de un código
  * (actual o heredado tipo COL-*) y/o nombre del colegio.
  */
@@ -1011,6 +1035,24 @@ export const resolveSchoolRecord = (
 ): SchoolRecord | undefined => {
   const schools = schoolsList && schoolsList.length > 0 ? schoolsList : getSchoolsSettings();
   if (!schools || schools.length === 0) return undefined;
+  let memo = schoolResolutionCache.get(schools);
+  if (!memo) {
+    memo = new Map();
+    schoolResolutionCache.set(schools, memo);
+  }
+  const key = `${codigoOrId || ''}\u0000${nombreFallback || ''}`;
+  if (memo.has(key)) return memo.get(key);
+  const resolved = resolveSchoolRecordUncached(codigoOrId, nombreFallback, schools);
+  if (memo.size >= SCHOOL_RESOLUTION_CACHE_LIMIT) memo.clear();
+  memo.set(key, resolved);
+  return resolved;
+};
+
+function resolveSchoolRecordUncached(
+  codigoOrId: string | undefined,
+  nombreFallback: string | undefined,
+  schools: SchoolRecord[]
+): SchoolRecord | undefined {
 
   const rawCode = (codigoOrId || '').trim();
   const upperCode = rawCode.toUpperCase();
@@ -1075,4 +1117,4 @@ export const resolveSchoolRecord = (
   }
 
   return undefined;
-};
+}

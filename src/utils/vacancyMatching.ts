@@ -1003,13 +1003,36 @@ function isZoneOnlyDeclaration(normText: string): boolean {
  * evitando falsos positivos por coincidencia de provincia (p. ej. "Vinaròs - Castellón" != "Castellón de la Plana",
  * "Caravaca de la Cruz - Murcia" != "Espinardo - Murcia", "Sede Central" != "Madrid - Chamartín").
  */
+/**
+ * Colegios ya resueltos a partir de cada texto de interés, por lista de centros. Los textos se
+ * repiten entre cientos de candidatos ("Colegio Ntra. Sra. Consolación-Burriana"): cada uno se
+ * resuelve una vez. El resultado se comparte, por eso es de solo lectura.
+ */
+const interestSchoolsCache = new WeakMap<SchoolRecord[], Map<string, readonly SchoolRecord[]>>();
+const INTEREST_SCHOOLS_CACHE_LIMIT = 5000;
+const NO_SCHOOLS: readonly SchoolRecord[] = Object.freeze([]);
+
 export function resolveSchoolsFromInterestText(
   interestText: string,
   schoolsList?: SchoolRecord[]
-): SchoolRecord[] {
+): readonly SchoolRecord[] {
   const schools = schoolsList && schoolsList.length > 0 ? schoolsList : getSchoolsSettings();
   const raw = (interestText || '').trim();
-  if (!raw || schools.length === 0) return [];
+  if (!raw || schools.length === 0) return NO_SCHOOLS;
+  let memo = interestSchoolsCache.get(schools);
+  if (!memo) {
+    memo = new Map();
+    interestSchoolsCache.set(schools, memo);
+  }
+  const hit = memo.get(raw);
+  if (hit) return hit;
+  const resolved = resolveSchoolsFromInterestTextUncached(raw, schools);
+  if (memo.size >= INTEREST_SCHOOLS_CACHE_LIMIT) memo.clear();
+  memo.set(raw, resolved);
+  return resolved;
+}
+
+function resolveSchoolsFromInterestTextUncached(raw: string, schools: SchoolRecord[]): readonly SchoolRecord[] {
 
   const parts = raw.split(/[;\n]/).map((p) => p.trim()).filter(Boolean);
   const resolved: SchoolRecord[] = [];
