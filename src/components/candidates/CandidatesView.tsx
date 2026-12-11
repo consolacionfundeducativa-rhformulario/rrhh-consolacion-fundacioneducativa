@@ -2874,6 +2874,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               <TabPostulaA
                 postulaA={currentDetailed.postulaA}
                 onChange={handleUpdatePostulaA}
+                vacancies={vacancies}
               />
             )}
 

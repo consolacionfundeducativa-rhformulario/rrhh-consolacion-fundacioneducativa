@@ -11,23 +11,38 @@ import {
   Search,
   X
 } from 'lucide-react';
-import { PostulaAInfo } from '../../types';
+import { PostulaAInfo, VacancyItem } from '../../types';
 import { COLEGIOS_CONSOLACION } from '../../data/candidateDetailsMock';
-import { MOCK_VACANCIES } from '../../data/mockData';
+import { isVacancyActive } from '../../utils/vacancyStatus';
 import { extractTextFromFile } from '../../utils/documentTextExtractor';
 
 interface TabPostulaAProps {
   postulaA: PostulaAInfo;
   onChange: (updated: PostulaAInfo) => void;
+  /** Vacantes para «Vacante específica a la que aplica». */
+  vacancies?: VacancyItem[];
 }
 
-export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) => {
+export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange, vacancies = [] }) => {
   const [showCvPreview, setShowCvPreview] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [schoolSearch, setSchoolSearch] = useState('');
   const cvFileRef = useRef<HTMLInputElement>(null);
   const latestPostulaRef = useRef(postulaA);
   latestPostulaRef.current = postulaA;
+
+  // Vacantes activas y, si la ficha ya guarda otra (de un curso anterior o del formulario), también
+  // esa: antes la lista estaba vacía y el desplegable mostraba «Candidatura espontánea» aunque la
+  // ficha dijera otra cosa.
+  const vacancyOptions = React.useMemo(() => {
+    const labels = vacancies
+      .filter(isVacancyActive)
+      .map((v) => [v.puestoVacante, v.nombreColegio].filter(Boolean).join(', '))
+      .filter(Boolean);
+    const current = (postulaA.vacanteEspecifica || '').trim();
+    if (current && !labels.includes(current)) labels.unshift(current);
+    return Array.from(new Set(labels));
+  }, [vacancies, postulaA.vacanteEspecifica]);
 
   const nivelesOptions = [
     { id: 'Infantil', label: 'Educación Infantil (0-6 años)' },
@@ -413,9 +428,9 @@ export const TabPostulaA: React.FC<TabPostulaAProps> = ({ postulaA, onChange }) 
             className="w-full px-3.5 py-2.5 text-sm font-medium rounded-xl border border-neutral-300 focus:outline-none focus:border-amber-600 bg-white text-neutral-950 cursor-pointer"
           >
             <option value="">Candidatura espontánea / Bolsa general</option>
-            {MOCK_VACANCIES.map((v) => (
-              <option key={v.id} value={v.title}>
-                {v.title} ({v.department})
+            {vacancyOptions.map((label) => (
+              <option key={label} value={label}>
+                {label}
               </option>
             ))}
           </select>
