@@ -1849,9 +1849,11 @@ export default function App() {
                   vacancies={vacancies}
                   candidates={activeCandidatesForCourse}
                   candidateDetailedMap={candidateDetailedMap}
-                  onOpenVacancyCandidates={(vac) => {
-                    setCurrentNav('vacantes');
+                  onOpenVacancyCriba={(cribaContext) => {
+                    setResumeCribaContext(cribaContext);
+                    setCurrentNav(cribaContext.returnNav || 'vacantes');
                   }}
+                  onOpenVacancies={() => setCurrentNav('vacantes')}
                   theme={currentTheme}
                 />
               </React.Suspense>

@@ -165,6 +165,8 @@ export const CandidateColegiosInteresBadge: React.FC<CandidateColegiosInteresBad
                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                   : evaluation.zoneStatus === 'zone_match'
                   ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                  : evaluation.zoneStatus === 'network_wide'
+                  ? 'bg-sky-50 text-sky-700 border border-sky-200'
                   : evaluation.passesZona
                   ? 'bg-neutral-100 text-neutral-700 border border-neutral-200'
                   : 'bg-rose-50 text-rose-700 border border-rose-200'
@@ -174,6 +176,8 @@ export const CandidateColegiosInteresBadge: React.FC<CandidateColegiosInteresBad
                 ? 'Colegio exacto'
                 : evaluation.zoneStatus === 'zone_match'
                 ? 'Misma zona'
+                : evaluation.zoneStatus === 'network_wide'
+                ? 'Toda la red'
                 : evaluation.zoneStatus === 'residence_match'
                 ? 'Reside en zona'
                 : 'Otra zona'}

@@ -107,8 +107,10 @@ export const DashboardPulseStats: React.FC<DashboardPulseStatsProps> = ({
     let thisMonthCount = 0;
     let latestIso = '';
 
+    // Cada candidato cuenta una sola vez: solo docente, solo PAS o ambos.
     let docenteCount = 0;
     let pasCount = 0;
+    let bothCount = 0;
 
     const etapaCounts = new Map<VacancyEtapa, number>();
     const schoolCounts = new Map<string, number>();
@@ -127,8 +129,9 @@ export const DashboardPulseStats: React.FC<DashboardPulseStatsProps> = ({
       const etapas = resolveEtapasForCandidate(c, det);
       const hasDocente = etapas.some((e) => e !== 'PAS');
       const hasPas = etapas.includes('PAS');
-      if (hasDocente) docenteCount += 1;
-      if (hasPas) pasCount += 1;
+      if (hasDocente && hasPas) bothCount += 1;
+      else if (hasDocente) docenteCount += 1;
+      else if (hasPas) pasCount += 1;
 
       etapas.forEach((et) => {
         etapaCounts.set(et, (etapaCounts.get(et) || 0) + 1);
@@ -170,10 +173,12 @@ export const DashboardPulseStats: React.FC<DashboardPulseStatsProps> = ({
       else nextInterviewDateLabel = formatShortIsoEs(nextInterview.date);
     }
 
-    const totalCategorized = docenteCount + pasCount;
-    const docentePct =
-      totalCategorized > 0 ? Math.round((docenteCount / totalCategorized) * 100) : 0;
-    const pasPct = totalCategorized > 0 ? 100 - docentePct : 0;
+    const totalCandidates = candidates.length;
+    const percentOf = (count: number) =>
+      totalCandidates > 0 ? Math.round((count / totalCandidates) * 100) : 0;
+    const docentePct = percentOf(docenteCount);
+    const pasPct = percentOf(pasCount);
+    const bothPct = percentOf(bothCount);
 
     let topEtapa: { label: string; count: number } | null = null;
     etapaCounts.forEach((count, key) => {
@@ -201,8 +206,10 @@ export const DashboardPulseStats: React.FC<DashboardPulseStatsProps> = ({
       completedInterviewsCount,
       docenteCount,
       pasCount,
+      bothCount,
       docentePct,
       pasPct,
+      bothPct,
       topEtapa: topEtapa as { label: string; count: number } | null,
       topSchool: topSchool as { name: string; count: number } | null,
       schoolsCoveredCount: schoolCounts.size,
@@ -333,12 +340,18 @@ export const DashboardPulseStats: React.FC<DashboardPulseStatsProps> = ({
               className="h-full bg-violet-500 transition-all duration-300"
               style={{ width: `${stats.pasPct}%` }}
             />
+            <div
+              className="h-full bg-indigo-300 transition-all duration-300"
+              style={{ width: `${stats.bothPct}%` }}
+            />
           </div>
         </div>
 
         <div className="mt-4 pt-3 border-t border-neutral-100 flex items-center justify-between gap-2 text-xs text-neutral-600 tabular-nums">
           <span className="truncate">
-            {stats.docentePct}% docentes · {stats.pasPct}% perfiles PAS
+            {stats.bothCount > 0
+              ? `${stats.bothCount} optan a docente y PAS`
+              : `${stats.docentePct}% docentes · ${stats.pasPct}% PAS`}
           </span>
           <ChevronRight className="w-3.5 h-3.5 text-neutral-400 group-hover:text-violet-600 group-hover:translate-x-0.5 transition-all shrink-0" />
         </div>

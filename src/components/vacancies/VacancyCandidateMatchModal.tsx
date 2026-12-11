@@ -1070,6 +1070,11 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                             Misma zona ({effectiveTargetSchool?.zona || ev.vacancyZoneLabel})
                           </span>
                         )}
+                        {ev.zoneStatus === 'network_wide' && (
+                          <span className="text-[11px] font-semibold text-sky-800 bg-sky-50 px-2 py-0.5 rounded-full border border-sky-200">
+                            Toda la red
+                          </span>
+                        )}
                         {ev.zoneStatus === 'residence_match' && (
                           <span className="text-[11px] font-medium text-neutral-700 bg-neutral-100 px-2 py-0.5 rounded-full border border-neutral-200">
                             Reside en zona
