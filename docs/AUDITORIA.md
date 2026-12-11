@@ -8,8 +8,8 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 
 > Numeración: aquí las PR se cuentan por bloques. En GitHub, la PR 1 es la #2, la PR 2 la #3, la
 > PR 3 la #4, las PR 4 y 5 (sistema de diseño: Panel y Vacantes) van juntas en la #5, la PR 6
-> (formulario de vacante y criba) es la #6, la PR 7 (directorio de Candidatos) es la #7 y la PR 8
-> (ficha del aspirante) es la #8.
+> (formulario de vacante y criba) es la #6, la PR 7 (directorio de Candidatos) es la #7, la PR 8
+> (ficha del aspirante) es la #8 y la PR 9 (pestañas de la ficha) es la #9.
 
 ---
 
@@ -21,7 +21,7 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 | 2 | Carga relámpago: capa de datos con caché local, sincronización incremental y troceado del código | ✅ Hecho (PR 2) · falta ejecutar el SQL (§ 5) |
 | 3 | Motor de propuesta automática de candidatos: rápido, coherente y explicable | ✅ Hecho (PR 3) |
 | 4 | Sistema de diseño (1.ª parte): tokens, componentes base, Panel y barra lateral; copia de seguridad real | ✅ Hecho (PR 4) |
-| 5 | Sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ En curso: Vacantes (PR 5), formulario de vacante y criba (PR 6), directorio de Candidatos (PR 7) y marco de la ficha con sus datos personales (PR 8) hechos; siguen las demás pestañas de la ficha (§ 6) |
+| 5 | Sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ En curso: Vacantes (PR 5), formulario de vacante y criba (PR 6), directorio de Candidatos (PR 7), marco de la ficha con sus datos personales (PR 8) y las pestañas Titulación, Candidatura y Documentación (PR 9) hechos; siguen Valoración, Próximo curso y la ventana de ficha rápida (§ 6) |
 | 6 | Flujos de trabajo y simplificación de funciones (Ajustes, lo último) | Pendiente |
 | — | Autenticación y seguridad de acceso a datos (RLS) | 🕊️ Aplazado a petición del equipo: se revisará más adelante |
 
@@ -57,7 +57,9 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 La clave `anon` de Supabase va dentro del JavaScript de la web (es normal), pero las políticas RLS
 actuales son "permitir todo". Cualquiera que abra la web puede leer o modificar los
 3.536 expedientes con una simple llamada REST. Es la prioridad número uno del bloque de
-autenticación aplazado (ver § 7).
+autenticación aplazado (ver § 7). Mientras siga así, la ficha no pide datos bancarios ni de la
+Seguridad Social (IBAN, NAF): la pestaña Documentación solo anota qué papeles ha entregado cada
+persona (PR 9).
 
 ---
 
@@ -536,6 +538,55 @@ directorio y Vacantes, igual que antes. Las únicas escrituras intentadas son la
 hace fallar a propósito; sin errores. Abrir una ficha: 0,05 s. Rastreo de tics en toda la
 aplicación: 235, 43 y 147 → **223, 41 y 147**.
 
+### PR 9 · Candidatos: pestañas Titulación, Candidatura y Documentación (sistema de diseño, sexta parte)
+
+Objetivo: que estas tres pestañas enseñen lo que dice la ficha tal como está guardado, se editen
+igual que Datos personales (con la barra «Hay cambios sin guardar» de la PR 8) y dejen de simular
+archivos, comprobaciones y envíos a Drive.
+
+| | Antes | Ahora |
+|---|---|---|
+| Titulación | Un modo «Editar titulación» con su propio «Guardar cambios» verde; cuatro tarjetas de resumen y cuadrados de colores; «Grado Universitario» y «Universidad no especificada» cuando no constaba; nombres de archivo inventados («Certificado_Ingles_B2.pdf»); tarjetas de documentos con estados de ejemplo, «Ver ficha» y «Confirmar acreditación», que no comprobaba nada | Dos bloques siempre editables que se guardan con la barra de la ficha: «Estudios» (primera y segunda titulación, máster y especialidad de Magisterio) y «DECA e idiomas» (la DECA, el nivel de los cuatro idiomas, quién certifica el inglés y el certificado de capacitación). Lo que no consta queda vacío |
+| Subir títulos | Un botón por título que guardaba el nombre del archivo pero no el archivo (ninguna de las 3.536 fichas lo había usado) | Fuera: los títulos están en la carpeta de Drive de cada aspirante |
+| Idiomas | El desplegable no tenía «Sí» ni «No»: un inglés guardado como «Sí» salía como «Sin acreditar» | Se ve lo guardado: «Sí, sin nivel», «No» o el nivel, de A1 a C2 |
+| Etapas | Cinco etapas: faltaba Administración y servicios, que marcan 67 fichas | Seis casillas; lo que no encaja en ninguna sale como «También indicó: …» |
+| Colegios | Una lista con buscador y los nombres largos | Casillas con el nombre corto («Sede Central», «Madrid»…); los colegios guardados con otra grafía («Vinaroz», «Ciutadella», «Murcia») se reconocen |
+| Vinculación y cómo conoció la oferta | Desplegables con opciones inventadas que no incluían lo guardado: todo el mundo salía con «Sin vinculación previa» y «Web oficial Colegios Consolación» | Campos con lo guardado («Ninguna» en 2.460 fichas, «Antiguo/a alumno/a» en 168); la vinculación sugiere las respuestas más frecuentes |
+| CV | Otro bloque de CV, con «1.4 MB» cuando no constaba el tamaño y «Ver resumen» | Fuera: el CV se sube y se lee en Datos personales (PR 8) |
+| Documentación | Seis tarjetas con «Subir…» y «Ver»: al subir se guardaban el nombre, el texto leído del documento (DNI, cuenta bancaria…) y, como fecha de expedición, la del día; campos de NIF, NAF e IBAN | «Documentación para el contrato»: seis casillas para marcar lo que ha entregado, con la fecha de expedición del certificado de delitos sexuales, y abajo «Ha entregado 2 de 6». Los documentos se guardan en su carpeta de Drive, no aquí |
+| Sincronizar con Google Drive | Creaba una carpeta con los apellidos y subía archivos de texto de relleno con el nombre de cada documento o, si no había ninguno, un .txt con el NIF, el NAF y el IBAN en claro | Fuera |
+
+**Arreglos**
+- Avisos en ámbar cuando un dato parece descolocado, sin tocar el dato: «Es el año de la primera
+  titulación, no unos estudios.», «Parece una mención de Magisterio, no un máster.», «No parece un
+  año.», «Parece la respuesta a si hizo prácticas, no un centro.» y «Parece la lista de colegios
+  que eligió, no una vacante.» Ver § 7, *Columnas descolocadas*.
+- La vacante ofrece las vacantes activas y conserva lo guardado aunque no sea una de ellas; un
+  «undefined» guardado como comentario ya no se enseña.
+- La casilla de prácticas y el centro de prácticas se ven siempre. Antes el centro solo salía con
+  la casilla marcada (lo está en 15 fichas) y pulsar «No» borraba el centro guardado.
+- Documentación: marcar deja el documento como «Válido» y desmarcar, como «Pendiente». La fecha
+  de expedición ya no se rellena con la del día.
+
+**Piezas nuevas del sistema**: `CheckboxField` (casilla con su etiqueta y ayuda enlazada),
+`FormField` con `hintTone="attention"` (ayuda en ámbar para avisar de algo del dato) y
+`candidates/fichaHints.ts` (niveles de idioma y avisos de datos descolocados). Se borra
+`syncCandidateFolderAndFilesToDrive` de `googleDrive.ts`; la exportación completa a Drive de
+*Ajustes* se revisa con Ajustes.
+
+**Más ligero**: Titulación pasa de 1.127 a 198 líneas, Candidatura de 581 a 232 y Documentación de
+623 a 104; la parte de Candidatos, de 292 a 244 KB.
+
+**Verificación**: `tsc --noEmit` ✔ · `vite build` ✔ · pruebas en el navegador con los datos reales y
+las escrituras bloqueadas ✔ (41 comprobaciones): sin textos de relleno; los avisos de segunda
+titulación, máster, prácticas y vacante salen donde toca y el dato se ve tal cual; un inglés «Sí»
+sale como «Sí, sin nivel» y, al cambiarlo a B2, sale la barra y la cabecera dice «Inglés B2»;
+«Descartar» lo deja como estaba; marcar un colegio o el certificado de delitos sexuales saca la
+barra (y la fecha de expedición, y «Ha entregado 1 de 6»); mirar sin tocar no la saca. Sin
+desbordes a 390 px en las tres pestañas. Flujos de la ficha (PR 8) y del directorio (PR 7), igual
+que antes. 0 escrituras y sin errores. Rastreo de tics en toda la aplicación: 223, 41 y 147 →
+**223, 40 y 142**.
+
 ---
 
 ## 5. Pendiente de aplicar en Supabase (PR 2)
@@ -607,6 +658,14 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   (`buttonIcon` con `StatusDot`). Etiqueta, campo y ayuda, con `FormField`.
 - **Nunca se rellena un dato que falta**: ni notas, ni niveles, ni archivos, fechas o sellos de
   ejemplo. Si no consta, no se enseña (o se dice que no consta).
+- **Un dato que parece descolocado se enseña tal cual**, con una nota en ámbar debajo
+  (`FormField hintTone="attention"`) que dice lo que parece («Es un año, no unos estudios.»). La
+  pantalla no lo corrige ni lo reinterpreta: eso se decide y se hace en la base de datos.
+- Un sí o no es una casilla (`CheckboxField`), con su etiqueta al lado y, si hace falta, una
+  ayuda debajo; nunca dos botones de colores. Un desplegable incluye siempre el valor guardado,
+  aunque no sea una de sus opciones, para no enseñar otro en su lugar.
+- La ficha no guarda copias de documentos ni datos bancarios: anota lo que se ha entregado y enlaza
+  la carpeta de Drive.
 - **Lo que exporta `ui/index.ts` entra en el JavaScript inicial.** Las piezas grandes (ventana,
   menú, campos) se importan por su ruta desde las pantallas que se cargan aparte.
 - **Textos**: los títulos escritos en mayúsculas se muestran en tipo oración con
@@ -619,11 +678,16 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
 1. ~~Vacantes (docentes y no docentes)~~: hecho en la PR 5.
 2. ~~Formulario de vacante y criba~~: hecho en la PR 6. Queda trocear el formulario (2.726 líneas)
    en bloques y repasar las fichas imprimibles, que se dejan para el paso de impresión.
-3. Candidatos: ~~directorio~~ (hecho en la PR 7) y ~~marco de la ficha y datos personales~~ (PR 8);
-   quedan las pestañas Titulación, Candidatura, Documentación, Valoración y Próximo curso (aún con
-   títulos grandes, tarjetas de colores y botones propios; Titulación tiene su modo «Editar» con
-   otro «Guardar cambios») y las altas (nuevo candidato, importar desde CSV, Formularios Google y
-   la ventana de duplicados).
+3. Candidatos: ~~directorio~~ (hecho en la PR 7), ~~marco de la ficha y datos personales~~ (PR 8)
+   y ~~Titulación, Candidatura y Documentación~~ (PR 9). Quedan:
+   - **Valoración**: cada evaluación que se añade suma 10 sobre 10 (las competencias están fijas
+     en 5 y no se pueden mover); la cabecera enseña un «Baremo: … / 10» que se calcula solo aunque
+     nadie haya baremado; y 3.518 fichas traen una entrevista que nadie ha hecho (la pone la
+     importación, § 7). Hay que decir «Sin valorar», no presentar esa entrevista como hecha y
+     decidir si el baremo automático con deslizadores tiene sentido.
+   - **Próximo curso** (`TabIncluirBolsa`, 970 líneas) y la ventana de vista previa de un candidato
+     (`CandidateModal`, que aún enseña la nota de relleno).
+   - Las altas: nuevo candidato, importar desde CSV, Formularios Google y la ventana de duplicados.
 4. Calendario (la cabecera se parte en dos líneas), Informes (botones de siete colores), Comparar
    (pestañas de colores que se desbordan), Archivo («1 cursos registrados»; «Borrado total» en la
    cabecera, demasiado a mano) y la búsqueda por palabras.
@@ -667,15 +731,40 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   Comparar, en el listado imprimible del directorio («Media Baremación … / 5.0»), en la ficha
   imprimible de la vacante, en `CandidateModal` y en la importación de *Ajustes*. Se quita con esas
   pantallas.
-- **Idiomas descolocados en las fichas importadas antes del formulario actual.** En las 144 fichas
-  que guardan la respuesta original del formulario, los idiomas coinciden. En el resto, el inglés
-  dice «Sí» o «No» y el francés trae un nivel en 2.824 fichas (el 80 %); en 1.217 se responde «No»
-  al inglés pero se da la entidad que lo certifica (Cambridge, EOI…). Parece que al importar el CSV
-  antiguo las columnas se desplazaron y el «nivel de francés» sea en realidad el de inglés. La
-  ficha ya solo enseña niveles de verdad y no el francés, pero **la criba sí los usa**: da por
-  bueno el inglés con un «Sí» y, en una vacante que pida francés, lo daría por acreditado a 2.824
-  personas.
-  Conviene revisarlo con el CSV original antes de fiarse del idioma en la criba.
+- **Columnas descolocadas en la importación antigua.** Las 171 fichas que guardan la respuesta
+  original del formulario tienen cada dato en su sitio (el inglés trae un nivel en 114 y «Sí» o
+  «No» en 5). En las otras 3.365, importadas de un CSV anterior, varios campos traen la respuesta
+  de la columna de al lado:
+  - Segunda titulación: un año en 2.357 fichas, casi siempre el de la primera titulación (2.348).
+  - Máster: una mención de Magisterio en 874 (Pedagogía Terapéutica, Inglés, Educación Física,
+    Audición y Lenguaje…).
+  - Inglés: «Sí» o «No» en 3.093 y un nivel en solo 34, mientras el francés trae un nivel en
+    2.801; en 1.268 se responde «No» al inglés pero se da la entidad que lo certifica (Cambridge,
+    EOI…). Parece que el «nivel de francés» es el de inglés, y no se sabe a qué pregunta responde
+    el «Sí» o «No».
+  - Centro de prácticas: «Sí» o «No» en 3.212 (la respuesta a si hizo prácticas en un colegio de
+    la red), con la casilla de prácticas marcada en 5.
+  - Vacante: la lista de colegios que eligió en 3.316, que ya consta en sus colegios de interés.
+
+  La ficha enseña cada dato tal cual con un aviso en ámbar, sin cambiarlo (PR 9). **La criba sí
+  los usa**: da por bueno el inglés con un «Sí» y, en una vacante que pida francés, lo daría por
+  acreditado a 2.826 personas; un año o una lista de colegios no le suman nada.
+
+  **Reparación propuesta (no aplicada: espera el visto bueno del equipo).** Antes, una copia de
+  las fichas en un esquema que no se publique; después, en toda la tabla:
+  1. Prácticas: marcar la casilla donde el centro dice «Sí» (160 fichas) y vaciar el centro donde
+     dice «Sí» o «No» (3.221).
+  2. Segunda titulación: vaciar los estudios cuando son el año de la primera titulación (2.355).
+  3. Vacante: vaciarla cuando es una lista de colegios (3.323; todas tienen ya sus colegios de
+     interés marcados).
+
+  Los idiomas y las menciones no se pueden arreglar con seguridad sin el CSV original.
+- **La importación de CSV (`csvParser.ts`) rellena lo que falta con datos de ejemplo**: teléfono
+  600000000, correo `{DNI}@consolacion.edu`, 3 años de experiencia si no consta el año del título,
+  «Grado Universitario», nota 4,8, un nombre de archivo de CV hecho con el nombre de la persona y una entrevista que no ha
+  ocurrido (fecha del día de la importación, «Comité de Selección Colegios Consolación», «En
+  Proceso»). Por eso 3.518 fichas traen esa entrevista, 3.335 con la misma fecha. Se quita con las
+  altas; la pestaña Valoración no debe presentarla como hecha.
 - El script de Google Forms (`supabase.ts`) y la importación de CSV (`csvParser.ts`) ponen
   `bilingual_level = C1` cuando hay valenciano o catalán, aunque no conste el inglés, y si no hay
   CV dejan como enlace de Drive la carpeta general. Se corrige con *Ajustes* y las altas.
@@ -697,9 +786,10 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   estado, candidatos y criba) cuando haya que volver a tocarlo.
 - La ventana de duplicados no se cierra con Escape y sigue con el estilo antiguo, igual que
   «Nuevo candidato» e «Importar desde CSV»: van con el bloque de altas.
-- Los avisos de las pestañas de la ficha (titulación, documentación, valoración y próximo curso) y
-  de las altas siguen diciendo «Supabase», «registrado/a» o «¡…!»; se reescriben con esas
-  pantallas. Los de guardar y cambiar el estado ya están en castellano llano (PR 8).
+- Los avisos de Próximo curso, de la cita y de las altas siguen diciendo «Supabase», «registrado/a»
+  o «¡…!»; se reescriben con esas pantallas. Los de guardar y cambiar el estado ya están en
+  castellano llano (PR 8), y Titulación, Candidatura y Documentación ya no tienen avisos propios:
+  sus cambios esperan en la barra de la ficha (PR 9).
 - Cada pantalla pinta su propio aviso flotante (App, Ajustes, Informes, Calendario, Comparar,
   Archivo y las ventanas de impresión), casi todos con destellos y sin anunciarse a los lectores de
   pantalla. Con el marco común, convertir el de Vacantes y Candidatos en componente de `ui/`.

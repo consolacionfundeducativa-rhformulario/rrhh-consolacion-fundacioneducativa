@@ -1197,43 +1197,6 @@ export async function syncFullCandidateBundleToDrive(
 }
 
 /**
- * Ensures Google authentication, creates folder with candidate surname in configured root folder,
- * and uploads all candidate documentation files into it.
- */
-export async function syncCandidateFolderAndFilesToDrive(
-  apellidos: string,
-  documents: { name: string; content?: string | Blob; mimeType?: string }[],
-  explicitToken?: string | null,
-  parentFolderId?: string
-): Promise<{ folderId: string; folderUrl: string; uploadedFiles: { name: string; url: string }[] }> {
-  let token = explicitToken || getWorkspaceAccessToken();
-  if (!token) {
-    token = await authenticateGoogleDrive();
-  }
-
-  const folderRes = await findOrCreateCandidateDriveFolder(apellidos, parentFolderId, token);
-
-  const uploadedFiles: { name: string; url: string }[] = [];
-  for (const docItem of documents) {
-    const uploadRes = await uploadFileToDriveFolder(
-      folderRes.folderId,
-      docItem.name,
-      docItem.content || `Documento oficial de selección: ${docItem.name} (${apellidos})`,
-      docItem.mimeType || 'text/plain;charset=utf-8',
-      token,
-      true
-    );
-    uploadedFiles.push({ name: docItem.name, url: uploadRes.webViewLink });
-  }
-
-  return {
-    folderId: folderRes.folderId,
-    folderUrl: folderRes.folderUrl,
-    uploadedFiles,
-  };
-}
-
-/**
  * Downloads or exports a Google Drive file and extracts readable text for full-text search & snippets.
  */
 export async function readDriveFileText(

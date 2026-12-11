@@ -81,12 +81,14 @@ interface FormFieldProps {
   label: React.ReactNode;
   /** Texto de ayuda bajo el campo; se enlaza con él para los lectores de pantalla. */
   hint?: React.ReactNode;
+  /** `attention`: la ayuda avisa de algo que revisar (ámbar). */
+  hintTone?: 'muted' | 'attention';
   className?: string;
   children: React.ReactElement<{ id?: string; 'aria-describedby'?: string }>;
 }
 
 /** Etiqueta, campo y ayuda, siempre con la misma medida. */
-export const FormField: React.FC<FormFieldProps> = ({ id, label, hint, className, children }) => {
+export const FormField: React.FC<FormFieldProps> = ({ id, label, hint, hintTone = 'muted', className, children }) => {
   const hintId = hint ? `${id}-ayuda` : undefined;
   const field = React.cloneElement(children, {
     id: children.props.id || id,
@@ -99,10 +101,52 @@ export const FormField: React.FC<FormFieldProps> = ({ id, label, hint, className
       </label>
       {field}
       {hint ? (
-        <p id={hintId} className="mt-1.5 text-xs text-neutral-500">
+        <p id={hintId} className={cx('mt-1.5 text-xs', hintTone === 'attention' ? 'text-amber-800' : 'text-neutral-500')}>
           {hint}
         </p>
       ) : null}
     </div>
+  );
+};
+
+interface CheckboxFieldProps
+  extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type' | 'onChange' | 'children'> {
+  label: React.ReactNode;
+  /** Aclaración bajo la etiqueta; se enlaza con la casilla para los lectores de pantalla. */
+  hint?: React.ReactNode;
+  onChange: (checked: boolean) => void;
+}
+
+/** Casilla con su etiqueta: toda la línea se puede pulsar. */
+export const CheckboxField: React.FC<CheckboxFieldProps> = ({ label, hint, onChange, className, id, ...rest }) => {
+  const autoId = React.useId();
+  const inputId = id || autoId;
+  const hintId = hint ? `${inputId}-ayuda` : undefined;
+  return (
+    <label
+      htmlFor={inputId}
+      className={cx(
+        'flex items-start gap-2.5 text-sm text-neutral-800 select-none',
+        rest.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
+        className
+      )}
+    >
+      <input
+        {...rest}
+        id={inputId}
+        type="checkbox"
+        aria-describedby={hintId}
+        onChange={(e) => onChange(e.target.checked)}
+        className="mt-0.5 size-4 shrink-0 rounded accent-brand-600"
+      />
+      <span className="min-w-0">
+        <span className="block">{label}</span>
+        {hint ? (
+          <span id={hintId} className="mt-0.5 block text-xs text-neutral-500">
+            {hint}
+          </span>
+        ) : null}
+      </span>
+    </label>
   );
 };

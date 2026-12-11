@@ -2636,13 +2636,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
             )}
 
             {activeTab === 2 && (
-              <TabTitulacion
-                titulacion={currentDetailed.titulacion}
-                onChange={handleUpdateTitulacion}
-                candidateDetailed={currentDetailed}
-                candidateSummary={activeCand}
-                onSave={handleSaveData}
-              />
+              <TabTitulacion titulacion={currentDetailed.titulacion} onChange={handleUpdateTitulacion} />
             )}
 
             {activeTab === 3 && (
@@ -2650,18 +2644,13 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 postulaA={currentDetailed.postulaA}
                 onChange={handleUpdatePostulaA}
                 vacancies={vacancies}
+                schoolLabel={getSchoolLabel}
               />
             )}
 
             {activeTab === 4 && (
               <TabAdministracion
                 administracion={currentDetailed.administracion}
-                candidateApellidos={currentDetailed.personal.apellidos}
-                candidateName={`${currentDetailed.personal.nombre} ${currentDetailed.personal.apellidos}`.trim() || activeCand?.name}
-                driveFolderUrl={currentDetailed.driveFolderUrl}
-                onDriveFolderLinked={(folderUrl) =>
-                  updateCurrentDraft((base) => ({ ...base, driveFolderUrl: folderUrl }))
-                }
                 onChange={handleUpdateAdministracion}
               />
             )}
