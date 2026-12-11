@@ -356,7 +356,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {user?.email || 'admin@colegiosconsolacion.com'}
                 </p>
                 <span className="inline-block mt-0.5 text-[10px] font-black uppercase text-amber-300 bg-amber-400/20 px-1.5 py-0.5 rounded border border-amber-400/30">
-                  Administrador Total
+                  Administrador
                 </span>
               </div>
             </div>
