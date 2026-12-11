@@ -57,16 +57,16 @@ import {
 } from './utils/candidateCourseFilter';
 import { dedupeCandidatesById, sortCandidatesByRegistrationDateDesc } from './utils/candidateDateSort';
 import { isNonTeachingVacancy } from './utils/vacancyMatching';
+import { isVacancyActive } from './utils/vacancyStatus';
 import { runAutomatic1YearRgpdArchiving } from './utils/autoArchiveRgpd';
 import { DEFAULT_SYSTEM_LOGO_URL } from './components/ConsolacionLogo';
 import { Sidebar } from './components/Sidebar';
 import { DashboardHeader } from './components/DashboardHeader';
-import { KpiCards } from './components/KpiCards';
-import { DashboardPulseStats } from './components/DashboardPulseStats';
-import { DistributionBlock } from './components/DistributionBlock';
 import { VacanciesBlock } from './components/VacanciesBlock';
+import { PanelStats } from './components/panel/PanelStats';
+import { DemandBlock } from './components/panel/DemandBlock';
+import { InterviewsBlock } from './components/panel/InterviewsBlock';
 import { RecentGoogleFormsModule } from './components/RecentGoogleFormsModule';
-import { RecentActivityAndInterviews } from './components/RecentActivityAndInterviews';
 import type { SettingsTab } from './components/settings/SettingsView';
 import { PlaceholderView } from './components/PlaceholderView';
 import { CandidateModal } from './components/CandidateModal';
@@ -154,10 +154,6 @@ const ArchiveView = lazyNamed(loadArchiveView, 'ArchiveView');
 const SettingsView = lazyNamed(loadSettingsView, 'SettingsView');
 const KeywordSearchView = lazyNamed(loadKeywordSearchView, 'KeywordSearchView');
 const SearchModal = lazyNamed(loadSearchModal, 'SearchModal');
-const OpenVacancyMatchBanner = lazyNamed(
-  () => import('./components/candidates/OpenVacancyMatchBanner'),
-  'OpenVacancyMatchBanner'
-);
 const RemindersDrawerModal = lazyNamed(
   () => import('./components/calendar/RemindersDrawerModal'),
   'RemindersDrawerModal'
@@ -201,6 +197,13 @@ export default function App() {
     }
   }, [themeId]);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  // "Nueva vacante" desde el panel: abre el formulario al llegar a Vacantes
+  const [pendingNewVacancy, setPendingNewVacancy] = useState(false);
+  const openNewVacancyForm = React.useCallback(() => {
+    setPendingNewVacancy(true);
+    React.startTransition(() => setCurrentNav('vacantes'));
+  }, []);
+  const handleNewVacancyRequestHandled = React.useCallback(() => setPendingNewVacancy(false), []);
   const [academicYear, setAcademicYear] = useState('2026/27');
 
   // Fundacion Settings (logo and info)
@@ -351,61 +354,43 @@ export default function App() {
   );
 
   const kpiMetrics = React.useMemo(() => {
-    let advancedCount = 0;
-    let completedCandidatesCount = 0;
+    // El estado real de cada candidato es estadoGeneral (la ficha); el campo stage del
+    // resumen no se actualiza nunca y siempre vale "revision".
+    let hiredCount = 0;
+    let aptoCount = 0;
+    let interviewedCount = 0;
     for (const c of activeCandidatesForCourse) {
-      if (c.stage === 'entrevista' || c.stage === 'simulacion' || c.stage === 'oferta' || c.stage === 'contratado') {
-        advancedCount += 1;
-      }
-      if (c.stage === 'contratado' || c.stage === 'descartado') {
-        completedCandidatesCount += 1;
-      }
+      const estado = (candidateDetailedMap[c.id] || c.detailedData)?.estadoGeneral;
+      if (estado === 'Contratado') hiredCount += 1;
+      else if (estado === 'Apto') aptoCount += 1;
+      else if (estado === 'Entrevistado') interviewedCount += 1;
     }
     let openVacanciesCount = 0;
-    let closedVacanciesCount = 0;
+    let openDocenteVacancies = 0;
+    let openNoDocenteVacancies = 0;
     let docenteVacanciesCount = 0;
     let noDocenteVacanciesCount = 0;
     for (const v of vacancies) {
-      if (v.estadoProceso !== 'Cerrada' && v.estadoProceso !== 'Descartada') {
+      const nonTeaching = isNonTeachingVacancy(v);
+      if (nonTeaching) noDocenteVacanciesCount += 1;
+      else docenteVacanciesCount += 1;
+      if (isVacancyActive(v)) {
         openVacanciesCount += 1;
-      }
-      if (v.estadoProceso === 'Cerrada' || v.estadoProceso === 'Incorporación' || v.estadoProceso === 'Seguimiento') {
-        closedVacanciesCount += 1;
-      }
-      if (isNonTeachingVacancy(v)) {
-        noDocenteVacanciesCount += 1;
-      } else {
-        docenteVacanciesCount += 1;
+        if (nonTeaching) openNoDocenteVacancies += 1;
+        else openDocenteVacancies += 1;
       }
     }
     return {
-      advancedCount,
+      hiredCount,
+      aptoCount,
+      interviewedCount,
       openVacanciesCount,
-      completedCount: closedVacanciesCount + completedCandidatesCount,
+      openDocenteVacancies,
+      openNoDocenteVacancies,
       docenteVacanciesCount,
       noDocenteVacanciesCount,
     };
-  }, [activeCandidatesForCourse, vacancies]);
-
-  const panelInterviews = React.useMemo(
-    () =>
-      calendarEvents
-        .filter((event) => event.category === 'entrevistas')
-        .map((event) => ({
-          id: event.id,
-          candidateName: event.linkedName || event.title,
-          candidateSpecialty: '',
-          time: event.startTime || '',
-          date: event.date,
-          type:
-            event.locationType === 'videollamada'
-              ? ('Online (Google Meet)' as const)
-              : ('Presencial (Despacho Dirección)' as const),
-          interviewers: event.interviewers,
-          status: event.status === 'completado' ? ('completada' as const) : ('confirmada' as const),
-        })),
-    [calendarEvents]
-  );
+  }, [activeCandidatesForCourse, candidateDetailedMap, vacancies]);
 
   // Modals and selection state
   const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
@@ -1856,68 +1841,53 @@ export default function App() {
             <div>
               {/* A. CABECERA / BANNER SUPERIOR */}
               <DashboardHeader
-                theme={currentTheme}
-                onNewVacancyClick={() => setCurrentNav('vacantes')}
+                onNewVacancyClick={openNewVacancyForm}
                 onSearchClick={() => setIsSearchOpen(true)}
                 academicYear={academicYear}
                 setAcademicYear={setAcademicYear}
               />
 
-              {/* A2. ALERTA INTELIGENTE DE NUEVOS CANDIDATOS PARA VACANTES ABIERTAS */}
-              <React.Suspense fallback={null}>
-                <OpenVacancyMatchBanner
-                  vacancies={vacancies}
-                  candidates={activeCandidatesForCourse}
-                  candidateDetailedMap={candidateDetailedMap}
+              {/* B. CIFRAS DEL DÍA */}
+              <PanelStats
+                candidates={activeCandidatesForCourse}
+                calendarEvents={calendarEvents}
+                openVacanciesCount={kpiMetrics.openVacanciesCount}
+                openDocenteVacancies={kpiMetrics.openDocenteVacancies}
+                openNoDocenteVacancies={kpiMetrics.openNoDocenteVacancies}
+                hiredCount={kpiMetrics.hiredCount}
+                aptoCount={kpiMetrics.aptoCount}
+                interviewedCount={kpiMetrics.interviewedCount}
+                onOpenCandidates={() => React.startTransition(() => setCurrentNav('candidatos'))}
+                onOpenVacancies={() => React.startTransition(() => setCurrentNav('vacantes'))}
+                onOpenCalendar={() => React.startTransition(() => setCurrentNav('calendario'))}
+              />
+
+              {/* C. VACANTES (con sus aptos), PRÓXIMAS ENTREVISTAS Y DEMANDA */}
+              <div className="mb-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+                <VacanciesBlock
+                  onViewAllVacancies={() => React.startTransition(() => setCurrentNav('vacantes'))}
+                  onNewVacancy={openNewVacancyForm}
                   onOpenVacancyCriba={(cribaContext) => {
                     setResumeCribaContext(cribaContext);
                     setCurrentNav(cribaContext.returnNav || 'vacantes');
                   }}
-                  onOpenVacancies={() => setCurrentNav('vacantes')}
-                  theme={currentTheme}
-                />
-              </React.Suspense>
-
-              {/* B. SECCIÓN DE MÉTRICAS / TARJETAS KPI */}
-              <KpiCards
-                theme={currentTheme}
-                candidatesCount={activeCandidatesForCourse.length}
-                advancedCandidatesCount={kpiMetrics.advancedCount}
-                vacanciesCount={kpiMetrics.openVacanciesCount}
-                totalVacanciesCount={vacancies.length}
-                completedCount={kpiMetrics.completedCount}
-                onFilterCandidates={() => React.startTransition(() => setCurrentNav('candidatos'))}
-                onFilterVacancies={() => React.startTransition(() => setCurrentNav('vacantes'))}
-                onFilterCompleted={() => React.startTransition(() => setCurrentNav('listados'))}
-              />
-
-              {/* B2. PULSO OPERATIVO DEL DÍA Y PRÓXIMAS CITAS */}
-              <DashboardPulseStats
-                theme={currentTheme}
-                candidates={activeCandidatesForCourse}
-                candidateDetailedMap={candidateDetailedMap}
-                calendarEvents={calendarEvents}
-                onOpenCandidates={() => React.startTransition(() => setCurrentNav('candidatos'))}
-                onOpenCalendar={() => React.startTransition(() => setCurrentNav('calendario'))}
-                onOpenReports={() => React.startTransition(() => setCurrentNav('listados'))}
-              />
-
-              {/* C. SECCIÓN DE GRÁFICOS Y ESTADÍSTICAS (2 Bloques) */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
-                {/* Bloque 1: Distribución (Fase / Fuente) */}
-                <DistributionBlock
-                  theme={currentTheme}
-                  onViewAllCandidates={() => React.startTransition(() => setCurrentNav('candidatos'))}
-                  candidates={activeCandidatesForCourse}
-                />
-
-                {/* Bloque 2: Vacantes */}
-                <VacanciesBlock
-                  theme={currentTheme}
-                  onViewAllVacancies={() => React.startTransition(() => setCurrentNav('vacantes'))}
-                  onNewVacancy={() => React.startTransition(() => setCurrentNav('vacantes'))}
                   vacancies={vacancies}
+                  candidates={activeCandidatesForCourse}
+                  candidateDetailedMap={candidateDetailedMap}
                 />
+                <div className="grid gap-6">
+                  <InterviewsBlock
+                    calendarEvents={calendarEvents}
+                    candidates={activeCandidatesForCourse}
+                    onOpenCandidateDetail={(candidate) => handleOpenCandidateFullProfile(candidate)}
+                    onOpenCalendar={() => React.startTransition(() => setCurrentNav('calendario'))}
+                  />
+                  <DemandBlock
+                    candidates={activeCandidatesForCourse}
+                    candidateDetailedMap={candidateDetailedMap}
+                    onOpenReports={() => React.startTransition(() => setCurrentNav('listados'))}
+                  />
+                </div>
               </div>
 
               {/* D. ÚLTIMOS FORMULARIOS REGISTRADOS DE GOOGLE FORMS Y VALIDACIÓN */}
@@ -1949,14 +1919,6 @@ export default function App() {
                 showToast={showToast}
               />
 
-              {/* E. SECCIÓN DE ACTIVIDAD Y ENTREVISTAS */}
-              <RecentActivityAndInterviews
-                theme={currentTheme}
-                onOpenCandidateDetail={(candidate) => handleOpenCandidateFullProfile(candidate)}
-                onOpenCalendar={() => React.startTransition(() => setCurrentNav('calendario'))}
-                candidates={activeCandidatesForCourse}
-                interviews={panelInterviews}
-              />
             </div>
           ) : currentNav === 'busqueda' ? (
             <KeywordSearchView
@@ -2032,6 +1994,8 @@ export default function App() {
             <VacanciesView
               theme={currentTheme}
               mode="docente"
+              requestCreate={pendingNewVacancy}
+              onCreateRequestHandled={handleNewVacancyRequestHandled}
               candidates={activeCandidatesForCourse}
               candidateDetailedMap={candidateDetailedMap}
               onCandidateDetailedUpdated={handleCandidateDetailedUpdated}
@@ -2251,17 +2215,6 @@ export default function App() {
           </React.Suspense>
         </main>
 
-        {/* Quiet institutional footer */}
-        <footer className="mt-auto border-t border-neutral-200/80 bg-white/70 py-4 px-6 text-center text-xs text-neutral-400">
-          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-            <span>
-              Consolación · Fundación Educativa · Plataforma Integral de Talento y Selección Docente
-            </span>
-            <span>
-              Colegios Consolación © {new Date().getFullYear()} · Entorno Protegido RGPD
-            </span>
-          </div>
-        </footer>
             </div>
           </>
         );

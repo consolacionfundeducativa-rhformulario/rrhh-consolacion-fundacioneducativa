@@ -79,48 +79,7 @@ export const THEME_OPTIONS: ThemeConfig[] = [
   }
 ];
 
-const NAMES_POOL = [
-  'Elena Ramos Morales', 'Marcos Valenzuela Soria', 'Sofía Navarro Beltrán', 'David Ortiz Cárdenas',
-  'Lucía Méndez Garrido', 'Guillermo Sanz Piquer', 'Carmen Blanco Ruiz', 'Alejandro Gómez Navarro',
-  'Ana Belén Torres Pastor', 'Javier Jimeno Herrero', 'Beatriz Pastor Gil', 'Carlos Valls Monzó',
-  'María Dolores Giner', 'Vicente Martí Albiol', 'Pilar Sanchis Blasco', 'Fernando Almerich',
-  'Teresa Carceller', 'Joaquín Sorolla Benítez', 'Inmaculada Conesa', 'Santiago Ruiz Picasso',
-  'Cristina Vidal Sastre', 'Alberto Blasco Pla', 'Nuria Benlloch Font', 'Enrique Doménech',
-  'Rosa María Morant', 'Salvador Gascó Marco', 'Amparo Estelles', 'Francisco Javier Piquer',
-  'Dolores Cerdà', 'José Vicente Navarro', 'Montserrat Costa', 'Rafael Albiach',
-  'Carmen Rosa Pastor', 'Miguel Ángel Soriano', 'Purificación Martí', 'Tomás Beltrán'
-];
-
-const SPECIALTIES_POOL = [
-  { specialty: 'Matemáticas Avanzadas y Física', dept: 'Secundaria y Bachillerato', edu: 'Grado en Matemáticas + Máster Profesorado', tags: ['IB', 'Robótica'] },
-  { specialty: 'Lengua Castellana y Literatura', dept: 'Secundaria y Bachillerato', edu: 'Lic. Filología Hispánica + Máster', tags: ['Debate', 'Teatro Escolar'] },
-  { specialty: 'Educación Primaria Bilingüe', dept: 'Educación Primaria', edu: 'Grado en Magisterio Primaria Mención Inglés', tags: ['CLIL', 'ABP'] },
-  { specialty: 'Orientación Educativa y Psicopedagogía', dept: 'Departamento de Orientación', edu: 'Lic. Psicología + Máster Orientación', tags: ['Diversidad', 'Mediación'] },
-  { specialty: 'Educación Infantil & Psicomotricidad', dept: 'Educación Infantil', edu: 'Grado en Magisterio Infantil', tags: ['Montessori', 'Estimulación'] },
-  { specialty: 'Tecnología, Programación & Robótica', dept: 'Área STEM & Nuevas Tecnologías', edu: 'Ingeniería Telecomunicaciones + Máster', tags: ['Arduino', 'Python'] },
-  { specialty: 'Inglés & Segunda Lengua Extranjera', dept: 'Idiomas', edu: 'Grado en Estudios Ingleses + Máster', tags: ['Bilingüismo', 'Cambridge'] },
-  { specialty: 'Geografía e Historia', dept: 'Secundaria y Bachillerato', edu: 'Grado en Historia + Máster', tags: ['Patrimonio', 'TIC'] }
-];
-
-const STAGES_POOL: Array<{ stage: Candidate['stage']; label: string }> = [
-  { stage: 'revision', label: 'Revisión Curricular' },
-  { stage: 'competencias', label: 'Cuestionario de Competencias' },
-  { stage: 'entrevista', label: 'Entrevista Dirección' },
-  { stage: 'simulacion', label: 'Simulación de Clase' },
-  { stage: 'oferta', label: 'Oferta Final' },
-  { stage: 'contratado', label: 'Incorporado / Contratado' },
-  { stage: 'descartado', label: 'Descartado' }
-];
-
-const SOURCES_POOL: Candidate['source'][] = [
-  'Portal Claustro', 'LinkedIn Educa', 'Recomendación Claustro', 'Máster Profesorado', 'Colegio Oficial'
-];
-
 export const MOCK_CANDIDATES: Candidate[] = [];
 
 export const MOCK_VACANCIES: Vacancy[] = [];
-
-export const STAGE_DISTRIBUTION: Array<{ stage: string; count: number; percentage: number; color: string }> = [];
-
-export const SOURCE_DISTRIBUTION: Array<{ source: string; count: number; percentage: number; color: string }> = [];
 

@@ -55,6 +55,7 @@ import { resolvePerfilMatchesFromTexts } from '../../data/reportsMock';
 import { normalizeSearchText } from '../../utils/candidateKeywordSearch';
 import { matchesMultilingualQuery } from '../../utils/multilingualMatch';
 import { getVacancyEtapas, isNonTeachingVacancy, isPerfilesYPasVacancy } from '../../utils/vacancyMatching';
+import { vacancyPhase } from '../../utils/vacancyStatus';
 import {
   authenticateGoogleDrive,
   indexCandidateDriveCvPdfs,
@@ -80,6 +81,9 @@ interface VacanciesViewProps {
   academicYear?: string;
   calendarEvents?: CalendarEvent[];
   onSaveCalendarEvent?: (event: CalendarEvent) => Promise<void>;
+  /** Abre el formulario de vacante nueva al entrar (botón "Nueva vacante" del panel). */
+  requestCreate?: boolean;
+  onCreateRequestHandled?: () => void;
 }
 
 export const VacanciesView: React.FC<VacanciesViewProps> = ({
@@ -101,6 +105,8 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
   academicYear,
   calendarEvents = [],
   onSaveCalendarEvent,
+  requestCreate = false,
+  onCreateRequestHandled,
 }) => {
   const candidatePool = React.useMemo(
     () => dedupeCandidatesById(candidates || []),
@@ -406,6 +412,14 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
     setIsModalOpen(true);
   };
 
+  React.useEffect(() => {
+    if (!requestCreate) return;
+    setRestoredFormCribaState(null);
+    setEditingVacancy(null);
+    setIsModalOpen(true);
+    onCreateRequestHandled?.();
+  }, [requestCreate, onCreateRequestHandled]);
+
   const handleOpenEditModal = (vac: VacancyItem) => {
     setRestoredFormCribaState(null);
     setEditingVacancy(vac);
@@ -523,13 +537,9 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
 
   // Fast KPI Counts
   const totalVacancies = vacancies.length;
-  const abiertasCount = vacancies.filter((v) => v.estadoProceso === 'Abierta').length;
-  const enSeleccionCount = vacancies.filter(
-    (v) => v.estadoProceso === 'En proceso' || v.estadoProceso === 'Entrevista' || v.estadoProceso === 'Finalista'
-  ).length;
-  const cubiertasCount = vacancies.filter(
-    (v) => v.estadoProceso === 'Incorporación' || v.estadoProceso === 'Cerrada'
-  ).length;
+  const abiertasCount = vacancies.filter((v) => vacancyPhase(v) === 'abierta').length;
+  const enSeleccionCount = vacancies.filter((v) => vacancyPhase(v) === 'seleccion').length;
+  const cubiertasCount = vacancies.filter((v) => vacancyPhase(v) === 'cubierta').length;
 
   const etapaColorBadge: Record<VacancyEtapa, { bg: string; text: string }> = {
     INF: { bg: 'bg-amber-100 border-amber-300', text: 'text-amber-900' },

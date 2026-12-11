@@ -14,6 +14,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { Candidate, CandidateDetailed, GoogleFormSyncLog, ThemeConfig } from '../types';
+import { Button, SegmentedControl } from './ui';
 import { GoogleIntegrationSettings } from '../data/settingsMock';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -299,7 +300,7 @@ function evaluateEntry(params: {
   const missingCore = checks.filter((c) => !c.optional && !c.ok).map((c) => c.label);
 
   if (sourceType === 'sync_log' && !candidate) {
-    const extraMissing = missingCore.length > 0 ? ` · Falta: ${missingCore.join(', ')}` : '';
+    const extraMissing = missingCore.length > 0 ? `. Falta: ${missingCore.join(', ')}` : '';
     return {
       sourceType,
       log,
@@ -350,9 +351,7 @@ function evaluateEntry(params: {
     cvUrl,
     validationStatus: 'correcto',
     validationLabel: 'Correcto',
-    validationReason: hasCv
-      ? 'Guardado en Supabase con ficha completa y CV adjunto.'
-      : 'Guardado en Supabase con datos obligatorios completos (sin CV adjunto).',
+    validationReason: hasCv ? 'Ficha completa con CV.' : 'Ficha completa, sin CV adjunto.',
     checks,
   };
 }
@@ -790,128 +789,59 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
     }
   };
 
+  const summaryParts = [
+    `${counts.correctos} ${counts.correctos === 1 ? 'correcta' : 'correctas'}`,
+    counts.revisar > 0 ? `${counts.revisar} por revisar` : '',
+    counts.errores > 0 ? `${counts.errores} con error` : '',
+  ].filter(Boolean);
+  const summaryText =
+    counts.total === 0
+      ? 'Respuestas del formulario de Google.'
+      : `${counts.total} ${counts.total === 1 ? 'respuesta' : 'respuestas'} del formulario de Google: ` +
+        (summaryParts.length > 1
+          ? `${summaryParts.slice(0, -1).join(', ')} y ${summaryParts[summaryParts.length - 1]}.`
+          : `${summaryParts[0]}.`);
+
   return (
     <section
       aria-label="Últimos formularios registrados de Google Forms"
-      className="bg-gradient-to-br from-sky-50/70 via-white to-cyan-50/45 rounded-2xl p-6 sm:p-7 border border-sky-200/80 mb-8"
+      className="mb-6 rounded-2xl border border-neutral-200 bg-white p-5 shadow-xs sm:p-6"
     >
       {/* Cabecera */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-sky-100/90">
+      <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
         <div className="min-w-0">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h3 className="text-lg sm:text-xl font-bold text-neutral-950 tracking-tight">
-              Últimos Formularios Registrados (Google Forms)
-            </h3>
-            {!isLoadingLogs && entries.length > 0 && (
-              <span
-                className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
-                  counts.incidencias === 0 ? 'text-emerald-700' : 'text-amber-700'
-                }`}
-              >
-                {counts.incidencias === 0 ? (
-                  <>
-                    <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>Todo correcto</span>
-                  </>
-                ) : (
-                  <>
-                    <AlertTriangle className="w-4 h-4 shrink-0" />
-                    <span className="tabular-nums">
-                      {counts.incidencias} {counts.incidencias === 1 ? 'incidencia detectada' : 'incidencias detectadas'}
-                    </span>
-                  </>
-                )}
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center flex-wrap gap-x-2 gap-y-1 text-xs sm:text-sm text-neutral-500 mt-1 tabular-nums">
-            <span>{counts.total} registrados</span>
-            <span aria-hidden="true">·</span>
-            <span className="text-emerald-700 font-medium">{counts.correctos} correctos</span>
-            {counts.revisar > 0 && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="text-amber-700 font-medium">{counts.revisar} por revisar</span>
-              </>
-            )}
-            {counts.errores > 0 && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="text-rose-700 font-medium">{counts.errores} con error</span>
-              </>
-            )}
-            {googleSettings.ultimaSincronizacion && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>Última comprobación: {googleSettings.ultimaSincronizacion}</span>
-              </>
-            )}
-          </div>
+          <h2 className="text-base font-semibold text-neutral-900">Últimas inscripciones</h2>
+          <p className="mt-0.5 text-sm text-neutral-500 tabular-nums">{summaryText}</p>
+          {googleSettings.ultimaSincronizacion && (
+            <p className="mt-0.5 text-xs text-neutral-400 tabular-nums">
+              Última comprobación: {googleSettings.ultimaSincronizacion}
+            </p>
+          )}
         </div>
 
         {/* Controles */}
-        <div className="flex items-center flex-wrap gap-2.5 shrink-0">
-          <div className="flex items-center gap-1 p-1 bg-neutral-100 rounded-xl">
-            <button
-              type="button"
-              onClick={() => setFilterMode('all')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                filterMode === 'all'
-                  ? 'bg-white text-neutral-950 shadow-2xs'
-                  : 'text-neutral-600 hover:text-neutral-900'
-              }`}
-            >
-              Todos ({counts.total})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterMode('correcto')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                filterMode === 'correcto'
-                  ? 'bg-white text-emerald-800 shadow-2xs'
-                  : 'text-neutral-600 hover:text-neutral-900'
-              }`}
-            >
-              Correctos ({counts.correctos})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFilterMode('issues')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                filterMode === 'issues'
-                  ? 'bg-white text-amber-800 shadow-2xs'
-                  : 'text-neutral-600 hover:text-neutral-900'
-              }`}
-            >
-              Incidencias ({counts.incidencias})
-            </button>
-          </div>
-
-          <button
-            type="button"
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <SegmentedControl<'all' | 'correcto' | 'issues'>
+            ariaLabel="Filtrar inscripciones"
+            value={filterMode}
+            onChange={setFilterMode}
+            options={[
+              { value: 'all', label: `Todas (${counts.total})` },
+              { value: 'correcto', label: `Correctas (${counts.correctos})` },
+              { value: 'issues', label: `Incidencias (${counts.incidencias})` },
+            ]}
+          />
+          <Button
+            size="sm"
             onClick={handleSyncOrConnect}
             disabled={isSyncing}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+            icon={<RefreshCw className={isSyncing ? 'animate-spin' : undefined} aria-hidden="true" />}
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-            <span>
-              {isSyncing
-                ? 'Comprobando...'
-                : googleToken
-                ? 'Comprobar ahora'
-                : 'Conectar y comprobar'}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenGoogleFormsSettings}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-neutral-200 hover:bg-neutral-50 text-neutral-700 hover:text-neutral-950 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Settings2 className="w-3.5 h-3.5" />
-            <span>Configurar</span>
-          </button>
+            {isSyncing ? 'Comprobando…' : googleToken ? 'Comprobar ahora' : 'Conectar y comprobar'}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={onOpenGoogleFormsSettings} icon={<Settings2 aria-hidden="true" />}>
+            Configurar
+          </Button>
         </div>
       </div>
 
@@ -952,44 +882,39 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
           ))}
         </div>
       ) : entries.length === 0 ? (
-        <div className="mt-5 py-10 px-6 text-center bg-neutral-50/70 border border-neutral-200/70 rounded-2xl">
-          <FileText className="w-9 h-9 text-neutral-400 mx-auto mb-2.5" />
-          <p className="text-sm font-bold text-neutral-800">
+        <div className="mt-4 py-8 px-6 text-center">
+          <FileText className="size-8 text-neutral-300 mx-auto mb-2" aria-hidden="true" />
+          <p className="text-sm font-medium text-neutral-800">
             Aún no hay formularios de Google Forms registrados
           </p>
           <p className="text-xs text-neutral-500 mt-1 max-w-md mx-auto">
             Pulsa «Comprobar ahora» para traer las respuestas recientes desde Google Forms o revisa el script instantáneo en Ajustes.
           </p>
           <div className="mt-4 flex items-center justify-center gap-2.5">
-            <button
-              type="button"
+            <Button
+              size="sm"
               onClick={handleSyncOrConnect}
               disabled={isSyncing}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              icon={<RefreshCw className={isSyncing ? 'animate-spin' : undefined} aria-hidden="true" />}
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-              <span>Comprobar Google Forms</span>
-            </button>
-            <button
-              type="button"
-              onClick={onOpenGoogleFormsSettings}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <span>Ver configuración</span>
-            </button>
+              Comprobar Google Forms
+            </Button>
+            <Button size="sm" variant="ghost" onClick={onOpenGoogleFormsSettings}>
+              Ver configuración
+            </Button>
           </div>
         </div>
       ) : filteredEntries.length === 0 ? (
-        <div className="mt-5 py-8 px-6 text-center bg-neutral-50/70 border border-neutral-200/70 rounded-2xl">
-          <CheckCircle2 className="w-8 h-8 text-emerald-600 mx-auto mb-2" />
-          <p className="text-sm font-semibold text-neutral-800">
+        <div className="mt-4 py-8 px-6 text-center">
+          <CheckCircle2 className="size-8 text-emerald-600 mx-auto mb-2" aria-hidden="true" />
+          <p className="text-sm font-medium text-neutral-800">
             {filterMode === 'issues'
               ? 'No hay incidencias en los formularios registrados'
               : 'No hay registros que coincidan con el filtro'}
           </p>
         </div>
       ) : (
-        <div className="mt-5 overflow-x-auto rounded-2xl bg-white/85 border border-sky-100/80 p-3 sm:p-4">
+        <div className="mt-4 overflow-x-auto">
           {filterMode === 'issues' && (
             <div className="mb-3 space-y-2.5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl bg-neutral-50 border border-neutral-200/80">
@@ -1007,8 +932,7 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
                         : `Seleccionar todos (${filteredEntries.length})`}
                     </span>
                   </label>
-                  <span aria-hidden="true" className="text-neutral-300">·</span>
-                  <span className="tabular-nums font-medium text-neutral-600">
+                          <span className="tabular-nums font-medium text-neutral-600">
                     {selectedEntries.length === 0
                       ? 'Ninguna incidencia seleccionada'
                       : `${selectedEntries.length} seleccionada(s)`}
@@ -1141,7 +1065,7 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
                       )}
                       {/* 1. Fecha y origen */}
                       <td className="py-3.5 pr-4 whitespace-nowrap">
-                        <div className="font-mono text-xs font-semibold text-neutral-900 tabular-nums">
+                        <div className="text-sm font-medium text-neutral-900 tabular-nums">
                           {formatShortDateEs(entry.submittedIso)}
                         </div>
                         <div className="text-xs text-neutral-500 mt-0.5">
@@ -1154,10 +1078,8 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
                         <div className="font-semibold text-neutral-950 truncate" title={entry.displayName}>
                           {entry.displayName}
                         </div>
-                        <div className="text-xs text-neutral-500 truncate mt-0.5 tabular-nums">
-                          <span>{entry.dni || 'Sin DNI'}</span>
-                          <span aria-hidden="true"> · </span>
-                          <span>{entry.email || 'Sin email'}</span>
+                        <div className="text-xs text-neutral-500 truncate mt-0.5" title={entry.email || undefined}>
+                          {entry.email || 'Sin email'}
                         </div>
                       </td>
 
@@ -1199,25 +1121,11 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
                             {entry.validationLabel}
                           </span>
                         </div>
-                        <p className="text-xs text-neutral-600 mt-0.5 leading-snug max-w-[300px]">
-                          {entry.validationReason}
-                        </p>
-                        <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 mt-1 text-2xs text-neutral-500">
-                          {entry.checks.map((chk) => (
-                            <span
-                              key={chk.key}
-                              className={
-                                chk.ok
-                                  ? 'text-emerald-700 font-medium'
-                                  : chk.optional
-                                  ? 'text-neutral-400'
-                                  : 'text-rose-600 font-semibold'
-                              }
-                            >
-                              {chk.ok ? '✓' : '✕'} {chk.label}
-                            </span>
-                          ))}
-                        </div>
+                        {(entry.validationStatus !== 'correcto' || !entry.checks.some((chk) => chk.key === 'cv' && chk.ok)) && (
+                          <p className="text-xs text-neutral-500 mt-0.5 leading-snug max-w-[300px]">
+                            {entry.validationReason}
+                          </p>
+                        )}
                       </td>
 
                       {/* 5. Acciones */}
@@ -1270,21 +1178,11 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
                           className="px-4 py-3 text-xs text-neutral-700 border-b border-neutral-200/70"
                         >
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
-                            <div className="flex items-center flex-wrap gap-x-2 gap-y-1 text-neutral-600">
+                            <div className="flex items-center flex-wrap gap-x-4 gap-y-1 text-neutral-600">
                               <span className="font-semibold text-neutral-900">Detalle del envío</span>
-                              {entry.log?.responseId && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="font-mono">Respuesta: {entry.log.responseId}</span>
-                                </>
-                              )}
+                              {entry.log?.responseId && <span>Respuesta {entry.log.responseId}</span>}
                               {entry.log?.syncedAt && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="tabular-nums">
-                                    Sincronizado: {formatShortDateEs(entry.log.syncedAt)}
-                                  </span>
-                                </>
+                                <span className="tabular-nums">Sincronizado el {formatShortDateEs(entry.log.syncedAt)}</span>
                               )}
                             </div>
                             {entry.cvUrl && entry.cvUrl.startsWith('http') && (
@@ -1300,7 +1198,11 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
                             )}
                           </div>
 
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
+                          <div className="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs">
+                            <div>
+                              <span className="text-neutral-500">DNI/NIE:</span>{' '}
+                              <span className="font-medium text-neutral-900 tabular-nums">{entry.dni || 'No indicado'}</span>
+                            </div>
                             <div>
                               <span className="text-neutral-500">Titulación / Perfil:</span>{' '}
                               <span className="font-medium text-neutral-900">
@@ -1357,20 +1259,20 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
               ? e.validationStatus === 'correcto'
               : e.validationStatus !== 'correcto'
           ).length > 6 && (
-            <div className="mt-3 pt-3 border-t border-neutral-100 flex items-center justify-between">
+            <div className="mt-2 flex items-center justify-between gap-3 border-t border-neutral-100 pt-3 text-sm">
               <button
                 type="button"
                 onClick={() => setShowExpandedLimit((v) => !v)}
-                className="text-xs font-semibold text-neutral-700 hover:text-neutral-950 transition-colors cursor-pointer"
+                className="font-medium text-neutral-600 transition-colors hover:text-neutral-900"
               >
-                {showExpandedLimit ? 'Mostrar los 6 más recientes' : 'Ver hasta los 20 últimos registros'}
+                {showExpandedLimit ? 'Mostrar solo las 6 últimas' : 'Mostrar las 20 últimas'}
               </button>
               <button
                 type="button"
                 onClick={onOpenGoogleFormsSettings}
-                className="text-xs font-semibold text-brand-700 hover:text-brand-900 transition-colors cursor-pointer"
+                className="font-medium text-brand-700 transition-colors hover:text-brand-800"
               >
-                Ver historial completo en Ajustes
+                Historial completo en Ajustes
               </button>
             </div>
           )}
