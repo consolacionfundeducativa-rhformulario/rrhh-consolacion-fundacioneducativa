@@ -7,7 +7,7 @@ medido, lo que se ha hecho en cada PR y lo que queda pendiente, en orden. Para a
 decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la hoja de ruta.
 
 > Numeración: aquí las PR se cuentan por bloques. En GitHub, la PR 1 es la #2, la PR 2 la #3, la
-> PR 3 la #4 y la PR 4 la #5.
+> PR 3 la #4, y las PR 4 y 5 (sistema de diseño: Panel y Vacantes) van juntas en la #5.
 
 ---
 
