@@ -631,7 +631,7 @@ export const FormImportView: React.FC<FormImportViewProps> = ({
                   rows={5}
                   value={pastedRowText}
                   onChange={(e) => setPastedRowText(e.target.value)}
-                  placeholder="2/10/2026 18:30:04,19100820x,CONDOMINA RAMON,MARIA JOSE,14/06/1966,666316290,majocon@gmail.com,FAURA,Valencia,Bellas Artes,VALENCIA,2000,,,,Religión,Religión,NO,NO,,Sí,B1,,,B1,,Valenciano,No,Castellón de la Plana,Antiguo/a alumno/a,Educación Secundaria y Bachillerato,Castellón de la Plana,,Página web del centro,&quot;Sí, acepto&quot;,ES UNA PRUEBA,https://drive.google.com/open?id=1aDAqxPvrU40xrxcg7HJsvZW5SIdsIgF0"
+                  placeholder="01/01/2026 10:00:00,00000001R,EJEMPLO UNO,ANA,01/01/1990,600000001,ana.ejemplo@example.com,Castellón de la Plana,Castellón,Grado en Bellas Artes,Universitat de València,2015,,,,No,No,NO,,,No,B2,,,B1,,Valenciano,No,,Ninguna,Educación Secundaria y Bachillerato,Castellón de la Plana,,Página web del centro,Sí acepto,,"
                   className="w-full p-3.5 text-xs font-mono rounded-2xl border-2 border-neutral-300 focus:outline-none focus:border-purple-600 text-neutral-900 bg-neutral-50 leading-relaxed"
                 />
               </div>
@@ -641,9 +641,9 @@ export const FormImportView: React.FC<FormImportViewProps> = ({
                   type="button"
                   onClick={() => {
                     setPastedRowText(
-                      '2/10/2026 18:30:04,19100820x,CONDOMINA RAMON,MARIA JOSE,14/06/1966,666316290,majocon@gmail.com,FAURA,Valencia,Bellas Artes,VALENCIA,2000,,,,Religión,Religión,NO,NO,,Sí,B1,,,B1,,Valenciano,No,Castellón de la Plana,Antiguo/a alumno/a,Educación Secundaria y Bachillerato,Castellón de la Plana,,Página web del centro,"Sí, acepto",ES UNA PRUEBA,https://drive.google.com/open?id=1aDAqxPvrU40xrxcg7HJsvZW5SIdsIgF0'
+                      '01/01/2026 10:00:00,00000001R,EJEMPLO UNO,ANA,01/01/1990,600000001,ana.ejemplo@example.com,Castellón de la Plana,Castellón,Grado en Bellas Artes,Universitat de València,2015,,,,No,No,NO,,,No,B2,,,B1,,Valenciano,No,,Ninguna,Educación Secundaria y Bachillerato,Castellón de la Plana,,Página web del centro,Sí acepto,,'
                     );
-                    showToast('Cargada la fila de María José Condomina Ramón en el cuadro de texto.');
+                    showToast('Cargada una fila de ejemplo (datos ficticios) en el cuadro de texto.');
                   }}
                   className="text-xs text-purple-700 hover:text-purple-900 font-bold underline flex items-center gap-1 cursor-pointer"
                 >

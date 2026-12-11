@@ -7,13 +7,6 @@ import {
   resolveCandidateRegisteredAt,
   sortCandidatesByRegistrationDateDesc,
 } from '../utils/candidateDateSort';
-import {
-  decodeCsvBuffer,
-  hasMonthFirstDatesInRawRows,
-  mapFormFieldsToCandidate,
-  normalizeUnmappedRawData,
-  parseDelimitedText,
-} from '../utils/csvParser';
 
 const LEGACY_CANDIDATES_CACHE_KEY = 'claustro_supabase_candidates_v4';
 const CANDIDATES_SUMMARY_CACHE_KEY = 'claustro_supabase_candidates_summary_v7';

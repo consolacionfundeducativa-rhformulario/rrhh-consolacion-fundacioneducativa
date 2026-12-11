@@ -88,6 +88,4 @@ export const CALENDAR_CATEGORIES: CalendarCategoryConfig[] = [
   }
 ];
 
-export const INITIAL_CALENDAR_EVENTS: CalendarEvent[] = [];
-
 export const INITIAL_ALERTS: CalendarAlert[] = [];

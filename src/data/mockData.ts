@@ -120,11 +120,7 @@ export const MOCK_CANDIDATES: Candidate[] = [];
 
 export const MOCK_VACANCIES: Vacancy[] = [];
 
-export const MOCK_INTERVIEWS: InterviewEvent[] = [];
-
 export const STAGE_DISTRIBUTION: Array<{ stage: string; count: number; percentage: number; color: string }> = [];
 
 export const SOURCE_DISTRIBUTION: Array<{ source: string; count: number; percentage: number; color: string }> = [];
-
-export const DEPARTMENT_STATS: Array<{ name: string; active: number; totalVacancies: number; applicants: number; progress: number }> = [];
 

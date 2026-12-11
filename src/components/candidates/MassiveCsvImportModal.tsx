@@ -56,9 +56,9 @@ interface MassiveCsvImportModalProps {
 }
 
 const SAMPLE_CSV_CONTENT = `Marca temporal,DNI , ,Nombre,Fecha de nacimiento,Teléfono de contacto,Email de contacto,Ciudad de residencia,Provincia,1ª Titulación: Estudios de Grado/Licenciatura,Universidad 1ª Titulación,Año de finalización 1ª Titulación,2ª Titulación (opcional): Estudios de Grado/Licenciatura,Universidad 2ª Titulación,Año de finalización 2ª Titulación,Especialidad Maestro/a en Educación Infantil,Especialidad Maestro/a en Educación Primaria,Estudios de Máster,Universidad del Máster,Año de finalización del Máster,DECA,Nivel de Idiomas (acreditados) [Inglés],Nivel de Idiomas (acreditados) [Francés],Nivel de Idiomas (acreditados) [Catalán],Nivel de Idiomas (acreditados) [Valenciano],Certificación del Inglés (entidad/instituto/organización que acredita el título),Certificado de capacitación para la enseñanza de idiomas,¿Has realizado prácticas curriculares en alguno de nuestros centros?,"En caso afirmativo en la pregunta anterior, por favor indica el centro",Vinculación con la familia Consolación,Etapa,Colegio(s) de interés ,Nombre de la vacante (si aplica),¿Cómo has conocido la oferta?,Acepto la Política de Privacidad y la Ley Orgánica de Protección de Datos ,,Mi CV
-1/01/2021 10:03:42,45839359Z,CALLADO CERRILLO,VANESA,15/06/1992,679577470,vacace92@gmail.com,Villena,Alicante,Maestro/a Educación Infantil,UNIVERSIDAD DE ALICANTE,2015,,,,,,,,,Sí,B2,,,C1,BRITISH COUNCIL,Valenciano,No,,Ninguna,Educación Infantil,"Alcora, Burriana, Castellón de la Plana, Nules, Onda, Vila-real, Benicarló, Vinaroz, Tortosa, Reus, Caravaca, Espinardo, Quintanar de la Orden, Villacañas, Zaragoza, Madrid, Ciudadela",,Página web del centro,"Sí, acepto",,https://drive.google.com/open?id=1qDDNBsWvutmyrbQlpRsJUN0lm1MhbEhq
-2/01/2021 11:48:12,48854852T,García Buendía,María José,15/11/1996,675760996,mariajogarcia.96@gmail.com,Murcia,Murcia,Maestro/a en Educación Primaria,Universidad Católica San Antonio de Murcia (UCAM),2018,,,,,Inglés,Máster en Neuropsicología y Educación,Universidad Internacional de La Rioja (UNIR),2020,Sí,B2,,,,Cambridge y Escuela Oficial de Idiomas,Inglés,No,,Ninguna,Educación Primaria,"Caravaca, Espinardo",,"No hay oferta, incluyo mi CV en la base de datos para futuras vacantes","Sí, acepto",,https://drive.google.com/open?id=1lgnbQzJI98O6arU2alcO7MiZnlj3xHaY
-2/01/2021 12:23:22,48659679M,González Serrano,Ana Isabel,19/10/1995,608141437,serranogon.ana@gmail.com,Murcia,Murcia,Maestro/a en Educación Primaria,Universidad Católica de San Antonio,2019,,,,Inglés,Audición y Lenguaje,,,,Sí,B2,,,,UCAM,Inglés,No,,Ninguna,Educación Primaria,Espinardo,,"No hay oferta, incluyo mi CV en la base de datos para futuras vacantes","Sí, acepto",,https://drive.google.com/open?id=16S-RNGwkLQi_r_hAnUgUH_DKTWnBYHTT`;
+01/01/2026 10:00:00,00000001R,EJEMPLO UNO,ANA,01/01/1990,600000001,ana.ejemplo@example.com,Castellón de la Plana,Castellón,Maestro/a Educación Infantil,UNIVERSIDAD DE ALICANTE,2015,,,,,,,,,Sí,B2,,,C1,BRITISH COUNCIL,Valenciano,No,,Ninguna,Educación Infantil,"Alcora, Burriana, Castellón de la Plana, Nules, Onda, Vila-real, Benicarló, Vinaroz, Tortosa, Reus, Caravaca, Espinardo, Quintanar de la Orden, Villacañas, Zaragoza, Madrid, Ciudadela",,Página web del centro,"Sí, acepto",,
+02/01/2026 11:00:00,00000002W,EJEMPLO DOS,LUIS,02/02/1991,600000002,luis.ejemplo@example.com,Murcia,Murcia,Maestro/a en Educación Primaria,Universidad Católica San Antonio de Murcia (UCAM),2018,,,,,Inglés,Máster en Neuropsicología y Educación,Universidad Internacional de La Rioja (UNIR),2020,Sí,B2,,,,Cambridge y Escuela Oficial de Idiomas,Inglés,No,,Ninguna,Educación Primaria,"Caravaca, Espinardo",,"No hay oferta, incluyo mi CV en la base de datos para futuras vacantes","Sí, acepto",,
+03/01/2026 12:00:00,00000003A,EJEMPLO TRES,MARTA,03/03/1992,600000003,marta.ejemplo@example.com,Zaragoza,Zaragoza,Grado en Matemáticas,Universidad Católica de San Antonio,2019,,,,Inglés,Audición y Lenguaje,,,,Sí,B2,,,,UCAM,Inglés,No,,Ninguna,Educación Primaria,Espinardo,,"No hay oferta, incluyo mi CV en la base de datos para futuras vacantes","Sí, acepto",,`;
 
 export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
   isOpen,
@@ -142,39 +142,7 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
     reader.readAsArrayBuffer(file);
   };
 
-  const handleLoadOfficialCsv = async () => {
-    setIsParsing(true);
-    setParseErrors([]);
-    setFileName('2026_Portal_de_empleo_revisado.csv');
-    try {
-      const resp = await fetch('/assets/aistudio/2026_Portal_de_empleo_revisado_9945c064.csv');
-      const buffer = await resp.arrayBuffer();
-      const text = decodeCsvBuffer(buffer);
-      setRawText(text);
-      handleProcessText(text, '2026_Portal_de_empleo_revisado.csv (4.406 aspirantes)');
-    } catch (err: any) {
-      console.error(err);
-      setParseErrors([`Error al cargar el archivo del sistema: ${err?.message || String(err)}`]);
-      setIsParsing(false);
-    }
-  };
 
-  const handleLoadPortal8Csv = async () => {
-    setIsParsing(true);
-    setParseErrors([]);
-    setFileName('wwwPortal de empleo (8).csv');
-    try {
-      const resp = await fetch('/assets/aistudio/wwwPortal_de_empleo__8__c515773b.csv');
-      const buffer = await resp.arrayBuffer();
-      const text = decodeCsvBuffer(buffer);
-      setRawText(text);
-      handleProcessText(text, 'wwwPortal de empleo (8).csv (18 registros)');
-    } catch (err: any) {
-      console.error(err);
-      setParseErrors([`Error al cargar Portal de empleo (8): ${err?.message || String(err)}`]);
-      setIsParsing(false);
-    }
-  };
 
   const handleLoadSample = () => {
     setFileName('ejemplo_formulario_consolacion.csv');
@@ -342,24 +310,6 @@ export const MassiveCsvImportModal: React.FC<MassiveCsvImportModalProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={handleLoadPortal8Csv}
-                    className="flex items-center gap-1.5 text-xs font-black text-indigo-800 hover:text-indigo-950 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg border border-indigo-300 transition-all cursor-pointer shadow-xs active:scale-98"
-                    title="Carga directamente la hoja de cálculo adjunta (wwwPortal de empleo (8).csv)"
-                  >
-                    <FileSpreadsheet className="w-3.5 h-3.5 text-indigo-600" />
-                    <span>Cargar Portal de empleo (8) (18 filas)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleLoadOfficialCsv}
-                    className="flex items-center gap-1.5 text-xs font-black text-emerald-800 hover:text-emerald-950 bg-emerald-50 hover:bg-emerald-100 px-3.5 py-1.5 rounded-lg border border-emerald-300 transition-all cursor-pointer shadow-xs active:scale-98"
-                    title="Carga directamente el archivo oficial con 4.406 aspirantes docentes"
-                  >
-                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Cargar archivo 2026 (4.406 candidatos)</span>
-                  </button>
                   <button
                     type="button"
                     onClick={handleLoadSample}
