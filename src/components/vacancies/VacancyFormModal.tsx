@@ -94,6 +94,15 @@ import { TAXONOMY_ZONAS } from '../../data/reportsMock';
 import { VacancyFichaPrintModal } from './VacancyFichaPrintModal';
 import { VacancyCribaPrintModal, exportCribaToSpreadsheet } from './VacancyCribaPrintModal';
 import { CandidateColegiosInteresBadge } from './CandidateColegiosInteresBadge';
+import { Button, SegmentedControl } from '../ui';
+import { FIELD_CLASSES, TEXTAREA_CLASSES, SearchField, Select } from '../ui/Field';
+import { Switch } from '../ui/Switch';
+import { ToggleChip } from '../ui/ToggleChip';
+import { useDialogPanel } from '../ui/useDialogPanel';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { isPlaceholderValue, joinEs, yearsLabel } from '../../utils/displayText';
+import { schoolShortName } from '../../utils/schoolDisplay';
+import { vacancyRequirements, vacancyTitle } from '../../utils/vacancyDisplay';
 
 type VacancyFormState = Omit<VacancyItem, 'etapa' | 'prioridad'> & {
   etapa: VacancyEtapa | '';
@@ -166,6 +175,18 @@ const TITULACION_SUGGESTIONS: string[] = [
 
 /** Filas de la criba que se pintan de cada vez. */
 const CRIBA_ROW_BATCH = 50;
+
+const REQUISITO_OPTIONS = [
+  { key: 'requiereMasterHabilitacion', label: 'Máster de habilitación docente', hint: 'Máster de Profesorado o CAP' },
+  { key: 'requiereDeca', label: 'DECA', hint: 'Declaración Eclesiástica de Competencia Académica' },
+  { key: 'requiereCatalan', label: 'Catalán o valenciano', hint: 'Acreditación oficial o Capacitació' },
+  { key: 'requiereIngles', label: 'Inglés', hint: 'Nivel B2, C1 o C2 acreditado' },
+  { key: 'requiereFrances', label: 'Francés', hint: 'Segunda lengua extranjera acreditada' },
+] as const;
+
+const ICON_BUTTON =
+  'cursor-pointer rounded-lg p-1.5 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700';
+
 
 interface VacancyFormModalProps {
   isOpen: boolean;
@@ -424,6 +445,13 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     return options;
   };
 
+  // Copia de lo cargado al abrir: si al cerrar el formulario es distinto, se pide confirmación.
+  const formBaselineRef = React.useRef<string | null>(null);
+  const initializeFormData = (data: VacancyFormState) => {
+    formBaselineRef.current = JSON.stringify(data);
+    setFormData(data);
+  };
+
   useEffect(() => {
     const currentSchools = [...getSchoolsSettings()].sort((a, b) =>
       (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true })
@@ -445,7 +473,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
       const isPasVac = isNonTeachingVacancy(vacancyToEdit) || vacancyMode === 'no_docente';
       const initialEtapas = isPasVac ? (['PAS'] as VacancyEtapa[]) : getVacancyEtapas(vacancyToEdit);
       setCursoCodigo(resolvedCourse);
-      setFormData({
+      initializeFormData({
         ...vacancyToEdit,
         vacancyCategory: isPasVac ? 'no_docente' : 'docente',
         etapa: isPasVac ? 'PAS' : (initialEtapas[0] || vacancyToEdit.etapa || ''),
@@ -505,7 +533,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         existingVacancies,
       });
       setCursoCodigo(freshCourseCode);
-      setFormData({
+      initializeFormData({
         id: `vac-${Date.now()}`,
         numRegistro: initialReg,
         fechaRegistro: todayIso,
@@ -654,6 +682,20 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     () => buildKnownResponsables(),
     [dropdownsVersion]
   );
+
+  const [isDiscardConfirmOpen, setIsDiscardConfirmOpen] = useState(false);
+
+  /** Cierra; si hay cambios sin guardar, antes pregunta. */
+  const requestClose = () => {
+    if (formBaselineRef.current !== null && formBaselineRef.current !== JSON.stringify(formData)) {
+      setIsDiscardConfirmOpen(true);
+      return;
+    }
+    onClose();
+  };
+
+  // Foco dentro al abrir y Escape para cerrar (salvo con otra ventana encima).
+  const panelRef = useDialogPanel(isOpen, requestClose, isFichaPrintOpen || isCribaPrintOpen || isDiscardConfirmOpen);
 
   if (!isOpen) return null;
 
@@ -860,8 +902,8 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
 
       setPdfScanNotice(
         res.scannedCount === 0
-          ? 'Todos los candidatos con enlace PDF de Drive ya tienen su CV leído e indexado.'
-          : `PDFs escaneados: ${res.scannedCount} · Textos extraídos y guardados: ${res.updatedCount}.`
+          ? 'Todos los candidatos con CV en PDF ya lo tienen leído.'
+          : `CV en PDF leídos: ${res.scannedCount}. Textos guardados: ${res.updatedCount}.`
       );
     } catch (err: any) {
       setPdfScanNotice(err?.message || 'No se pudieron leer los PDFs desde Google Drive.');
@@ -1128,7 +1170,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         ]
   )
     .filter(Boolean)
-    .join(' · ') || 'Sin filtros restrictivos';
+    .join('; ') || 'Sin filtros restrictivos';
 
   const handleAssignRecommended = () => {
     if (activeCribaEvaluations.length === 0) return;
@@ -1219,14 +1261,9 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
 
   const currentStatusConfig = VACANCY_STATUS_CONFIG[formData.estadoProceso] || VACANCY_STATUS_CONFIG['Abierta'];
   const currentPriorityConfig = formData.prioridad ? PRIORIDADES_CONFIG[formData.prioridad] : null;
-  const titResumenParts = [
-    formData.nombreAsignatura,
-    formData.primeraTitulacion ? `1ª: ${formData.primeraTitulacion}` : '',
-    formData.segundaTitulacion ? `2ª: ${formData.segundaTitulacion}` : '',
-  ].filter(Boolean);
   const especialidadResumen = isPasVacancy
-    ? (formData.keywordsCv || formData.subcategoriaPas || 'Sin palabras clave')
-    : (titResumenParts.join(' · ') || 'Sin especificar');
+    ? formData.keywordsCv || formData.subcategoriaPas || 'Sin palabras clave'
+    : isPlaceholderValue(formData.nombreAsignatura) ? 'Sin especificar' : formData.nombreAsignatura;
 
   // Filtered colleges for search (live from Ajustes -> Ficha del centro)
   const selectableSchools = schools.filter(
@@ -1240,16 +1277,6 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   );
   const hasCurrentCodeInOptions = filteredColegios.some((c) => c.codigo === formData.codigoColegio);
 
-  // Quick states
-  const coreStates: { id: VacancyStatus; label: string; color: string }[] = [
-    { id: 'Abierta', label: 'Abierta', color: 'bg-emerald-500 text-white' },
-    { id: 'En proceso', label: 'En Selección', color: 'bg-brand-600 text-white' },
-    { id: 'Entrevista', label: 'Entrevista', color: 'bg-orange-500 text-white' },
-    { id: 'Finalista', label: 'Pausada / Finalista', color: 'bg-amber-500 text-white' },
-    { id: 'Cerrada', label: 'Cubierta', color: 'bg-purple-600 text-white' },
-    { id: 'Descartada', label: 'Cancelada', color: 'bg-neutral-500 text-white' },
-  ];
-
   const itemForPrint: VacancyItem = {
     ...formData,
     vacancyCategory: isPasVacancy ? 'no_docente' : 'docente',
@@ -1262,171 +1289,132 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   };
 
   return (
+    <>
     <div
-      className={`fixed inset-0 z-50 bg-neutral-950/60 flex items-center justify-center ${
+      className={`fixed inset-0 z-50 bg-neutral-950/40 flex items-center justify-center animate-fade-in ${
         isFullScreen ? 'p-0' : 'p-2 sm:p-4 overflow-y-auto'
       }`}
     >
       <div
-        className={`bg-white shadow-2xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200 ${
+        ref={panelRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="vacancy-form-title"
+        className={`bg-white flex flex-col overflow-hidden outline-none animate-rise-in ${
           isFullScreen
             ? 'w-full h-full max-w-none max-h-none rounded-none border-0'
-            : 'rounded-2xl max-w-6xl w-full my-2 shadow-2xl border-2 border-neutral-200 max-h-[94vh]'
+            : 'rounded-2xl max-w-6xl w-full my-2 shadow-xl border border-neutral-200 max-h-[94vh]'
         }`}
       >
-        {/* Modal Header */}
-        <div
-          className={`px-6 py-4 text-white flex items-center justify-between shrink-0 shadow-sm ${
-            isPasVacancy
-              ? 'bg-gradient-to-r from-teal-700 via-emerald-700 to-cyan-700'
-              : 'bg-gradient-to-r from-brand-700 via-indigo-600 to-sky-600'
-          }`}
-        >
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center border border-white/30 text-white shadow-xs">
-              <Briefcase className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-black uppercase tracking-wider text-amber-300 bg-black/25 px-2.5 py-0.5 rounded-full border border-white/20">
-                  {isPasVacancy
-                    ? vacancyToEdit
-                      ? 'FICHA VACANTE NO DOCENTE'
-                      : 'NUEVA VACANTE NO DOCENTE'
-                    : vacancyToEdit
-                    ? 'FICHA DE CONVOCATORIA'
-                    : 'NUEVA VACANTE DE CLAUSTRO'}
-                </span>
-                <span className="text-xs font-mono font-bold text-white bg-white/15 px-2.5 py-0.5 rounded-lg border border-white/25">
-                  {formData.numRegistro}
-                </span>
-                <span className="text-xs font-bold text-white/90 bg-white/15 px-2 py-0.5 rounded-lg border border-white/25">
-                  Curso {getAcademicCourseLabelFromCode(cursoCodigo)}
-                </span>
-              </div>
-              <h3 className="text-xl sm:text-2xl font-black text-white mt-1">
-                {vacancyToEdit
-                  ? `Ficha: ${vacancyToEdit.puestoVacante}`
-                  : isPasVacancy
-                  ? 'Registro de Vacante No Docente (Búsqueda en CV/PDF)'
-                  : 'Registro de Convocatoria Docente'}
-              </h3>
-            </div>
+        {/* Cabecera */}
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-neutral-200 px-4 py-3 sm:px-6 sm:py-4">
+          <div className="min-w-0">
+            <h2 id="vacancy-form-title" className="truncate text-lg font-semibold text-neutral-900">
+              {vacancyToEdit ? vacancyTitle(vacancyToEdit) : isPasVacancy ? 'Nueva vacante no docente' : 'Nueva vacante'}
+            </h2>
+            <p className="mt-0.5 truncate text-sm text-neutral-500">
+              {[
+                formData.numRegistro,
+                `curso ${getAcademicCourseLabelFromCode(cursoCodigo)}`,
+                vacancyToEdit && isPasVacancy ? 'personal no docente' : '',
+              ]
+                .filter(Boolean)
+                .join(', ')}
+            </p>
           </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleExportFicha}
-              className="hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition-colors border border-white/25 cursor-pointer"
-              title="Abrir Ficha Técnica imprimible y PDF"
-            >
-              <Download className="w-4 h-4" />
-              <span>Exportar Ficha</span>
-            </button>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button variant="secondary" size="sm" onClick={handleExportFicha} className="mr-1 max-sm:hidden">
+              <Download className="size-4" aria-hidden="true" />
+              Ficha imprimible
+            </Button>
             <button
               type="button"
               onClick={() => setIsFullScreen((prev) => !prev)}
-              className="p-2.5 text-white/85 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
-              title={isFullScreen ? 'Reducir ventana' : 'Ampliar a ventana completa'}
+              className="rounded-lg p-2 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 max-sm:hidden"
+              title={isFullScreen ? 'Reducir ventana' : 'Ampliar a pantalla completa'}
+              aria-label={isFullScreen ? 'Reducir ventana' : 'Ampliar a pantalla completa'}
             >
-              {isFullScreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
+              {isFullScreen ? <Minimize2 className="size-5" /> : <Maximize2 className="size-5" />}
             </button>
             <button
               type="button"
-              onClick={onClose}
-              className="p-2.5 text-white/80 hover:text-white rounded-xl hover:bg-white/15 transition-colors cursor-pointer"
+              onClick={requestClose}
+              className="rounded-lg p-2 text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900"
               title="Cerrar"
+              aria-label="Cerrar"
             >
-              <X className="w-6 h-6" />
+              <X className="size-5" />
             </button>
           </div>
         </div>
 
         {/* Barra de resumen en vivo sincronizada con las columnas del listado */}
-        <div className="px-6 py-3 bg-neutral-50 border-b border-neutral-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs shrink-0">
+        <div className="px-6 py-3 bg-neutral-50 border-b border-neutral-200 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-4 gap-y-2.5 text-sm shrink-0 max-sm:hidden">
           <div>
-            <span className="text-2xs font-bold uppercase text-neutral-500 block">Colegio</span>
-            <span className="font-bold text-neutral-900 truncate block">
-              {formData.codigoColegio ? `${formData.codigoColegio} · ${formData.nombreColegio.split('(')[0].trim()}` : 'Sin seleccionar'}
-            </span>
-          </div>
-          <div>
-            <span className="text-2xs font-bold uppercase text-neutral-500 block">
-              {isPasVacancy ? 'Categoría' : 'Etapas'}
-            </span>
-            <span className="font-bold text-neutral-900 truncate block">
-              {isPasVacancy
-                ? 'No Docente'
-                : selectedDocenteEtapas.length > 0
-                ? selectedDocenteEtapas.join(' · ')
+            <span className="text-xs text-neutral-500 block">Colegio</span>
+            <span className="font-medium text-neutral-900 truncate block">
+              {formData.codigoColegio
+                ? `${schoolShortName(
+                    resolveSchoolRecord(formData.codigoColegio, formData.nombreColegio, matchSchools),
+                    formData.nombreColegio
+                  )} (${formData.codigoColegio})`
                 : 'Sin seleccionar'}
             </span>
           </div>
           <div>
-            <span className="text-2xs font-bold uppercase text-neutral-500 block">
-              {isPasVacancy ? 'Palabras CV (PDF)' : 'Especialidad y Titulación'}
+            <span className="text-xs text-neutral-500 block">
+              {isPasVacancy ? 'Categoría' : 'Etapas'}
             </span>
-            <span className="font-bold text-neutral-900 truncate block" title={especialidadResumen}>
+            <span className="font-medium text-neutral-900 truncate block">
+              {isPasVacancy
+                ? 'No docente'
+                : selectedDocenteEtapas.length > 0
+                ? selectedDocenteEtapas.join(', ')
+                : 'Sin seleccionar'}
+            </span>
+          </div>
+          <div>
+            <span className="text-xs text-neutral-500 block">
+              {isPasVacancy ? 'Palabras en el CV' : 'Especialidad'}
+            </span>
+            <span className="font-medium text-neutral-900 truncate block" title={especialidadResumen}>
               {especialidadResumen}
             </span>
           </div>
           <div>
-            <span className="text-2xs font-bold uppercase text-neutral-500 block">Prioridad</span>
-            <span className="font-bold text-neutral-900 truncate block">
+            <span className="text-xs text-neutral-500 block">Prioridad</span>
+            <span className="font-medium text-neutral-900 truncate block">
               {currentPriorityConfig ? currentPriorityConfig.label : 'Sin seleccionar'}
             </span>
           </div>
           <div>
-            <span className="text-2xs font-bold uppercase text-neutral-500 block">Estado del Proceso</span>
-            <span className="font-bold text-neutral-900 truncate block">
+            <span className="text-xs text-neutral-500 block">Estado</span>
+            <span className="font-medium text-neutral-900 truncate block">
               {currentStatusConfig.label}
             </span>
           </div>
           <div>
-            <span className="text-2xs font-bold uppercase text-neutral-500 block">Responsable</span>
-            <span className="font-bold text-neutral-900 truncate block" title={formData.responsableSeleccion || 'Sin asignar'}>
+            <span className="text-xs text-neutral-500 block">Responsable</span>
+            <span className="font-medium text-neutral-900 truncate block" title={formData.responsableSeleccion || 'Sin asignar'}>
               {formData.responsableSeleccion || 'Sin asignar'}
             </span>
           </div>
-          <div className="col-span-2 sm:col-span-3 lg:col-span-6 pt-1.5 border-t border-neutral-200/70 flex flex-wrap items-center gap-2 text-2xs">
-            <span className="font-bold uppercase text-neutral-500 mr-1">Criterios:</span>
-            <span
-              className={`px-2 py-0.5 rounded font-semibold border ${
-                formData.ordenProximidadGeografica
-                  ? 'bg-teal-50 text-teal-900 border-teal-300'
-                  : 'bg-white text-neutral-500 border-neutral-200'
-              }`}
-            >
-              Proximidad geográfica: {formData.ordenProximidadGeografica ? 'Activada' : 'Por criba estándar'}
-            </span>
-            {isPasVacancy ? (
-              <span className="px-2.5 py-0.5 rounded font-semibold border bg-teal-50 text-teal-900 border-teal-200">
-                Vacante No Docente · Lectura de palabras en el currículum (PDF) · Sin Etapas, Asignaturas, Idiomas acreditados ni DECA
-              </span>
-            ) : (
-              <>
-                <span className={`px-2 py-0.5 rounded font-semibold border ${formData.requiereMasterHabilitacion ? 'bg-emerald-50 text-emerald-900 border-emerald-200' : 'bg-white text-neutral-500 border-neutral-200'}`}>
-                  Máster: {formData.requiereMasterHabilitacion ? 'Sí' : 'No'}
-                </span>
-                <span className={`px-2 py-0.5 rounded font-semibold border ${formData.requiereDeca ? 'bg-amber-50 text-amber-900 border-amber-200' : 'bg-white text-neutral-500 border-neutral-200'}`}>
-                  DECA: {formData.requiereDeca ? 'Sí' : 'No'}
-                </span>
-                <span className={`px-2 py-0.5 rounded font-semibold border ${formData.requiereCatalan ? 'bg-sky-50 text-sky-900 border-sky-200' : 'bg-white text-neutral-500 border-neutral-200'}`}>
-                  Catalán: {formData.requiereCatalan ? 'Sí' : 'No'}
-                </span>
-                <span className={`px-2 py-0.5 rounded font-semibold border ${formData.requiereIngles ? 'bg-indigo-50 text-indigo-900 border-indigo-200' : 'bg-white text-neutral-500 border-neutral-200'}`}>
-                  Inglés: {formData.requiereIngles ? 'Sí' : 'No'}
-                </span>
-              </>
-            )}
-          </div>
+          <p className="col-span-2 sm:col-span-3 lg:col-span-6 border-t border-neutral-200/70 pt-2 text-xs text-neutral-600">
+            {isPasVacancy
+              ? 'Se buscan las palabras clave en el CV de cada candidato; no se piden etapa, asignatura, idiomas ni DECA.'
+              : (() => {
+                  const reqs = vacancyRequirements(formData);
+                  return reqs.length > 0 ? `Requiere ${joinEs(reqs)}.` : 'Sin requisitos de máster, DECA ni idiomas.';
+                })()}
+            {formData.ordenProximidadGeografica ? ' Los candidatos se ordenan por cercanía al centro.' : ''}
+          </p>
         </div>
 
         {validationError && (
-          <div className="bg-rose-100 text-rose-950 px-6 py-2.5 text-xs font-bold flex items-center justify-between border-b border-rose-300 shrink-0">
+          <div role="alert" className="flex shrink-0 items-center gap-2 border-b border-rose-200 bg-rose-50 px-6 py-2.5 text-sm text-rose-800">
+            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
             <span>{validationError}</span>
-            <AlertCircle className="w-4 h-4 text-rose-700" />
           </div>
         )}
 
@@ -1434,68 +1422,61 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         <form
           id="vacancy-form"
           onSubmit={handleSubmit}
-          className="p-6 sm:p-8 overflow-y-auto space-y-8 flex-1 text-sm bg-neutral-50/40"
+          className="p-3 sm:p-6 lg:p-8 overflow-y-auto space-y-4 sm:space-y-6 flex-1 text-sm bg-neutral-50"
         >
           {/* ========================================================
               BLOQUE 1: IDENTIFICACIÓN Y UBICACIÓN
              ======================================================== */}
-          <div className="p-6 rounded-2xl bg-brand-50/50 border-2 border-brand-200/90 shadow-2xs space-y-5">
-            <div className="flex items-center gap-3 pb-3 border-b border-brand-200">
-              <div className="w-8 h-8 rounded-xl bg-brand-600 text-white font-black text-sm flex items-center justify-center shadow-xs">
+          <div className="p-4 sm:p-6 rounded-2xl bg-white border border-neutral-200 shadow-xs space-y-5">
+            <div className="flex items-center gap-3 pb-3 border-b border-neutral-100">
+              <div className="size-7 shrink-0 rounded-lg bg-neutral-100 text-neutral-700 font-semibold text-sm flex items-center justify-center">
                 1
               </div>
               <div>
-                <h4 className="text-lg font-black text-brand-950">
-                  BLOQUE 1: Identificación y Ubicación
+                <h4 className="text-base font-semibold text-neutral-900">
+                  Identificación y ubicación
                 </h4>
-                <p className="text-xs font-semibold text-brand-800">
-                  {isPasVacancy
-                    ? 'Código automático No Docente (colegio + curso + ND + correlativo, ej. col13-2627-ND-01), fecha, centro y puesto.'
-                    : 'Código automático (colegio + curso + etapa + correlativo, ej. col13-2627-INF-01), fecha, centro y puesto.'}
+                <p className="text-xs text-neutral-500">
+                  Centro, puesto, curso y fecha. El código de la vacante se genera solo.
                 </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-              {/* Nº de Registro */}
+              {/* Código de la vacante (se genera solo) */}
               <div className="md:col-span-4">
-                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center justify-between gap-2">
-                  <span>Nº de Registro</span>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <label htmlFor="vacancy-num-registro" className="block text-sm font-medium text-neutral-800">
+                    Código de la vacante
+                  </label>
                   {vacancyToEdit && (
                     <button
                       type="button"
                       onClick={handleRegenerateRegistrationNumber}
-                      className="text-2xs font-bold text-brand-700 hover:underline cursor-pointer"
+                      className="cursor-pointer text-xs font-medium text-brand-700 hover:underline"
                     >
-                      Recalcular código
+                      Recalcular
                     </button>
                   )}
-                </label>
+                </div>
                 <input
+                  id="vacancy-num-registro"
                   type="text"
-                  disabled
+                  readOnly
                   value={formData.numRegistro}
-                  className="w-full px-4 py-3 text-sm font-mono font-black rounded-2xl border-2 border-neutral-300 bg-neutral-200/80 text-neutral-800 cursor-not-allowed"
+                  className="h-10 w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 font-mono text-sm text-neutral-700"
                 />
-                <p className="text-2xs text-neutral-500 font-medium mt-1">
-                  Formato:{' '}
-                  <span className="font-mono">
-                    {isPasVacancy
-                      ? 'col{colegio}-{curso}-ND-{nº}'
-                      : 'col{colegio}-{curso}-{etapa}-{nº}'}
-                  </span>
-                </p>
               </div>
 
               {/* Curso Escolar */}
               <div className="md:col-span-4">
-                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">
-                  Curso Escolar *
+                <label className="block text-sm font-medium text-neutral-800 mb-2">
+                  Curso escolar *
                 </label>
                 <select
                   value={cursoCodigo}
                   onChange={(e) => handleCursoChange(e.target.value)}
-                  className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950 shadow-2xs"
+                  className={FIELD_CLASSES}
                 >
                   {!COURSE_OPTIONS.some((c) => c.code === cursoCodigo) && (
                     <option value={cursoCodigo}>
@@ -1508,15 +1489,12 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     </option>
                   ))}
                 </select>
-                <p className="text-2xs text-neutral-500 font-medium mt-1">
-                  Año lectivo integrado en el código.
-                </p>
               </div>
 
               {/* Fecha de Registro (Datepicker) */}
               <div className="md:col-span-4">
-                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">
-                  Fecha de Registro *
+                <label className="block text-sm font-medium text-neutral-800 mb-2">
+                  Fecha de registro *
                 </label>
                 <div className="relative">
                   <input
@@ -1524,117 +1502,63 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     required
                     value={formData.fechaRegistro}
                     onChange={(e) => setFormData({ ...formData, fechaRegistro: e.target.value })}
-                    className="w-full px-4 py-3 text-sm font-mono font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950 shadow-2xs"
+                    className={FIELD_CLASSES}
                   />
                 </div>
-                <p className="text-2xs text-neutral-500 font-medium mt-1">
-                  Fecha oficial de alta en registro.
-                </p>
               </div>
 
-              {/* Código del Colegio (Desplegable sincronizado desde Ajustes -> Ficha del centro) */}
+              {/* Colegio (lista de Ajustes, Ficha del centro) */}
               <div className="md:col-span-6">
-                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center justify-between">
-                  <span>Código del Colegio *</span>
-                  <span
-                    className="text-2xs text-brand-800 font-bold bg-brand-100 px-2 py-0.5 rounded-full border border-brand-200"
-                    title="Sincronizado en tiempo real con Ajustes > Ficha del centro"
-                  >
-                    * Nutre desde Ajustes
-                  </span>
+                <label htmlFor="vacancy-colegio" className="block text-sm font-medium text-neutral-800 mb-2">
+                  Colegio *
                 </label>
-                <div className="space-y-1.5">
-                  <select
-                    required
-                    value={formData.codigoColegio}
-                    onChange={(e) => handleColegioChange(e.target.value)}
-                    className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950 shadow-2xs"
-                  >
-                    <option value="">— Selecciona un colegio —</option>
-                    {!hasCurrentCodeInOptions && formData.codigoColegio && (
-                      <option value={formData.codigoColegio}>
-                        {formData.codigoColegio} · {formData.nombreColegio}
-                      </option>
-                    )}
-                    {filteredColegios.map((col) => (
-                      <option key={col.id || col.codigo} value={col.codigo}>
-                        {col.codigo} · {col.nombre} ({col.ciudad})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <p className="text-2xs text-neutral-500 font-medium mt-1">
-                  {formData.codigoColegio ? (
-                    <>
-                      Código oficial en Ajustes: <span className="font-mono font-bold text-brand-700">{formData.codigoColegio}</span>
-                    </>
-                  ) : (
-                    'Pendiente de seleccionar centro de destino.'
+                <select
+                  id="vacancy-colegio"
+                  required
+                  value={formData.codigoColegio}
+                  onChange={(e) => handleColegioChange(e.target.value)}
+                  className={FIELD_CLASSES}
+                >
+                  <option value="">Selecciona un colegio</option>
+                  {!hasCurrentCodeInOptions && formData.codigoColegio && (
+                    <option value={formData.codigoColegio}>
+                      {formData.codigoColegio}: {formData.nombreColegio}
+                    </option>
                   )}
-                </p>
+                  {filteredColegios.map((col) => (
+                    <option key={col.id || col.codigo} value={col.codigo}>
+                      {col.codigo}: {col.nombre} ({col.ciudad})
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-neutral-500">La lista de colegios se edita en Ajustes.</p>
               </div>
 
               {/* Puesto Vacante (Campo de texto libre) */}
               <div className="md:col-span-6">
-                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">
-                  Puesto Vacante (Texto libre) *
+                <label htmlFor="vacancy-puesto" className="block text-sm font-medium text-neutral-800 mb-2">
+                  Puesto *
                 </label>
                 <input
+                  id="vacancy-puesto"
                   type="text"
                   required
                   value={formData.puestoVacante}
                   onChange={(e) => setFormData({ ...formData, puestoVacante: e.target.value })}
-                  placeholder="Ej. Maestro/a de Educación Infantil, Profesor/a de Matemáticas..."
-                  className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-brand-600 bg-white text-neutral-950 shadow-2xs placeholder:text-neutral-400"
+                  placeholder="Ej. Maestro/a de Educación Infantil"
+                  className={FIELD_CLASSES}
                 />
-                <p className="text-2xs text-neutral-500 font-medium mt-1">
-                  Denominación oficial de la plaza ofertada.
-                </p>
               </div>
 
-              {/* Orden por proximidad geográfica en Bloque 1 */}
+              {/* Orden por cercanía al colegio */}
               <div className="md:col-span-12">
-                <button
-                  type="button"
-                  onClick={handleToggleOrdenProximidad}
-                  aria-pressed={Boolean(formData.ordenProximidadGeografica)}
-                  className={`w-full p-4 rounded-2xl border-2 text-left transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer ${
-                    formData.ordenProximidadGeografica
-                      ? 'border-teal-600 bg-teal-50/90 shadow-xs'
-                      : 'border-brand-200/80 bg-white hover:border-teal-400 hover:bg-teal-50/30'
-                  }`}
-                >
-                  <div className="flex items-start gap-3">
-                    <div
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                        formData.ordenProximidadGeografica
-                          ? 'bg-teal-600 text-white'
-                          : 'bg-brand-100 text-brand-700'
-                      }`}
-                    >
-                      <Navigation className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <span className="text-sm font-black text-neutral-950 block">
-                        Ordenar por proximidad geográfica respecto al colegio
-                      </span>
-                      <span className="text-xs text-neutral-600 font-medium block mt-0.5">
-                        Prioriza automáticamente en la criba (Bloque 4) los candidatos cuya localidad o provincia de residencia sea más cercana al centro seleccionado.
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
-                    <span
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black border ${
-                        formData.ordenProximidadGeografica
-                          ? 'bg-teal-600 text-white border-teal-700'
-                          : 'bg-neutral-100 text-neutral-600 border-neutral-300'
-                      }`}
-                    >
-                      {formData.ordenProximidadGeografica ? '✓ Activo (Más cercanos primero)' : 'Activar orden geográfico'}
-                    </span>
-                  </div>
-                </button>
+                <Switch
+                  checked={Boolean(formData.ordenProximidadGeografica)}
+                  onCheckedChange={() => handleToggleOrdenProximidad()}
+                  icon={<Navigation />}
+                  label="Ordenar los candidatos por cercanía al colegio"
+                  description="En la criba aparecen primero quienes viven más cerca del centro."
+                />
               </div>
             </div>
           </div>
@@ -1642,20 +1566,20 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
           {/* ========================================================
               BLOQUE 2: PERFIL Y CLASIFICACIÓN DEL PUESTO / PALABRAS EN CV (PDF)
              ======================================================== */}
-          <div className="p-6 rounded-2xl bg-emerald-50/50 border-2 border-emerald-200/90 shadow-2xs space-y-5">
-            <div className="flex items-center gap-3 pb-3 border-b border-emerald-200">
-              <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white font-black text-sm flex items-center justify-center shadow-xs">
+          <div className="p-4 sm:p-6 rounded-2xl bg-white border border-neutral-200 shadow-xs space-y-5">
+            <div className="flex items-center gap-3 pb-3 border-b border-neutral-100">
+              <div className="size-7 shrink-0 rounded-lg bg-neutral-100 text-neutral-700 font-semibold text-sm flex items-center justify-center">
                 2
               </div>
               <div>
-                <h4 className="text-lg font-black text-emerald-950">
+                <h4 className="text-base font-semibold text-neutral-900">
                   {isPasVacancy
-                    ? 'BLOQUE 2: Palabras clave en el Currículum (PDF) y Experiencia'
-                    : 'BLOQUE 2: Perfil y Clasificación del Puesto'}
+                    ? 'Palabras clave del CV y experiencia'
+                    : 'Perfil del puesto'}
                 </h4>
-                <p className="text-xs font-semibold text-emerald-800">
+                <p className="text-xs text-neutral-500">
                   {isPasVacancy
-                    ? 'Lectura directa de palabras dentro del CV en PDF (sin etapas educativas, asignaturas, idiomas acreditados ni DECA).'
+                    ? 'Se buscan estas palabras en el CV de cada candidato.'
                     : 'Etapa educativa, asignatura, máster, idiomas y experiencia.'}
                 </p>
               </div>
@@ -1664,14 +1588,18 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
             {isPasVacancy ? (
               <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
                 {/* Palabras clave a buscar en CV (PDF) */}
-                <div className="md:col-span-8 space-y-2">
-                  <label className="block text-xs font-black text-teal-950 uppercase tracking-wider flex items-center justify-between gap-2">
-                    <span>Palabras clave a buscar en el CV (PDF) *</span>
-                    <span className="text-2xs font-bold text-teal-800 bg-teal-100 px-2.5 py-0.5 rounded-full border border-teal-200">
-                      Coincidencias actuales: {funnelStats.stepCvKeywords}
+                <div className="md:col-span-8">
+                  <div className="mb-2 flex items-baseline justify-between gap-2">
+                    <label htmlFor="vacancy-keywords-cv" className="block text-sm font-medium text-neutral-800">
+                      Palabras clave del CV *
+                    </label>
+                    <span className="text-xs text-neutral-500 tabular-nums">
+                      {funnelStats.stepCvKeywords.toLocaleString('es-ES')}{' '}
+                      {funnelStats.stepCvKeywords === 1 ? 'coincidencia' : 'coincidencias'}
                     </span>
-                  </label>
+                  </div>
                   <input
+                    id="vacancy-keywords-cv"
                     type="text"
                     value={formData.keywordsCv || ''}
                     onChange={(e) => {
@@ -1688,11 +1616,11 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                         }));
                       }
                     }}
-                    placeholder="Ej. mantenimiento, electricidad, fontanería, contabilidad, limpieza, cocina, administración..."
-                    className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-teal-300 focus:outline-none focus:border-teal-600 bg-white text-neutral-950 shadow-2xs placeholder:text-neutral-400"
+                    placeholder="Ej. mantenimiento, electricidad, contabilidad, cocina"
+                    className={FIELD_CLASSES}
                   />
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    <span className="text-2xs font-bold text-neutral-500 mr-1">Sugerencias:</span>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <span className="mr-1 text-xs text-neutral-500">Sugerencias:</span>
                     {NO_DOCENTE_KEYWORD_SUGGESTIONS.map((kw) => {
                       const currentList = (formData.keywordsCv || '')
                         .split(/[,;\n]+/)
@@ -1721,10 +1649,11 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                               setCribaOptions((prev) => ({ ...prev, enforceCvKeywords: true }));
                             }
                           }}
-                          className={`px-2 py-0.5 rounded-lg text-2xs font-bold border transition-colors cursor-pointer ${
+                          aria-pressed={isAdded}
+                          className={`cursor-pointer rounded-lg border px-2 py-0.5 text-xs transition-colors ${
                             isAdded
-                              ? 'bg-teal-600 text-white border-teal-700'
-                              : 'bg-white text-neutral-700 border-neutral-200 hover:border-teal-400 hover:bg-teal-50'
+                              ? 'border-brand-300 bg-brand-50 text-brand-800'
+                              : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300'
                           }`}
                         >
                           {isAdded ? '✓ ' : '+ '}{kw}
@@ -1732,15 +1661,15 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                       );
                     })}
                   </div>
-                  <p className="text-2xs text-neutral-600 font-medium">
-                    Separe varias palabras por comas o espacios. El sistema buscará cualquiera de estas palabras leyendo el texto extraído de los currículums en PDF y documentos adjuntos.
+                  <p className="mt-2 text-xs text-neutral-500">
+                    Sepáralas con comas. Basta con que el CV en PDF contenga una de ellas.
                   </p>
                 </div>
 
                 {/* Área orientativa opcional (sin etapas docentes) */}
                 <div className="md:col-span-4 space-y-3">
                   <div>
-                    <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">
+                    <label className="block text-sm font-medium text-neutral-800 mb-2">
                       Perfil orientativo (opcional)
                     </label>
                     <select
@@ -1752,9 +1681,9 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                           nombreAsignatura: prev.keywordsCv || e.target.value || prev.puestoVacante,
                         }))
                       }
-                      className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-teal-600 bg-white text-neutral-950 shadow-2xs"
+                      className={FIELD_CLASSES}
                     >
-                      <option value="">— Cualquier perfil no docente —</option>
+                      <option value="">Cualquier perfil no docente</option>
                       {pasSubcategoriasOptions.map((pas) => (
                         <option key={pas} value={pas}>
                           {pas}
@@ -1765,23 +1694,23 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-2xs font-black text-neutral-800 uppercase tracking-wider mb-1.5">
-                        Exp. mínima
+                      <label className="block text-sm font-medium text-neutral-800 mb-2">
+                        Experiencia mínima
                       </label>
                       <select
                         value={formData.experienciaMinima}
                         onChange={(e) => setFormData({ ...formData, experienciaMinima: parseInt(e.target.value, 10) })}
-                        className="w-full px-3 py-2.5 text-xs font-bold rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-emerald-600 bg-white text-neutral-950 shadow-2xs"
+                        className={FIELD_CLASSES}
                       >
-                        <option value="0">0 años</option>
+                        <option value="0">Sin experiencia</option>
                         <option value="1">1 año</option>
                         <option value="2">2 años</option>
                         <option value="3">3 años</option>
-                        <option value="5">+5 años</option>
+                        <option value="5">5 años o más</option>
                       </select>
                     </div>
                     <div>
-                      <label className="block text-2xs font-black text-neutral-800 uppercase tracking-wider mb-1.5">
+                      <label className="block text-sm font-medium text-neutral-800 mb-2">
                         Plazas *
                       </label>
                       <input
@@ -1790,48 +1719,33 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                         max="15"
                         value={formData.plazas}
                         onChange={(e) => setFormData({ ...formData, plazas: parseInt(e.target.value, 10) || 1 })}
-                        className="w-full px-3 py-2.5 text-xs font-bold rounded-xl border-2 border-neutral-200 focus:outline-none focus:border-emerald-600 bg-white text-neutral-950 shadow-2xs"
+                        className={FIELD_CLASSES}
                       />
                     </div>
                   </div>
                 </div>
 
-                <div className="md:col-span-12 p-3.5 rounded-2xl border border-teal-200 bg-teal-50/70 flex items-center justify-between gap-3 flex-wrap">
-                  <div className="flex items-start gap-2.5">
-                    <ShieldCheck className="w-5 h-5 text-teal-700 shrink-0 mt-0.5" />
-                    <p className="text-xs text-teal-900 font-medium leading-relaxed">
-                      <strong>Vacante No Docente:</strong> quedan desactivados automáticamente los datos de etapas educativas, asignaturas/materias, idiomas acreditados, Máster de Profesorado y DECA. La búsqueda lee las palabras indicadas dentro del currículum PDF.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={isScanningPdfs}
-                    onClick={handleScanDriveCvPdfs}
-                    className="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-60 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs"
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>{isScanningPdfs ? (pdfScanProgress || 'Leyendo PDFs...') : 'Leer PDFs de CV (Drive)'}</span>
-                  </button>
+                <div className="md:col-span-12 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-4">
+                  <p className="max-w-prose text-xs text-neutral-600">
+                    En las vacantes no docentes no se piden etapa, asignatura, idiomas, máster ni DECA: la criba busca las palabras clave en los CV en PDF.
+                  </p>
+                  <Button size="sm" disabled={isScanningPdfs} onClick={handleScanDriveCvPdfs}>
+                    <FileText aria-hidden="true" />
+                    {isScanningPdfs ? pdfScanProgress || 'Leyendo los PDF…' : 'Leer los CV en PDF (Drive)'}
+                  </Button>
                 </div>
                 {pdfScanNotice && (
-                  <div className="md:col-span-12 px-4 py-2 rounded-xl bg-teal-100 text-teal-950 text-xs font-bold border border-teal-300">
+                  <p role="status" className="md:col-span-12 text-xs text-neutral-600">
                     {pdfScanNotice}
-                  </div>
+                  </p>
                 )}
               </div>
             ) : (
             <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-              {/* Etapa Educativa / Área (Selección múltiple) */}
-              <div className="md:col-span-12">
-                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2.5 flex items-center justify-between gap-2 flex-wrap">
-                  <span>Etapa Educativa / Área (puede seleccionar varias etapas) *</span>
-                  <span className="text-2xs font-bold text-emerald-900 bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-300">
-                    {selectedDocenteEtapas.length === 0
-                      ? 'Ninguna seleccionada'
-                      : `${selectedDocenteEtapas.length} ${selectedDocenteEtapas.length === 1 ? 'etapa' : 'etapas'}: ${selectedDocenteEtapas.join(' · ')}`}
-                  </span>
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+              {/* Etapas (selección múltiple) */}
+              <fieldset className="md:col-span-12">
+                <legend className="mb-2 text-sm font-medium text-neutral-800">Etapas *</legend>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
                   {DOCENTE_ETAPA_OPTIONS.map((opt) => {
                     const isSelected = selectedDocenteEtapas.includes(opt.id);
                     return (
@@ -1840,445 +1754,204 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                         type="button"
                         onClick={() => handleToggleEtapa(opt.id)}
                         aria-pressed={isSelected}
-                        className={`p-3 rounded-2xl border-2 text-left transition flex items-center gap-2.5 cursor-pointer ${
+                        className={`flex cursor-pointer items-center gap-2.5 rounded-xl border p-3 text-left transition-colors ${
                           isSelected
-                            ? 'border-emerald-600 bg-emerald-600 text-white shadow-xs'
-                            : 'border-neutral-200 bg-white text-neutral-800 hover:border-emerald-400 hover:bg-emerald-50/50'
+                            ? 'border-brand-500 bg-brand-50/60'
+                            : 'border-neutral-200 bg-white hover:border-neutral-300'
                         }`}
                       >
                         <span
-                          className={`w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 ${
-                            isSelected
-                              ? 'border-white bg-white text-emerald-700'
-                              : 'border-neutral-300 bg-neutral-50'
+                          aria-hidden="true"
+                          className={`flex size-4 shrink-0 items-center justify-center rounded border ${
+                            isSelected ? 'border-brand-600 bg-brand-600 text-white' : 'border-neutral-300 bg-white'
                           }`}
                         >
-                          {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                          {isSelected && <Check className="size-3 stroke-[3]" />}
                         </span>
-                        <div className="min-w-0">
-                          <span className="text-xs font-black block leading-tight truncate">
-                            {opt.shortLabel}
-                          </span>
-                          <span
-                            className={`text-2xs font-medium block truncate ${
-                              isSelected ? 'text-emerald-50' : 'text-neutral-500'
-                            }`}
-                          >
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium text-neutral-900">
                             {opt.label.replace(/\s*\([^)]*\)\s*$/, '')}
                           </span>
-                        </div>
+                          <span className="block truncate text-xs text-neutral-500">{opt.shortLabel}</span>
+                        </span>
                       </button>
                     );
                   })}
                 </div>
-                <p className="text-2xs text-neutral-500 font-medium mt-1.5">
-                  Selecciona una o varias etapas educativas (ej. Secundaria y Bachillerato). La primera etapa seleccionada forma parte del código de registro.
+                <p className="mt-2 text-xs text-neutral-500">
+                  Puedes marcar varias. La primera forma parte del código de la vacante.
                 </p>
-              </div>
+              </fieldset>
 
-              {/* Especialidad / Asignatura / Perfil + 1ª y 2ª Titulación */}
-              <div className="md:col-span-12 p-4 sm:p-5 rounded-2xl bg-white border-2 border-emerald-200/80 space-y-4">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-xs font-black text-emerald-950 uppercase tracking-wider flex items-center gap-1.5">
-                    <GraduationCap className="w-4 h-4 text-emerald-700" />
-                    <span>Especialidad y Titulaciones Requeridas *</span>
-                  </span>
-                  <span className="text-2xs text-neutral-500 font-medium">
-                    Incluye Especialidad/Asignatura, 1ª Titulación y 2ª Titulación
-                  </span>
-                </div>
-
-                <datalist id="titulacion-suggestions-list">
-                  {TITULACION_SUGGESTIONS.map((t) => (
-                    <option key={t} value={t} />
-                  ))}
-                </datalist>
-
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-                  {/* Especialidad / Asignatura */}
-                  <div className="md:col-span-12">
-                    <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-1.5 flex items-center justify-between">
-                      <span>Especialidad / Asignatura / Perfil *</span>
-                      <span className="text-2xs text-neutral-500 font-medium">
-                        Catálogo o texto libre
-                      </span>
-                    </label>
-                    {!isCustomAsignatura ? (
-                      <div className="space-y-1.5">
-                        <select
-                          value={formData.nombreAsignatura}
-                          onChange={(e) => handleAsignaturaChange(e.target.value)}
-                          className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-emerald-600 bg-white text-neutral-950 shadow-2xs"
-                        >
-                          <option value="">— Selecciona especialidad, asignatura o perfil —</option>
-                          <optgroup label="Asignaturas y Materias">
-                            {asignaturasOptions.map((asig) => (
-                              <option key={asig} value={asig}>
-                                {asig}
-                              </option>
-                            ))}
-                          </optgroup>
-                          <option value="__custom__">+ Añadir texto / Especialidad personalizada...</option>
-                        </select>
-                        <button
-                          type="button"
-                          onClick={() => setIsCustomAsignatura(true)}
-                          className="text-xs font-bold text-emerald-700 hover:text-emerald-900 underline inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Escribir nombre personalizado</span>
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="space-y-1.5">
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="text"
-                            value={customAsignaturaText}
-                            onChange={(e) => handleCustomAsignaturaInput(e.target.value)}
-                            placeholder="Escriba la asignatura o especialidad..."
-                            className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-emerald-400 focus:outline-none focus:border-emerald-600 bg-white text-neutral-950 shadow-2xs"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIsCustomAsignatura(false);
-                              setFormData({ ...formData, nombreAsignatura: '' });
-                            }}
-                            className="px-3 py-3 rounded-2xl border-2 border-neutral-300 text-neutral-700 hover:bg-neutral-100 text-xs font-bold shrink-0 cursor-pointer"
-                          >
-                            Catálogo
-                          </button>
-                        </div>
-                        <label className="inline-flex items-center gap-2 text-2xs font-semibold text-emerald-900 cursor-pointer select-none">
-                          <input
-                            type="checkbox"
-                            checked={saveCustomAsignaturaToCatalog}
-                            onChange={(e) => setSaveCustomAsignaturaToCatalog(e.target.checked)}
-                            className="w-3.5 h-3.5 rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500"
-                          />
-                          <span>Guardar también en el catálogo de Asignaturas (Tablas Maestras)</span>
-                        </label>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 1ª Titulación */}
-                  <div className="md:col-span-6">
-                    <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-1.5">
-                      1ª Titulación
-                    </label>
-                    <input
-                      type="text"
-                      list="titulacion-suggestions-list"
-                      value={formData.primeraTitulacion || ''}
-                      onChange={(e) => setFormData({ ...formData, primeraTitulacion: e.target.value })}
-                      placeholder="Ej. Grado en Matemáticas, Grado en Educación Primaria..."
-                      className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-emerald-600 bg-white text-neutral-950 shadow-2xs placeholder:text-neutral-400"
-                    />
-                    <p className="text-2xs text-neutral-500 font-medium mt-1">
-                      Titulación principal o preferente para cubrir la especialidad.
-                    </p>
-                  </div>
-
-                  {/* 2ª Titulación */}
-                  <div className="md:col-span-6">
-                    <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-1.5">
-                      2ª Titulación (Opcional / Alternativa)
-                    </label>
-                    <input
-                      type="text"
-                      list="titulacion-suggestions-list"
-                      value={formData.segundaTitulacion || ''}
-                      onChange={(e) => setFormData({ ...formData, segundaTitulacion: e.target.value })}
-                      placeholder="Ej. Grado en Física, Ingeniería Industrial, Mención Inglés..."
-                      className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-emerald-600 bg-white text-neutral-950 shadow-2xs placeholder:text-neutral-400"
-                    />
-                    <p className="text-2xs text-neutral-500 font-medium mt-1">
-                      Segunda titulación válida o habilitación complementaria en la criba.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Requiere Máster / Habilitación Docente */}
-              <div className="md:col-span-6">
-                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2.5">
-                  Requiere Máster / Habilitación Docente *
+              {/* Especialidad o asignatura */}
+              <div className="md:col-span-12">
+                <label htmlFor="vacancy-asignatura" className="block text-sm font-medium text-neutral-800 mb-2">
+                  Especialidad o asignatura *
                 </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <label
-                    className={`flex items-center gap-3 p-3.5 rounded-2xl border-2 cursor-pointer transition ${
-                      formData.requiereMasterHabilitacion
-                        ? 'border-emerald-500 bg-emerald-50/80 shadow-2xs'
-                        : 'border-neutral-200 bg-white hover:bg-neutral-50'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="master"
-                      checked={formData.requiereMasterHabilitacion === true}
-                      onChange={() => setFormData({ ...formData, requiereMasterHabilitacion: true })}
-                      className="w-4 h-4 text-emerald-600 focus:ring-emerald-500"
-                    />
-                    <div>
-                      <span className="text-sm font-black text-neutral-950 block">Sí (Requerido)</span>
-                      <span className="text-2xs text-neutral-500">Máster de Profesorado o CAP</span>
+                {!isCustomAsignatura ? (
+                  <>
+                    <select
+                      id="vacancy-asignatura"
+                      value={formData.nombreAsignatura}
+                      onChange={(e) => handleAsignaturaChange(e.target.value)}
+                      className={FIELD_CLASSES}
+                    >
+                      <option value="">Selecciona especialidad, asignatura o perfil</option>
+                      <optgroup label="Asignaturas y materias">
+                        {asignaturasOptions.map((asig) => (
+                          <option key={asig} value={asig}>
+                            {asig}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <option value="__custom__">Otra (escribir el nombre)</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => setIsCustomAsignatura(true)}
+                      className="mt-1.5 cursor-pointer text-xs font-medium text-brand-700 hover:underline"
+                    >
+                      Escribir otro nombre
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex items-center gap-2">
+                      <input
+                        id="vacancy-asignatura"
+                        type="text"
+                        value={customAsignaturaText}
+                        onChange={(e) => handleCustomAsignaturaInput(e.target.value)}
+                        placeholder="Nombre de la asignatura o especialidad"
+                        className={FIELD_CLASSES}
+                      />
+                      <Button
+                        onClick={() => {
+                          setIsCustomAsignatura(false);
+                          setFormData({ ...formData, nombreAsignatura: '' });
+                        }}
+                      >
+                        Usar el catálogo
+                      </Button>
                     </div>
-                  </label>
-
-                  <label
-                    className={`flex items-center gap-3 p-3.5 rounded-2xl border-2 cursor-pointer transition ${
-                      !formData.requiereMasterHabilitacion
-                        ? 'border-emerald-500 bg-emerald-50/80 shadow-2xs'
-                        : 'border-neutral-200 bg-white hover:bg-neutral-50'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="master"
-                      checked={formData.requiereMasterHabilitacion === false}
-                      onChange={() => setFormData({ ...formData, requiereMasterHabilitacion: false })}
-                      className="w-4 h-4 text-emerald-600 focus:ring-emerald-500"
-                    />
-                    <div>
-                      <span className="text-sm font-black text-neutral-950 block">No (No requerido)</span>
-                      <span className="text-2xs text-neutral-500">Magisterio o exento</span>
-                    </div>
-                  </label>
-                </div>
+                    <label className="mt-2 inline-flex cursor-pointer items-center gap-2 text-xs text-neutral-700 select-none">
+                      <input
+                        type="checkbox"
+                        checked={saveCustomAsignaturaToCatalog}
+                        onChange={(e) => setSaveCustomAsignaturaToCatalog(e.target.checked)}
+                        className="size-4 rounded accent-brand-600"
+                      />
+                      <span>Guardar también en el catálogo de asignaturas</span>
+                    </label>
+                  </>
+                )}
               </div>
 
-              {/* Experiencia Mínima Exigida */}
-              <div className="md:col-span-3">
-                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">
-                  Experiencia Mínima Exigida *
+              <datalist id="titulacion-suggestions-list">
+                {TITULACION_SUGGESTIONS.map((t) => (
+                  <option key={t} value={t} />
+                ))}
+              </datalist>
+
+              {/* Primera titulación */}
+              <div className="md:col-span-6">
+                <label htmlFor="vacancy-titulacion-1" className="block text-sm font-medium text-neutral-800 mb-2">
+                  Primera titulación
+                </label>
+                <input
+                  id="vacancy-titulacion-1"
+                  type="text"
+                  list="titulacion-suggestions-list"
+                  value={formData.primeraTitulacion || ''}
+                  onChange={(e) => setFormData({ ...formData, primeraTitulacion: e.target.value })}
+                  placeholder="Ej. Grado en Educación Primaria"
+                  className={FIELD_CLASSES}
+                />
+              </div>
+
+              {/* Segunda titulación */}
+              <div className="md:col-span-6">
+                <label htmlFor="vacancy-titulacion-2" className="block text-sm font-medium text-neutral-800 mb-2">
+                  Segunda titulación (opcional)
+                </label>
+                <input
+                  id="vacancy-titulacion-2"
+                  type="text"
+                  list="titulacion-suggestions-list"
+                  value={formData.segundaTitulacion || ''}
+                  onChange={(e) => setFormData({ ...formData, segundaTitulacion: e.target.value })}
+                  placeholder="Ej. Grado en Física, mención en Inglés"
+                  className={FIELD_CLASSES}
+                />
+                <p className="mt-1 text-xs text-neutral-500">También cuenta en la criba.</p>
+              </div>
+
+              {/* Experiencia mínima */}
+              <div className="md:col-span-6">
+                <label htmlFor="vacancy-experiencia" className="block text-sm font-medium text-neutral-800 mb-2">
+                  Experiencia mínima *
                 </label>
                 <select
+                  id="vacancy-experiencia"
                   value={formData.experienciaMinima}
                   onChange={(e) => setFormData({ ...formData, experienciaMinima: parseInt(e.target.value, 10) })}
-                  className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-emerald-600 bg-white text-neutral-950 shadow-2xs"
+                  className={FIELD_CLASSES}
                 >
-                  <option value="0">0 años (Sin experiencia)</option>
+                  <option value="0">Sin experiencia</option>
                   <option value="1">1 año</option>
                   <option value="2">2 años</option>
                   <option value="3">3 años</option>
-                  <option value="5">+5 años</option>
+                  <option value="5">5 años o más</option>
                 </select>
-                <p className="text-2xs text-neutral-500 font-medium mt-1">
-                  Años en puestos afines.
-                </p>
               </div>
 
-              {/* Plazas convocadas */}
-              <div className="md:col-span-3">
-                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">
-                  Número de Plazas *
+              {/* Plazas */}
+              <div className="md:col-span-6">
+                <label htmlFor="vacancy-plazas" className="block text-sm font-medium text-neutral-800 mb-2">
+                  Plazas *
                 </label>
                 <input
+                  id="vacancy-plazas"
                   type="number"
                   min="1"
                   max="15"
                   value={formData.plazas}
                   onChange={(e) => setFormData({ ...formData, plazas: parseInt(e.target.value, 10) || 1 })}
-                  className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-emerald-600 bg-white text-neutral-950 shadow-2xs"
+                  className={FIELD_CLASSES}
                 />
-                <p className="text-2xs text-neutral-500 font-medium mt-1">
-                  Vacantes a cubrir.
-                </p>
               </div>
 
-              {/* Requisitos de Titulación e Idiomas: solo vacantes docentes */}
-              <div className="md:col-span-12 pt-3 border-t border-emerald-200/80">
-                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-3">
-                  Requisitos Adicionales de Habilitación e Idiomas (¿Son requeridos?)
-                </label>
-                <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-                  {/* DECA */}
-                  <div className="p-3.5 rounded-2xl border-2 border-emerald-200/70 bg-white space-y-2.5">
-                    <div>
-                      <span className="text-xs font-black text-neutral-900 uppercase tracking-wide block">
-                        5. DECA
-                      </span>
-                      <span className="text-2xs text-neutral-500">
-                        Declaración Eclesiástica de Competencia Académica
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
+              {/* Requisitos */}
+              <fieldset className="md:col-span-12">
+                <legend className="mb-2 text-sm font-medium text-neutral-800">Requisitos</legend>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {REQUISITO_OPTIONS.map((req) => {
+                    const checked = Boolean(formData[req.key]);
+                    return (
                       <label
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition ${
-                          formData.requiereDeca
-                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
-                            : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
+                        key={req.key}
+                        className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
+                          checked ? 'border-brand-500 bg-brand-50/60' : 'border-neutral-200 bg-white hover:border-neutral-300'
                         }`}
                       >
                         <input
-                          type="radio"
-                          name="deca_req"
-                          checked={Boolean(formData.requiereDeca) === true}
-                          onChange={() => setFormData({ ...formData, requiereDeca: true })}
-                          className="w-3.5 h-3.5 text-emerald-600"
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const value = e.target.checked;
+                            setFormData((prev) => ({ ...prev, [req.key]: value }));
+                          }}
+                          className="mt-0.5 size-4 shrink-0 rounded accent-brand-600"
                         />
-                        <span>Sí requerido</span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium text-neutral-900">{req.label}</span>
+                          <span className="block text-xs text-neutral-500">{req.hint}</span>
+                        </span>
                       </label>
-                      <label
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition ${
-                          !formData.requiereDeca
-                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
-                            : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="deca_req"
-                          checked={Boolean(formData.requiereDeca) === false}
-                          onChange={() => setFormData({ ...formData, requiereDeca: false })}
-                          className="w-3.5 h-3.5 text-emerald-600"
-                        />
-                        <span>No requerido</span>
-                      </label>
-                    </div>
-                  </div>
-
-                  {/* CATALÁN / VALENCIANO */}
-                  <div className="p-3.5 rounded-2xl border-2 border-emerald-200/70 bg-white space-y-2.5">
-                    <div>
-                      <span className="text-xs font-black text-neutral-900 uppercase tracking-wide block">
-                        6a. Catalán / Valenciano
-                      </span>
-                      <span className="text-2xs text-neutral-500">
-                        Acreditación oficial o Capacitació
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <label
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition ${
-                          formData.requiereCatalan
-                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
-                            : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="catalan_req"
-                          checked={Boolean(formData.requiereCatalan) === true}
-                          onChange={() => setFormData({ ...formData, requiereCatalan: true })}
-                          className="w-3.5 h-3.5 text-emerald-600"
-                        />
-                        <span>Sí requerido</span>
-                      </label>
-                      <label
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition ${
-                          !formData.requiereCatalan
-                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
-                            : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="catalan_req"
-                          checked={Boolean(formData.requiereCatalan) === false}
-                          onChange={() => setFormData({ ...formData, requiereCatalan: false })}
-                          className="w-3.5 h-3.5 text-emerald-600"
-                        />
-                        <span>No requerido</span>
-                      </label>
-                    </div>
-                  </div>
-
-                  {/* INGLÉS */}
-                  <div className="p-3.5 rounded-2xl border-2 border-emerald-200/70 bg-white space-y-2.5">
-                    <div>
-                      <span className="text-xs font-black text-neutral-900 uppercase tracking-wide block">
-                        6b. Inglés
-                      </span>
-                      <span className="text-2xs text-neutral-500">
-                        Titulación o nivel acreditado B2 / C1 / C2
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <label
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition ${
-                          formData.requiereIngles
-                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
-                            : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="ingles_req"
-                          checked={Boolean(formData.requiereIngles) === true}
-                          onChange={() => setFormData({ ...formData, requiereIngles: true })}
-                          className="w-3.5 h-3.5 text-emerald-600"
-                        />
-                        <span>Sí requerido</span>
-                      </label>
-                      <label
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition ${
-                          !formData.requiereIngles
-                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
-                            : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="ingles_req"
-                          checked={Boolean(formData.requiereIngles) === false}
-                          onChange={() => setFormData({ ...formData, requiereIngles: false })}
-                          className="w-3.5 h-3.5 text-emerald-600"
-                        />
-                        <span>No requerido</span>
-                      </label>
-                    </div>
-                  </div>
-
-                  {/* FRANCÉS */}
-                  <div className="p-3.5 rounded-2xl border-2 border-emerald-200/70 bg-white space-y-2.5">
-                    <div>
-                      <span className="text-xs font-black text-neutral-900 uppercase tracking-wide block">
-                        6c. Francés
-                      </span>
-                      <span className="text-2xs text-neutral-500">
-                        Segunda lengua extranjera acreditada
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <label
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition ${
-                          formData.requiereFrances
-                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
-                            : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="frances_req"
-                          checked={Boolean(formData.requiereFrances) === true}
-                          onChange={() => setFormData({ ...formData, requiereFrances: true })}
-                          className="w-3.5 h-3.5 text-emerald-600"
-                        />
-                        <span>Sí requerido</span>
-                      </label>
-                      <label
-                        className={`flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 cursor-pointer text-xs font-black transition ${
-                          !formData.requiereFrances
-                            ? 'border-emerald-500 bg-emerald-50 text-emerald-950'
-                            : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="frances_req"
-                          checked={Boolean(formData.requiereFrances) === false}
-                          onChange={() => setFormData({ ...formData, requiereFrances: false })}
-                          className="w-3.5 h-3.5 text-emerald-600"
-                        />
-                        <span>No requerido</span>
-                      </label>
-                    </div>
-                  </div>
+                    );
+                  })}
                 </div>
-              </div>
+              </fieldset>
             </div>
             )}
           </div>
@@ -2286,17 +1959,17 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
           {/* ========================================================
               BLOQUE 3: MOTIVOS Y CANALIZACIÓN DE RECLUTAMIENTO
              ======================================================== */}
-          <div className="p-6 rounded-2xl bg-amber-50/50 border-2 border-amber-200/90 shadow-2xs space-y-5">
-            <div className="flex items-center gap-3 pb-3 border-b border-amber-200">
-              <div className="w-8 h-8 rounded-xl bg-amber-500 text-white font-black text-sm flex items-center justify-center shadow-xs">
+          <div className="p-4 sm:p-6 rounded-2xl bg-white border border-neutral-200 shadow-xs space-y-5">
+            <div className="flex items-center gap-3 pb-3 border-b border-neutral-100">
+              <div className="size-7 shrink-0 rounded-lg bg-neutral-100 text-neutral-700 font-semibold text-sm flex items-center justify-center">
                 3
               </div>
               <div>
-                <h4 className="text-lg font-black text-amber-950">
-                  BLOQUE 3: Motivos y Canalización de Reclutamiento
+                <h4 className="text-base font-semibold text-neutral-900">
+                  Motivo y canal de reclutamiento
                 </h4>
-                <p className="text-xs font-semibold text-amber-800">
-                  Motivo de la vacante, causa de cobertura y vía de captación curricular.
+                <p className="text-xs text-neutral-500">
+                  Por qué se abre la plaza y por dónde llegan los candidatos.
                 </p>
               </div>
             </div>
@@ -2304,68 +1977,59 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
               {/* Motivo de la Vacante (Desplegable) */}
               <div>
-                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">
-                  Motivo de la Vacante
+                <label className="block text-sm font-medium text-neutral-800 mb-2">
+                  Motivo de la vacante
                 </label>
                 <select
                   value={formData.motivoVacante}
                   onChange={(e) => setFormData({ ...formData, motivoVacante: e.target.value })}
-                  className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-amber-500 bg-white text-neutral-950 shadow-2xs"
+                  className={FIELD_CLASSES}
                 >
-                  <option value="">— Sin especificar —</option>
+                  <option value="">Sin especificar</option>
                   {motivosVacanteOptions.map((m) => (
                     <option key={m} value={m}>
                       {m}
                     </option>
                   ))}
                 </select>
-                <p className="text-2xs text-neutral-500 font-medium mt-1">
-                  Causa laboral que origina la vacante.
-                </p>
               </div>
 
               {/* Motivo de Cobertura (Desplegable) */}
               <div>
-                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">
-                  Motivo de Cobertura
+                <label className="block text-sm font-medium text-neutral-800 mb-2">
+                  Motivo de cobertura
                 </label>
                 <select
                   value={formData.motivoCobertura}
                   onChange={(e) => setFormData({ ...formData, motivoCobertura: e.target.value })}
-                  className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-amber-500 bg-white text-neutral-950 shadow-2xs"
+                  className={FIELD_CLASSES}
                 >
-                  <option value="">— Sin especificar —</option>
+                  <option value="">Sin especificar</option>
                   {motivosCoberturaOptions.map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>
                   ))}
                 </select>
-                <p className="text-2xs text-neutral-500 font-medium mt-1">
-                  Interna, externa o sustitución temporal.
-                </p>
               </div>
 
               {/* Canal de Reclutamiento (Desplegable) */}
               <div>
-                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">
-                  Canal de Reclutamiento
+                <label className="block text-sm font-medium text-neutral-800 mb-2">
+                  Canal de reclutamiento
                 </label>
                 <select
                   value={formData.canalReclutamiento}
                   onChange={(e) => setFormData({ ...formData, canalReclutamiento: e.target.value })}
-                  className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-amber-500 bg-white text-neutral-950 shadow-2xs"
+                  className={FIELD_CLASSES}
                 >
-                  <option value="">— Sin especificar —</option>
+                  <option value="">Sin especificar</option>
                   {canalesReclutamientoOptions.map((canal) => (
                     <option key={canal} value={canal}>
                       {canal}
                     </option>
                   ))}
                 </select>
-                <p className="text-2xs text-neutral-500 font-medium mt-1">
-                  Canal prioritario de captación.
-                </p>
               </div>
             </div>
           </div>
@@ -2373,104 +2037,65 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
           {/* ========================================================
               BLOQUE 4: ESTADO Y SEGUIMIENTO DEL PROCESO
              ======================================================== */}
-          <div className="p-6 rounded-2xl bg-purple-50/50 border-2 border-purple-200/90 shadow-2xs space-y-5">
-            <div className="flex items-center gap-3 pb-3 border-b border-purple-200">
-              <div className="w-8 h-8 rounded-xl bg-purple-600 text-white font-black text-sm flex items-center justify-center shadow-xs">
+          <div className="p-4 sm:p-6 rounded-2xl bg-white border border-neutral-200 shadow-xs space-y-5">
+            <div className="flex items-center gap-3 pb-3 border-b border-neutral-100">
+              <div className="size-7 shrink-0 rounded-lg bg-neutral-100 text-neutral-700 font-semibold text-sm flex items-center justify-center">
                 4
               </div>
               <div>
-                <h4 className="text-lg font-black text-purple-950">
-                  BLOQUE 4: Estado y Seguimiento del Proceso
+                <h4 className="text-base font-semibold text-neutral-900">
+                  Estado y seguimiento
                 </h4>
-                <p className="text-xs font-semibold text-purple-800">
-                  Estado, fecha límite, prioridad, asignación de reclutador y candidatos postulados.
+                <p className="text-xs text-neutral-500">
+                  Estado, plazo, prioridad, responsable y candidatos asignados.
                 </p>
               </div>
             </div>
 
-            {/* Badges Interactivos para Estado del Proceso (Abierta, En Selección, Pausada, Cubierta, Cancelada) */}
-            <div>
-              <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">
-                Estado del Proceso (Badges Interactivos o Desplegable) *
-              </label>
-              <div className="flex flex-wrap gap-2.5 mb-3">
-                {coreStates.map((st) => {
-                  const isSelected = formData.estadoProceso === st.id;
-                  return (
-                    <button
-                      key={st.id}
-                      type="button"
-                      onClick={() => setFormData({ ...formData, estadoProceso: st.id })}
-                      className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black border-2 transition flex items-center gap-2 cursor-pointer ${
-                        isSelected
-                          ? 'border-purple-600 bg-purple-600 text-white shadow-sm scale-102'
-                          : 'border-neutral-200 bg-white text-neutral-700 hover:border-purple-300 hover:bg-purple-50'
-                      }`}
-                    >
-                      <span className={`w-2.5 h-2.5 rounded-full ${isSelected ? 'bg-white' : 'bg-neutral-400'}`} />
-                      <span>{st.label}</span>
-                      {isSelected && <Check className="w-3.5 h-3.5 ml-0.5" />}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Selector completo de estados oficiales */}
-              <div className="flex items-center gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+              {/* Estado */}
+              <div className="md:col-span-6">
+                <label htmlFor="vacancy-estado" className="block text-sm font-medium text-neutral-800 mb-2">
+                  Estado *
+                </label>
                 <select
+                  id="vacancy-estado"
                   value={formData.estadoProceso}
                   onChange={(e) => setFormData({ ...formData, estadoProceso: e.target.value as VacancyStatus })}
-                  className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-purple-200 focus:outline-none focus:border-purple-600 bg-white text-neutral-950 shadow-2xs"
+                  className={FIELD_CLASSES}
                 >
                   {(Object.keys(VACANCY_STATUS_CONFIG) as VacancyStatus[]).map((st) => (
                     <option key={st} value={st}>
-                      {st} — {VACANCY_STATUS_CONFIG[st].desc}
+                      {VACANCY_STATUS_CONFIG[st].label}
                     </option>
                   ))}
                 </select>
-                <div className="shrink-0">
-                  <span className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black border ${currentStatusConfig.badge}`}>
-                    <span className={`w-2.5 h-2.5 rounded-full ${currentStatusConfig.dot}`} />
-                    <span>{currentStatusConfig.label}</span>
-                  </span>
-                </div>
+                <p className="mt-1 text-xs text-neutral-500">{currentStatusConfig.desc}.</p>
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-              {/* Prioridad / Urgencia: Alta, Media, Normal */}
+              {/* Prioridad */}
               <div className="md:col-span-6">
-                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                  <Flame className="w-3.5 h-3.5 text-rose-600" />
-                  <span>Prioridad / Urgencia *</span>
-                </label>
-                <div className="grid grid-cols-3 gap-2.5">
+                <span id="vacancy-prioridad-label" className="block text-sm font-medium text-neutral-800 mb-2">
+                  Prioridad *
+                </span>
+                <div
+                  role="group"
+                  aria-labelledby="vacancy-prioridad-label"
+                  className="inline-flex rounded-lg bg-neutral-100 p-0.5"
+                >
                   {(['Alta', 'Media', 'Normal'] as VacancyPriority[]).map((p) => {
                     const isSelected = formData.prioridad === p;
-                    const colorScheme =
-                      p === 'Alta'
-                        ? 'border-rose-400 bg-rose-50 text-rose-900'
-                        : p === 'Media'
-                        ? 'border-amber-400 bg-amber-50 text-amber-900'
-                        : 'border-emerald-400 bg-emerald-50 text-emerald-900';
-
                     return (
                       <button
                         key={p}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => setFormData({ ...formData, prioridad: p })}
-                        className={`p-3 rounded-2xl border-2 text-center text-xs font-black transition cursor-pointer ${
-                          isSelected
-                            ? `${colorScheme} shadow-xs scale-102 ring-2 ring-offset-1 ${
-                                p === 'Alta' ? 'ring-rose-500' : p === 'Media' ? 'ring-amber-500' : 'ring-emerald-500'
-                              }`
-                            : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50'
+                        className={`cursor-pointer rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
+                          isSelected ? 'bg-white text-neutral-900 shadow-xs' : 'text-neutral-600 hover:text-neutral-900'
                         }`}
                       >
-                        <span className="block text-sm">{p}</span>
-                        <span className="text-2xs font-semibold opacity-75">
-                          {p === 'Alta' ? 'Urgente' : p === 'Media' ? 'Planificada' : 'Ordinaria'}
-                        </span>
+                        {p}
                       </button>
                     );
                   })}
@@ -2479,154 +2104,103 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
 
               {/* Fecha Límite de Recepción (Datepicker) */}
               <div className="md:col-span-6">
-                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">
-                  Fecha Límite de Recepción de Solicitudes
+                <label htmlFor="vacancy-fecha-limite" className="block text-sm font-medium text-neutral-800 mb-2">
+                  Fecha límite para recibir solicitudes
                 </label>
                 <input
+                  id="vacancy-fecha-limite"
                   type="date"
                   value={formData.fechaLimite || ''}
                   onChange={(e) => setFormData({ ...formData, fechaLimite: e.target.value })}
-                  className="w-full px-4 py-3 text-sm font-mono font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-purple-600 bg-white text-neutral-950 shadow-2xs"
+                  className={FIELD_CLASSES}
                 />
-                <p className="text-2xs text-neutral-500 font-medium mt-1">
-                  Fecha de cierre para recepción de candidaturas.
-                </p>
               </div>
 
-              {/* Asignar Responsable de Selección (misma lista que Ajustes -> 3. Examinadores / Tribunal) */}
+              {/* Responsable de la selección (lista de Ajustes, Examinadores) */}
               <div className="md:col-span-6">
-                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2 flex items-center justify-between gap-1.5">
-                  <span className="flex items-center gap-1.5">
-                    <UserCheck className="w-3.5 h-3.5 text-purple-600" />
-                    <span>Responsable de Selección</span>
-                  </span>
-                  <span className="text-2xs font-medium text-neutral-500">
-                    Ajustes → 3. Examinadores / Tribunal
-                  </span>
+                <label htmlFor="vacancy-responsable" className="block text-sm font-medium text-neutral-800 mb-2">
+                  Responsable de la selección
                 </label>
-                <div className="flex items-center gap-2">
-                  <select
-                    value={formData.responsableSeleccion}
-                    onChange={(e) => setFormData({ ...formData, responsableSeleccion: e.target.value })}
-                    className="w-full px-4 py-3 text-sm font-bold rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-purple-600 bg-white text-neutral-950 shadow-2xs"
-                  >
-                    <option value="">— Sin responsable asignado —</option>
-                    {formData.responsableSeleccion &&
-                      !knownResponsables.some(
-                        (r) => normResponsableKey(r.nombre) === normResponsableKey(formData.responsableSeleccion)
-                      ) && (
-                        <option value={formData.responsableSeleccion}>
-                          {formData.responsableSeleccion} (valor previo)
-                        </option>
-                      )}
-                    {knownResponsables.map((resp) => (
-                      <option key={resp.nombre} value={resp.nombre}>
-                        {resp.cargo ? `${resp.nombre} — (${resp.cargo})` : resp.nombre}
-                      </option>
-                    ))}
-                  </select>
-                  {formData.responsableSeleccion && (
-                    <button
-                      type="button"
-                      onClick={() => setFormData({ ...formData, responsableSeleccion: '' })}
-                      className="px-3 py-3 rounded-2xl border-2 border-neutral-200 text-neutral-600 hover:text-rose-700 hover:border-rose-300 hover:bg-rose-50 text-xs font-bold shrink-0 cursor-pointer transition-colors"
-                      title="Quitar responsable asignado"
-                    >
-                      Quitar
-                    </button>
-                  )}
-                </div>
-                <p className="text-2xs text-neutral-500 font-medium mt-1">
-                  Opcional. Persona encargada de entrevistas y seguimiento en el centro.
-                </p>
+                <select
+                  id="vacancy-responsable"
+                  value={formData.responsableSeleccion}
+                  onChange={(e) => setFormData({ ...formData, responsableSeleccion: e.target.value })}
+                  className={FIELD_CLASSES}
+                >
+                  <option value="">Sin responsable</option>
+                  {formData.responsableSeleccion &&
+                    !knownResponsables.some(
+                      (r) => normResponsableKey(r.nombre) === normResponsableKey(formData.responsableSeleccion)
+                    ) && (
+                      <option value={formData.responsableSeleccion}>{formData.responsableSeleccion}</option>
+                    )}
+                  {knownResponsables.map((resp) => (
+                    <option key={resp.nombre} value={resp.nombre}>
+                      {resp.cargo ? `${resp.nombre} (${resp.cargo})` : resp.nombre}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs text-neutral-500">Opcional. La lista se edita en Ajustes, Examinadores.</p>
               </div>
 
               {/* Observaciones / Notas internas (Área de texto enriquecido / textarea) */}
               <div className="md:col-span-12">
-                <label className="block text-xs font-black text-neutral-800 uppercase tracking-wider mb-2">
-                  Observaciones / Notas Internas de la Plaza (Textarea)
+                <label htmlFor="vacancy-observaciones" className="block text-sm font-medium text-neutral-800 mb-2">
+                  Observaciones internas
                 </label>
                 <textarea
+                  id="vacancy-observaciones"
                   rows={3}
                   value={formData.observaciones || ''}
                   onChange={(e) => setFormData({ ...formData, observaciones: e.target.value })}
-                  placeholder="Detalles sobre horario lectivo, bilingüismo, coordinación docente, criterios específicos de baremación o notas del tribunal..."
-                  className="w-full px-4 py-3 text-sm font-medium rounded-2xl border-2 border-neutral-200 focus:outline-none focus:border-purple-600 bg-white text-neutral-950 shadow-2xs placeholder:text-neutral-400"
+                  placeholder="Horario, bilingüismo, criterios de baremación o notas del tribunal"
+                  className={TEXTAREA_CLASSES}
                 />
               </div>
-              {/* Selección y Asignación de Candidatos (integrada de forma clara y sencilla) */}
-              <div className="md:col-span-12 pt-4 border-t border-purple-200/80 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="text-sm font-black text-neutral-900 flex items-center gap-2">
-                      <Users className="w-4 h-4 text-purple-600" />
-                      <span>Selección y Criba de Candidatos</span>
-                    </span>
-                    <span className="text-xs font-bold text-purple-800 bg-purple-100 px-2.5 py-0.5 rounded-full">
-                      {assignedCandidates.length === 0
-                        ? 'Sin asignar'
-                        : `${assignedCandidates.length} ${assignedCandidates.length === 1 ? 'asignado' : 'asignados'}`}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <button
-                      type="button"
-                      disabled={activeCribaEvaluations.length === 0}
-                      onClick={handleAssignRecommended}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
-                        activeCribaEvaluations.length > 0
-                          ? 'bg-brand-600 hover:bg-brand-700 text-white shadow-xs cursor-pointer'
-                          : 'bg-neutral-100 text-neutral-400 border border-neutral-200 cursor-not-allowed'
-                      }`}
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-amber-200" />
-                      <span>
-                        {activeCribaEvaluations.length > 0
-                          ? `Autoseleccionar (${activeCribaEvaluations.length} aptos)`
-                          : '0 candidatos aptos'}
-                      </span>
-                    </button>
-
+              {/* Candidatos asignados y criba */}
+              <div className="md:col-span-12 space-y-4 border-t border-neutral-100 pt-5">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <h5 className="text-sm font-semibold text-neutral-900">
+                    Candidatos asignados{' '}
+                    <span className="font-normal text-neutral-500 tabular-nums">({assignedCandidates.length})</span>
+                  </h5>
+                  <div className="flex flex-wrap items-center gap-2">
                     {assignedCandidates.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={handleRemoveAllAssigned}
-                        className="px-3 py-2 rounded-xl text-neutral-600 hover:text-rose-700 hover:bg-rose-50 border border-neutral-300 bg-white text-xs font-semibold transition flex items-center gap-1 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Limpiar</span>
-                      </button>
+                      <Button size="sm" variant="ghost" onClick={handleRemoveAllAssigned}>
+                        Quitar todos
+                      </Button>
                     )}
-
-                    <button
-                      type="button"
+                    <Button size="sm" disabled={activeCribaEvaluations.length === 0} onClick={handleAssignRecommended}>
+                      {activeCribaEvaluations.length > 0
+                        ? `Asignar los ${activeCribaEvaluations.length.toLocaleString('es-ES')} aptos`
+                        : 'Ningún candidato apto'}
+                    </Button>
+                    <Button
+                      size="sm"
+                      aria-expanded={isCandidateCatalogExpanded}
                       onClick={() => setIsCandidateCatalogExpanded(!isCandidateCatalogExpanded)}
-                      className="px-3 py-2 rounded-xl bg-white hover:bg-neutral-100 text-neutral-700 border border-neutral-300 text-xs font-semibold transition cursor-pointer"
                     >
-                      {isCandidateCatalogExpanded ? 'Ocultar lista' : 'Ver lista'}
-                    </button>
+                      {isCandidateCatalogExpanded ? 'Ocultar la criba' : 'Ver la criba'}
+                    </Button>
                   </div>
                 </div>
 
-                {/* Candidatos ya asignados (resumen claro) */}
                 {assignedCandidates.length > 0 && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {assignedCandidates.map((cand) => {
                       const ev = evaluationById.get(cand.id);
                       return (
-                        <div
+                        <li
                           key={cand.id}
-                          className="p-3 rounded-2xl bg-white border border-purple-200 flex items-center justify-between gap-2 shadow-2xs"
+                          className="flex items-center justify-between gap-2 rounded-xl border border-neutral-200 bg-white p-3"
                         >
                           <div className="min-w-0">
-                            <p className="font-bold text-xs text-neutral-950 truncate">{cand.name}</p>
-                            <p className="text-2xs text-neutral-500 truncate">
-                              {cand.specialty}
-                              {ev ? ` · ${ev.afinidad}% afinidad` : ''}
+                            <p className="truncate text-sm font-medium text-neutral-900">{cand.name}</p>
+                            <p className="truncate text-xs text-neutral-500">
+                              {[ev ? `${ev.afinidad}% de afinidad` : '', cand.specialty].filter(Boolean).join(', ')}
                             </p>
                           </div>
-                          <div className="flex items-center gap-1 shrink-0">
+                          <div className="flex shrink-0 items-center gap-0.5">
                             {onScheduleCandidateEvent && (
                               <button
                                 type="button"
@@ -2639,182 +2213,120 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                     responsableSeleccion: formData.responsableSeleccion,
                                   })
                                 }
-                                className="p-1 text-indigo-600 hover:text-indigo-800 rounded-lg hover:bg-indigo-50 cursor-pointer"
-                                title="Citar entrevista, visita o reunión en calendario"
+                                className={ICON_BUTTON}
+                                title="Citar en el calendario"
+                                aria-label={`Citar a ${cand.name} en el calendario`}
                               >
-                                <CalendarPlus className="w-3.5 h-3.5" />
+                                <CalendarPlus className="size-4" aria-hidden="true" />
                               </button>
                             )}
                             {onOpenCandidateProfile && (
                               <button
                                 type="button"
                                 onClick={() => onOpenCandidateProfile(cand.id, buildCurrentCribaContext())}
-                                className="p-1 text-neutral-400 hover:text-brand-600 rounded-lg hover:bg-neutral-100 cursor-pointer"
+                                className={ICON_BUTTON}
                                 title="Ver ficha"
+                                aria-label={`Ver la ficha de ${cand.name}`}
                               >
-                                <ExternalLink className="w-3.5 h-3.5" />
+                                <ExternalLink className="size-4" aria-hidden="true" />
                               </button>
                             )}
                             <button
                               type="button"
                               onClick={() => handleRemoveCandidate(cand.id)}
-                              className="p-1 text-neutral-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 cursor-pointer"
+                              className={ICON_BUTTON}
                               title="Quitar"
+                              aria-label={`Quitar a ${cand.name}`}
                             >
-                              <X className="w-4 h-4" />
+                              <X className="size-4" aria-hidden="true" />
                             </button>
                           </div>
-                        </div>
+                        </li>
                       );
                     })}
-                  </div>
+                  </ul>
                 )}
 
                 {/* Buscador y criba sencilla */}
                 {isCandidateCatalogExpanded && (
-                  <div className="bg-white rounded-2xl border border-neutral-200 p-4 space-y-3.5">
-                    {/* Fila única de búsqueda y ubicación */}
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
-                      <div className="md:col-span-5 relative">
-                        <Search className="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="text"
-                          value={candidateSearchQuery}
-                          onChange={(e) => setCandidateSearchQuery(e.target.value)}
-                          placeholder="Buscar por nombre, titulación o colegio..."
-                          className="w-full h-10 pl-9 pr-8 text-xs sm:text-sm rounded-xl border border-neutral-300 focus:outline-none focus:border-brand-600 bg-white text-neutral-900"
-                        />
-                        {candidateSearchQuery && (
-                          <button
-                            type="button"
-                            onClick={() => setCandidateSearchQuery('')}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="md:col-span-4 relative flex items-center">
-                        <MapPin className="w-4 h-4 text-brand-600 absolute left-3 pointer-events-none" />
-                        <select
-                          aria-label="Filtrar por Zona o Colegio de interés"
-                          value={locationDropdownValue}
-                          onChange={(e) => handleLocationDropdownChange(e.target.value)}
-                          className="w-full h-10 pl-9 pr-3 rounded-xl border border-neutral-300 bg-white text-xs sm:text-sm font-semibold text-neutral-800 focus:outline-none focus:border-brand-600 cursor-pointer truncate"
-                        >
-                          <option value="zona_or_school">Colegio de la vacante o su zona</option>
-                          <option value="exact_school_only">Solo este colegio exacto</option>
-                          <option value="any_location">Cualquier zona (sin filtro)</option>
-                          <optgroup label="Por zona de interés">
-                            {TAXONOMY_ZONAS.filter((z) => z.id !== 'zona-sin-sede').map((z) => (
-                              <option key={z.id} value={`zona:${z.id}`}>
-                                Zona: {z.name}
-                              </option>
-                            ))}
-                          </optgroup>
-                          <optgroup label="Por colegio de interés concreto">
-                            {schools.map((s) => (
-                              <option key={s.id} value={`school:${s.id}`}>
-                                [{s.codigo}] {s.nombre.replace(/^Colegio\s*/i, '').trim()} ({s.ciudad})
-                              </option>
-                            ))}
-                          </optgroup>
-                        </select>
-                      </div>
-
-                      <div className="md:col-span-3 flex items-center justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setCandidateTabFilter('recommended')}
-                          className={`px-2.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
-                            candidateTabFilter === 'recommended'
-                              ? 'bg-brand-600 text-white'
-                              : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-                          }`}
-                        >
-                          Aptos ({activeCribaEvaluations.length})
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setCandidateTabFilter('assigned')}
-                          className={`px-2.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
-                            candidateTabFilter === 'assigned'
-                              ? 'bg-purple-600 text-white'
-                              : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-                          }`}
-                        >
-                          Asig. ({assignedCandidates.length})
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setCandidateTabFilter('all')}
-                          className={`px-2.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
-                            candidateTabFilter === 'all'
-                              ? 'bg-neutral-900 text-white'
-                              : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-                          }`}
-                        >
-                          Todos ({candidatePool.length})
-                        </button>
-                      </div>
+                  <div className="rounded-xl border border-neutral-200 bg-white p-4 space-y-3">
+                    {/* Búsqueda, zona y vista */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <SearchField
+                        label="Buscar candidatos"
+                        value={candidateSearchQuery}
+                        onChange={(e) => setCandidateSearchQuery(e.target.value)}
+                        placeholder="Nombre, titulación o colegio"
+                        className="min-w-56 flex-1"
+                      />
+                      <Select
+                        label="Zona o colegio de interés"
+                        value={locationDropdownValue}
+                        onChange={(e) => handleLocationDropdownChange(e.target.value)}
+                        active={locationDropdownValue !== 'zona_or_school'}
+                        className="w-full sm:w-72"
+                      >
+                        <option value="zona_or_school">Colegio de la vacante o su zona</option>
+                        <option value="exact_school_only">Solo este colegio</option>
+                        <option value="any_location">Cualquier zona</option>
+                        <optgroup label="Por zona de interés">
+                          {TAXONOMY_ZONAS.filter((z) => z.id !== 'zona-sin-sede').map((z) => (
+                            <option key={z.id} value={`zona:${z.id}`}>
+                              Zona: {z.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Por colegio de interés">
+                          {schools.map((s) => (
+                            <option key={s.id} value={`school:${s.id}`}>
+                              {s.codigo}: {s.nombre.replace(/^Colegio\s*/i, '').trim()} ({s.ciudad})
+                            </option>
+                          ))}
+                        </optgroup>
+                      </Select>
+                      <SegmentedControl
+                        ariaLabel="Candidatos que se muestran"
+                        value={candidateTabFilter}
+                        onChange={setCandidateTabFilter}
+                        options={[
+                          { value: 'recommended', label: `Aptos (${activeCribaEvaluations.length})` },
+                          { value: 'assigned', label: `Asignados (${assignedCandidates.length})` },
+                          { value: 'all', label: `Todos (${candidatePool.length})` },
+                        ]}
+                      />
                     </div>
 
-                    {/* Criba ordenada */}
-                    <div className="space-y-2 pt-2 border-t border-neutral-100">
+                    {/* Filtros de la criba */}
+                    <div className="space-y-2 border-t border-neutral-100 pt-3">
                       {isLoadingAllDetails && (
-                        <div className="px-3 py-1.5 rounded-lg bg-brand-50 border border-brand-200 text-2xs font-semibold text-brand-800">
-                          Cargando expedientes detallados para afinar la criba...
-                        </div>
+                        <p role="status" className="text-xs text-neutral-500">
+                          Cargando los expedientes para afinar la criba…
+                        </p>
                       )}
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="text-2xs font-semibold text-neutral-600">
-                          {isPasVacancy
-                            ? 'Criba Vacante No Docente (1. Colegio/Zona → 2. Solo No Docentes → 3. Palabras en CV PDF):'
-                            : 'Criba ordenada (1. Colegio → 2. Zona residencia → 3. Etapa → 4. Titulación → 5. Máster → 6. Idiomas):'}
-                        </span>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-medium text-neutral-800">Filtros de la criba</span>
                         <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
+                          <ToggleChip
+                            pressed={Boolean(cribaOptions.sortByResidenceProximity)}
                             onClick={() => toggleCribaStep('sortByResidenceProximity')}
-                            aria-pressed={Boolean(cribaOptions.sortByResidenceProximity)}
-                            title="Ordenar los candidatos de más cercano a más lejano según su localidad/provincia de residencia respecto al colegio de la vacante"
-                            className={`px-2.5 py-1 rounded-lg border text-2xs font-bold flex items-center gap-1 cursor-pointer transition ${
-                              cribaOptions.sortByResidenceProximity
-                                ? 'bg-teal-600 text-white border-teal-700 shadow-2xs hover:bg-teal-700'
-                                : 'bg-white text-neutral-700 border-neutral-300 hover:border-teal-400 hover:text-teal-800'
-                            }`}
+                            icon={<Navigation aria-hidden="true" />}
+                            title="Ordenar de más cerca a más lejos del colegio según la localidad de residencia"
                           >
-                            <Navigation className="w-3 h-3" />
-                            <span>
-                              {cribaOptions.sortByResidenceProximity
-                                ? 'Proximidad geográfica ✓'
-                                : 'Ordenar por proximidad geográfica'}
-                            </span>
-                          </button>
+                            Por cercanía
+                          </ToggleChip>
                           {(formData.experienciaMinima || 0) > 0 && (
-                            <button
-                              type="button"
+                            <ToggleChip
+                              pressed={effectiveCribaFlags.enforceExperiencia}
                               onClick={() => toggleCribaStep('enforceExperiencia')}
-                              aria-pressed={effectiveCribaFlags.enforceExperiencia}
-                              className={`px-2.5 py-1 rounded-lg border text-2xs font-bold flex items-center gap-1 cursor-pointer transition ${
-                                effectiveCribaFlags.enforceExperiencia
-                                  ? 'bg-amber-500 text-white border-amber-600 shadow-2xs hover:bg-amber-600'
-                                  : 'bg-white text-neutral-500 border-dashed border-neutral-300 hover:border-neutral-400'
-                              }`}
+                              icon={<Briefcase aria-hidden="true" />}
                             >
-                              {effectiveCribaFlags.enforceExperiencia ? (
-                                <Check className="w-3 h-3 stroke-[3]" />
-                              ) : (
-                                <Briefcase className="w-3 h-3" />
-                              )}
-                              <span>+ Exp. {formData.experienciaMinima}+ a.</span>
-                            </button>
+                              {yearsLabel(formData.experienciaMinima || 0)} de experiencia
+                            </ToggleChip>
                           )}
                           {filteredEvaluations.length > 0 && (
                             <>
-                              <button
-                                type="button"
+                              <Button
+                                size="sm"
                                 onClick={() =>
                                   exportCribaToSpreadsheet({
                                     vacancy: formData,
@@ -2824,28 +2336,18 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                     activeStepsSummary,
                                   })
                                 }
-                                className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-800 text-2xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                                title="Exportar esta criba a Excel (.csv) con datos y lugar de residencia"
+                                title="Exportar esta criba a Excel (.csv) con los datos y el lugar de residencia"
                               >
-                                <FileSpreadsheet className="w-3.5 h-3.5" />
-                                <span>Exportar Excel</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setIsCribaPrintOpen(true)}
-                                className="px-2.5 py-1 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-2xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                                title="Imprimir o descargar PDF en formato DIN A4 de la criba realizada"
-                              >
-                                <Printer className="w-3.5 h-3.5" />
-                                <span>Imprimir / PDF</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={handleAssignAllFiltered}
-                                className="text-xs font-bold text-brand-700 hover:underline cursor-pointer"
-                              >
-                                Asignar mostrados ({filteredEvaluations.length})
-                              </button>
+                                <FileSpreadsheet aria-hidden="true" />
+                                Exportar Excel
+                              </Button>
+                              <Button size="sm" onClick={() => setIsCribaPrintOpen(true)} title="Imprimir o guardar en PDF (DIN A4)">
+                                <Printer aria-hidden="true" />
+                                Imprimir
+                              </Button>
+                              <Button size="sm" onClick={handleAssignAllFiltered}>
+                                Asignar los {filteredEvaluations.length.toLocaleString('es-ES')} mostrados
+                              </Button>
                             </>
                           )}
                         </div>
@@ -2857,21 +2359,21 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                               {
                                 num: 1,
                                 key: 'enforceZona' as const,
-                                label: 'Colegio (zona)',
+                                label: 'Colegio o zona',
                                 active: effectiveCribaFlags.enforceZona,
                                 count: funnelStats.step1Zona,
                               },
                               {
                                 num: 2,
                                 key: 'excludeDocentesInPas' as const,
-                                label: 'Solo No Docentes',
+                                label: 'Solo no docentes',
                                 active: effectiveCribaFlags.excludeDocentesInPas,
                                 count: funnelStats.stepPasRole,
                               },
                               {
                                 num: 3,
                                 key: 'enforceCvKeywords' as const,
-                                label: 'Palabras CV (PDF)',
+                                label: 'Palabras en el CV',
                                 active: effectiveCribaFlags.enforceCvKeywords,
                                 count: funnelStats.stepCvKeywords,
                               },
@@ -2887,7 +2389,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                               {
                                 num: 2,
                                 key: 'enforceZonaResidencia' as const,
-                                label: 'Zona residencia',
+                                label: 'Zona de residencia',
                                 active: effectiveCribaFlags.enforceZonaResidencia,
                                 count: funnelStats.step2ZonaResidencia,
                               },
@@ -2923,10 +2425,8 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
 
                         return (
                           <div
-                            className={`grid gap-2 text-2xs ${
-                              isPasVacancy
-                                ? 'grid-cols-1 sm:grid-cols-3'
-                                : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
+                            className={`grid gap-2 ${
+                              isPasVacancy ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
                             }`}
                           >
                             {stepList.map((step) => (
@@ -2935,33 +2435,36 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                 type="button"
                                 onClick={() => toggleCribaStep(step.key)}
                                 aria-pressed={step.active}
-                                title={`${step.num}. ${step.label} (${step.active ? 'Activo — clic para omitir' : 'Omitido — clic para activar'})`}
-                                className={`px-2.5 py-2 rounded-xl border flex items-center justify-between gap-1.5 cursor-pointer transition ${
+                                title={
                                   step.active
-                                    ? 'bg-brand-600 text-white border-brand-700 shadow-sm ring-1 ring-brand-500/25 font-bold hover:bg-brand-700'
-                                    : 'bg-neutral-100/80 text-neutral-400 border-dashed border-neutral-300 font-medium hover:bg-white hover:border-neutral-400 hover:text-neutral-600'
+                                    ? `${step.label}: se aplica. Pulsa para quitar el filtro.`
+                                    : `${step.label}: no se aplica. Pulsa para aplicar el filtro.`
+                                }
+                                className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors ${
+                                  step.active
+                                    ? 'border-brand-500 bg-brand-50/60 text-neutral-900'
+                                    : 'border-neutral-200 bg-white text-neutral-500 hover:border-neutral-300'
                                 }`}
                               >
-                                <span className="flex items-center gap-1.5 min-w-0">
-                                  {step.active ? (
-                                    <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-white text-brand-600 shrink-0">
-                                      <Check className="w-2.5 h-2.5 stroke-[3]" />
-                                    </span>
-                                  ) : (
-                                    <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full border border-neutral-300 bg-white shrink-0" />
-                                  )}
-                                  <span className="truncate">{step.num}. {step.label}</span>
+                                <span className="flex min-w-0 items-center gap-1.5">
+                                  <span
+                                    aria-hidden="true"
+                                    className={`flex size-3.5 shrink-0 items-center justify-center rounded ${
+                                      step.active ? 'bg-brand-600 text-white' : 'border border-neutral-300 bg-white'
+                                    }`}
+                                  >
+                                    {step.active && <Check className="size-2.5 stroke-[3]" />}
+                                  </span>
+                                  <span className="truncate font-medium">
+                                    {step.num}. {step.label}
+                                  </span>
                                 </span>
                                 <span
-                                  className={`font-mono font-black tabular-nums px-1.5 py-0.5 rounded text-2xs shrink-0 ${
-                                    step.active
-                                      ? step.count > 0
-                                        ? 'bg-white text-brand-700'
-                                        : 'bg-rose-500 text-white'
-                                      : 'bg-neutral-200/80 text-neutral-500 font-semibold'
+                                  className={`shrink-0 tabular-nums ${
+                                    step.active && step.count === 0 ? 'font-medium text-rose-700' : 'text-neutral-500'
                                   }`}
                                 >
-                                  {step.count}
+                                  {step.count.toLocaleString('es-ES')}
                                 </span>
                               </button>
                             ))}
@@ -2974,8 +2477,8 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                     <div className="min-h-[240px] max-h-[420px] overflow-y-auto divide-y divide-neutral-100 rounded-xl border border-neutral-200">
                       {filteredEvaluations.length === 0 ? (
                         <div className="p-8 text-center text-neutral-500 space-y-2">
-                          <Users className="w-9 h-9 mx-auto text-neutral-300" />
-                          <p className="text-sm font-bold text-neutral-800">
+                          <Users className="mx-auto size-8 text-neutral-300" aria-hidden="true" />
+                          <p className="text-sm font-medium text-neutral-800">
                             No hay candidatos con estos filtros
                           </p>
                           <p className="text-xs text-neutral-500">
@@ -2992,34 +2495,31 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                               key={cand.id}
                               onClick={() => handleToggleCandidate(cand.id)}
                               className={`p-3.5 flex items-start justify-between gap-3 cursor-pointer transition-colors ${
-                                isAssigned ? 'bg-purple-50/60 hover:bg-purple-50' : 'hover:bg-neutral-50'
+                                isAssigned ? 'bg-brand-50/50 hover:bg-brand-50' : 'hover:bg-neutral-50'
                               }`}
                             >
                               <div className="flex items-start gap-3 min-w-0 flex-1">
                                 <div
-                                  className={`w-5 h-5 mt-0.5 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
-                                    isAssigned
-                                      ? 'border-purple-600 bg-purple-600 text-white'
-                                      : 'border-neutral-300 bg-white'
+                                  aria-hidden="true"
+                                  className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border transition-colors ${
+                                    isAssigned ? 'border-brand-600 bg-brand-600 text-white' : 'border-neutral-300 bg-white'
                                   }`}
                                 >
-                                  {isAssigned && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                                  {isAssigned && <Check className="size-3 stroke-[3]" />}
                                 </div>
 
                                 <div className="min-w-0 flex-1 space-y-1.5">
                                   <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="text-2xs font-mono font-bold text-neutral-400">
-                                      #{idx + 1}
-                                    </span>
-                                    <span className="font-bold text-sm text-neutral-950">{cand.name}</span>
+                                    <span className="text-xs tabular-nums text-neutral-400">{idx + 1}.</span>
+                                    <span className="text-sm font-medium text-neutral-900">{cand.name}</span>
                                     {ev.passesCore6Criba && ev.passesExperiencia ? (
-                                      <span className="text-2xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                                        {isPasVacancy ? `Apto No Docente · ${ev.afinidad}%` : `Apto 6/6 · ${ev.afinidad}%`}
+                                      <span className="text-xs font-medium text-emerald-700">
+                                        Apto, {ev.afinidad}% de afinidad
                                       </span>
                                     ) : (
                                       <span
-                                        className="text-2xs font-medium text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200"
-                                        title={ev.failedReasons.join(' | ')}
+                                        className="text-xs text-amber-800"
+                                        title={ev.failedReasons.join('. ')}
                                       >
                                         {ev.failedReasons[0] || `Afinidad ${ev.afinidad}%`}
                                       </span>
@@ -3028,39 +2528,37 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
 
                                   {isPasVacancy ? (
                                     <div className="space-y-1">
-                                      <div className="flex items-center gap-1.5 flex-wrap text-2xs">
-                                        <span className={ev.passesZona ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
-                                          {ev.passesZona ? '✓' : '✕'} 1.Zona
+                                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+                                        <span className={ev.passesZona ? 'text-emerald-700' : 'text-rose-700'}>
+                                          {ev.passesZona ? '✓' : '✕'} Zona
                                         </span>
-                                        <span className="text-neutral-300">·</span>
                                         <span
                                           className={
                                             ev.passesPasRole
                                               ? ev.hasPasProfileSignal
-                                                ? 'text-emerald-700 font-semibold'
-                                                : 'text-teal-700 font-semibold'
-                                              : 'text-rose-700 font-semibold'
+                                                ? 'text-emerald-700'
+                                                : 'text-emerald-700'
+                                              : 'text-rose-700'
                                           }
                                         >
                                           {ev.passesPasRole
                                             ? ev.hasPasProfileSignal
-                                              ? '✓ Perfil No Docente'
+                                              ? '✓ Perfil no docente'
                                               : '✓ No docente'
                                             : '✕ Perfil docente'}
                                         </span>
-                                        <span className="text-neutral-300">·</span>
                                         <span
                                           className={
                                             ev.cvKeywordTokens.length > 0
                                               ? ev.matchedCvInPdf
-                                                ? 'text-emerald-700 font-bold'
+                                                ? 'text-emerald-700'
                                                 : ev.matchedCvKeywords.length > 0
-                                                ? 'text-teal-700 font-semibold'
+                                                ? 'text-emerald-700'
                                                 : ev.hasCvPdfText
-                                                ? 'text-rose-700 font-semibold'
-                                                : 'text-amber-700 font-medium'
+                                                ? 'text-rose-700'
+                                                : 'text-amber-700'
                                               : ev.hasCvPdfText
-                                              ? 'text-emerald-700 font-semibold'
+                                              ? 'text-emerald-700'
                                               : 'text-neutral-500'
                                           }
                                         >
@@ -3078,52 +2576,47 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                         </span>
                                       </div>
                                       {ev.cvKeywordSnippet && (
-                                        <p className="text-2xs text-teal-950 bg-teal-50/80 border border-teal-200 rounded-lg px-2.5 py-1 line-clamp-2">
-                                          <strong className="text-teal-800">CV/PDF:</strong> {ev.cvKeywordSnippet}
+                                        <p className="line-clamp-2 rounded-lg bg-neutral-50 px-2.5 py-1 text-xs text-neutral-700">
+                                          <strong className="font-medium text-neutral-800">En el CV:</strong> {ev.cvKeywordSnippet}
                                         </p>
                                       )}
                                     </div>
                                   ) : (
-                                    <div className="flex items-center gap-1.5 flex-wrap text-2xs">
-                                      <span className={ev.passesZona ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
-                                        {ev.passesZona ? '✓' : '✕'} 1.Colegio
+                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+                                      <span className={ev.passesZona ? 'text-emerald-700' : 'text-rose-700'}>
+                                        {ev.passesZona ? '✓' : '✕'} Colegio
                                       </span>
-                                      <span className="text-neutral-300">·</span>
-                                      <span className={ev.passesZonaResidencia ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
-                                        {ev.passesZonaResidencia ? '✓' : '✕'} 2.Zona res.
+                                      <span className={ev.passesZonaResidencia ? 'text-emerald-700' : 'text-rose-700'}>
+                                        {ev.passesZonaResidencia ? '✓' : '✕'} Zona de residencia
                                       </span>
-                                      <span className="text-neutral-300">·</span>
-                                      <span className={ev.etapaMatch ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
-                                        {ev.etapaMatch ? '✓' : '✕'} 3.Etapa
+                                      <span className={ev.etapaMatch ? 'text-emerald-700' : 'text-rose-700'}>
+                                        {ev.etapaMatch ? '✓' : '✕'} Etapa
                                       </span>
-                                      <span className="text-neutral-300">·</span>
-                                      <span className={ev.specialtyMatch ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
-                                        {ev.specialtyMatch ? '✓' : '✕'} 4.Titulación
+                                      <span className={ev.specialtyMatch ? 'text-emerald-700' : 'text-rose-700'}>
+                                        {ev.specialtyMatch ? '✓' : '✕'} Titulación
                                       </span>
-                                      <span className="text-neutral-300">·</span>
-                                      <span className={ev.passesMaster ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
-                                        {ev.passesMaster ? (ev.hasMaster ? '✓' : '–') : '✕'} 5.Máster
+                                      <span className={ev.passesMaster ? 'text-emerald-700' : 'text-rose-700'}>
+                                        {ev.passesMaster ? (ev.hasMaster ? '✓' : '–') : '✕'} Máster
                                       </span>
-                                      <span className="text-neutral-300">·</span>
-                                      <span className={ev.passesIdiomas ? 'text-emerald-700 font-semibold' : 'text-rose-700'}>
-                                        {ev.passesIdiomas ? (ev.languagesCount > 0 ? '✓' : '–') : '✕'} 6.Idiomas
+                                      <span className={ev.passesIdiomas ? 'text-emerald-700' : 'text-rose-700'}>
+                                        {ev.passesIdiomas ? (ev.languagesCount > 0 ? '✓' : '–') : '✕'} Idiomas
                                       </span>
                                     </div>
                                   )}
 
                                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-600">
                                     {!isPasVacancy ? (
-                                      <span className="truncate">{ev.candidateTitulacion} · {ev.candidateExperienceYears} años exp.</span>
+                                      <span className="truncate">
+                                        {ev.candidateTitulacion}, {yearsLabel(ev.candidateExperienceYears)} de experiencia
+                                      </span>
                                     ) : (
-                                      <span className="truncate">{ev.candidateExperienceYears} años exp.</span>
+                                      <span className="truncate">{yearsLabel(ev.candidateExperienceYears)} de experiencia</span>
                                     )}
-                                    <span className="inline-flex items-center gap-1 text-2xs font-semibold text-neutral-700 bg-neutral-100 px-2 py-0.5 rounded-lg border border-neutral-200 shrink-0">
-                                      <MapPin className="w-3 h-3 text-neutral-500" />
-                                      <span>Residencia: {ev.candidateResidence || 'No especificada'}</span>
+                                    <span className="inline-flex shrink-0 items-center gap-1 text-xs text-neutral-600">
+                                      <MapPin className="size-3.5 text-neutral-400" aria-hidden="true" />
+                                      <span>Residencia: {ev.candidateResidence || 'no especificada'}</span>
                                       {ev.residenceProximityTier > 0 && (
-                                        <span className="ml-1 px-1.5 py-0.2 rounded text-2xs font-bold bg-teal-50 text-teal-800 border border-teal-200">
-                                          {ev.residenceProximityLabel}
-                                        </span>
+                                        <span className="text-neutral-500">({ev.residenceProximityLabel})</span>
                                       )}
                                     </span>
                                   </div>
@@ -3148,9 +2641,9 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                       e.stopPropagation();
                                       onOpenCandidateProfile(cand.id, buildCurrentCribaContext());
                                     }}
-                                    className="px-2.5 py-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                                    className="flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-neutral-700 transition-colors hover:bg-neutral-100"
                                   >
-                                    <ExternalLink className="w-3.5 h-3.5" />
+                                    <ExternalLink className="size-3.5" aria-hidden="true" />
                                     <span>Ficha</span>
                                   </button>
                                 )}
@@ -3182,35 +2675,15 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
           </div>
         </form>
 
-        {/* Modal Actions Footer */}
-        <div className="px-6 py-5 bg-neutral-100 border-t-2 border-neutral-200 flex flex-wrap items-center justify-between gap-4 shrink-0">
-          <button
-            type="button"
-            onClick={handleExportFicha}
-            className="flex items-center gap-2 text-xs sm:text-sm font-bold text-neutral-700 hover:text-neutral-950 px-3 py-2 rounded-xl hover:bg-neutral-200 transition-colors cursor-pointer"
-          >
-            <Download className="w-4 h-4 text-brand-600" />
-            <span>Ver / Descargar Ficha Técnica (.PDF)</span>
-          </button>
-
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-5 py-2.5 rounded-xl border-2 border-neutral-300 text-neutral-700 hover:text-neutral-950 hover:bg-white text-xs sm:text-sm font-bold transition-colors cursor-pointer"
-            >
-              Cancelar
-            </button>
-
-            <button
-              type="button"
-              onClick={(e) => handleSubmit(e as any)}
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-black transition shadow-md shadow-brand-600/30 active:scale-98 cursor-pointer"
-            >
-              <Save className="w-4 h-4" />
-              <span>Guardar Vacante</span>
-            </button>
-          </div>
+        {/* Acciones */}
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-neutral-200 bg-neutral-50/60 px-6 py-3">
+          <Button variant="ghost" onClick={requestClose}>
+            Cancelar
+          </Button>
+          <Button variant="primary" onClick={(e) => handleSubmit(e as any)}>
+            <Save className="size-4" aria-hidden="true" />
+            {vacancyToEdit ? 'Guardar cambios' : 'Crear vacante'}
+          </Button>
         </div>
       </div>
 
@@ -3235,5 +2708,19 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         activeStepsSummary={activeStepsSummary}
       />
     </div>
+    <ConfirmDialog
+      open={isDiscardConfirmOpen}
+      title="¿Salir sin guardar?"
+      description="Los cambios de esta vacante se perderán."
+      confirmLabel="Salir sin guardar"
+      cancelLabel="Seguir editando"
+      tone="danger"
+      onCancel={() => setIsDiscardConfirmOpen(false)}
+      onConfirm={() => {
+        setIsDiscardConfirmOpen(false);
+        onClose();
+      }}
+    />
+    </>
   );
 };

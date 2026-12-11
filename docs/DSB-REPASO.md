@@ -18,6 +18,9 @@ Al retomar: seguir por la primera casilla sin marcar. Un commit por pantalla y p
       `SegmentedControl` (PR 4).
 - [x] Etiqueta de estado (`StatusLabel`), buscador y desplegable (`Field`), ventana (`Dialog`),
       confirmación (`ConfirmDialog`), menú de acciones (`ActionMenu`) y botón `destructive` (PR 5).
+- [x] Formularios: clases de campo comunes (`FIELD_CLASSES`, `TEXTAREA_CLASSES`), interruptor
+      (`Switch`), filtro que se activa con un clic (`ToggleChip`) y foco y Escape de las ventanas
+      grandes (`useDialogPanel`) (PR 6).
 - [ ] Tabla y estado vacío como componentes: hoy viven dentro de Vacantes; se sacan a `ui/` cuando
       Candidatos los necesite.
 
@@ -29,8 +32,8 @@ Al retomar: seguir por la primera casilla sin marcar. Un commit por pantalla y p
 | 1b | Marco común: buscador, avisos, cerrar sesión | `SearchModal.tsx`, `calendar/RemindersDrawerModal.tsx`, `LogoutModal.tsx` | [ ] |
 | 2 | Panel | `DashboardHeader.tsx`, `panel/*`, `VacanciesBlock.tsx`, `RecentGoogleFormsModule.tsx` | [x] PR 4 |
 | 3 | Vacantes (docentes y no docentes) | `vacancies/VacanciesView.tsx` | [x] PR 5 |
-| 4 | Vacante: formulario y criba | `vacancies/VacancyFormModal.tsx`, `vacancies/VacancyCandidateMatchModal.tsx`, `vacancies/CandidateColegiosInteresBadge.tsx` | [ ] siguiente |
-| 5 | Candidatos: directorio | `candidates/CandidatesView.tsx` | [ ] |
+| 4 | Vacante: formulario y criba | `vacancies/VacancyFormModal.tsx`, `vacancies/VacancyCandidateMatchModal.tsx`, `vacancies/CandidateColegiosInteresBadge.tsx` | [x] PR 6 (queda trocear el formulario) |
+| 5 | Candidatos: directorio | `candidates/CandidatesView.tsx` | [ ] siguiente |
 | 6 | Candidatos: ficha del aspirante | `candidates/CandidateProfileHeader.tsx`, `candidates/Tab*.tsx`, `CandidateModal.tsx` | [ ] |
 | 7 | Candidatos: altas e importación | `candidates/NewCandidateModal.tsx`, `candidates/MassiveCsvImportModal.tsx`, `candidates/FormImportView.tsx`, `candidates/DuplicateCandidatesPanel.tsx`, `candidates/AssignCandidateToVacancyModal.tsx` | [ ] |
 | 8 | Calendario | `calendar/CalendarView.tsx`, `calendar/EventDetailModal.tsx` | [ ] |
@@ -49,6 +52,7 @@ Al retomar: seguir por la primera casilla sin marcar. Un commit por pantalla y p
 | Antes de la PR 4 | 635 | 67 | 236 |
 | Después de la PR 4 | 306 | 50 | 164 |
 | Después de la PR 5 (Vacantes) | 290 | 44 | 159 |
+| Después de la PR 6 (formulario y criba) | 245 | 44 | 154 |
 
 Los más repetidos antes de empezar: rótulos en mayúsculas espaciadas (271), `transition-all` (250),
 letra monoespaciada fuera de códigos, efecto cristal, paleta sin tokens, puntitos «·» entre datos,

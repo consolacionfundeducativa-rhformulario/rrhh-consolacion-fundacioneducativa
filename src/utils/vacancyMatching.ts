@@ -513,7 +513,7 @@ function hasValidCatalanValencianoCredential(
   if (hasCapacitacion) parts.push('Capacitació');
 
   const hasCatalan = Boolean(validCat || validVal || hasCapacitacion || hasTag);
-  const level = parts.length > 0 ? parts.join(' · ') : hasTag ? 'Acreditado' : '';
+  const level = parts.length > 0 ? parts.join(', ') : hasTag ? 'Acreditado' : '';
 
   return { hasCatalan, level, hasCapacitacion };
 }
@@ -799,7 +799,7 @@ function computeResidenceProximity(
     return {
       tier: 4,
       distanceKm: distanceKm ?? 0,
-      label: distanceKm && distanceKm > 0 ? `~${distanceKm} km · Muy cerca` : 'Misma localidad',
+      label: distanceKm && distanceKm > 0 ? `~${distanceKm} km, muy cerca` : 'Misma localidad',
     };
   }
 
@@ -1787,7 +1787,7 @@ function buildCandidateMatchProfile(
       : 'Sin Máster/CAP',
     candidateTitulacion:
       tit1 && tit2
-        ? `${tit1} · 2ª: ${tit2}`
+        ? `${tit1}; ${tit2}`
         : tit1 || healedSummary.education || healedSummary.specialty || 'Sin titulación registrada',
     candidateExperienceYears:
       typeof healedSummary.experienceYears === 'number' && healedSummary.experienceYears > 0
@@ -2124,7 +2124,7 @@ function evaluateProfileForVacancy(p: CandidateMatchProfile, ctx: VacancyMatchCo
     ? 'Sin residencia indicada'
     : livesNearby
     ? `${candResidence} (${residenceProximity.label})`
-    : `${candResidence}${residenceProximity.distanceKm !== null ? ` (~${residenceProximity.distanceKm} km)` : ' · Otra zona'}${residenceWaiver ? ` · ${residenceWaiver}` : ''}`;
+    : `${candResidence}${residenceProximity.distanceKm !== null ? ` (~${residenceProximity.distanceKm} km)` : ' (otra zona)'}${residenceWaiver ? `, ${residenceWaiver}` : ''}`;
 
   // --------------------------------------------------------------------------
   // PERFIL PAS / NO DOCENTE
