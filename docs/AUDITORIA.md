@@ -6,6 +6,9 @@ Este documento es el **cuaderno de bitácora** de la revisión de la aplicación
 medido, lo que se ha hecho en cada PR y lo que queda pendiente, en orden. Para avanzar basta con
 decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la hoja de ruta.
 
+> Numeración: aquí las PR se cuentan por bloques. En GitHub, la PR 1 es la #2, la PR 2 la #3 y la
+> PR 3 la #4.
+
 ---
 
 ## 1. Hoja de ruta
@@ -14,8 +17,8 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 |---|--------|--------|
 | 1 | Limpieza del repositorio y protección de datos personales | ✅ Hecho (PR 1) |
 | 2 | Carga relámpago: capa de datos con caché local, sincronización incremental y troceado del código | ✅ Hecho (PR 2) · falta ejecutar el SQL (§ 5) |
-| 3 | Motor de propuesta automática de candidatos: rápido, coherente y explicable | ⏳ Siguiente |
-| 4 | Sistema de diseño: tokens, componentes base y coherencia entre secciones | Pendiente |
+| 3 | Motor de propuesta automática de candidatos: rápido, coherente y explicable | ✅ Hecho (PR 3) |
+| 4 | Sistema de diseño: tokens, componentes base y coherencia entre secciones | ⏳ Siguiente (plan en § 6) |
 | 5 | Flujos de trabajo y simplificación de funciones (Ajustes, lo último) | Pendiente |
 | — | Autenticación y seguridad de acceso a datos (RLS) | 🕊️ Aplazado a petición del equipo: se revisará más adelante |
 
@@ -85,13 +88,14 @@ autenticación aplazado (ver § 7).
 | Recordatorios de la barra lateral | Se recalculan en cada renderizado | Falta memorizar el cálculo |
 | Imagen de cabecera | 951 KB (JPG) | Sin optimizar |
 
-### 3.3. Coherencia del motor de propuesta (detalle en el bloque 3)
+### 3.3. Coherencia del motor de propuesta (resuelto en la PR 3)
 
-- `passesZonaResidencia` devuelve *falso* si no hay residencia, mientras que el filtro equivalente lo
-  da por *válido*: un mismo candidato aparece o no según la pantalla.
-- Un interés global ("todos los centros") se trata como si fuera interés en el centro exacto.
-- Un candidato con interés en el centro exacto pero residencia lejana pasa el filtro y no la criba.
-- El banner del panel evalúa sin el detalle cargado: propone candidatos con información parcial.
+- ~~`passesZonaResidencia` devuelve *falso* si no hay residencia, mientras que el filtro equivalente lo
+  da por *válido*: un mismo candidato aparece o no según la pantalla.~~
+- ~~Un interés global ("todos los centros") se trata como si fuera interés en el centro exacto.~~
+- ~~Un candidato con interés en el centro exacto pero residencia lejana pasa el filtro y no la criba.~~
+- ~~El banner del panel evalúa sin el detalle cargado~~: con la réplica local de la PR 2 las fichas
+  completas llegan con los candidatos, y el aviso espera a que los datos se asienten.
 
 ---
 
@@ -193,6 +197,71 @@ todas las escrituras bloqueadas: primera y segunda visita, navegación por secci
 por diferencias (ficha nueva, modificada y borrada) ✔. Único error en consola: el canal en tiempo real,
 que el entorno de pruebas no permite abrir.
 
+### PR 3 · Motor de propuesta automática
+
+**Resultado (datos reales: 3.536 fichas y las 15 vacantes abiertas)**
+
+| Momento | Antes | Ahora |
+|---------|------:|------:|
+| Abrir la criba de una vacante | 1,8–4 s | **40–50 ms** (con los perfiles ya calculados) |
+| Cada cambio en la criba (palabras clave, filtros) o en el formulario de vacante | 1,8–4 s | **30–80 ms** |
+| Aviso del panel (15 vacantes × 3.536 candidatos) | ≈ 33 s de cálculo | **≈ 3 s**, en ratos libres y sin bloquear la pantalla (0 tareas largas medidas en el navegador) |
+| Del aviso a la criba de la vacante | llevaba a *Vacantes* y había que buscarla | **un clic**: abre su criba (0,85 s en la prueba) |
+| Número del aviso frente a la lista de la criba | no coincidían | **coinciden** (241 y 241 en la prueba) |
+
+**Primero, el mismo resultado, demostrado.** Antes de sustituir el motor se ejecutaron los dos sobre
+los datos reales: 256 escenarios (las vacantes reales; las mismas sin centro y con todos los
+requisitos; cada etapa con 17 asignaturas; 10 perfiles PAS con y sin palabras clave) × 3.536
+candidatos = **905.216 evaluaciones, sin una sola diferencia** en ningún dato, filtro ni contador
+del embudo. El motor nuevo hizo el mismo trabajo **27 veces más rápido** (575 s → 21 s).
+
+**Cómo (`src/utils/vacancyMatching.ts`)**
+- **Perfil del candidato**, calculado una vez por ficha: ficha reparada, titulaciones y textos ya
+  normalizados, etapas, idiomas, centros y zonas de interés, residencia. Lo que depende de cada
+  vacante (titulación, cercanía, baremo…) se memoriza la primera vez.
+- **Contexto de la vacante**, calculado una vez: centro, zona, etapas, docente o PAS, asignaturas y
+  palabras clave.
+- Evaluar un par pasa a ser una comparación barata. Las memorias se renuevan solas cuando cambia la
+  ficha, la vacante, la lista de colegios o las listas maestras.
+- Las listas de asignaturas y perfiles de *Ajustes* se preparan una vez (antes, miles de veces por
+  criba).
+- El perfil solo guarda los textos normalizados: si se leen los CV de Drive, no se duplican en memoria.
+
+**Coherencia: una sola regla en todas las pantallas.** Un informe compara los dos motores en las
+mismas 905.216 evaluaciones y comprueba que solo cambia lo previsto (0 cambios fuera de lo previsto):
+- **"Apto" significa lo mismo en todas partes**: aparecer en la lista de la criba al abrirla. Antes no
+  coincidían en 3.715 evaluaciones (la ficha decía "no apto" a quien la criba sí listaba); ahora, en 0.
+  La causa era la residencia: la criba ya eximía a quien había elegido el colegio, su zona o toda la
+  red, o no había indicado residencia, pero el sello "apto" no. Ahora hay una sola regla
+  (`residenceWaiverReason`) y la etiqueta dice el motivo ("· eligió este colegio").
+  Cambios: residencia de *no* a *sí* en 196.343 evaluaciones (121.946 sin residencia indicada, 58.417
+  por elegir el colegio, 15.980 por elegir la zona) y "apto" de *no* a *sí* en esas 3.715. Ningún
+  caso de *sí* a *no*.
+- **Las listas de la criba no cambian**: 0 diferencias con los filtros por defecto, con "solo este
+  colegio exacto" y filtrando por cada una de las 7 zonas.
+- **"Toda la red" deja de contarse como "este colegio"**: quien marque "todos los centros" aparecerá
+  como *Toda la red* (etiqueta propia), con la prioridad de su zona y algo menos de puntuación que quien
+  elige el colegio exacto. Hoy ningún candidato lo declara, así que no cambia ninguna evaluación.
+- **"NO REQUIERE" ya no vacía la lista**: las dos vacantes de Infantil de Castellón tenían 0 aptos
+  porque su asignatura ("NO REQUIERE", "NO PROCEDE", añadidas a mano en *Ajustes*) se buscaba como si
+  fuera una titulación. Ahora se tratan como "Otra / No aplica": **131 aptos** cada una. Las otras 13
+  vacantes abiertas no cambian.
+- **El aviso del panel cuenta lo que muestra la criba**. El cálculo anterior (afinidad ≥ 70 % o apto)
+  sumaba 4.715 candidatos en las 15 vacantes abiertas, mientras sus cribas listaban 944: prometía cinco
+  veces más de lo que había. Ahora suma exactamente las listas: 1.206.
+
+**Panel**
+- *Distribución docente / PAS*: cada candidato cuenta una vez. Antes, "3.459 docentes · 200 PAS"
+  sumaba 3.659 con 3.530 candidatos (quien opta a ambos contaba dos veces); ahora, "3.327 docentes ·
+  68 PAS", con "132 optan a docente y PAS" al pie.
+- El aviso de vacantes se ordena por número de aptos, explica qué significa "apto" y enlaza al resto
+  de vacantes ("y N vacantes más"). Cada botón abre directamente la criba de esa vacante.
+
+**Verificación**: `tsc --noEmit` ✔ · `vite build` ✔ · equivalencia del motor sobre 905.216
+evaluaciones ✔ · informe de coherencia sobre las mismas evaluaciones: 0 cambios fuera de los
+previstos ✔ · prueba en navegador contra producción con las escrituras bloqueadas: el aviso y la
+criba coinciden y el aviso no bloquea la pantalla ✔.
+
 ---
 
 ## 5. Pendiente de aplicar en Supabase (PR 2)
@@ -212,20 +281,37 @@ Se puede ejecutar más de una vez; no borra ni modifica datos. Hace dos cosas:
 
 ---
 
-## 6. Próximo bloque: PR 3, motor de propuesta automática (plan)
+## 6. Próximo bloque: PR 4, sistema de diseño (plan)
 
-Objetivo: que la propuesta de candidatos para una vacante sea **instantánea, coherente en todas las
-pantallas y explicable** ("por qué aparece este candidato").
+Objetivo: que todas las secciones hablen **el mismo idioma visual**, con menos ruido y más calma: una
+herramienta sobria y luminosa, como un claustro, donde lo importante (personas, plazas, decisiones)
+destaque sin esfuerzo.
 
-1. **Perfil del candidato precalculado** una sola vez (zonas declaradas y de residencia, centros de
-   interés, materias, etapas, idiomas) y **contexto de la vacante** precalculado (centro, zona, etapas,
-   tipo docente/PAS). Evaluar un par pasa a ser una comparación barata.
-2. **Una sola regla por criterio** compartida por la criba, los filtros y el aviso del panel
-   (hoy `passesZonaResidencia` y el filtro equivalente discrepan cuando no hay residencia).
-3. Distinguir "interés en **todos** los centros" de "interés en **este** centro".
-4. Candidato con interés en el centro exacto y residencia lejana: mismo veredicto en filtro y criba.
-5. El aviso del panel: abrir directamente la vacante propuesta (hoy solo cambia a *Vacantes*).
-6. Comparar resultados del motor nuevo con el actual sobre los datos reales antes de sustituirlo.
+**Lo que se ve hoy (capturas de Panel, Candidatos, Vacantes y Ajustes)**
+- No hay tokens propios: solo los valores por defecto de Tailwind. Se usan 7 radios de esquina
+  distintos y tamaños de letra sueltos muy pequeños (`text-[11px]` 366 veces, `text-[10px]` 269,
+  `text-[9px]` 25), por debajo de lo legible.
+- Cada sección tiene su propia cabecera (icono gigante y título enorme en *Vacantes*, cabecera
+  compacta con pestañas en *Candidatos*, icono negro con contadores en *Ajustes*).
+- Decoración que compite con los datos: degradados, siete colores de acento (azul, morado, verde,
+  naranja, ámbar, rosa, turquesa) sin significado fijo, etiquetas en mayúsculas espaciadas y
+  "píldoras" en la barra lateral ("PDF / Excel", "Radar 360°", "Cursos") que no informan.
+- *Candidatos*: filtros apilados de anchos distintos y botones de acción que se salen por la derecha.
+
+**Plan**
+1. **Tokens** en `src/index.css` (`@theme` de Tailwind 4): paleta institucional (azul noche de la
+   barra lateral y dorado de Consolación como único acento) con neutros cálidos; colores con
+   significado fijo (éxito, aviso, error, información); escala tipográfica de 12 px en adelante;
+   tres radios; dos sombras.
+2. **Componentes base** en `src/components/ui/`: cabecera de página, tarjeta, cifra (KPI), botón
+   (principal, secundario, discreto, peligro), etiqueta de estado, campo de texto y desplegable,
+   barra de filtros, tabla, estado vacío y marco de modal.
+3. **Aplicarlos por orden de uso**: Panel → Candidatos → Vacantes y criba → Calendario → Informes →
+   Archivo → Comparar → Ajustes (lo último, como se pidió).
+4. **Menos ruido**: un solo botón principal por pantalla, color solo cuando significa algo, contadores
+   de la barra lateral solo con números, mayúsculas solo en siglas.
+5. **Accesibilidad**: contraste AA, foco visible al navegar con teclado y zonas táctiles de 40 px.
+6. Comprobación con capturas antes/después de cada pantalla.
 
 ---
 
@@ -247,8 +333,17 @@ pantallas y explicable** ("por qué aparece este candidato").
   `raw_data`): revisar y eliminar.
 - Los cambios hechos fuera de la aplicación sin tocar `updated_at` solo se recogen en la descarga
   completa diaria hasta que se ejecute el SQL de la PR 2 (§ 5).
-- El panel muestra "3.459 docentes · 200 PAS" (3.659) con 3.530 candidatos activos: la distribución
-  cuenta algunas fichas dos veces. Se revisará con el motor de la PR 3.
+- ~~El panel muestra "3.459 docentes · 200 PAS" (3.659) con 3.530 candidatos activos~~: resuelto en
+  la PR 3 (cada candidato cuenta una vez: docente, PAS o ambos).
+- **La vacante de la Sede (auxiliar administrativo) no tiene ningún apto** porque ningún candidato ha
+  marcado la Sede entre sus colegios de interés (0 de 3.536), y la criba exige haber elegido el colegio
+  o su zona. Si el formulario no ofrece la Sede, conviene añadirla; mientras tanto, en la criba de esa
+  vacante se puede cambiar el criterio *Colegio* por *Zona de residencia*. No se ha cambiado la regla:
+  es una decisión del equipo.
+- **Ningún candidato tiene todavía el texto de su CV leído** (0 de 3.536). La búsqueda por palabras
+  clave de las vacantes no docentes trabaja solo con el perfil (titulación, vacante pedida,
+  comentarios). Para que lea los CV hay que pulsar *Leer PDFs de CV (Drive)* en la criba de una
+  vacante no docente.
 - Sembrado automático de examinadores por colegio (`fundacionStorage.ts`): si la lista de
   examinadores quedara vacía en Supabase, un navegador nuevo la rellenaría y la subiría. Hoy no ocurre
   (la lista por defecto ya trae examinadores), pero conviene que solo se siembre a petición desde

@@ -456,8 +456,36 @@ function matchBuiltInMateriaKeys(combined: string): Set<string> {
   return keys;
 }
 
+/**
+ * Las etiquetas derivadas de los desplegables solo cambian cuando se guardan los desplegables:
+ * se calculan una vez por versión de los ajustes (la identidad del objeto cambia al guardar).
+ */
+function memoizeByDropdowns<T>(build: (dropdowns: ReturnType<typeof getDropdownsSettings>) => T): () => T {
+  let lastDropdowns: ReturnType<typeof getDropdownsSettings> | null = null;
+  let lastValue: T;
+  return () => {
+    const dropdowns = getDropdownsSettings();
+    if (dropdowns !== lastDropdowns) {
+      lastValue = build(dropdowns);
+      lastDropdowns = dropdowns;
+    }
+    return lastValue;
+  };
+}
+
+const getCustomAsignaturaTagsMemo = memoizeByDropdowns(buildCustomAsignaturaTags);
+
 export function getCustomAsignaturaTags(): TaxonomyTag[] {
-  const items = (getDropdownsSettings().asignaturas || []).filter((a) => a.active);
+  return getCustomAsignaturaTagsMemo();
+}
+
+/** Nombres normalizados de las asignaturas personalizadas (para buscarlas en textos). */
+const getCustomAsignaturaNormsMemo = memoizeByDropdowns(() =>
+  getCustomAsignaturaTags().map((tag) => ({ id: tag.id, norm: normText(tag.name) }))
+);
+
+function buildCustomAsignaturaTags(dropdowns: ReturnType<typeof getDropdownsSettings>): TaxonomyTag[] {
+  const items = (dropdowns.asignaturas || []).filter((a) => a.active);
   const customTags: TaxonomyTag[] = [];
   const seenNorms = new Set<string>();
 
@@ -499,8 +527,18 @@ const PERFIL_STOP_WORDS = new Set([
   'apoyo',
 ]);
 
+const getPerfilTaxonomyTagsMemo = memoizeByDropdowns(buildPerfilTaxonomyTags);
+
 export function getPerfilTaxonomyTags(): TaxonomyTag[] {
-  const items = (getDropdownsSettings().pasSubcategorias || [])
+  return getPerfilTaxonomyTagsMemo();
+}
+
+const getPerfilNormsMemo = memoizeByDropdowns(() =>
+  getPerfilTaxonomyTags().map((tag) => ({ id: tag.id, name: tag.name, norm: normText(tag.name) }))
+);
+
+function buildPerfilTaxonomyTags(dropdowns: ReturnType<typeof getDropdownsSettings>): TaxonomyTag[] {
+  const items = (dropdowns.pasSubcategorias || [])
     .filter((p) => p && p.active)
     .slice()
     .sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -592,13 +630,11 @@ export function resolvePerfilMatchesFromTexts(
   const combined = normText(texts.filter(Boolean).join(' | '));
   if (!combined) return { keys: [], labels: [] };
 
-  const perfilTags = getPerfilTaxonomyTags();
   const keys: string[] = [];
   const labels: string[] = [];
 
-  for (const tag of perfilTags) {
-    const perfilNorm = normText(tag.name);
-    if (textMatchesPerfilName(combined, perfilNorm)) {
+  for (const tag of getPerfilNormsMemo()) {
+    if (textMatchesPerfilName(combined, tag.norm)) {
       keys.push(tag.id);
       labels.push(tag.name);
     }
@@ -611,9 +647,8 @@ export function resolveMateriaKeysFromTexts(texts: string[], etapas: VacancyEtap
   const combined = normText(texts.join(' | '));
   const keys = matchBuiltInMateriaKeys(combined);
 
-  for (const customTag of getCustomAsignaturaTags()) {
-    const customNorm = normText(customTag.name);
-    if (customNorm && matchesMultilingualQuery(combined, customNorm, true)) {
+  for (const customTag of getCustomAsignaturaNormsMemo()) {
+    if (customTag.norm && matchesMultilingualQuery(combined, customTag.norm, true)) {
       keys.add(customTag.id);
     }
   }

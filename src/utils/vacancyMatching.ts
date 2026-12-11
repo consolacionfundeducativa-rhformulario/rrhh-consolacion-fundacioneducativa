@@ -9,6 +9,7 @@ import {
   schoolZoneToZonaId,
   LEGACY_SCHOOL_CODE_MAP,
   getActiveDropdownOptions,
+  getDropdownsSettings,
 } from './fundacionStorage';
 import {
   resolveEtapasForCandidate,
@@ -35,6 +36,8 @@ export type VacancyMatchTarget = Omit<VacancyItem, 'etapa' | 'prioridad'> & {
 export type ZoneMatchStatus =
   | 'exact_school'
   | 'zone_match'
+  /** Declara disponibilidad en toda la red ("todos los centros"): pasa, pero por detrás de quien elige el colegio. */
+  | 'network_wide'
   | 'residence_match'
   | 'interest_mismatch'
   | 'residence_mismatch'
@@ -215,9 +218,20 @@ function norm(s?: string): string {
   return normalizeMultilingualText(s);
 }
 
+/** Intereses que significan "me vale cualquier centro de la red". */
+const GLOBAL_INTEREST_RE = /todos los centros|toda la red|cualquier centro|toda espana|movilidad nacional|indiferente/;
+/** Entradas de "colegios de interés" que no dicen nada (se ignoran). */
+const IGNORED_INTEREST_RE = /^(otros|sin sede|ninguno|ninguna|no aplica|-|—)$/i;
+/** Asignatura o titulación que en realidad dice "no se exige ninguna" (incluye las añadidas a mano en Ajustes). */
+const NO_REQUIREMENT_RE = /^(sin especificar|otra \/ no aplica|no aplica|no procede|no requiere|no se requiere|ninguna|ninguno|n\/a|-|—)$/;
+
+function isNoRequirementValue(normalized: string): boolean {
+  return !normalized || NO_REQUIREMENT_RE.test(normalized);
+}
+
 export function isPerfilesYPasText(text?: string): boolean {
   const n = norm(text);
-  if (!n || n === 'otros' || n === 'otra / no aplica') return false;
+  if (n === 'otros' || isNoRequirementValue(n)) return false;
 
   const activePasOptions = getActiveDropdownOptions('pasSubcategorias', SUBCATEGORIAS_PAS)
     .map((opt) => norm(opt))
@@ -534,6 +548,7 @@ export function getZonePriority(status: ZoneMatchStatus): number {
     case 'exact_school':
       return 3;
     case 'zone_match':
+    case 'network_wide':
       return 2;
     case 'residence_match':
     case 'no_vacancy_school':
@@ -1003,9 +1018,7 @@ export function resolveSchoolsFromInterestText(
   for (const part of parts) {
     const t = norm(part);
     if (!t || isZoneOnlyDeclaration(t)) continue;
-    if (/todos los centros|toda la red|cualquier centro|toda espana|movilidad nacional|indiferente/.test(t)) {
-      continue;
-    }
+    if (GLOBAL_INTEREST_RE.test(t)) continue;
 
     const upper = part.trim().toUpperCase();
     // 1. Direct code / ID / legacy code match
@@ -1103,28 +1116,30 @@ export function matchesTargetSchoolDirectly(
   return false;
 }
 
+/** Palabras genéricas que no sirven para comparar una titulación con la asignatura de la vacante. */
+const SPECIALTY_STOP_WORDS = new Set([
+  'para', 'otra', 'aplica', 'general', 'profesor', 'profesora', 'professor', 'professora',
+  'maestro', 'maestra', 'mestre', 'mestra', 'docente', 'docent', 'puesto', 'lloc', 'educacion',
+  'educacio', 'etapa', 'curso', 'curs', 'escolar', 'sustitucion', 'substitucio', 'baja', 'baixa',
+  'vacante', 'vacant', 'grado', 'grau', 'licenciatura', 'licenciado', 'licenciada', 'llicenciat',
+  'llicenciada', 'diplomatura', 'diplomado', 'diplomada', 'diplomat', 'titulo', 'titol',
+  'titulacion', 'titulacio', 'estudios', 'estudis', 'universitario', 'universitaria',
+  'universitari', 'mencion', 'mencio', 'especialidad', 'especialitat', 'tecnico', 'tecnic',
+  'superior', 'ciclo', 'cicle', 'master',
+]);
+
 function matchesSingleSpecialtyTarget(
   targetRaw: string,
-  vacancy: VacancyMatchTarget,
-  effectiveEtapas: VacancyEtapa[],
+  ctx: VacancyMatchContext,
   allEduTextNorm: string,
   degreeTextNorm: string,
-  candMateriaKeys: string[],
+  getCandMateriaKeys: () => string[],
   candEtapas: VacancyEtapa[],
-  langFlags: {
-    hasIngles: boolean;
-    hasCatalan: boolean;
-    hasFrances: boolean;
-    hasDeca: boolean;
-  }
+  langFlags: LanguageFlags
 ): boolean {
-  const isPasVacancy = isPerfilesYPasVacancy(vacancy);
+  const { isPasVacancy, effectiveEtapas, hasInfOrPrimVacancy } = ctx;
   const subjNorm = norm(targetRaw);
-  if (!subjNorm || subjNorm === 'sin especificar' || subjNorm === 'otra / no aplica') return true;
-
-  const hasInfOrPrimVacancy = effectiveEtapas.some(
-    (e) => e === 'INF' || e === 'PRIM' || e === 'AULA_03'
-  );
+  if (isNoRequirementValue(subjNorm)) return true;
 
   // 1. Specific domain rules for canonical school subjects (solo cuando NO es Perfiles y PAS)
   if (!isPasVacancy) {
@@ -1282,69 +1297,9 @@ function matchesSingleSpecialtyTarget(
     return true;
   }
 
-  const stopWords = new Set([
-    'para',
-    'otra',
-    'aplica',
-    'general',
-    'profesor',
-    'profesora',
-    'professor',
-    'professora',
-    'maestro',
-    'maestra',
-    'mestre',
-    'mestra',
-    'docente',
-    'docent',
-    'puesto',
-    'lloc',
-    'educacion',
-    'educacio',
-    'etapa',
-    'curso',
-    'curs',
-    'escolar',
-    'sustitucion',
-    'substitucio',
-    'baja',
-    'baixa',
-    'vacante',
-    'vacant',
-    'grado',
-    'grau',
-    'licenciatura',
-    'licenciado',
-    'licenciada',
-    'llicenciat',
-    'llicenciada',
-    'diplomatura',
-    'diplomado',
-    'diplomada',
-    'diplomat',
-    'titulo',
-    'titol',
-    'titulacion',
-    'titulacio',
-    'estudios',
-    'estudis',
-    'universitario',
-    'universitaria',
-    'universitari',
-    'mencion',
-    'mencio',
-    'especialidad',
-    'especialitat',
-    'tecnico',
-    'tecnic',
-    'superior',
-    'ciclo',
-    'cicle',
-    'master',
-  ]);
   const tokens = subjNorm
     .split(/[\s,()/-]+/)
-    .filter((w) => w.length > 3 && !stopWords.has(w));
+    .filter((w) => w.length > 3 && !SPECIALTY_STOP_WORDS.has(w));
 
   if (
     tokens.some(
@@ -1356,7 +1311,9 @@ function matchesSingleSpecialtyTarget(
     return true;
   }
 
-  const vacMateriaKeys = resolveMateriaKeysFromTexts([targetRaw], effectiveEtapas);
+  const vacMateriaKeys = getTargetMateriaKeys(ctx, targetRaw);
+  if (vacMateriaKeys.length === 0) return false;
+  const candMateriaKeys = getCandMateriaKeys();
   return (
     vacMateriaKeys.some((k) => candMateriaKeys.includes(k)) &&
     (effectiveEtapas.length === 0 || effectiveEtapas.some((et) => candEtapas.includes(et)))
@@ -1364,103 +1321,153 @@ function matchesSingleSpecialtyTarget(
 }
 
 function evaluateSpecialtyMatch(
-  vacancy: VacancyMatchTarget,
+  ctx: VacancyMatchContext,
   allEduTextNorm: string,
   degreeTextNorm: string,
-  candMateriaKeys: string[],
+  getCandMateriaKeys: () => string[],
   candEtapas: VacancyEtapa[],
-  langFlags: {
-    hasIngles: boolean;
-    hasCatalan: boolean;
-    hasFrances: boolean;
-    hasDeca: boolean;
-  }
+  langFlags: LanguageFlags
 ): boolean {
-  const isPasVacancy = isPerfilesYPasVacancy(vacancy);
-  const effectiveEtapas = getVacancyEtapas(vacancy);
-
-  if (isPasVacancy) {
-    const pasSubject = vacancy.subcategoriaPas || vacancy.nombreAsignatura || vacancy.puestoVacante || '';
-    return matchesSingleSpecialtyTarget(
-      pasSubject,
-      vacancy,
-      effectiveEtapas,
-      allEduTextNorm,
-      degreeTextNorm,
-      candMateriaKeys,
-      candEtapas,
-      langFlags
-    );
-  }
-
-  const rawTargets = [
-    vacancy.nombreAsignatura,
-    vacancy.primeraTitulacion,
-    vacancy.segundaTitulacion,
-  ]
-    .map((t) => (t || '').trim())
-    .filter((t) => {
-      const n = norm(t);
-      return Boolean(n) && n !== 'sin especificar' && n !== 'otra / no aplica';
-    });
-
-  const effectiveTargets = rawTargets.length > 0
-    ? rawTargets
-    : vacancy.puestoVacante?.trim()
-    ? [vacancy.puestoVacante.trim()]
-    : [];
-
-  if (effectiveTargets.length === 0) return true;
-
-  return effectiveTargets.some((target) =>
+  if (ctx.specialtyTargets.length === 0) return true;
+  return ctx.specialtyTargets.some((target) =>
     matchesSingleSpecialtyTarget(
       target,
-      vacancy,
-      effectiveEtapas,
+      ctx,
       allEduTextNorm,
       degreeTextNorm,
-      candMateriaKeys,
+      getCandMateriaKeys,
       candEtapas,
       langFlags
     )
   );
 }
 
-/**
- * La reparación de una ficha (autoHeal) solo depende del propio candidato, no de la vacante:
- * se calcula una vez por ficha y se reutiliza al evaluarla contra todas las vacantes.
- * La caché se indexa por el objeto de la ficha; si la ficha o el resumen cambian, son objetos
- * nuevos y se vuelve a calcular.
- */
-const healedCandidateCache = new WeakMap<
-  CandidateDetailed,
-  { summary: Candidate; healed: ReturnType<typeof autoHealCandidate> }
->();
+// ============================================================================
+// MOTOR DE EVALUACIÓN · perfil del candidato + contexto de la vacante
+// ----------------------------------------------------------------------------
+// Evaluar a un candidato para una vacante combina dos partes independientes:
+//  · el PERFIL del candidato (ficha reparada, textos normalizados, etapas, idiomas, centros de
+//    interés…), que se calcula una sola vez por ficha y sirve para todas las vacantes;
+//  · el CONTEXTO de la vacante (centro, zona, etapas, tipo docente/PAS, palabras clave…), que se
+//    calcula una sola vez por vacante y sirve para todos los candidatos.
+// Evaluar un par solo compara ambas partes; lo costoso (titulación, proximidad, coincidencia con
+// el centro, baremo) queda memorizado en el perfil.
+// Las cachés se invalidan solas: dependen de la identidad de los objetos (ficha, resumen,
+// vacante, lista de colegios y desplegables), que cambia cada vez que se guardan.
+// ============================================================================
 
-function getHealedCandidate(
-  cand: Candidate,
-  detailed: CandidateDetailed
-): ReturnType<typeof autoHealCandidate> {
-  const cached = healedCandidateCache.get(detailed);
-  if (cached && cached.summary === cand) return cached.healed;
-  const healed = autoHealCandidate(cand, detailed);
-  healedCandidateCache.set(detailed, { summary: cand, healed });
-  return healed;
+type LanguageFlags = {
+  hasIngles: boolean;
+  hasCatalan: boolean;
+  hasFrances: boolean;
+  hasDeca: boolean;
+};
+
+type ResidenceProximity = { tier: number; distanceKm: number | null; label: string };
+
+type DropdownsVersion = ReturnType<typeof getDropdownsSettings>;
+
+
+const NO_DOCENTE_STOP_WORDS = new Set([
+  'de', 'del', 'la', 'el', 'los', 'las', 'en', 'y', 'o', 'para', 'con', 'por', 'un', 'una',
+  'no', 'docente', 'docent', 'personal', 'puesto', 'vacante', 'colegio', 'consolacion', 'centro',
+]);
+
+interface VacancyMatchContext {
+  vacancy: VacancyMatchTarget;
+  schools: SchoolRecord[];
+  dropdowns: DropdownsVersion;
+  targetSchool: SchoolRecord | undefined;
+  targetCityNorm: string;
+  targetProvinceNorm: string;
+  vacancyZonaIds: string[];
+  vacancyLocation: string;
+  vacancyZoneLabel: string;
+  noTargetSchoolSelected: boolean;
+  /** Identifica el centro de la vacante para memorizar la coincidencia exacta con el centro. */
+  schoolKey: string;
+  /** Identifica la ubicación del centro para memorizar la proximidad de residencia. */
+  locationKey: string;
+  isPasVacancy: boolean;
+  isNoDocenteVacancy: boolean;
+  effectiveEtapas: VacancyEtapa[];
+  vacEtapaLabel: string;
+  hasInfOrPrimVacancy: boolean;
+  /** Asignatura y titulaciones (o subperfil PAS) con las que se compara la titulación del candidato. */
+  specialtyTargets: string[];
+  specialtyKey: string;
+  targetMateriaKeys: Map<string, string[]>;
+  vacTitulacionDesc: string;
+  cvKeywordTokens: string[];
+  hasExplicitKeywords: boolean;
+  requiredExperienceYears: number;
 }
 
-export function evaluateCandidateForVacancy(
-  cand: Candidate,
-  detailedInput: CandidateDetailed | undefined,
-  vacancy: VacancyMatchTarget,
-  schoolsInput?: SchoolRecord[]
-): CandidateVacancyEvaluation {
-  const schools = schoolsInput && schoolsInput.length > 0 ? schoolsInput : getSchoolsSettings();
-  const baseDetailed = detailedInput || cand.detailedData || getCandidateDetails(cand);
-  const { healedSummary, healedDetailed } = getHealedCandidate(cand, baseDetailed);
+interface CandidateInterestForSchools {
+  schools: SchoolRecord[];
+  matchedSchoolIds: Set<string>;
+  declaredZonaIds: string[];
+  declaredZonaLabels: string[];
+  directSchoolMatches: Map<string, boolean>;
+}
 
-  // --------------------------------------------------------------------------
-  // CRITERIO 1: COLEGIO ELEGIDO (ZONA)
-  // --------------------------------------------------------------------------
+interface CandidateMatchProfile {
+  source: Candidate;
+  dropdowns: DropdownsVersion;
+  summary: Candidate;
+  detailed: CandidateDetailed;
+  rawInterests: string[];
+  hasGlobalInterest: boolean;
+  allInterestsZoneOnly: boolean;
+  interest: CandidateInterestForSchools | null;
+  candCity: string;
+  candProvince: string;
+  candCityNorm: string;
+  candProvinceNorm: string;
+  candResidence: string;
+  residenceZonaIds: string[];
+  tit1: string;
+  tit2: string;
+  masterStr: string;
+  vacanteEsp: string;
+  /** Textos normalizados con los que comparan los criterios (los originales no se guardan: ver `buildCandidateRawTexts`). */
+  cvPdfNorm: string;
+  hasCvPdfText: boolean;
+  candEtapas: VacancyEtapa[];
+  declaredNivelesNorm: string;
+  degreeTextNorm: string;
+  academicCredentialsNorm: string;
+  degreeAndVacanteNorm: string;
+  pasAndProfileTextNorm: string;
+  engCheck: { hasIngles: boolean; level: string };
+  catCheck: { hasCatalan: boolean; level: string; hasCapacitacion: boolean };
+  frCheck: { hasFrances: boolean; level: string };
+  hasDeca: boolean;
+  langFlags: LanguageFlags;
+  languagesCount: number;
+  roleProfile: { hasPasSignal: boolean; isPureDocente: boolean };
+  hasMaster: boolean;
+  masterLabel: string;
+  candidateTitulacion: string;
+  candidateExperienceYears: number;
+  etapaMatches: Map<VacancyEtapa, boolean>;
+  materiaKeys: Map<string, string[]>;
+  specialtyMatches: Map<string, boolean>;
+  proximity: Map<string, ResidenceProximity>;
+  keywordMatches: Map<string, { inPdf: boolean; inProfile: boolean }>;
+  keywordSnippets: Map<string, string>;
+  baremo: Map<string, number>;
+}
+
+// ----------------------------------------------------------------------------
+// Contexto de la vacante
+// ----------------------------------------------------------------------------
+
+function buildVacancyMatchContext(
+  vacancy: VacancyMatchTarget,
+  schools: SchoolRecord[],
+  dropdowns: DropdownsVersion
+): VacancyMatchContext {
   const targetSchool = resolveSchoolRecord(vacancy.codigoColegio, vacancy.nombreColegio, schools);
 
   const vacancyZonaSet = new Set<string>();
@@ -1495,201 +1502,171 @@ export function evaluateCandidateForVacancy(
       ? formatZonaList(vacancyZonaIds)
       : targetSchool?.zona || 'Centro sin seleccionar';
 
-  const rawInterests = (healedDetailed.postulaA?.colegiosInteres || [])
-    .map((c) => c.trim())
-    .filter((c) => c && !/^(otros|sin sede|ninguno|ninguna|no aplica|-|—)$/i.test(norm(c)));
+  const isPasVacancy = isPerfilesYPasVacancy(vacancy);
+  const isNoDocenteVacancy =
+    vacancy.vacancyCategory === 'no_docente' ||
+    /^col[^-]+-\d+-ND-/i.test(vacancy.numRegistro || '') ||
+    isPasVacancy;
+  const effectiveEtapas = getVacancyEtapas(vacancy);
 
-  const hasGlobalInterest = rawInterests.some((item) =>
-    /todos los centros|toda la red|cualquier centro|toda espana|movilidad nacional|indiferente/.test(
-      norm(item)
-    )
-  );
-
-  const declaredZonaSet = new Set<string>();
-  const matchedInterestSchoolIds = new Set<string>();
-  rawInterests.forEach((interest) => {
-    const matchedSchools = resolveSchoolsFromInterestText(interest, schools);
-    if (matchedSchools.length > 0) {
-      matchedSchools.forEach((s) => {
-        matchedInterestSchoolIds.add(s.id);
-        const sz = schoolZoneToZonaId(normalizeSchoolZone(s.zona, s.codigo, s.ciudad));
-        if (sz) declaredZonaSet.add(sz);
+  let specialtyTargets: string[];
+  if (isPasVacancy) {
+    specialtyTargets = [vacancy.subcategoriaPas || vacancy.nombreAsignatura || vacancy.puestoVacante || ''];
+  } else {
+    const rawTargets = [vacancy.nombreAsignatura, vacancy.primeraTitulacion, vacancy.segundaTitulacion]
+      .map((t) => (t || '').trim())
+      .filter((t) => {
+        const n = norm(t);
+        return !isNoRequirementValue(n);
       });
-    } else {
-      resolveZonaIdsFromStrings([interest], '').forEach((z) => declaredZonaSet.add(z));
-    }
-  });
-  const declaredZonaIds = Array.from(declaredZonaSet);
-
-  const candCity = (healedDetailed.personal?.ciudad || healedSummary.city || '').trim();
-  const candProvince = (healedDetailed.personal?.provincia || healedSummary.province || '').trim();
-  const candResidence = [candCity, candProvince].filter(Boolean).join(', ');
-  const residenceZonaIds = resolveZonaIdsFromStrings(
-    [candCity, candProvince].filter(Boolean),
-    ''
-  );
-  const residenceProximity = computeResidenceProximity(
-    candCity,
-    candProvince,
-    targetSchool,
-    vacancyLocation
-  );
-
-  let zoneStatus: ZoneMatchStatus = 'unspecified';
-  let passesZona = false;
-  let zoneLabel = 'Sin zona ni centros en CV';
-
-  const isExactSchoolMatch =
-    hasGlobalInterest ||
-    (targetSchool ? matchedInterestSchoolIds.has(targetSchool.id) : false) ||
-    rawInterests.some((interest) =>
-      matchesTargetSchoolDirectly(
-        interest,
-        targetSchool,
-        vacancy.codigoColegio,
-        vacancy.nombreColegio,
-        schools
-      )
-    );
-
-  if (vacancyZonaIds.length === 0 && !targetSchool && !vacancy.codigoColegio && !vacancy.nombreColegio) {
-    zoneStatus = 'no_vacancy_school';
-    passesZona = true;
-    zoneLabel = 'Vacante sin centro asignado aún';
-  } else if (isExactSchoolMatch) {
-    zoneStatus = 'exact_school';
-    passesZona = true;
-    zoneLabel = hasGlobalInterest
-      ? 'Disponibilidad en toda la red'
-      : `Postula a este colegio (${targetSchool?.ciudad || vacancyLocation || 'exacto'})`;
-  } else if (
-    declaredZonaIds.length > 0 &&
-    vacancyZonaIds.some((z) => declaredZonaIds.includes(z))
-  ) {
-    zoneStatus = 'zone_match';
-    passesZona = true;
-    zoneLabel = `Misma zona de interés (${formatZonaList(
-      declaredZonaIds.filter((z) => vacancyZonaIds.includes(z))
-    )})`;
-  } else if (
-    rawInterests.length > 0 &&
-    (declaredZonaIds.length > 0 || !rawInterests.every((item) => isZoneOnlyDeclaration(norm(item))))
-  ) {
-    zoneStatus = 'interest_mismatch';
-    passesZona = false;
-    zoneLabel =
-      declaredZonaIds.length > 0
-        ? `Postula a: ${formatZonaList(declaredZonaIds)}`
-        : `Postula a otros centros (${rawInterests[0]})`;
-  } else if (
-    (residenceZonaIds.length > 0 && vacancyZonaIds.some((z) => residenceZonaIds.includes(z))) ||
-    (targetSchool?.codigo !== '08' &&
-      targetSchool?.provincia &&
-      candProvince &&
-      norm(candProvince) === norm(targetSchool.provincia)) ||
-    (targetSchool?.codigo !== '08' &&
-      targetSchool?.ciudad &&
-      candCity &&
-      (norm(candCity).includes(norm(targetSchool.ciudad)) ||
-        norm(targetSchool.ciudad).includes(norm(candCity))))
-  ) {
-    zoneStatus = 'residence_match';
-    passesZona = true;
-    zoneLabel = `Sin colegio marcado · Reside en zona (${candResidence})`;
-  } else if (candCity || candProvince) {
-    zoneStatus = 'residence_mismatch';
-    passesZona = false;
-    zoneLabel = `Residencia en otra zona (${candResidence})`;
+    specialtyTargets =
+      rawTargets.length > 0
+        ? rawTargets
+        : vacancy.puestoVacante?.trim()
+        ? [vacancy.puestoVacante.trim()]
+        : [];
   }
 
-  const zonePriority = getZonePriority(zoneStatus);
+  // Palabras clave del currículum (vacantes no docentes)
+  const rawKeywordsSource = (vacancy.keywordsCv || '').trim()
+    ? vacancy.keywordsCv || ''
+    : isNoDocenteVacancy
+    ? [vacancy.subcategoriaPas || '', vacancy.puestoVacante || ''].filter(Boolean).join(' ')
+    : '';
+  const cvKeywordTokens = isNoDocenteVacancy
+    ? tokenizeMultilingualQuery(rawKeywordsSource.replace(/[,;|/]+/g, ' ')).filter(
+        (t) => t.length >= 2 && !NO_DOCENTE_STOP_WORDS.has(t)
+      )
+    : [];
 
-  // --------------------------------------------------------------------------
-  // CRITERIO 2: ZONA DE RESIDENCIA
-  // --------------------------------------------------------------------------
-  const noTargetSchoolSelected =
-    !targetSchool && !vacancy.codigoColegio && !vacancy.nombreColegio;
-  const sameResidenceZona =
-    residenceZonaIds.length > 0 && vacancyZonaIds.some((z) => residenceZonaIds.includes(z));
-  const sameResidenceProvince = Boolean(
-    targetSchool?.provincia &&
-      candProvince &&
-      (norm(candProvince) === norm(targetSchool.provincia) ||
-        norm(candProvince).includes(norm(targetSchool.provincia)) ||
-        norm(targetSchool.provincia).includes(norm(candProvince)))
-  );
-  const sameResidenceCity = Boolean(
-    targetSchool?.ciudad &&
-      candCity &&
-      (norm(candCity).includes(norm(targetSchool.ciudad)) ||
-        norm(targetSchool.ciudad).includes(norm(candCity)))
-  );
-  const passesZonaResidencia = noTargetSchoolSelected
-    ? true
-    : sameResidenceZona ||
-      sameResidenceProvince ||
-      sameResidenceCity ||
-      residenceProximity.tier >= 2;
+  return {
+    vacancy,
+    schools,
+    dropdowns,
+    targetSchool,
+    targetCityNorm: norm(targetSchool?.ciudad),
+    targetProvinceNorm: norm(targetSchool?.provincia),
+    vacancyZonaIds,
+    vacancyLocation,
+    vacancyZoneLabel,
+    noTargetSchoolSelected: !targetSchool && !vacancy.codigoColegio && !vacancy.nombreColegio,
+    schoolKey: [targetSchool?.id ?? '', vacancy.codigoColegio ?? '', vacancy.nombreColegio ?? ''].join('\u0001'),
+    locationKey: [targetSchool?.ciudad ?? '', targetSchool?.provincia ?? '', vacancyLocation].join('\u0001'),
+    isPasVacancy,
+    isNoDocenteVacancy,
+    effectiveEtapas,
+    vacEtapaLabel: isPasVacancy ? 'PAS' : effectiveEtapas.join(' / '),
+    hasInfOrPrimVacancy: effectiveEtapas.some((e) => e === 'INF' || e === 'PRIM' || e === 'AULA_03'),
+    specialtyTargets,
+    specialtyKey: JSON.stringify([isPasVacancy, effectiveEtapas, specialtyTargets]),
+    targetMateriaKeys: new Map(),
+    vacTitulacionDesc: [vacancy.nombreAsignatura, vacancy.primeraTitulacion, vacancy.segundaTitulacion]
+      .map((x) => (x || '').trim())
+      .filter(Boolean)
+      .join(' / '),
+    cvKeywordTokens,
+    hasExplicitKeywords: Boolean(vacancy.keywordsCv?.trim()),
+    requiredExperienceYears: Number(vacancy.experienciaMinima) || 0,
+  };
+}
 
-  const residenceZoneLabel = noTargetSchoolSelected
-    ? candResidence
-      ? `Reside en ${candResidence}`
-      : 'Vacante sin centro'
-    : !candResidence
-    ? 'Sin residencia indicada'
-    : passesZonaResidencia
-    ? `${candResidence} (${residenceProximity.label})`
-    : `${candResidence}${residenceProximity.distanceKm !== null ? ` (~${residenceProximity.distanceKm} km)` : ' · Otra zona'}`;
+const vacancyContextCache = new WeakMap<object, VacancyMatchContext>();
 
-  // --------------------------------------------------------------------------
-  // PREPARACIÓN DATOS ACADÉMICOS E IDIOMAS
-  // --------------------------------------------------------------------------
-  const tit1 = (healedDetailed.titulacion?.primeraTitulacion?.estudios || '').trim();
-  const tit2 = (healedDetailed.titulacion?.segundaTitulacion?.estudios || '').trim();
-  const masterStr = (healedDetailed.titulacion?.master?.estudios || '').trim();
-  const vacanteEsp = (healedDetailed.postulaA?.vacanteEspecifica || '').trim();
+function getVacancyMatchContext(vacancy: VacancyMatchTarget, schools: SchoolRecord[]): VacancyMatchContext {
+  const dropdowns = getDropdownsSettings();
+  const cached = vacancyContextCache.get(vacancy);
+  if (cached && cached.schools === schools && cached.dropdowns === dropdowns) return cached;
+  const context = buildVacancyMatchContext(vacancy, schools, dropdowns);
+  vacancyContextCache.set(vacancy, context);
+  return context;
+}
 
+function getTargetMateriaKeys(ctx: VacancyMatchContext, target: string): string[] {
+  let keys = ctx.targetMateriaKeys.get(target);
+  if (!keys) {
+    keys = resolveMateriaKeysFromTexts([target], ctx.effectiveEtapas);
+    ctx.targetMateriaKeys.set(target, keys);
+  }
+  return keys;
+}
+
+// ----------------------------------------------------------------------------
+// Perfil del candidato
+// ----------------------------------------------------------------------------
+
+/**
+ * Textos originales de la ficha que se comparan con la vacante: texto de los PDF (CV y documentos
+ * adjuntos), CV con nombres de archivo, y perfil completo (CV, vacante pedida, comentarios,
+ * titulaciones y etiquetas). No se guardan en el perfil, que solo conserva su versión normalizada:
+ * con CV leídos de Drive ocuparían varias copias por candidato. Se recalculan cuando hacen falta.
+ */
+function buildCandidateRawTexts(
+  summary: Candidate,
+  detailed: CandidateDetailed
+): { cvPdfRaw: string; cvTexto: string; pasAndProfileTextRaw: string } {
   const extraAttachedDocsText = [
-    healedDetailed.titulacion?.primeraTitulacion?.documentoAdjunto?.textoExtraido || '',
-    healedDetailed.titulacion?.segundaTitulacion?.documentoAdjunto?.textoExtraido || '',
-    ...(healedDetailed.titulacion?.documentosAdicionales || []).map(
+    detailed.titulacion?.primeraTitulacion?.documentoAdjunto?.textoExtraido || '',
+    detailed.titulacion?.segundaTitulacion?.documentoAdjunto?.textoExtraido || '',
+    ...(detailed.titulacion?.documentosAdicionales || []).map(
       (d) => [d.titulo, d.documento?.textoExtraido].filter(Boolean).join(' ')
     ),
-    ...(healedDetailed.administracion?.documentosAdicionales || []).map(
+    ...(detailed.administracion?.documentosAdicionales || []).map(
       (d) => [d.tipo, d.descripcion, d.documento?.textoExtraido].filter(Boolean).join(' ')
     ),
-    ...(healedDetailed.driveIndexedDocs || []).map(
-      (d) => [d.name, d.textoExtraido].filter(Boolean).join(' ')
-    ),
+    ...(detailed.driveIndexedDocs || []).map((d) => [d.name, d.textoExtraido].filter(Boolean).join(' ')),
   ]
     .filter(Boolean)
     .join(' | ');
 
   const cvPdfRaw = [
-    healedDetailed.personal?.cvTextoExtraido || '',
-    healedDetailed.postulaA?.cvTextoExtraido || '',
+    detailed.personal?.cvTextoExtraido || '',
+    detailed.postulaA?.cvTextoExtraido || '',
     extraAttachedDocsText,
   ]
     .filter(Boolean)
     .join(' | ');
 
-  const cvTexto = [
-    cvPdfRaw,
-    healedDetailed.personal?.cvArchivo || '',
-    healedDetailed.postulaA?.cvNombreArchivo || '',
-  ]
+  const cvTexto = [cvPdfRaw, detailed.personal?.cvArchivo || '', detailed.postulaA?.cvNombreArchivo || '']
     .filter(Boolean)
     .join(' | ');
 
-  const hasCvPdfText = cvPdfRaw.replace(/\s+/g, '').length > 35;
+  const pasAndProfileTextRaw = [
+    cvTexto,
+    (detailed.postulaA?.vacanteEspecifica || '').trim(),
+    detailed.postulaA?.comentarios || '',
+    (detailed.titulacion?.primeraTitulacion?.estudios || '').trim(),
+    (detailed.titulacion?.segundaTitulacion?.estudios || '').trim(),
+    summary.education,
+    summary.specialty,
+    ...(summary.tags || []),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
-  const candEtapas = resolveEtapasForCandidate(healedSummary, healedDetailed);
-  const declaredNivelesNorm = norm(
-    [
-      ...(healedDetailed.postulaA?.nivelesEducativos || []),
-      healedSummary.department || '',
-    ].join(' | ')
-  );
+  return { cvPdfRaw, cvTexto, pasAndProfileTextRaw };
+}
+
+function buildCandidateMatchProfile(
+  source: Candidate,
+  baseDetailed: CandidateDetailed,
+  dropdowns: DropdownsVersion
+): CandidateMatchProfile {
+  const { healedSummary, healedDetailed } = autoHealCandidate(source, baseDetailed);
+
+  const rawInterests = (healedDetailed.postulaA?.colegiosInteres || [])
+    .map((c) => c.trim())
+    .filter((c) => c && !IGNORED_INTEREST_RE.test(norm(c)));
+
+  const candCity = (healedDetailed.personal?.ciudad || healedSummary.city || '').trim();
+  const candProvince = (healedDetailed.personal?.provincia || healedSummary.province || '').trim();
+
+  const tit1 = (healedDetailed.titulacion?.primeraTitulacion?.estudios || '').trim();
+  const tit2 = (healedDetailed.titulacion?.segundaTitulacion?.estudios || '').trim();
+  const masterStr = (healedDetailed.titulacion?.master?.estudios || '').trim();
+  const vacanteEsp = (healedDetailed.postulaA?.vacanteEspecifica || '').trim();
+
+  const { cvPdfRaw, cvTexto, pasAndProfileTextRaw } = buildCandidateRawTexts(healedSummary, healedDetailed);
+
   const degreeTextNorm = norm(
     [tit1, tit2, healedSummary.education, healedSummary.specialty, cvTexto].join(' | ')
   );
@@ -1705,164 +1682,452 @@ export function evaluateCandidateForVacancy(
     ].join(' | ')
   );
 
-  // Idiomas y DECA evaluados previamente para apoyar especialidades de lengua/Religión
+  // Idiomas y DECA (también apoyan especialidades de lengua y Religión)
   const engCheck = hasValidEnglishCredential(
     healedDetailed.titulacion?.idiomas?.ingles,
     healedSummary.bilingualLevel,
     healedSummary.tags || []
   );
-
   const catCheck = hasValidCatalanValencianoCredential(
     healedDetailed.titulacion?.idiomas?.catalan,
     healedDetailed.titulacion?.idiomas?.valenciano,
     healedDetailed.titulacion?.idiomas?.certificadoCapacitacion,
     healedSummary.tags || []
   );
-
   const frCheck = hasValidFrenchCredential(
     healedDetailed.titulacion?.idiomas?.frances,
     healedSummary.tags || []
   );
-
   const hasDeca =
     Boolean(healedDetailed.titulacion?.master?.deca) ||
     (healedSummary.tags || []).some((t) => /\bdeca\b/i.test(t));
 
-  const isPasVacancy = isPerfilesYPasVacancy(vacancy);
-  const isNoDocenteVacancy =
-    vacancy.vacancyCategory === 'no_docente' ||
-    /^col[^-]+-\d+-ND-/i.test(vacancy.numRegistro || '') ||
-    isPasVacancy;
-  const roleProfile = classifyCandidateRoleProfile(healedSummary, healedDetailed);
+  const hasMaster =
+    (!isNegativeOrEmpty(masterStr) && masterStr.length > 2) ||
+    /master.*profesorado|master.*professorat|master.*formacion.*profesor|master.*formacio.*professor|master.*secundaria|master.*educacion secundaria|master.*educacio secundaria|\bmupes\b|\bmaes\b|\bcap\b|certificado de aptitud pedagogica|certificat d aptitud pedagogica|habilitacion docente|habilitacio docent/.test(
+      academicCredentialsNorm
+    );
+
+  const expObs = healedDetailed.valoracion?.aspectosValorables?.experienciaEducativa?.observaciones || '';
+  const expObsNum = expObs.match(/\d+/)?.[0];
+
+  return {
+    source,
+    dropdowns,
+    summary: healedSummary,
+    detailed: healedDetailed,
+    rawInterests,
+    hasGlobalInterest: rawInterests.some((item) => GLOBAL_INTEREST_RE.test(norm(item))),
+    allInterestsZoneOnly: rawInterests.every((item) => isZoneOnlyDeclaration(norm(item))),
+    interest: null,
+    candCity,
+    candProvince,
+    candCityNorm: norm(candCity),
+    candProvinceNorm: norm(candProvince),
+    candResidence: [candCity, candProvince].filter(Boolean).join(', '),
+    residenceZonaIds: resolveZonaIdsFromStrings([candCity, candProvince].filter(Boolean), ''),
+    tit1,
+    tit2,
+    masterStr,
+    vacanteEsp,
+    cvPdfNorm: norm(cvPdfRaw),
+    hasCvPdfText: cvPdfRaw.replace(/\s+/g, '').length > 35,
+    candEtapas: resolveEtapasForCandidate(healedSummary, healedDetailed),
+    declaredNivelesNorm: norm(
+      [...(healedDetailed.postulaA?.nivelesEducativos || []), healedSummary.department || ''].join(' | ')
+    ),
+    degreeTextNorm,
+    academicCredentialsNorm,
+    degreeAndVacanteNorm: norm([degreeTextNorm, vacanteEsp].join(' | ')),
+    pasAndProfileTextNorm: norm(pasAndProfileTextRaw),
+    engCheck,
+    catCheck,
+    frCheck,
+    hasDeca,
+    langFlags: {
+      hasIngles: engCheck.hasIngles,
+      hasCatalan: catCheck.hasCatalan,
+      hasFrances: frCheck.hasFrances,
+      hasDeca,
+    },
+    languagesCount:
+      (catCheck.hasCatalan ? 1 : 0) +
+      (engCheck.hasIngles ? 1 : 0) +
+      (frCheck.hasFrances ? 1 : 0) +
+      (catCheck.hasCapacitacion ? 0.5 : 0),
+    roleProfile: classifyCandidateRoleProfile(healedSummary, healedDetailed),
+    hasMaster,
+    masterLabel: !isNegativeOrEmpty(masterStr)
+      ? masterStr
+      : hasMaster
+      ? 'Máster/CAP detectado'
+      : 'Sin Máster/CAP',
+    candidateTitulacion:
+      tit1 && tit2
+        ? `${tit1} · 2ª: ${tit2}`
+        : tit1 || healedSummary.education || healedSummary.specialty || 'Sin titulación registrada',
+    candidateExperienceYears:
+      typeof healedSummary.experienceYears === 'number' && healedSummary.experienceYears > 0
+        ? healedSummary.experienceYears
+        : expObsNum
+        ? parseInt(expObsNum, 10)
+        : 0,
+    etapaMatches: new Map(),
+    materiaKeys: new Map(),
+    specialtyMatches: new Map(),
+    proximity: new Map(),
+    keywordMatches: new Map(),
+    keywordSnippets: new Map(),
+    baremo: new Map(),
+  };
+}
+
+const candidateProfileCache = new WeakMap<object, CandidateMatchProfile>();
+
+function getCandidateMatchProfile(cand: Candidate, detailedInput?: CandidateDetailed): CandidateMatchProfile {
+  const explicitDetailed = detailedInput || cand.detailedData;
+  // Sin ficha, la de respaldo se genera nueva en cada llamada: se memoriza por el resumen.
+  const cacheKey: object = explicitDetailed || cand;
+  const dropdowns = getDropdownsSettings();
+  const cached = candidateProfileCache.get(cacheKey);
+  if (cached && cached.source === cand && cached.dropdowns === dropdowns) return cached;
+  const profile = buildCandidateMatchProfile(cand, explicitDetailed || getCandidateDetails(cand), dropdowns);
+  candidateProfileCache.set(cacheKey, profile);
+  return profile;
+}
+
+/** Centros y zonas que declara el candidato, según la lista de colegios vigente. */
+function getInterestForSchools(p: CandidateMatchProfile, schools: SchoolRecord[]): CandidateInterestForSchools {
+  if (p.interest && p.interest.schools === schools) return p.interest;
+  const declaredZonaSet = new Set<string>();
+  const matchedSchoolIds = new Set<string>();
+  p.rawInterests.forEach((interest) => {
+    const matchedSchools = resolveSchoolsFromInterestText(interest, schools);
+    if (matchedSchools.length > 0) {
+      matchedSchools.forEach((s) => {
+        matchedSchoolIds.add(s.id);
+        const sz = schoolZoneToZonaId(normalizeSchoolZone(s.zona, s.codigo, s.ciudad));
+        if (sz) declaredZonaSet.add(sz);
+      });
+    } else {
+      resolveZonaIdsFromStrings([interest], '').forEach((z) => declaredZonaSet.add(z));
+    }
+  });
+  const declaredZonaIds = Array.from(declaredZonaSet);
+  p.interest = {
+    schools,
+    matchedSchoolIds,
+    declaredZonaIds,
+    declaredZonaLabels: declaredZonaIds.map((id) => ZONA_DISPLAY_MAP[id] || id),
+    directSchoolMatches: new Map(),
+  };
+  return p.interest;
+}
+
+function interestsMatchVacancySchool(
+  p: CandidateMatchProfile,
+  interest: CandidateInterestForSchools,
+  ctx: VacancyMatchContext
+): boolean {
+  let matches = interest.directSchoolMatches.get(ctx.schoolKey);
+  if (matches === undefined) {
+    matches = p.rawInterests.some((item) =>
+      matchesTargetSchoolDirectly(
+        item,
+        ctx.targetSchool,
+        ctx.vacancy.codigoColegio,
+        ctx.vacancy.nombreColegio,
+        ctx.schools
+      )
+    );
+    interest.directSchoolMatches.set(ctx.schoolKey, matches);
+  }
+  return matches;
+}
+
+function getResidenceProximity(p: CandidateMatchProfile, ctx: VacancyMatchContext): ResidenceProximity {
+  let proximity = p.proximity.get(ctx.locationKey);
+  if (!proximity) {
+    proximity = computeResidenceProximity(p.candCity, p.candProvince, ctx.targetSchool, ctx.vacancyLocation);
+    p.proximity.set(ctx.locationKey, proximity);
+  }
+  return proximity;
+}
+
+/** ¿Encaja el candidato en esta etapa? Solo depende del candidato: se memoriza por etapa. */
+function candidateMatchesEtapa(p: CandidateMatchProfile, et: VacancyEtapa): boolean {
+  const cached = p.etapaMatches.get(et);
+  if (cached !== undefined) return cached;
+  const especialidades = p.detailed.titulacion?.especialidades;
+  const { declaredNivelesNorm, degreeTextNorm, academicCredentialsNorm } = p;
+  let result = true;
+  if (et === 'AULA_03') {
+    result =
+      /0-3|aula infantil|infantil|bressol|parvulari/.test(declaredNivelesNorm) ||
+      Boolean(especialidades?.infantil) ||
+      /infantil|parvulari|bressol|0-3|0-6|puericult|tecnico superior en educacion infantil|tecnic superior en educacio infantil|\btei\b/.test(
+        degreeTextNorm
+      );
+  } else if (et === 'INF') {
+    result =
+      /infantil|parvulari/.test(declaredNivelesNorm) ||
+      Boolean(especialidades?.infantil) ||
+      /infantil|parvulari|magisterio.*infantil|magisteri.*infantil|maestr[oa].*infantil|mestr[ea].*infantil/.test(degreeTextNorm) ||
+      (/(ingles|angles|musica|educacion fisica|educacio fisica|religion|religio|audicion|audicio|pedagogia terapeutica|orientacion|orientacio|psicopedagog)/.test(
+        degreeTextNorm
+      ) &&
+        /infantil|primaria|parvulari/.test(declaredNivelesNorm));
+  } else if (et === 'PRIM') {
+    result =
+      /primaria/.test(declaredNivelesNorm) ||
+      Boolean(especialidades?.primaria) ||
+      /primaria|magisterio|magisteri|maestr[oa]|mestr[ea]|audicion|audicio|pedagogia terapeutica|educacion fisica|educacio fisica|musica/.test(
+        degreeTextNorm
+      );
+  } else if (et === 'SEC' || et === 'BACH') {
+    const hasDeclaredSecBach = /secundaria|bachillerato|batxillerat|\beso\b|orientacion|orientacio/.test(
+      declaredNivelesNorm
+    );
+    const hasSecondarySpecificDegree =
+      /filolog|matematic|fisic|quimic|biolog|geolog|historia|geograf|filosof|econom|\bade\b|psicolog|cafyd|ccafd|cafd|inef|informatic|ingenier|enginyer|arquitect|bellas artes|belles arts|traduccion|traduccio|estudios ingleses|estudis anglesos|estudios hispanicos|estudis hispanics|ciencias ambientales|ciencies ambientals|derecho|dret|periodismo|periodisme|master.*profesorado|master.*professorat|master.*secundaria|\bmupes\b|\bmaes\b|\bcap\b/.test(
+        academicCredentialsNorm
+      );
+    const isExplicitMagisterioOnly =
+      /\b(magisterio|magisteri|maestr[oa]|mestr[ea]|educacion infantil|educacio infantil|educacion primaria|educacio primaria|puericult|parvulari)\b/.test(
+        degreeTextNorm
+      ) &&
+      !hasSecondarySpecificDegree &&
+      !hasDeclaredSecBach;
+    result =
+      !isExplicitMagisterioOnly &&
+      (hasDeclaredSecBach ||
+        hasSecondarySpecificDegree ||
+        /\b(licenciad|llicenciat|llicenciada)/.test(degreeTextNorm));
+  } else if (et === 'CFGM' || et === 'FP') {
+    const hasDeclaredFp = /\bfp\b|formacion profesional|formacio professional|cfgm|cfgs|ciclo|cicle|secundaria|bachillerato|batxillerat/.test(
+      declaredNivelesNorm
+    );
+    const hasFpSpecificDegree =
+      /\bfp\b|ciclo|cicle|tecnico superior|tecnic superior|\btcae\b|sanidad|sanitat|enfermer|infermer|farmac|auxiliar|administrac|informatic|ingenier|enginyer|econom|\bade\b|biolog|quimic|matematic|hosteleria|hostaleria|integracion social|integracio social|dependencia|habilitacion docente|habilitacio docent|master.*profesorado|master.*professorat|\bmupes\b|\bcap\b/.test(
+        academicCredentialsNorm
+      );
+    const isMagisterioOnlyForFp =
+      /\b(magisterio|magisteri|maestr[oa]|mestr[ea]|educacion primaria|educacio primaria)\b/.test(degreeTextNorm) &&
+      !hasFpSpecificDegree &&
+      !/\bfp\b|formacion profesional|formacio professional|cfgm|cfgs|ciclo|cicle/.test(declaredNivelesNorm);
+    result = !isMagisterioOnlyForFp && (hasDeclaredFp || hasFpSpecificDegree);
+  }
+  p.etapaMatches.set(et, result);
+  return result;
+}
+
+function getCandidateMateriaKeys(p: CandidateMatchProfile, etapaMatch: boolean, isPasVacancy: boolean): string[] {
+  const key = `${etapaMatch ? 1 : 0}${isPasVacancy ? 1 : 0}`;
+  let keys = p.materiaKeys.get(key);
+  if (!keys) {
+    keys = resolveMateriaKeysFromTexts(
+      [
+        p.summary.specialty,
+        p.summary.education,
+        p.tit1,
+        p.tit2,
+        p.masterStr,
+        buildCandidateRawTexts(p.summary, p.detailed).cvTexto,
+        etapaMatch ? p.vacanteEsp : '',
+        isPasVacancy ? '' : p.summary.department,
+      ],
+      p.candEtapas
+    );
+    p.materiaKeys.set(key, keys);
+  }
+  return keys;
+}
+
+function getKeywordMatch(p: CandidateMatchProfile, token: string): { inPdf: boolean; inProfile: boolean } {
+  let match = p.keywordMatches.get(token);
+  if (!match) {
+    match = {
+      inPdf: multilingualTokenMatchesText(p.cvPdfNorm, token, true),
+      inProfile: multilingualTokenMatchesText(p.pasAndProfileTextNorm, token, true),
+    };
+    p.keywordMatches.set(token, match);
+  }
+  return match;
+}
+
+/**
+ * Fragmento del texto donde aparecen las palabras clave, para enseñar por qué encaja el candidato:
+ * del texto de los PDF si coinciden ahí; si no, del perfil completo.
+ */
+function getKeywordSnippet(
+  p: CandidateMatchProfile,
+  matchedCvInPdf: boolean,
+  matchedInPdfTokens: string[],
+  matchedCvKeywords: string[]
+): string {
+  if (!matchedCvInPdf && matchedCvKeywords.length === 0) return '';
+  const key = `${matchedCvInPdf ? 1 : 0}\u0001${matchedInPdfTokens.join('\u0001')}\u0002${matchedCvKeywords.join('\u0001')}`;
+  let snippet = p.keywordSnippets.get(key);
+  if (snippet === undefined) {
+    const raw = buildCandidateRawTexts(p.summary, p.detailed);
+    snippet =
+      matchedCvInPdf && raw.cvPdfRaw
+        ? extractBestSnippet(raw.cvPdfRaw, matchedInPdfTokens, 90)
+        : matchedCvKeywords.length > 0 && raw.pasAndProfileTextRaw
+        ? extractBestSnippet(raw.pasAndProfileTextRaw, matchedCvKeywords, 90)
+        : '';
+    p.keywordSnippets.set(key, snippet);
+  }
+  return snippet;
+}
+
+function getBaremoScore(p: CandidateMatchProfile, tipoPuesto: 'pas' | 'docente'): number {
+  let score = p.baremo.get(tipoPuesto);
+  if (score === undefined) {
+    score = buildValoracionAutomatica(p.detailed, tipoPuesto).puntuacionGlobal;
+    p.baremo.set(tipoPuesto, score);
+  }
+  return score;
+}
+
+// ----------------------------------------------------------------------------
+// Evaluación de un par candidato–vacante
+// ----------------------------------------------------------------------------
+
+function evaluateProfileForVacancy(p: CandidateMatchProfile, ctx: VacancyMatchContext): CandidateVacancyEvaluation {
+  const { vacancy, targetSchool, vacancyZonaIds, vacancyLocation, isPasVacancy, isNoDocenteVacancy } = ctx;
+  const { candCity, candProvince, candResidence, residenceZonaIds, rawInterests, roleProfile } = p;
+  const interest = getInterestForSchools(p, ctx.schools);
+  const declaredZonaIds = interest.declaredZonaIds;
+  const residenceProximity = getResidenceProximity(p, ctx);
+
+  // --------------------------------------------------------------------------
+  // CRITERIO 1: COLEGIO ELEGIDO (ZONA)
+  // --------------------------------------------------------------------------
+  let zoneStatus: ZoneMatchStatus = 'unspecified';
+  let passesZona = false;
+  let zoneLabel = 'Sin zona ni centros en CV';
+
+  const choseThisSchool =
+    (targetSchool ? interest.matchedSchoolIds.has(targetSchool.id) : false) ||
+    interestsMatchVacancySchool(p, interest, ctx);
+
+  // De más a menos concreto: este colegio > su zona > toda la red > residencia.
+  if (vacancyZonaIds.length === 0 && !targetSchool && !vacancy.codigoColegio && !vacancy.nombreColegio) {
+    zoneStatus = 'no_vacancy_school';
+    passesZona = true;
+    zoneLabel = 'Vacante sin centro asignado aún';
+  } else if (choseThisSchool) {
+    zoneStatus = 'exact_school';
+    passesZona = true;
+    zoneLabel = `Postula a este colegio (${targetSchool?.ciudad || vacancyLocation || 'exacto'})`;
+  } else if (
+    declaredZonaIds.length > 0 &&
+    vacancyZonaIds.some((z) => declaredZonaIds.includes(z))
+  ) {
+    zoneStatus = 'zone_match';
+    passesZona = true;
+    zoneLabel = `Misma zona de interés (${formatZonaList(
+      declaredZonaIds.filter((z) => vacancyZonaIds.includes(z))
+    )})`;
+  } else if (p.hasGlobalInterest) {
+    zoneStatus = 'network_wide';
+    passesZona = true;
+    zoneLabel = 'Disponibilidad en toda la red';
+  } else if (rawInterests.length > 0 && (declaredZonaIds.length > 0 || !p.allInterestsZoneOnly)) {
+    zoneStatus = 'interest_mismatch';
+    passesZona = false;
+    zoneLabel =
+      declaredZonaIds.length > 0
+        ? `Postula a: ${formatZonaList(declaredZonaIds)}`
+        : `Postula a otros centros (${rawInterests[0]})`;
+  } else if (
+    (residenceZonaIds.length > 0 && vacancyZonaIds.some((z) => residenceZonaIds.includes(z))) ||
+    (targetSchool?.codigo !== '08' &&
+      targetSchool?.provincia &&
+      candProvince &&
+      p.candProvinceNorm === ctx.targetProvinceNorm) ||
+    (targetSchool?.codigo !== '08' &&
+      targetSchool?.ciudad &&
+      candCity &&
+      (p.candCityNorm.includes(ctx.targetCityNorm) || ctx.targetCityNorm.includes(p.candCityNorm)))
+  ) {
+    zoneStatus = 'residence_match';
+    passesZona = true;
+    zoneLabel = `Sin colegio marcado · Reside en zona (${candResidence})`;
+  } else if (candCity || candProvince) {
+    zoneStatus = 'residence_mismatch';
+    passesZona = false;
+    zoneLabel = `Residencia en otra zona (${candResidence})`;
+  }
+
+  const zonePriority = getZonePriority(zoneStatus);
+
+  // --------------------------------------------------------------------------
+  // CRITERIO 2: ZONA DE RESIDENCIA
+  // --------------------------------------------------------------------------
+  const noTargetSchoolSelected = ctx.noTargetSchoolSelected;
+  const sameResidenceZona =
+    residenceZonaIds.length > 0 && vacancyZonaIds.some((z) => residenceZonaIds.includes(z));
+  const sameResidenceProvince = Boolean(
+    targetSchool?.provincia &&
+      candProvince &&
+      (p.candProvinceNorm === ctx.targetProvinceNorm ||
+        p.candProvinceNorm.includes(ctx.targetProvinceNorm) ||
+        ctx.targetProvinceNorm.includes(p.candProvinceNorm))
+  );
+  const sameResidenceCity = Boolean(
+    targetSchool?.ciudad &&
+      candCity &&
+      (p.candCityNorm.includes(ctx.targetCityNorm) || ctx.targetCityNorm.includes(p.candCityNorm))
+  );
+  // Vive cerca del centro: misma zona, provincia o localidad, o a menos de ~120 km.
+  const livesNearby = noTargetSchoolSelected
+    ? true
+    : sameResidenceZona ||
+      sameResidenceProvince ||
+      sameResidenceCity ||
+      residenceProximity.tier >= 2;
+  // La residencia solo se exige a quien no ha elegido este colegio, su zona ni toda la red.
+  // Si no consta la residencia no se puede comprobar, y no descarta.
+  const residenceWaiver = residenceWaiverReason(zoneStatus, residenceProximity.tier);
+  const passesZonaResidencia = livesNearby || residenceWaiver !== null;
+
+  const residenceZoneLabel = noTargetSchoolSelected
+    ? candResidence
+      ? `Reside en ${candResidence}`
+      : 'Vacante sin centro'
+    : !candResidence
+    ? 'Sin residencia indicada'
+    : livesNearby
+    ? `${candResidence} (${residenceProximity.label})`
+    : `${candResidence}${residenceProximity.distanceKm !== null ? ` (~${residenceProximity.distanceKm} km)` : ' · Otra zona'}${residenceWaiver ? ` · ${residenceWaiver}` : ''}`;
+
+  // --------------------------------------------------------------------------
+  // PERFIL PAS / NO DOCENTE
+  // --------------------------------------------------------------------------
   const passesPasRole = !isPasVacancy || !roleProfile.isPureDocente;
 
   // --------------------------------------------------------------------------
   // CRITERIO 3: ETAPA (admite múltiples etapas en la vacante; no aplica en PAS)
   // --------------------------------------------------------------------------
-  const effectiveVacancyEtapas = getVacancyEtapas(vacancy);
-  const matchesSingleEtapa = (et: VacancyEtapa): boolean => {
-    if (et === 'AULA_03') {
-      return (
-        /0-3|aula infantil|infantil|bressol|parvulari/.test(declaredNivelesNorm) ||
-        Boolean(healedDetailed.titulacion?.especialidades?.infantil) ||
-        /infantil|parvulari|bressol|0-3|0-6|puericult|tecnico superior en educacion infantil|tecnic superior en educacio infantil|\btei\b/.test(
-          degreeTextNorm
-        )
-      );
-    }
-    if (et === 'INF') {
-      return (
-        /infantil|parvulari/.test(declaredNivelesNorm) ||
-        Boolean(healedDetailed.titulacion?.especialidades?.infantil) ||
-        /infantil|parvulari|magisterio.*infantil|magisteri.*infantil|maestr[oa].*infantil|mestr[ea].*infantil/.test(degreeTextNorm) ||
-        (/(ingles|angles|musica|educacion fisica|educacio fisica|religion|religio|audicion|audicio|pedagogia terapeutica|orientacion|orientacio|psicopedagog)/.test(
-          degreeTextNorm
-        ) &&
-          /infantil|primaria|parvulari/.test(declaredNivelesNorm))
-      );
-    }
-    if (et === 'PRIM') {
-      return (
-        /primaria/.test(declaredNivelesNorm) ||
-        Boolean(healedDetailed.titulacion?.especialidades?.primaria) ||
-        /primaria|magisterio|magisteri|maestr[oa]|mestr[ea]|audicion|audicio|pedagogia terapeutica|educacion fisica|educacio fisica|musica/.test(
-          degreeTextNorm
-        )
-      );
-    }
-    if (et === 'SEC' || et === 'BACH') {
-      const hasDeclaredSecBach = /secundaria|bachillerato|batxillerat|\beso\b|orientacion|orientacio/.test(
-        declaredNivelesNorm
-      );
-      const hasSecondarySpecificDegree =
-        /filolog|matematic|fisic|quimic|biolog|geolog|historia|geograf|filosof|econom|\bade\b|psicolog|cafyd|ccafd|cafd|inef|informatic|ingenier|enginyer|arquitect|bellas artes|belles arts|traduccion|traduccio|estudios ingleses|estudis anglesos|estudios hispanicos|estudis hispanics|ciencias ambientales|ciencies ambientals|derecho|dret|periodismo|periodisme|master.*profesorado|master.*professorat|master.*secundaria|\bmupes\b|\bmaes\b|\bcap\b/.test(
-          academicCredentialsNorm
-        );
-      const isExplicitMagisterioOnly =
-        /\b(magisterio|magisteri|maestr[oa]|mestr[ea]|educacion infantil|educacio infantil|educacion primaria|educacio primaria|puericult|parvulari)\b/.test(
-          degreeTextNorm
-        ) &&
-        !hasSecondarySpecificDegree &&
-        !hasDeclaredSecBach;
-
-      return (
-        !isExplicitMagisterioOnly &&
-        (hasDeclaredSecBach ||
-          hasSecondarySpecificDegree ||
-          /\b(licenciad|llicenciat|llicenciada)/.test(degreeTextNorm))
-      );
-    }
-    if (et === 'CFGM' || et === 'FP') {
-      const hasDeclaredFp = /\bfp\b|formacion profesional|formacio professional|cfgm|cfgs|ciclo|cicle|secundaria|bachillerato|batxillerat/.test(
-        declaredNivelesNorm
-      );
-      const hasFpSpecificDegree =
-        /\bfp\b|ciclo|cicle|tecnico superior|tecnic superior|\btcae\b|sanidad|sanitat|enfermer|infermer|farmac|auxiliar|administrac|informatic|ingenier|enginyer|econom|\bade\b|biolog|quimic|matematic|hosteleria|hostaleria|integracion social|integracio social|dependencia|habilitacion docente|habilitacio docent|master.*profesorado|master.*professorat|\bmupes\b|\bcap\b/.test(
-          academicCredentialsNorm
-        );
-      const isMagisterioOnlyForFp =
-        /\b(magisterio|magisteri|maestr[oa]|mestr[ea]|educacion primaria|educacio primaria)\b/.test(degreeTextNorm) &&
-        !hasFpSpecificDegree &&
-        !/\bfp\b|formacion profesional|formacio professional|cfgm|cfgs|ciclo|cicle/.test(declaredNivelesNorm);
-
-      return !isMagisterioOnlyForFp && (hasDeclaredFp || hasFpSpecificDegree);
-    }
-    return true;
-  };
-
-  let etapaMatch = true;
-  const vacEtapaLabel = isPasVacancy
-    ? 'PAS'
-    : effectiveVacancyEtapas.join(' / ');
-  if (isPasVacancy || effectiveVacancyEtapas.length === 0) {
-    etapaMatch = true;
-  } else {
-    etapaMatch = effectiveVacancyEtapas.some((et) => matchesSingleEtapa(et));
-  }
-
-  const pasAndProfileTextRaw = [
-    cvTexto,
-    vacanteEsp,
-    healedDetailed.postulaA?.comentarios || '',
-    tit1,
-    tit2,
-    healedSummary.education,
-    healedSummary.specialty,
-    ...(healedSummary.tags || []),
-  ]
-    .filter(Boolean)
-    .join(' · ');
-
-  const pasAndProfileTextNorm = norm(pasAndProfileTextRaw);
+  const etapaMatch =
+    isPasVacancy || ctx.effectiveEtapas.length === 0
+      ? true
+      : ctx.effectiveEtapas.some((et) => candidateMatchesEtapa(p, et));
 
   // --------------------------------------------------------------------------
   // BÚSQUEDA POR PALABRAS EN CURRÍCULUM / PDF (Vacantes No Docentes)
   // --------------------------------------------------------------------------
-  const noDocStopWords = new Set([
-    'de', 'del', 'la', 'el', 'los', 'las', 'en', 'y', 'o', 'para', 'con', 'por', 'un', 'una',
-    'no', 'docente', 'docent', 'personal', 'puesto', 'vacante', 'colegio', 'consolacion', 'centro',
-  ]);
-  const rawKeywordsSource = (vacancy.keywordsCv || '').trim()
-    ? vacancy.keywordsCv || ''
-    : isNoDocenteVacancy
-    ? [vacancy.subcategoriaPas || '', vacancy.puestoVacante || ''].filter(Boolean).join(' ')
-    : '';
-  const cvKeywordTokens = isNoDocenteVacancy
-    ? tokenizeMultilingualQuery(rawKeywordsSource.replace(/[,;|/]+/g, ' ')).filter(
-        (t) => t.length >= 2 && !noDocStopWords.has(t)
-      )
-    : [];
-
-  const cvPdfNorm = norm(cvPdfRaw);
-  const matchedInPdfTokens = cvKeywordTokens.filter((tok) =>
-    multilingualTokenMatchesText(cvPdfNorm, tok, true)
-  );
-  const matchedInProfileTokens = cvKeywordTokens.filter((tok) =>
-    multilingualTokenMatchesText(pasAndProfileTextNorm, tok, true)
-  );
-
-  const matchedCvKeywords =
-    cvKeywordTokens.length > 0 ? matchedInProfileTokens : [];
+  const cvKeywordTokens = ctx.cvKeywordTokens;
+  const matchedInPdfTokens: string[] = [];
+  const matchedInProfileTokens: string[] = [];
+  for (const token of cvKeywordTokens) {
+    const match = getKeywordMatch(p, token);
+    if (match.inPdf) matchedInPdfTokens.push(token);
+    if (match.inProfile) matchedInProfileTokens.push(token);
+  }
+  const matchedCvKeywords = cvKeywordTokens.length > 0 ? matchedInProfileTokens : [];
   const matchedCvInPdf = matchedInPdfTokens.length > 0;
   const cvKeywordMatchScore =
     cvKeywordTokens.length > 0
@@ -1872,74 +2137,38 @@ export function evaluateCandidateForVacancy(
             (matchedInPdfTokens.length / cvKeywordTokens.length) * 0.2
         )
       : 1;
-  const cvKeywordSnippet =
-    matchedCvInPdf && cvPdfRaw
-      ? extractBestSnippet(cvPdfRaw, matchedInPdfTokens, 90)
-      : matchedCvKeywords.length > 0 && pasAndProfileTextRaw
-      ? extractBestSnippet(pasAndProfileTextRaw, matchedCvKeywords, 90)
-      : '';
+  const cvKeywordSnippet = getKeywordSnippet(p, matchedCvInPdf, matchedInPdfTokens, matchedCvKeywords);
 
   // --------------------------------------------------------------------------
-  // CRITERIO 3: ESPECIALIDAD - ASIGNATURA (en PAS evalúa subperfil PAS / palabras CV)
+  // CRITERIO 4: TITULACIÓN / ESPECIALIDAD (en PAS, subperfil PAS / palabras del CV)
   // --------------------------------------------------------------------------
-  const candMateriaKeys = resolveMateriaKeysFromTexts(
-    [
-      healedSummary.specialty,
-      healedSummary.education,
-      tit1,
-      tit2,
-      masterStr,
-      cvTexto,
-      etapaMatch ? vacanteEsp : '',
-      isPasVacancy ? '' : healedSummary.department,
-    ],
-    candEtapas
-  );
-
-  const specialtyMatch = isNoDocenteVacancy && cvKeywordTokens.length > 0
-    ? matchedCvKeywords.length > 0 ||
-      evaluateSpecialtyMatch(
-        vacancy,
-        pasAndProfileTextNorm,
-        norm([degreeTextNorm, vacanteEsp].join(' | ')),
-        candMateriaKeys,
-        candEtapas,
-        {
-          hasIngles: engCheck.hasIngles,
-          hasCatalan: catCheck.hasCatalan,
-          hasFrances: frCheck.hasFrances,
-          hasDeca,
-        }
-      )
-    : evaluateSpecialtyMatch(
-        vacancy,
-        isPasVacancy ? pasAndProfileTextNorm : academicCredentialsNorm,
-        norm([degreeTextNorm, vacanteEsp].join(' | ')),
-        candMateriaKeys,
-        candEtapas,
-        {
-          hasIngles: engCheck.hasIngles,
-          hasCatalan: catCheck.hasCatalan,
-          hasFrances: frCheck.hasFrances,
-          hasDeca,
-        }
+  const keywordBranch = isNoDocenteVacancy && cvKeywordTokens.length > 0;
+  let specialtyMatch: boolean;
+  if (keywordBranch && matchedCvKeywords.length > 0) {
+    specialtyMatch = true;
+  } else {
+    const usesProfileText = keywordBranch || isPasVacancy;
+    const cacheKey = `${ctx.specialtyKey}|${usesProfileText ? 'perfil' : 'academico'}|${etapaMatch ? 1 : 0}`;
+    const cached = p.specialtyMatches.get(cacheKey);
+    if (cached !== undefined) {
+      specialtyMatch = cached;
+    } else {
+      specialtyMatch = evaluateSpecialtyMatch(
+        ctx,
+        usesProfileText ? p.pasAndProfileTextNorm : p.academicCredentialsNorm,
+        p.degreeAndVacanteNorm,
+        () => getCandidateMateriaKeys(p, etapaMatch, isPasVacancy),
+        p.candEtapas,
+        p.langFlags
       );
+      p.specialtyMatches.set(cacheKey, specialtyMatch);
+    }
+  }
 
   const passesTitulacion = isPasVacancy
     ? passesPasRole && specialtyMatch
     : etapaMatch && specialtyMatch;
-  const candidateTitulacion =
-    tit1 && tit2
-      ? `${tit1} · 2ª: ${tit2}`
-      : tit1 || healedSummary.education || healedSummary.specialty || 'Sin titulación registrada';
-  const vacTitulacionDesc = [
-    vacancy.nombreAsignatura,
-    vacancy.primeraTitulacion,
-    vacancy.segundaTitulacion,
-  ]
-    .map((x) => (x || '').trim())
-    .filter(Boolean)
-    .join(' / ');
+  const vacTitulacionDesc = ctx.vacTitulacionDesc;
   let titulationLabel = isPasVacancy
     ? matchedCvInPdf
       ? `Coincidencia en CV/PDF (${matchedInPdfTokens.length}/${cvKeywordTokens.length})`
@@ -1953,60 +2182,35 @@ export function evaluateCandidateForVacancy(
     if (!etapaMatch && !specialtyMatch) {
       titulationLabel = 'No coincide etapa ni titulación';
     } else if (!etapaMatch) {
-      titulationLabel = `Etapa CV (${candEtapas.join('/')}) distinta a ${vacEtapaLabel}`;
+      titulationLabel = `Etapa CV (${p.candEtapas.join('/')}) distinta a ${ctx.vacEtapaLabel}`;
     } else if (!specialtyMatch) {
       titulationLabel = `Titulación no afín a ${vacTitulacionDesc || vacancy.puestoVacante}`;
     }
   }
 
   // --------------------------------------------------------------------------
-  // CRITERIO 4: REQUIERE MÁSTER (No aplica en Perfiles y PAS / No Docentes)
+  // CRITERIO 5: REQUIERE MÁSTER (no aplica en Perfiles y PAS / No Docentes)
   // --------------------------------------------------------------------------
-  const hasMaster =
-    (!isNegativeOrEmpty(masterStr) && masterStr.length > 2) ||
-    /master.*profesorado|master.*professorat|master.*formacion.*profesor|master.*formacio.*professor|master.*secundaria|master.*educacion secundaria|master.*educacio secundaria|\bmupes\b|\bmaes\b|\bcap\b|certificado de aptitud pedagogica|certificat d aptitud pedagogica|habilitacion docente|habilitacio docent/.test(
-      academicCredentialsNorm
-    );
-  const masterLabel = !isNegativeOrEmpty(masterStr)
-    ? masterStr
-    : hasMaster
-    ? 'Máster/CAP detectado'
-    : 'Sin Máster/CAP';
-
+  const hasMaster = p.hasMaster;
   const passesMaster = isPasVacancy || !vacancy.requiereMasterHabilitacion || hasMaster;
-
   const passesDeca = true;
 
   // --------------------------------------------------------------------------
-  // CRITERIO 5: IDIOMAS (No aplica en Perfiles y PAS / No Docentes)
+  // CRITERIO 6: IDIOMAS (no aplica en Perfiles y PAS / No Docentes)
   // --------------------------------------------------------------------------
+  const { catCheck, engCheck, frCheck } = p;
   const passesCatalan = isPasVacancy || !vacancy.requiereCatalan || catCheck.hasCatalan;
   const passesIngles = isPasVacancy || !vacancy.requiereIngles || engCheck.hasIngles;
   const passesFrances = isPasVacancy || !vacancy.requiereFrances || frCheck.hasFrances;
   const passesIdiomas = isPasVacancy || (passesCatalan && passesIngles && passesFrances);
-
-  const languagesCount =
-    (catCheck.hasCatalan ? 1 : 0) +
-    (engCheck.hasIngles ? 1 : 0) +
-    (frCheck.hasFrances ? 1 : 0) +
-    (catCheck.hasCapacitacion ? 0.5 : 0);
-
-  const passesRequisitos = isPasVacancy
-    ? true
-    : passesMaster && passesIdiomas;
+  const languagesCount = p.languagesCount;
+  const passesRequisitos = isPasVacancy ? true : passesMaster && passesIdiomas;
 
   // --------------------------------------------------------------------------
-  // EXPERIENCIA MÍNIMA (Complementario)
+  // EXPERIENCIA MÍNIMA (complementario)
   // --------------------------------------------------------------------------
-  const expObs = healedDetailed.valoracion?.aspectosValorables?.experienciaEducativa?.observaciones || '';
-  const expObsNum = expObs.match(/\d+/)?.[0];
-  const candidateExperienceYears =
-    typeof healedSummary.experienceYears === 'number' && healedSummary.experienceYears > 0
-      ? healedSummary.experienceYears
-      : expObsNum
-      ? parseInt(expObsNum, 10)
-      : 0;
-  const requiredExperienceYears = Number(vacancy.experienciaMinima) || 0;
+  const candidateExperienceYears = p.candidateExperienceYears;
+  const requiredExperienceYears = ctx.requiredExperienceYears;
   const passesExperiencia = candidateExperienceYears >= requiredExperienceYears;
 
   // --------------------------------------------------------------------------
@@ -2026,12 +2230,10 @@ export function evaluateCandidateForVacancy(
       failedReasons.push(`2. Zona residencia: ${residenceZoneLabel}`);
     }
     if (!etapaMatch) {
-      failedReasons.push(`3. Etapa: CV (${candEtapas.join('/') || 'sin etapa'}) distinta a ${vacEtapaLabel || 'vacante'}`);
+      failedReasons.push(`3. Etapa: CV (${p.candEtapas.join('/') || 'sin etapa'}) distinta a ${ctx.vacEtapaLabel || 'vacante'}`);
     }
     if (!specialtyMatch) {
-      failedReasons.push(
-        `4. Titulación: no afín a ${vacTitulacionDesc || vacancy.puestoVacante}`
-      );
+      failedReasons.push(`4. Titulación: no afín a ${vacTitulacionDesc || vacancy.puestoVacante}`);
     }
     if (!passesMaster) failedReasons.push('5. Falta Máster / Habilitación docente');
     if (!passesCatalan) failedReasons.push('6. Falta Catalán / Valenciano requerido');
@@ -2042,23 +2244,20 @@ export function evaluateCandidateForVacancy(
     failedReasons.push(`Exp.: ${candidateExperienceYears}a < ${requiredExperienceYears}a req.`);
   }
 
-  const passesKeywordsCriteria =
-    cvKeywordTokens.length === 0 || matchedCvKeywords.length > 0;
+  const passesKeywordsCriteria = cvKeywordTokens.length === 0 || matchedCvKeywords.length > 0;
 
   const passesCore6Criba = isPasVacancy
-    ? passesZona && passesPasRole && (isNoDocenteVacancy && vacancy.keywordsCv?.trim() ? passesKeywordsCriteria : true)
+    ? passesZona && passesPasRole && (isNoDocenteVacancy && ctx.hasExplicitKeywords ? passesKeywordsCriteria : true)
     : passesZona && passesZonaResidencia && etapaMatch && specialtyMatch && passesMaster && passesIdiomas;
   const passesAllCriba = passesCore6Criba && passesExperiencia;
 
-  const tipoPuesto = isPasVacancy ? 'pas' : 'docente';
-  const autoVal = buildValoracionAutomatica(healedDetailed, tipoPuesto);
-  const baremoScore = autoVal.puntuacionGlobal;
+  const baremoScore = getBaremoScore(p, isPasVacancy ? 'pas' : 'docente');
 
   let weightedPoints = 0;
   if (isPasVacancy) {
-    // Vacantes No Docentes / PAS: Zona/Colegio + Lectura de palabras en PDF/CV + perfil no docente (SIN Idiomas, Máster, DECA ni Etapas)
+    // Vacantes No Docentes / PAS: Zona/Colegio + palabras en PDF/CV + perfil no docente
     if (zoneStatus === 'exact_school') weightedPoints += 3.6;
-    else if (zoneStatus === 'zone_match') weightedPoints += 2.8;
+    else if (zoneStatus === 'zone_match' || zoneStatus === 'network_wide') weightedPoints += 2.8;
     else if (zoneStatus === 'residence_match' || zoneStatus === 'no_vacancy_school') weightedPoints += 2.0;
 
     if (cvKeywordTokens.length > 0) {
@@ -2078,11 +2277,11 @@ export function evaluateCandidateForVacancy(
   } else {
     // 1. Colegio -> max 2.5
     if (zoneStatus === 'exact_school') weightedPoints += 2.5;
-    else if (zoneStatus === 'zone_match') weightedPoints += 2.0;
+    else if (zoneStatus === 'zone_match' || zoneStatus === 'network_wide') weightedPoints += 2.0;
     else if (zoneStatus === 'residence_match' || zoneStatus === 'no_vacancy_school') weightedPoints += 1.4;
 
-    // 2. Zona residencia -> max 1.5
-    if (passesZonaResidencia) {
+    // 2. Zona residencia -> max 1.5 (puntúa la cercanía real; la exención solo evita el descarte)
+    if (livesNearby) {
       if (residenceProximity.tier >= 4) weightedPoints += 1.5;
       else if (residenceProximity.tier === 3) weightedPoints += 1.3;
       else weightedPoints += 1.1;
@@ -2115,16 +2314,16 @@ export function evaluateCandidateForVacancy(
   const afinidad = Math.min(100, Math.round(matchScore * 10));
 
   return {
-    candidate: healedSummary,
-    detailed: healedDetailed,
+    candidate: p.summary,
+    detailed: p.detailed,
     passesZona,
     zoneStatus,
     zonePriority,
     zoneLabel,
-    vacancyZoneLabel,
+    vacancyZoneLabel: ctx.vacancyZoneLabel,
     vacancyLocation,
     candidateInterestSchools: rawInterests,
-    candidateDeclaredZonas: declaredZonaIds.map((id) => ZONA_DISPLAY_MAP[id] || id),
+    candidateDeclaredZonas: interest.declaredZonaLabels,
     candidateDeclaredZonaIds: declaredZonaIds,
     vacancyZonaIds,
     candidateResidence: candResidence,
@@ -2138,8 +2337,8 @@ export function evaluateCandidateForVacancy(
     etapaMatch,
     specialtyMatch,
     titulationLabel,
-    candidateTitulacion,
-    candidateEtapas: candEtapas,
+    candidateTitulacion: p.candidateTitulacion,
+    candidateEtapas: p.candEtapas,
     passesExperiencia,
     candidateExperienceYears,
     requiredExperienceYears,
@@ -2151,14 +2350,14 @@ export function evaluateCandidateForVacancy(
     cvKeywordTokens,
     matchedCvKeywords,
     matchedCvInPdf,
-    hasCvPdfText,
+    hasCvPdfText: p.hasCvPdfText,
     cvKeywordSnippet,
     cvKeywordMatchScore,
     passesMaster,
     hasMaster,
-    masterLabel,
+    masterLabel: p.masterLabel,
     passesDeca,
-    hasDeca,
+    hasDeca: p.hasDeca,
     passesCatalan,
     hasCatalan: catCheck.hasCatalan,
     catalanLevel: catCheck.level,
@@ -2181,15 +2380,43 @@ export function evaluateCandidateForVacancy(
   };
 }
 
+/**
+ * Evalúa a un candidato para una vacante con los seis criterios de la criba (colegio, zona de
+ * residencia, etapa, titulación, máster e idiomas; en vacantes no docentes, perfil y palabras
+ * clave del CV), más experiencia y puntuación de afinidad.
+ */
+export function evaluateCandidateForVacancy(
+  cand: Candidate,
+  detailedInput: CandidateDetailed | undefined,
+  vacancy: VacancyMatchTarget,
+  schoolsInput?: SchoolRecord[]
+): CandidateVacancyEvaluation {
+  const schools = schoolsInput && schoolsInput.length > 0 ? schoolsInput : getSchoolsSettings();
+  return evaluateProfileForVacancy(
+    getCandidateMatchProfile(cand, detailedInput),
+    getVacancyMatchContext(vacancy, schools)
+  );
+}
+
+/**
+ * Motivo por el que no se exige la residencia, o null si se exige.
+ * No se exige a quien ha elegido este colegio, su zona o toda la red, ni a quien no indica residencia.
+ */
+function residenceWaiverReason(zoneStatus: ZoneMatchStatus, residenceProximityTier: number): string | null {
+  if (zoneStatus === 'exact_school') return 'eligió este colegio';
+  if (zoneStatus === 'zone_match') return 'eligió esta zona';
+  if (zoneStatus === 'network_wide') return 'disponible en toda la red';
+  if (residenceProximityTier === 0) return 'sin residencia indicada';
+  return null;
+}
+
 function passesZonaCriteria(
   evalResult: CandidateVacancyEvaluation,
   options: CribaFilterOptions,
   schools: SchoolRecord[]
 ): boolean {
   const hasGlobalInterest = evalResult.candidateInterestSchools.some((item) =>
-    /todos los centros|toda la red|cualquier centro|toda espana|movilidad nacional|indiferente/.test(
-      norm(item)
-    )
+    GLOBAL_INTEREST_RE.test(norm(item))
   );
   if (options.filterSchoolId) {
     if (hasGlobalInterest) return true;
@@ -2211,7 +2438,11 @@ function passesZonaCriteria(
   }
   if (options.enforceZona) {
     if (!evalResult.passesZona) return false;
-    if (options.zonaMode === 'exact_school_only' && evalResult.zoneStatus !== 'exact_school') {
+    if (
+      options.zonaMode === 'exact_school_only' &&
+      evalResult.zoneStatus !== 'exact_school' &&
+      evalResult.zoneStatus !== 'network_wide'
+    ) {
       return false;
     }
   }
@@ -2224,12 +2455,12 @@ function passesZonaResidenciaCriteria(
   enforceZonaResidencia: boolean
 ): boolean {
   if (!enforceZonaResidencia) return true;
-  if (evalResult.zoneStatus === 'exact_school' || evalResult.zoneStatus === 'zone_match') return true;
-  if (evalResult.residenceProximityTier === 0) return true;
   if (options.filterZonaId && !options.filterSchoolId) {
-    return evalResult.residenceZonaIds.includes(options.filterZonaId) || evalResult.residenceProximityTier === 0;
+    // Filtrando por otra zona: se exige residir en ella, con las mismas exenciones.
+    if (residenceWaiverReason(evalResult.zoneStatus, evalResult.residenceProximityTier) !== null) return true;
+    return evalResult.residenceZonaIds.includes(options.filterZonaId);
   }
-  return evalResult.passesZonaResidencia || evalResult.residenceProximityTier === 0;
+  return evalResult.passesZonaResidencia;
 }
 
 export function matchesCribaOptions(
