@@ -3,10 +3,13 @@
  *
  * Buena parte de las fichas se importaron con columnas corridas: la segunda titulación trae el año
  * de la primera, el «máster» una mención de Magisterio, la vacante la lista de colegios y el centro
- * de prácticas la respuesta Sí o No (auditoría, § 7). La ficha enseña el dato tal cual y, debajo,
+ * de prácticas la respuesta Sí o No, el inglés la respuesta a DECA y el francés el nivel de inglés
+ * (auditoría, § 7; `utils/importedFields.ts`). La ficha enseña el dato tal cual y, debajo,
  * una nota corta. No se corrige solo: lo decide quien revisa la ficha. Cuando el dato está bien, la
  * nota no sale.
  */
+
+import { hasShiftedLanguages, isMagisterioMention } from '../../utils/importedFields';
 
 const YEAR_RE = /^(19|20)\d{2}$/;
 
@@ -70,22 +73,29 @@ export function secondDegreeHint(studies?: string, firstDegreeYear?: string): st
     : 'Es un año, no unos estudios.';
 }
 
-const MENCIONES = new Set([
-  'pedagogia terapeutica',
-  'audicion y lenguaje',
-  'educacion fisica',
-  'educacion especial',
-  'ingles',
-  'frances',
-  'musica',
-  'religion',
-  'lengua extranjera ingles',
-  'lengua extranjera frances',
-]);
-
 /** «Máster» que es una mención de Magisterio («Pedagogía Terapéutica»). */
 export function masterHint(studies?: string): string | undefined {
-  return MENCIONES.has(normalize(studies || '')) ? 'Parece una mención de Magisterio, no un máster.' : undefined;
+  return isMagisterioMention(studies) ? 'Parece una mención de Magisterio, no un máster.' : undefined;
+}
+
+type LanguageBoxes = { ingles?: string; frances?: string; catalan?: string; valenciano?: string };
+
+/** Nota bajo cada idioma de una ficha con los idiomas corridos una casilla (ver `hasShiftedLanguages`). */
+export function languageHint(key: keyof LanguageBoxes, idiomas: LanguageBoxes = {}): string | undefined {
+  if (!hasShiftedLanguages(idiomas.ingles)) return undefined;
+  if (key === 'ingles') return 'Parece la respuesta a DECA: los idiomas de esta ficha se importaron corridos.';
+  if (key === 'frances' && (idiomas.frances || '').trim()) return 'Parece el nivel de inglés. La criba lo cuenta como inglés.';
+  if (key === 'valenciano' && !(idiomas.valenciano || '').trim() && !(idiomas.catalan || '').trim()) {
+    return 'Puede faltar por la importación. La criba no descarta por valenciano.';
+  }
+  return undefined;
+}
+
+/** La misma advertencia, en una frase, para el bloque de idiomas de la ficha impresa. */
+export function languagesNote(idiomas: LanguageBoxes = {}): string | undefined {
+  return hasShiftedLanguages(idiomas.ingles)
+    ? 'Importados corridos: el «Sí» o «No» del inglés parece la respuesta a DECA, y el francés, el nivel de inglés.'
+    : undefined;
 }
 
 /** Centro de prácticas que es la respuesta a si las hizo. */

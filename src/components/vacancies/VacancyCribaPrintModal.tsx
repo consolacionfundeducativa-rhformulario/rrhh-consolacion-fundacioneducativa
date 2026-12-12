@@ -16,6 +16,7 @@ import {
 } from '../../utils/vacancyMatching';
 import { getFundacionSettings } from '../../utils/fundacionStorage';
 import { exportElementToPdf, printElementCleanly, safeTriggerPrint } from '../../utils/pdfExport';
+import { experienceLabel } from '../../utils/displayText';
 
 export interface ExportCribaCsvParams {
   vacancy: VacancyMatchTarget;
@@ -85,6 +86,7 @@ export function exportCribaToSpreadsheet({
       ? ''
       : [
           ev.hasCatalan ? `Cat/Val: ${ev.catalanLevel}` : null,
+          ev.catalanUnverified ? 'Cat/Val: sin comprobar' : null,
           ev.hasIngles ? `Inglés: ${ev.inglesLevel}` : null,
           ev.hasFrances ? `Francés: ${ev.francesLevel}` : null,
         ]
@@ -121,7 +123,7 @@ export function exportCribaToSpreadsheet({
             ? 'PDF leído (sin palabras)'
             : 'PDF pendiente de lectura',
           ev.cvKeywordSnippet || ev.candidateTitulacion || '',
-          ev.candidateExperienceYears,
+          ev.candidateExperienceYears || '',
           ev.candidateInterestSchools.join(' | ') || 'Sin centros declarados',
           ev.failedReasons.join(' | ') || 'Cumple criterios No Docente',
         ]
@@ -144,7 +146,7 @@ export function exportCribaToSpreadsheet({
           ev.passesIdiomas ? 'Sí' : 'No',
           idiomasDesc,
           ev.candidateTitulacion,
-          ev.candidateExperienceYears,
+          ev.candidateExperienceYears || '',
           ev.candidateInterestSchools.join(' | ') || 'Sin centros declarados',
           ev.failedReasons.join(' | ') || 'Cumple todos los criterios',
         ];
@@ -472,6 +474,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                           ? ''
                           : [
                               ev.hasCatalan ? `Cat/Val: ${ev.catalanLevel}` : null,
+                              ev.catalanUnverified ? 'Cat/Val: sin comprobar' : null,
                               ev.hasIngles ? `Inglés: ${ev.inglesLevel}` : null,
                               ev.hasFrances ? `Francés: ${ev.francesLevel}` : null,
                             ]
@@ -518,7 +521,7 @@ export const VacancyCribaPrintModal: React.FC<VacancyCribaPrintModalProps> = ({
                                   : ev.candidateTitulacion}
                               </p>
                               <p className="text-2xs text-neutral-600">
-                                {ev.candidateExperienceYears} años exp.
+                                {experienceLabel(ev.candidateExperienceYears)}
                                 {!isPasVacancy ? ` · ${ev.candidateEtapas.join(', ') || 'Sin etapa'}` : ''}
                               </p>
                             </td>

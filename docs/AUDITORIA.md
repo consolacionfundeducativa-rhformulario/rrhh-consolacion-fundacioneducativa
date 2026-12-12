@@ -9,8 +9,8 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 > Numeración: aquí las PR se cuentan por bloques. En GitHub, la PR 1 es la #2, la PR 2 la #3, la
 > PR 3 la #4, las PR 4 y 5 (sistema de diseño: Panel y Vacantes) van juntas en la #5, la PR 6
 > (formulario de vacante y criba) es la #6, la PR 7 (directorio de Candidatos) es la #7, la PR 8
-> (ficha del aspirante) es la #8, la PR 9 (pestañas de la ficha) es la #9 y la PR 10 (valoración e
-> impresión de la ficha) es la #10.
+> (ficha del aspirante) es la #8, la PR 9 (pestañas de la ficha) es la #9, la PR 10 (valoración e
+> impresión de la ficha) es la #10 y la PR 11 (la criba con las fichas importadas) es la #11.
 
 ---
 
@@ -20,7 +20,7 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 |---|--------|--------|
 | 1 | Limpieza del repositorio y protección de datos personales | ✅ Hecho (PR 1) |
 | 2 | Carga relámpago: capa de datos con caché local, sincronización incremental y troceado del código | ✅ Hecho (PR 2) · falta ejecutar el SQL (§ 5) |
-| 3 | Motor de propuesta automática de candidatos: rápido, coherente y explicable | ✅ Hecho (PR 3) |
+| 3 | Motor de propuesta automática de candidatos: rápido, coherente y explicable | ✅ Hecho (PR 3) · lee bien las fichas importadas (PR 11) |
 | 4 | Sistema de diseño (1.ª parte): tokens, componentes base, Panel y barra lateral; copia de seguridad real | ✅ Hecho (PR 4) |
 | 5 | Sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ En curso: Vacantes (PR 5), formulario de vacante y criba (PR 6), directorio de Candidatos (PR 7), marco de la ficha con sus datos personales (PR 8), las pestañas Titulación, Candidatura y Documentación (PR 9) y la Valoración con la ficha imprimible (PR 10) hechos; siguen Próximo curso, la ventana de ficha rápida y las altas (§ 6) |
 | 6 | Flujos de trabajo y simplificación de funciones (Ajustes, lo último) | Pendiente |
@@ -643,6 +643,78 @@ navegador, revisados página a página. Sin desbordes a 390 px. Flujos de las PR
 antes; las únicas escrituras intentadas son las dos que la prueba de la PR 8 hace fallar a propósito.
 Sin errores. Rastreo de tics en toda la aplicación: 223, 40 y 142 → **205, 32 y 136**.
 
+### PR 11 · La criba lee bien las fichas importadas
+
+Objetivo: que la criba descarte solo por lo que consta, y que lo lea en la casilla donde está de
+verdad. Salió al escribir la guía del cribado para el equipo.
+
+**Lo que se encontró.** En 3.096 de las 3.537 fichas (la importación antigua), cada dato de idiomas
+quedó en la casilla de la derecha de la suya, como ya se sabía de la segunda titulación, el máster,
+el centro de prácticas y la vacante (§ 7):
+- El «Sí» o «No» de *Inglés* no dice nada del inglés: nombra quién le certifica el inglés el 68 % de
+  quienes dicen «Sí» y el 58 % de quienes dicen «No». Parece la respuesta a **DECA**, la columna
+  anterior del formulario: la DECA está marcada en 4 de esas 3.096 fichas, frente a 1 de cada 3 en
+  las que traen un nivel de inglés, y el «Sí» sube igual que la DECA entre quienes estudiaron en
+  universidades católicas (del 43 % al 61 %; la DECA, del 29 % al 44 %).
+- *Francés* trae un nivel en el 85 % de esas fichas (frente al 34 % en las que traen un nivel de
+  inglés). Con nivel, el 73 % nombra quién le certifica el inglés (Cambridge, EOI, Trinity…); sin
+  nivel, el 3 %. Es el nivel de inglés.
+- El catalán o el valenciano consta en el 40 % de quienes viven en la Comunitat Valenciana, frente
+  al 92 % en las fichas bien importadas: en muchas no llegó a importarse.
+
+| | Antes | Ahora |
+|---|---|---|
+| Inglés | Contaba el «Sí» de la casilla de inglés (la respuesta a DECA) y descartaba con el «No», aunque el nivel estuviera en francés. Si la casilla estaba vacía, valía el nivel oculto del resumen (B2, o C1 por tener valenciano) | En las fichas corridas, el nivel es el de la casilla de francés: «Inglés: B2 (en la casilla de francés)». Si no hay nivel, valen la mención de Magisterio en Inglés, una titulación de inglés o quién lo certifica. Un A1 o A2 no basta. El nivel oculto ya no cuenta |
+| Catalán o valenciano | Sin dato, descartaba | En las fichas corridas sin catalán ni valenciano no se puede comprobar: no descarta, sale en ámbar «Catalán o valenciano sin comprobar» y va detrás de quien sí lo acredita, dentro del mismo grado de interés por el colegio |
+| Francés | El nivel de inglés lo acreditaba a 2.826 personas | En las fichas corridas no se puede comprobar y no descarta (hoy ninguna vacante lo pide) |
+| Máster | Una mención de Magisterio en la casilla del máster («Pedagogía Terapéutica», «Inglés») contaba como máster (874 fichas) | No cuenta como máster; la mención de Inglés cuenta como inglés |
+| Titulación de una asignatura de idioma | Las etiquetas «Inglés No» o «Inglés Sí» (3.151) bastaban para la titulación de una vacante de Inglés | Las etiquetas de nivel de idioma no son una titulación |
+| Experiencia | «0 años de experiencia» descartaba si la vacante pedía experiencia | Sin experiencia anotada no descarta y se lee «Experiencia sin indicar» (36 fichas; hoy no cambia ninguna lista) |
+
+La ficha y la ficha impresa enseñan cada idioma tal cual, con una nota en ámbar en las fichas
+corridas: «Parece la respuesta a DECA: los idiomas de esta ficha se importaron corridos.», «Parece el
+nivel de inglés. La criba lo cuenta como inglés.» y, si falta, «Puede faltar por la importación. La
+criba no descarta por valenciano.»
+
+**Efecto, medido con los datos reales** (lista de la criba con las opciones por defecto):
+
+| Vacante | Pide | Antes | Ahora | Valenciano sin comprobar |
+|---|---|---|---|---|
+| Acollida Primaria, PT/AL (Reus) | Catalán | 65 | 110 | 45 |
+| Maestro de francés, Secundaria (Burriana) | Inglés, catalán, máster | 6 | 24 | 2 |
+| Primaria, Educación Física (Onda) | Inglés, catalán | 22 | 78 | 49 |
+| Maestro Infantil (Onda) | Inglés, catalán | 132 | 335 | 189 |
+| Orientador de Primaria (Onda) | Catalán, máster | 71 | 101 | 69 |
+| Infantil (Reus) | Inglés, catalán | 90 | 194 | 74 |
+| Auxiliar administrativo (Sede, no docente) | — | 1 | 1 | — |
+| Vetlladora (Reus) | — | 22 | 22 | — |
+| Educador social (Reus, no docente) | — | 22 | 22 | — |
+| Infantil (Castellón) | Inglés, catalán | 132 | 335 | 189 |
+| Primaria y Secundaria, Ed. Física (Burriana) | Inglés, catalán | 34 | 150 | 93 |
+| Infantil, segunda vacante (Castellón) | Inglés, catalán | 132 | 335 | 189 |
+| Primaria, Música (Castellón) | Inglés, catalán | 27 | 101 | 63 |
+| Maestro de Educación Infantil (Zaragoza) | Inglés | 241 | 268 | — |
+| Orientador (Nules) | Catalán, máster | 98 | 119 | 76 |
+| Primaria, Inglés (L'Alcora) | Inglés, catalán | 215 | 658 | 377 |
+
+En total, de 1.310 a 2.853 entradas: 669 personas entran en alguna lista y 154 salen de alguna. Salen
+porque nada en su ficha dice que tengan inglés, o solo un A1 o A2 (186 salidas), porque su «máster»
+era una mención (96) o, en la vacante de Inglés, por no tener ni inglés ni titulación de inglés (40).
+Entran sobre todo porque su nivel de inglés estaba en francés: en la vacante de Primaria con inglés,
+604 de los 658 lo acreditan así. En las 12 vacantes que piden valenciano, los 50 primeros de la lista
+lo acreditan en 6; en las otras 6 hay entre 2 y 33 «sin comprobar», siempre detrás de quien lo
+acredita con el mismo interés por el colegio.
+
+**Piezas nuevas**: `utils/importedFields.ts` (qué fichas tienen los idiomas corridos, qué es una
+mención de Magisterio), compartido por la criba y las notas de la ficha; `experienceLabel` en
+`displayText.ts`.
+
+**Verificación**: `tsc --noEmit` ✔ · `vite build` ✔ · medición con los datos reales de las 16 vacantes
+✔ · en el navegador con las escrituras bloqueadas ✔: la criba de Primaria con inglés da 655 de 3.530
+(la base ha cambiado un poco desde la descarga), las primeras 162 personas acreditan el valenciano y
+desde la 163 salen en ámbar «sin comprobar»; 35 de las 50 primeras leen el inglés en la casilla de
+francés; la ficha de una persona «sin comprobar» enseña las tres notas. Sin errores ni escrituras.
+
 ---
 
 ## 5. Pendiente de aplicar en Supabase (PR 2)
@@ -804,17 +876,17 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   - Segunda titulación: un año en 2.357 fichas, casi siempre el de la primera titulación (2.348).
   - Máster: una mención de Magisterio en 874 (Pedagogía Terapéutica, Inglés, Educación Física,
     Audición y Lenguaje…).
-  - Inglés: «Sí» o «No» en 3.093 y un nivel en solo 34, mientras el francés trae un nivel en
-    2.801; en 1.268 se responde «No» al inglés pero se da la entidad que lo certifica (Cambridge,
-    EOI…). Parece que el «nivel de francés» es el de inglés, y no se sabe a qué pregunta responde
-    el «Sí» o «No».
+  - Idiomas (3.096 fichas): el «Sí» o «No» de inglés parece la respuesta a DECA, el francés trae el
+    nivel de inglés y el valenciano muchas veces no llegó a importarse. La DECA quedó sin marcar
+    (4 de 3.096). Las pruebas, en la PR 11.
   - Centro de prácticas: «Sí» o «No» en 3.212 (la respuesta a si hizo prácticas en un colegio de
     la red), con la casilla de prácticas marcada en 5.
   - Vacante: la lista de colegios que eligió en 3.316, que ya consta en sus colegios de interés.
 
-  La ficha enseña cada dato tal cual con un aviso en ámbar, sin cambiarlo (PR 9). **La criba sí
-  los usa**: da por bueno el inglés con un «Sí» y, en una vacante que pida francés, lo daría por
-  acreditado a 2.826 personas; un año o una lista de colegios no le suman nada.
+  La ficha enseña cada dato tal cual con un aviso en ámbar, sin cambiarlo (PR 9 y PR 11). La criba
+  los lee donde están de verdad desde la PR 11: el inglés en la casilla de francés, la mención no
+  como máster y el valenciano que falta como «sin comprobar»; un año o una lista de colegios no le
+  suman nada.
 
   **Reparación propuesta (no aplicada: espera el visto bueno del equipo).** Antes, una copia de
   las fichas en un esquema que no se publique; después, en toda la tabla:
@@ -824,7 +896,10 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   3. Vacante: vaciarla cuando es una lista de colegios (3.323; todas tienen ya sus colegios de
      interés marcados).
 
-  Los idiomas y las menciones no se pueden arreglar con seguridad sin el CSV original.
+  Los idiomas, la DECA y las menciones se podrían recolocar (el nivel de francés a inglés, el «Sí» o
+  «No» de inglés a DECA, la mención del máster a su especialidad), pero no se ha propuesto: las
+  pruebas son fuertes y aun así es una deducción, y el valenciano perdido no se puede recuperar sin
+  el CSV original. La criba ya los lee bien sin tocarlos (PR 11).
 - **La importación de CSV (`csvParser.ts`) rellena lo que falta con datos de ejemplo**: teléfono
   600000000, correo `{DNI}@consolacion.edu`, 3 años de experiencia si no consta el año del título,
   «Grado Universitario», nota 4,8 y un nombre de archivo de CV hecho con el nombre de la persona.

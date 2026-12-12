@@ -10,6 +10,7 @@ import { CheckboxField, FIELD_CLASSES, FormField } from '../ui/Field';
 import {
   languageOptions,
   languageSelectValue,
+  languageHint,
   masterHint,
   secondDegreeHint,
   yearHint,
@@ -155,7 +156,13 @@ export const TabTitulacion: React.FC<TabTitulacionProps> = ({ titulacion, onChan
 
           <div className="grid grid-cols-2 gap-x-5 gap-y-4 lg:grid-cols-4">
             {LANGUAGES.map(({ key, label }) => (
-              <FormField key={key} id={fieldId(key)} label={label}>
+              <FormField
+                key={key}
+                id={fieldId(key)}
+                label={label}
+                hint={languageHint(key, idiomas)}
+                hintTone="attention"
+              >
                 <select
                   value={languageSelectValue(idiomas[key])}
                   onChange={(e) => setIdiomas({ [key]: e.target.value })}
