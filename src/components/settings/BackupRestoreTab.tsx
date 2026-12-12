@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Download, FileSpreadsheet, ShieldAlert } from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { Copy, Download, ExternalLink, FileSpreadsheet, ShieldAlert } from 'lucide-react';
 import type {
   ArchiveRecordCandidate,
   ArchiveRecordVacancy,
@@ -15,7 +15,9 @@ import {
   getTaxonomiesSettings,
   getUsersAccessSettings,
 } from '../../utils/fundacionStorage';
-import { Button, Section } from '../ui';
+import { BACKUP_DAYS_KEPT, BACKUP_FOLDER_NAME, buildDailyBackupAppsScript } from '../../services/backupAppsScript';
+import { getSupabaseConfig } from '../../services/supabase';
+import { Button, buttonClasses, Section } from '../ui';
 
 interface BackupRestoreTabProps {
   candidates: Candidate[];
@@ -68,6 +70,12 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
   showToast,
 }) => {
   const [isPreparing, setIsPreparing] = useState(false);
+  const codeDetailsRef = useRef<HTMLDetailsElement>(null);
+  const codeRef = useRef<HTMLTextAreaElement>(null);
+  const dailyBackupScript = useMemo(() => {
+    const { url, anonKey } = getSupabaseConfig();
+    return buildDailyBackupAppsScript(url, anonKey);
+  }, []);
 
   const loadedDetails = candidates.reduce((n, c) => (candidateDetailedMap[c.id] ? n + 1 : n), 0);
   const schoolsCount = getSchoolsSettings().length;
@@ -166,6 +174,19 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
     showToast(`Hoja de cálculo descargada con ${NUMBER_ES.format(vacancies.length)} vacantes.`);
   };
 
+  const handleCopyBackupScript = async () => {
+    try {
+      await navigator.clipboard.writeText(dailyBackupScript);
+      showToast('Código copiado. Ahora abre Apps Script y pégalo.');
+    } catch {
+      // Sin permiso para el portapapeles: se deja el código a la vista y seleccionado.
+      if (codeDetailsRef.current) codeDetailsRef.current.open = true;
+      codeRef.current?.focus();
+      codeRef.current?.select();
+      showToast('No se ha podido copiar solo. El código está seleccionado: pulsa Ctrl+C.');
+    }
+  };
+
   return (
     <div className="space-y-6">
       <Section
@@ -208,11 +229,69 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
         </div>
       </Section>
 
+      <Section
+        title="Copia automática cada noche"
+        description={`Un script de Google guarda cada noche una copia de toda la base de datos en una carpeta de Google Drive y conserva las de los últimos ${BACKUP_DAYS_KEPT} días. Se pone en marcha una sola vez.`}
+      >
+        <ol className="list-decimal space-y-2 pl-5 text-sm text-neutral-700 marker:text-neutral-400">
+          <li>
+            Pulsa «Copiar el código» y después «Abrir Apps Script». Entra con la cuenta de Google de la Fundación donde
+            quieras guardar las copias: mejor una del equipo que la de una sola persona.
+          </li>
+          <li>Borra el código de ejemplo, pega el copiado y guarda con Ctrl+S.</li>
+          <li>
+            Arriba, elige la función «instalar» y pulsa «Ejecutar». Google pedirá permiso para usar tu Drive,
+            conectarse a un servicio externo (la base de datos), enviar correos y ejecutarse cuando no estés: acéptalo.
+            Si avisa de que la aplicación no está verificada, es tu propio script: pulsa «Configuración avanzada» y
+            después «Ir a… (no seguro)».
+          </li>
+          <li>
+            En tu Drive aparece la carpeta «{BACKUP_FOLDER_NAME}» con la primera copia. Desde entonces se hace sola cada
+            noche, hacia las 3.
+          </li>
+        </ol>
+
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <Button onClick={handleCopyBackupScript} icon={<Copy aria-hidden="true" />}>
+            Copiar el código
+          </Button>
+          <a
+            href="https://script.new"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonClasses('secondary', 'md')}
+          >
+            <ExternalLink aria-hidden="true" />
+            Abrir Apps Script
+            <span className="sr-only">, en otra pestaña</span>
+          </a>
+        </div>
+        <p className="mt-3 text-sm text-neutral-500">
+          Si una noche falla, o la copia sale con muchos menos candidatos que la anterior, llega un aviso por correo a
+          esa cuenta. La carpeta contiene datos personales: no la compartas fuera del equipo de selección.
+        </p>
+
+        <details ref={codeDetailsRef} className="mt-4">
+          <summary className="cursor-pointer text-sm font-medium text-neutral-700 hover:text-neutral-900">
+            Ver el código
+          </summary>
+          <textarea
+            ref={codeRef}
+            readOnly
+            value={dailyBackupScript}
+            spellCheck={false}
+            wrap="off"
+            aria-label="Código del script de la copia automática"
+            className="mt-3 block h-64 w-full resize-y rounded-xl border border-neutral-200 bg-neutral-50 p-3 font-mono text-xs leading-relaxed text-neutral-800"
+          />
+        </details>
+      </Section>
+
       <Section title="Recuperar datos">
         <p className="text-sm text-neutral-600">
-          Los datos viven en Supabase y se guardan al momento. Recuperar información a partir de una copia es una tarea
-          técnica que se hace directamente en Supabase: hacerlo desde el navegador podría sobrescribir el trabajo de otras
-          personas, por eso esta pantalla no lo ofrece.
+          Los datos se guardan al momento en la base de datos. Recuperar información a partir de una copia, descargada o
+          automática, es una tarea técnica que se hace directamente en la base de datos: hacerlo desde el navegador
+          podría sobrescribir el trabajo de otras personas, por eso esta pantalla no lo ofrece.
         </p>
       </Section>
     </div>

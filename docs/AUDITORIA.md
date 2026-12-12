@@ -11,7 +11,8 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 > (formulario de vacante y criba) es la #6, la PR 7 (directorio de Candidatos) es la #7, la PR 8
 > (ficha del aspirante) es la #8, la PR 9 (pestañas de la ficha) es la #9, la PR 10 (valoración e
 > impresión de la ficha) es la #10, la PR 11 (la criba con las fichas importadas) es la #11, la
-> PR 12 (Próximo curso) es la #12 y la PR 13 (los documentos de Drive a la vista) es la #13.
+> PR 12 (Próximo curso) es la #12, la PR 13 (los documentos de Drive a la vista) es la #13 y la
+> PR 14 (la copia automática cada noche) es la #14.
 
 ---
 
@@ -22,7 +23,7 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 | 1 | Limpieza del repositorio y protección de datos personales | ✅ Hecho (PR 1) |
 | 2 | Carga relámpago: capa de datos con caché local, sincronización incremental y troceado del código | ✅ Hecho (PR 2) · SQL aplicado el 12/12/2026 (§ 5) |
 | 3 | Motor de propuesta automática de candidatos: rápido, coherente y explicable | ✅ Hecho (PR 3) · lee bien las fichas importadas (PR 11) |
-| 4 | Sistema de diseño (1.ª parte): tokens, componentes base, Panel y barra lateral; copia de seguridad real | ✅ Hecho (PR 4) |
+| 4 | Sistema de diseño (1.ª parte): tokens, componentes base, Panel y barra lateral; copia de seguridad real | ✅ Hecho (PR 4) · copia automática cada noche (PR 14; § 2.3) |
 | 5 | Sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ En curso: Vacantes (PR 5), formulario de vacante y criba (PR 6), directorio de Candidatos (PR 7), marco de la ficha con sus datos personales (PR 8), las pestañas Titulación, Candidatura y Documentación (PR 9), la Valoración con la ficha imprimible (PR 10) y Próximo curso (PR 12) hechos; siguen las altas (§ 6) |
 | 6 | Flujos de trabajo y simplificación de funciones (Ajustes, lo último) | Pendiente |
 | — | Autenticación y seguridad de acceso a datos (RLS) | 🕊️ Aplazado a petición del equipo: se revisará más adelante |
@@ -66,6 +67,15 @@ actuales son "permitir todo". Cualquiera que abra la web puede leer o modificar 
 autenticación aplazado (ver § 7). Mientras siga así, la ficha no pide datos bancarios ni de la
 Seguridad Social (IBAN, NAF): la pestaña Documentación solo anota qué papeles ha entregado cada
 persona (PR 9).
+
+### 2.3. Poner en marcha la copia automática cada noche
+
+El plan gratuito de Supabase no hace copias de la base de datos ([docs](https://supabase.com/docs/guides/platform/backups):
+«Automatic backups: Not included»). Desde la PR 14, *Ajustes → Copias de seguridad → Copia
+automática cada noche* explica cómo instalar, en unos minutos y una sola vez, un script de Google que
+guarda cada noche una copia de toda la base de datos en Google Drive. Conviene instalarlo con una
+cuenta del equipo, no con la de una sola persona. Hasta entonces, y antes de cualquier cambio en
+bloque (como las reparaciones de datos del § 7), hay que descargar la copia completa a mano.
 
 ---
 
@@ -795,6 +805,61 @@ lista y «Abrir la carpeta» en la ficha. Sin desbordes a 390 px. Sin errores de
 entorno de pruebas no deja abrir la conexión de tiempo real). Rastreo de tics: sin
 cambios (200, 31 y 130).
 
+### PR 14 · Copia automática cada noche
+
+Objetivo: que siempre haya una copia reciente de la base de datos sin que nadie tenga que acordarse
+de descargarla.
+
+**Qué se encontró**:
+- El plan gratuito de Supabase no hace copias (§ 2.3).
+- La copia de *Ajustes* tiene todo con lo que se trabaja (candidatos con su ficha, vacantes, archivo,
+  calendario y ajustes), pero hay que descargarla a mano y no lleva el registro del formulario
+  (`google_form_sync_logs`), la conexión con Google Forms (ajuste `google_forms_config`), el logo
+  original (`backup_fundacion_logo_original`) ni la tabla antigua `admins` (3 filas; la aplicación ya
+  no la usa). La estructura de la base de datos está en el repositorio (`supabase/schema.sql` y las
+  migraciones).
+- El repositorio no sirve para guardar copias: es público y llevan datos personales.
+- La base de datos tiene 8 tablas. Leídas con la clave pública, como lo hará el script: 3.537
+  candidatos (4 páginas de mil, de unos 4,5 MB), 16 vacantes, 18 colegios, 38 registros de archivo,
+  5 ajustes, 0 citas, 162 registros del formulario y 3 administradores; unos 17 MB en total.
+
+| | Antes | Ahora |
+|---|---|---|
+| Copias | Solo a mano, desde *Ajustes* | Además, cada noche hacia las 3 (hora de Madrid), las 8 tablas en un archivo comprimido (unos 2 o 3 MB) en la carpeta «Copias de seguridad de Selección» de Google Drive. Se guardan 30 días |
+| Avisos | Ninguno | Un correo si la copia falla o sale con menos del 80 % de los candidatos de la anterior; ese día no se borra ninguna copia antigua |
+| *Ajustes → Copias de seguridad* | «Recuperar datos» hablaba de Supabase | «Copia automática cada noche»: cuatro pasos, «Copiar el código» (con la dirección y la clave pública ya puestas), «Abrir Apps Script» y «Ver el código». Si el navegador no deja copiar, el código queda abierto y seleccionado. «Recuperar datos», en lenguaje llano |
+
+`services/backupAppsScript.ts` genera el script (`buildDailyBackupAppsScript`). `instalar()` deja un
+solo activador diario, aunque se ejecute dos veces, y hace la primera copia. `hacerCopia()` lee cada
+tabla de mil en mil y en orden (por `id`; `admins`, por `uid`) y guarda
+`copia_seleccion_AAAA-MM-DD_HHMM.json.gz`, con el formato `consolacion-seleccion-tablas` v1: el
+recuento de cada tabla en `filas` y sus filas, tal cual, en `tablas`. Solo borra de esa carpeta los
+archivos `copia_seleccion_*` de más de 30 días, y si la carpeta desaparece crea otra. Las dos tablas
+que pueden faltar en otra instalación (`google_form_sync_logs` y `admins`) se saltan; si falta
+cualquier otra, o la copia sale sin candidatos, es un fallo y llega el correo.
+
+**Límites**: la copia queda en el Drive de la cuenta que instala el script. Lee con la clave pública,
+que hoy puede leerlo todo (§ 2.2): cuando el bloque de autenticación cierre la base de datos, la copia
+fallará y avisará, y habrá que darle una clave de solo lectura guardada en las propiedades del
+script, nunca en el código. Apps Script corta cada ejecución a los 6 minutos (la copia tarda
+segundos) y cada respuesta de la base de datos a los 50 MB (hoy, unos 4,5 MB por página); el archivo
+entero, sin comprimir, pesa 17 MB: conviene revisarlo hacia los 10.000 candidatos. Recuperar desde una
+copia sigue siendo una tarea técnica.
+
+**Verificación**: `tsc --noEmit` ✔ · `vite build` ✔ · el script, ejecutado con los servicios de
+Google simulados y los 3.537 candidatos reales ✔ (27 comprobaciones): un solo activador diario a las
+3 de Madrid aunque se instale dos veces; la carpeta y un archivo comprimido con todos los candidatos,
+en su orden, y el recuento de cada tabla; páginas de mil; ningún correo si todo va bien. Borra solo
+las copias de más de 30 días. Con una bajada fuerte avisa y no borra; con un error 500 avisa, falla
+y no deja archivo; sin candidatos, falla. Salta las tablas opcionales que faltan, no las
+imprescindibles, y vuelve a crear la carpeta si está en la papelera. Las consultas exactas del
+script, contra la base de datos real, responden todas. Pruebas en el navegador con las escrituras
+bloqueadas ✔ (19 comprobaciones): las tres secciones en orden, los cuatro pasos, «Abrir Apps Script»
+en otra pestaña y el código plegado; «Copiar el código» copia lo mismo que enseña «Ver el código», con
+la dirección y la clave reales, y es JavaScript válido; sin portapapeles, el código se abre y queda
+seleccionado. Sin desbordes a 390 px. Sin errores de la aplicación. Rastreo de tics: sin cambios
+(200, 31 y 130).
+
 ---
 
 ## 5. SQL de rendimiento en Supabase (PR 2)
@@ -930,6 +995,8 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
 5. El proyecto de Firebase es uno generado automáticamente por AI Studio (`gen-lang-client-…`);
    conviene moverlo a un proyecto institucional. Los permisos solicitados incluyen acceso
    completo a Drive (`auth/drive`); se puede reducir a `drive.file`.
+6. Al cerrar la base de datos, la copia automática cada noche (PR 14) dejará de poder leerla con la
+   clave pública: necesitará una clave de solo lectura guardada en las propiedades del script.
 
 ### Datos
 - Hay 1 candidato importado a partir de la fila de cabecera de un CSV ("Marca temporal" en
@@ -1022,7 +1089,8 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   estado, candidatos y criba) cuando haya que volver a tocarlo.
 - La ventana de duplicados no se cierra con Escape y sigue con el estilo antiguo, igual que
   «Nuevo candidato» e «Importar desde CSV»: van con el bloque de altas.
-- Los avisos de la cita, de las altas, del Archivo y de las vacantes siguen diciendo «Supabase»,
+- Los avisos de la cita, de las altas, del Archivo, de las vacantes y de *Ajustes* (y la etiqueta
+  «Supabase configurado» de su cabecera) siguen diciendo «Supabase»,
   «registrado/a» o «¡…!»; se reescriben con esas pantallas. Los de guardar y cambiar el estado ya
   están en castellano llano (PR 8), igual que los de Próximo curso y la bolsa (PR 12), y Titulación,
   Candidatura y Documentación ya no tienen avisos propios: sus cambios esperan en la barra de la
