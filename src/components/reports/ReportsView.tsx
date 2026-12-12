@@ -2504,7 +2504,6 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           isOpen={true}
           onClose={() => setDossierCandidateDetailed(null)}
           candidate={dossierCandidateDetailed}
-          theme={theme}
           initialSection="all"
         />
       )}

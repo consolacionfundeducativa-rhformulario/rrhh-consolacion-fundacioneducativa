@@ -657,13 +657,10 @@ export function mapFormFieldsToCandidate(
       driveSyncStatus: cvUrl ? 'sincronizado' : 'pendiente',
       ultimaSincronizacionDrive: cvUrl ? `Sincronizado vía ${sourceTag}` : 'Pendiente',
     },
+    // Sin entrevista: antes se ponía la fecha del día y un tribunal genérico (auditoría, § 7).
     valoracion: {
       ...empty.valoracion,
-      entrevista: {
-        fecha: new Date().toISOString().split('T')[0],
-        entrevistadores: ['Comité de Selección Colegios Consolación'],
-        resultado: 'En Proceso',
-      },
+      entrevista: { fecha: '', entrevistadores: [], resultado: 'En Proceso' },
     },
   };
 

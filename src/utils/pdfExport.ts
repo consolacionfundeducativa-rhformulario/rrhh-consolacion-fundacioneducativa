@@ -7,7 +7,15 @@ export interface ExportPdfOptions {
   format?: 'a4' | 'letter';
   margin?: number | [number, number, number, number];
   scale?: number;
+  /**
+   * Cómo reparte las páginas html2pdf. 'avoid-all' no parte ningún bloque que quepa en una página
+   * (ni una sección entera); con solo 'css' se respetan los `break-inside: avoid` del documento.
+   */
+  pagebreakMode?: Array<'avoid-all' | 'css' | 'legacy'>;
 }
+
+/** Número de cada elemento al copiar sus colores al PDF. */
+const COLOR_INDEX_ATTR = 'data-pdf-color-index';
 
 let colorCanvasCtx: CanvasRenderingContext2D | null = null;
 
@@ -172,12 +180,15 @@ export async function exportElementToPdf(
     format = 'a4',
     margin = orientation === 'landscape' ? [6, 8, 6, 8] : [8, 8, 8, 8],
     scale = 2,
+    pagebreakMode = ['avoid-all', 'css', 'legacy'],
   } = options;
 
   const cleanFilename = filename.toLowerCase().endsWith('.pdf') ? filename : `${filename}.pdf`;
 
-  // Snapshot resolved RGB colors from the live DOM before cloning
+  // Snapshot resolved RGB colors from the live DOM before cloning. Each node is numbered: html2pdf
+  // wraps the element in its own container and adds page breaks, so the copy's order does not match.
   const liveNodes = [element, ...Array.from(element.querySelectorAll('*'))] as HTMLElement[];
+  liveNodes.forEach((node, index) => node.setAttribute(COLOR_INDEX_ATTR, String(index)));
   const colorSnapshots = liveNodes.map((node) => {
     try {
       const cs = window.getComputedStyle(node);
@@ -198,7 +209,7 @@ export async function exportElementToPdf(
     margin,
     filename: cleanFilename,
     image: { type: 'jpeg', quality: 0.96 },
-    pagebreak: { mode: ['avoid-all', 'css', 'legacy'] },
+    pagebreak: { mode: pagebreakMode },
     html2canvas: {
       scale,
       useCORS: true,
@@ -245,13 +256,14 @@ export async function exportElementToPdf(
           }
         }
 
-        // 2. Apply live RGB snapshots onto cloned HTML elements (skip SVG geometry so radar charts render crisply)
+        // 2. Apply each live node's RGB snapshot onto its own copy (skip SVG geometry so radar charts render crisply)
         const clonedNodes = [clonedEl, ...Array.from(clonedEl.querySelectorAll('*'))] as HTMLElement[];
-        clonedNodes.forEach((cNode, idx) => {
+        clonedNodes.forEach((cNode) => {
           const isSvgNode =
             cNode.namespaceURI === 'http://www.w3.org/2000/svg' ||
             cNode.tagName.toLowerCase() === 'svg';
-          const snap = colorSnapshots[idx];
+          const index = cNode.getAttribute(COLOR_INDEX_ATTR);
+          const snap = index === null ? null : colorSnapshots[Number(index)];
           if (snap && !isSvgNode) {
             cNode.style.color = snap.color;
             cNode.style.backgroundColor = snap.backgroundColor;
@@ -295,6 +307,8 @@ export async function exportElementToPdf(
       console.error('Direct jsPDF fallback also failed:', jsPdfErr);
       return false;
     }
+  } finally {
+    liveNodes.forEach((node) => node.removeAttribute(COLOR_INDEX_ATTR));
   }
 }
 
@@ -335,7 +349,9 @@ function collectInlineStylesSync(): string {
  */
 export function printElementCleanly(
   element: HTMLElement | null,
-  orientation: 'portrait' | 'landscape' = 'portrait'
+  orientation: 'portrait' | 'landscape' = 'portrait',
+  /** Título del documento: el navegador lo propone como nombre al guardarlo en PDF. */
+  title = 'Fundación Educativa Consolación'
 ): boolean {
   if (typeof document === 'undefined' || typeof window === 'undefined') {
     return false;
@@ -377,7 +393,7 @@ export function printElementCleanly(
 <head>
   <meta charset="utf-8" />
   <base href="${baseHref}" />
-  <title>Impresión Oficial · Colegios Consolación</title>
+  <title>${title.replace(/[<>&"]/g, '')}</title>
   <style>${inlineCss}</style>
   <style>
     @page { size: A4 ${orientation}; margin: 10mm; }

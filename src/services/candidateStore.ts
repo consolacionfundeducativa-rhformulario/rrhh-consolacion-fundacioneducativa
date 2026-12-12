@@ -33,7 +33,7 @@ import {
 import { sortCandidatesByRegistrationDateDesc } from '../utils/candidateDateSort';
 
 /** Súbela cuando cambie el mapeo o la reparación de fichas: obliga a recalcular la réplica. */
-export const CANDIDATE_RECORD_VERSION = 1;
+export const CANDIDATE_RECORD_VERSION = 2;
 
 const PAGE_SIZE = 500;
 const MAX_PARALLEL_REQUESTS = 8;

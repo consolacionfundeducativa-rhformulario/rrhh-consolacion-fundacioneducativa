@@ -192,10 +192,11 @@ export interface ValoracionInfo {
     nombre: string;
     rol: string;
     fecha: string;
-    puntuacionMedia: number;
+    /** Antigua: era siempre 10 (competencias fijas en 5). No se enseña ni se guarda ya. */
+    puntuacionMedia?: number;
     dictamen: 'Apto' | 'No apto' | 'Finalista' | 'Contratado';
     notas: string;
-    competencias: {
+    competencias?: {
       trabajoEquipo: number;
       comunicacion: number;
       organizacion: number;

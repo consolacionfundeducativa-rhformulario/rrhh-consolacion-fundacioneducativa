@@ -34,6 +34,14 @@ export function languageSelectValue(stored?: string): string {
   return (LANGUAGE_LEVELS as readonly string[]).includes(upper) ? upper : value;
 }
 
+/** Cómo se lee un idioma guardado: «B2», «Sí, sin nivel», «No» o el texto tal cual. */
+export function languageValueLabel(stored?: string): string {
+  const value = languageSelectValue(stored);
+  if (/^s[ií]$/i.test(value)) return 'Sí, sin nivel';
+  if (/^no$/i.test(value)) return 'No';
+  return value;
+}
+
 /** Opciones del desplegable de idioma; si lo guardado no es un nivel, también aparece. */
 export function languageOptions(stored?: string): SelectOption[] {
   const value = languageSelectValue(stored);
@@ -42,8 +50,7 @@ export function languageOptions(stored?: string): SelectOption[] {
     ...LANGUAGE_LEVELS.map((level) => ({ value: level, label: level })),
   ];
   if (value && !(LANGUAGE_LEVELS as readonly string[]).includes(value)) {
-    const label = /^s[ií]$/i.test(value) ? 'Sí, sin nivel' : /^no$/i.test(value) ? 'No' : value;
-    options.splice(1, 0, { value, label });
+    options.splice(1, 0, { value, label: languageValueLabel(value) });
   }
   return options;
 }
