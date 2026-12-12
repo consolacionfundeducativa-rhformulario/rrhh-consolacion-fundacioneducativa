@@ -677,7 +677,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
         className="group cursor-pointer transition-colors hover:bg-neutral-50"
         onClick={() => handleOpenEditModal(vac)}
       >
-        <td className="w-full max-w-0 py-3 pr-3 pl-4 sm:pl-5">
+        <td className="max-w-0 py-3 pr-3 pl-4 sm:pl-5">
           <button
             type="button"
             onClick={(event) => {
@@ -694,8 +694,8 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
             <span className="hidden xl:inline">{detail}</span>
           </p>
         </td>
-        <td className="hidden px-3 py-3 xl:table-cell">
-          <div className="max-w-44 truncate text-neutral-700" title={vacancySchoolFullName(vac, schools)}>
+        <td className="hidden max-w-0 px-3 py-3 xl:table-cell">
+          <div className="truncate text-neutral-700" title={vacancySchoolFullName(vac, schools)}>
             {place}
           </div>
         </td>
@@ -757,14 +757,14 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
             {assigned === 0 ? 'Nadie asignado' : `${assigned} ${assigned === 1 ? 'asignado' : 'asignados'}`}
           </button>
         </td>
-        <td className="hidden px-3 py-3 2xl:table-cell">
-          <div className="max-w-44 truncate text-neutral-700" title={vac.responsableSeleccion || undefined}>
+        <td className="hidden max-w-0 px-3 py-3 2xl:table-cell">
+          <div className="truncate text-neutral-700" title={vac.responsableSeleccion || undefined}>
             {vac.responsableSeleccion ? vac.responsableSeleccion.split('(')[0].trim() : (
               <span className="text-neutral-400">Sin asignar</span>
             )}
           </div>
         </td>
-        <td className="py-3 pr-3 pl-1 text-right sm:pr-4" onClick={(event) => event.stopPropagation()}>
+        <td className="py-3 pr-3 pl-1 text-right sm:pr-4 xl:pr-5 xl:pl-3" onClick={(event) => event.stopPropagation()}>
           <ActionMenu
             label={`Más acciones: ${title}`}
             items={[
@@ -950,10 +950,11 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-neutral-100 text-xs text-neutral-500">
-                  <th scope="col" className="py-2.5 pr-3 pl-4 font-medium sm:pl-5">
+                  {/* Anchos en proporción: el título no se queda con todo el sobrante y las columnas del final respiran. */}
+                  <th scope="col" className="w-full py-2.5 pr-3 pl-4 font-medium sm:pl-5 xl:w-[34%]">
                     Vacante
                   </th>
-                  <th scope="col" className="hidden px-3 py-2.5 font-medium xl:table-cell">
+                  <th scope="col" className="hidden px-3 py-2.5 font-medium xl:table-cell xl:w-[18%]">
                     Centro
                   </th>
                   <th scope="col" className="px-3 py-2.5 font-medium">
@@ -965,10 +966,10 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                   <th scope="col" className="hidden px-3 py-2.5 font-medium md:table-cell">
                     Candidatos
                   </th>
-                  <th scope="col" className="hidden px-3 py-2.5 font-medium 2xl:table-cell">
+                  <th scope="col" className="hidden px-3 py-2.5 font-medium 2xl:table-cell 2xl:w-[16%]">
                     Responsable
                   </th>
-                  <th scope="col" className="py-2.5 pr-3 pl-1 sm:pr-4">
+                  <th scope="col" className="py-2.5 pr-3 pl-1 sm:pr-4 xl:pr-5 xl:pl-3">
                     <span className="sr-only">Acciones</span>
                   </th>
                 </tr>
