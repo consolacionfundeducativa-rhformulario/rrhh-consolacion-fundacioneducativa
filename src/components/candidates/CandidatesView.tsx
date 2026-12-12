@@ -2286,13 +2286,14 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                         className={CHECKBOX_CLASSES}
                       />
                     </th>
-                    <th scope="col" className="py-2.5 pr-3 pl-2 font-medium">
+                    {/* Anchos en proporción: el nombre no se queda con todo el sobrante y las columnas del final respiran. */}
+                    <th scope="col" className="w-full py-2.5 pr-3 pl-2 font-medium xl:w-[26%]">
                       Aspirante
                     </th>
-                    <th scope="col" className="hidden px-3 py-2.5 font-medium xl:table-cell">
+                    <th scope="col" className="hidden px-3 py-2.5 font-medium xl:table-cell xl:w-[22%]">
                       Perfil
                     </th>
-                    <th scope="col" className="hidden px-3 py-2.5 font-medium xl:table-cell">
+                    <th scope="col" className="hidden px-3 py-2.5 font-medium whitespace-nowrap xl:table-cell xl:w-[16%]">
                       Colegios de interés
                     </th>
                     <th
@@ -2319,7 +2320,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                     <th scope="col" className="px-3 py-2.5 font-medium">
                       Estado
                     </th>
-                    <th scope="col" className="py-2.5 pr-3 pl-1 sm:pr-4">
+                    <th scope="col" className="py-2.5 pr-3 pl-1 sm:pr-4 xl:pr-5 xl:pl-3">
                       <span className="sr-only">Acciones</span>
                     </th>
                   </tr>
@@ -2370,7 +2371,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                             className={CHECKBOX_CLASSES}
                           />
                         </td>
-                        <td className="w-full max-w-0 py-3 pr-3 pl-2">
+                        <td className="max-w-0 py-3 pr-3 pl-2">
                           <button
                             type="button"
                             onClick={(event) => {
@@ -2386,22 +2387,22 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                             <span className="hidden xl:inline">{residence}</span>
                           </p>
                         </td>
-                        <td className="hidden px-3 py-3 xl:table-cell">
-                          <div className="max-w-56 truncate text-neutral-800" title={healedSummary.specialty}>
+                        <td className="hidden max-w-0 px-3 py-3 xl:table-cell">
+                          <div className="truncate text-neutral-800" title={healedSummary.specialty}>
                             {healedSummary.specialty}
                           </div>
                           <p
                             className={cx(
-                              'mt-0.5 max-w-56 truncate text-xs',
+                              'mt-0.5 truncate text-xs',
                               role === 'pendiente_clasificar' ? 'text-amber-700' : 'text-neutral-500'
                             )}
                           >
                             {roleLine}
                           </p>
                         </td>
-                        <td className="hidden px-3 py-3 xl:table-cell">
+                        <td className="hidden max-w-0 px-3 py-3 xl:table-cell">
                           {cleanSchools.length > 0 ? (
-                            <div className="max-w-48" title={cleanSchools.join('\n')}>
+                            <div title={cleanSchools.join('\n')}>
                               <div className="truncate text-neutral-700">{getSchoolLabel(cleanSchools[0])}</div>
                               {cleanSchools.length > 1 ? (
                                 <p className="mt-0.5 text-xs text-neutral-500">
@@ -2430,8 +2431,8 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                             </p>
                           ))}
                         </td>
-                        <td className="py-3 pr-3 pl-1 text-right sm:pr-4" onClick={(event) => event.stopPropagation()}>
-                          <div className="flex items-center justify-end gap-1">
+                        <td className="py-3 pr-3 pl-1 text-right sm:pr-4 xl:pr-5 xl:pl-3" onClick={(event) => event.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-1 xl:gap-2">
                             {mainDocument ? (
                               <a
                                 href={mainDocument.href}
@@ -2441,7 +2442,10 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                                 className={buttonClasses('ghost', 'sm', 'px-2 text-neutral-600')}
                               >
                                 {mainDocument.kind === 'carpeta' ? <FolderOpen aria-hidden="true" /> : <FileText aria-hidden="true" />}
-                                {mainDocument.kind === 'cv' ? 'CV' : mainDocument.kind === 'carpeta' ? 'Carpeta' : 'Documento'}
+                                {/* En el móvil basta el icono: el nombre del aspirante necesita ese sitio. */}
+                                <span className="sr-only sm:not-sr-only">
+                                  {mainDocument.kind === 'cv' ? 'CV' : mainDocument.kind === 'carpeta' ? 'Carpeta' : 'Documento'}
+                                </span>
                                 <span className="sr-only">{` de ${displayName}, en Google Drive`}</span>
                               </a>
                             ) : null}

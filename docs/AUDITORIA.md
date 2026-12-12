@@ -11,8 +11,9 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 > (formulario de vacante y criba) es la #6, la PR 7 (directorio de Candidatos) es la #7, la PR 8
 > (ficha del aspirante) es la #8, la PR 9 (pestañas de la ficha) es la #9, la PR 10 (valoración e
 > impresión de la ficha) es la #10, la PR 11 (la criba con las fichas importadas) es la #11, la
-> PR 12 (Próximo curso) es la #12, la PR 13 (los documentos de Drive a la vista) es la #13 y la
-> PR 14 (la copia automática cada noche) es la #14.
+> PR 12 (Próximo curso) es la #12, la PR 13 (los documentos de Drive a la vista) es la #13, la
+> PR 14 (la copia automática cada noche) es la #14 y la PR 15 (las columnas de Candidatos y
+> Vacantes) es la #15. La reparación de datos del 12/12/2026 se hizo sin PR (§ 4).
 
 ---
 
@@ -24,7 +25,7 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 | 2 | Carga relámpago: capa de datos con caché local, sincronización incremental y troceado del código | ✅ Hecho (PR 2) · SQL aplicado el 12/12/2026 (§ 5) |
 | 3 | Motor de propuesta automática de candidatos: rápido, coherente y explicable | ✅ Hecho (PR 3) · lee bien las fichas importadas (PR 11) |
 | 4 | Sistema de diseño (1.ª parte): tokens, componentes base, Panel y barra lateral; copia de seguridad real | ✅ Hecho (PR 4) · copia automática cada noche (PR 14; § 2.3) |
-| 5 | Sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ En curso: Vacantes (PR 5), formulario de vacante y criba (PR 6), directorio de Candidatos (PR 7), marco de la ficha con sus datos personales (PR 8), las pestañas Titulación, Candidatura y Documentación (PR 9), la Valoración con la ficha imprimible (PR 10) y Próximo curso (PR 12) hechos; siguen las altas (§ 6) |
+| 5 | Sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ En curso: Vacantes (PR 5), formulario de vacante y criba (PR 6), directorio de Candidatos (PR 7), marco de la ficha con sus datos personales (PR 8), las pestañas Titulación, Candidatura y Documentación (PR 9), la Valoración con la ficha imprimible (PR 10), Próximo curso (PR 12) y el reparto del ancho en las tablas de Candidatos y Vacantes (PR 15) hechos; siguen las altas (§ 6) |
 | 6 | Flujos de trabajo y simplificación de funciones (Ajustes, lo último) | Pendiente |
 | — | Autenticación y seguridad de acceso a datos (RLS) | 🕊️ Aplazado a petición del equipo: se revisará más adelante |
 
@@ -860,6 +861,84 @@ la dirección y la clave reales, y es JavaScript válido; sin portapapeles, el c
 seleccionado. Sin desbordes a 390 px. Sin errores de la aplicación. Rastreo de tics: sin cambios
 (200, 31 y 130).
 
+### Reparación de datos de las fichas importadas (12/12/2026, sin PR)
+
+Objetivo: quitar de las fichas lo que la importación antigua dejó en la columna de al lado y la
+entrevista que nunca ocurrió (§ 7, *Datos*), con el visto bueno del equipo.
+
+**Cómo se hizo**: con la copia de *Ajustes* que el equipo descargó ese mismo día. Primero, un
+recuento en seco con las mismas funciones que pintan los avisos en ámbar; después, una prueba con 3
+fichas; al final, el resto. Cada ficha se escribió solo si nadie la había cambiado desde que se
+leyó (si no, se volvía a leer y a calcular), y solo en los campos de la tabla, más su `updated_at`,
+para que los navegadores abiertos recojan el cambio. Las fichas del archivo siguieron las mismas
+reglas.
+
+| Reparación | Fichas activas | Archivadas |
+|---|---|---|
+| 1. Prácticas: marcar la casilla donde el centro decía «Sí» | 155 (otras 4 ya la tenían) | 1 |
+| 1. Prácticas: vaciar el centro donde decía «Sí» o «No» | 3.218 | 15 |
+| 2. Segunda titulación: vaciar los estudios cuando eran el año de la primera | 2.353 | 10 |
+| 3. Vacante: vaciarla cuando era la lista de colegios (todas tienen sus colegios de interés) | 3.321 | 16 |
+| 4. Entrevista importada: quitar la fecha y el tribunal (el resultado sigue «En Proceso») | 3.508 | 14 |
+| 4. Fecha del alta guardada como fecha de entrevista: quitarla | 4 | — |
+| **Fichas cambiadas** | **3.513 de 3.537** | **17 de 21** |
+
+**Lo que no se tocó**: las 9 fichas cuya segunda titulación es un año distinto del de la primera
+(puede ser una titulación de verdad sin nombre); la universidad (57 fichas) y el año (58) de las
+segundas titulaciones; y los idiomas, la DECA y las menciones del máster, que la criba ya lee bien
+(§ 7).
+
+**Resultado**: 0 errores y 0 conflictos. Cada ficha, releída, coincide con lo previsto, y no queda
+ningún aviso en ámbar de estos cuatro tipos, tampoco en el archivo. Buscar «comité» devuelve 4
+fichas (las que tienen otro resultado u otros entrevistadores), no 3.512. Mientras se aplicaba, la
+tabla pasó de 3.537 a 3.536 fichas: alguien eliminó una de las 24 que no había que tocar. Una ficha
+reparada se editó desde la aplicación un minuto después y sigue sin avisos.
+
+**Efecto en la criba**, medido con el motor de la aplicación en las 16 vacantes, con sus opciones
+por defecto y con las fichas como estaban antes y como quedaron:
+- Los aptos son los mismos en las 16 vacantes.
+- El orden cambia en 12, entre aspirantes empatados en todos los criterios. El último desempate es
+  el baremo automático del CV, que daba un 8 sobre 10 en formación complementaria a quien tenía algo
+  en la segunda titulación, aunque fuera el año; ahora el año no suma. En 4 vacantes entran 2
+  personas nuevas entre las 10 primeras, y en una («orientador primaria») cambia la primera. La
+  afinidad que se ve cambia una décima en 32 filas.
+- Medidas por separado, las reparaciones 1, 3 y 4 no cambian nada en la criba: todo el cambio viene
+  de la 2. Esto corrige lo que se dijo en la PR 11: el año no decidía quién es apto, pero sí
+  desempataba.
+
+**Para deshacer**: la copia de *Ajustes* del 12/12/2026 tiene las fichas como estaban.
+
+### PR 15 · Columnas de Candidatos y Vacantes
+
+Objetivo: que el nombre no se quede con todo el ancho de la tabla y que las columnas del final
+(Registro, Estado, «CV» y ⋯) tengan aire.
+
+**Qué se encontró**: la primera columna llevaba `w-full` y se quedaba con todo el sobrante. A
+1920 px, en Candidatos, «Aspirante» medía 769 px y dejaba de media 600 px vacíos tras el nombre,
+con Registro, Estado y las acciones apretados contra el borde. Perfil y Colegios tenían además un
+tope fijo (`max-w-56` y `max-w-48`) que recortaba el texto aunque sobrara sitio. En Vacantes pasaba
+lo mismo con «Vacante» (836 px, 703 vacíos) y los topes de Centro y Responsable. A 1280 px, al
+revés: el nombre se recortaba.
+
+| Pantalla | Antes | Ahora |
+|---|---|---|
+| Candidatos, 1920 px | Aspirante 769 px, 600 vacíos tras el nombre; Registro 107, Estado 114 y acciones 120 | Aspirante 407, 239 vacíos; Perfil 345, Colegios 251, Registro 157, Estado 168 y acciones 199 |
+| Candidatos, 1440 px | Aspirante 289; acciones 120 | Aspirante 282; acciones 136 |
+| Candidatos, 1280 px | Aspirante 129: nombres recortados | Aspirante 211: nombres enteros. Perfil (177) y Colegios (146) recortan con «…» y se leen enteros al pasar el ratón |
+| Candidatos, 390 px | Aspirante 94 | Aspirante 118: el enlace al CV enseña solo el icono |
+| Vacantes, 1920 px | Vacante 836, 703 vacíos; acciones 52 | Vacante 532, 399 vacíos; Centro 282, Responsable 251 y acciones 78 |
+| Vacantes, 1440 y 1280 px | Vacante 525 y 365 | Vacante 369 y 315 |
+
+**Cómo**: anchos en proporción solo desde 1280 px: Aspirante 26 %, Perfil 22 % y Colegios 16 %;
+Vacante 34 %, Centro 18 % y, desde 1536 px, Responsable 16 %. Las celdas de texto llevan `max-w-0`
+y recortan con «…»; lo que sobra va a las columnas del final, que desde 1280 px tienen más margen y
+más separación entre «CV» y ⋯. En el móvil, el enlace al CV enseña solo el icono (el lector de
+pantalla sigue diciendo «CV de …, en Google Drive») y el nombre gana ese sitio.
+
+**Verificación**: `tsc --noEmit` ✔ · `vite build` ✔ · mediciones en el navegador con las escrituras
+bloqueadas a 1920, 1440, 1280, 768 y 390 px, antes y después: sin desbordes ni errores de la
+aplicación; a 768 px, igual que antes. Rastreo de tics: sin cambios (200, 31 y 130).
+
 ---
 
 ## 5. SQL de rendimiento en Supabase (PR 2)
@@ -1021,27 +1100,24 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   «No» en 5). En las otras 3.365, importadas de un CSV anterior, varios campos traen la respuesta
   de la columna de al lado:
   - Segunda titulación: un año en 2.357 fichas, casi siempre el de la primera titulación (2.348).
+    Reparado el 12/12/2026 (§ 4).
   - Máster: una mención de Magisterio en 874 (Pedagogía Terapéutica, Inglés, Educación Física,
     Audición y Lenguaje…).
   - Idiomas (3.096 fichas): el «Sí» o «No» de inglés parece la respuesta a DECA, el francés trae el
     nivel de inglés y el valenciano muchas veces no llegó a importarse. La DECA quedó sin marcar
     (4 de 3.096). Las pruebas, en la PR 11.
   - Centro de prácticas: «Sí» o «No» en 3.212 (la respuesta a si hizo prácticas en un colegio de
-    la red), con la casilla de prácticas marcada en 5.
+    la red), con la casilla de prácticas marcada en 5. Reparado el 12/12/2026 (§ 4).
   - Vacante: la lista de colegios que eligió en 3.316, que ya consta en sus colegios de interés.
+    Reparado el 12/12/2026 (§ 4).
 
-  La ficha enseña cada dato tal cual con un aviso en ámbar, sin cambiarlo (PR 9 y PR 11). La criba
-  los lee donde están de verdad desde la PR 11: el inglés en la casilla de francés, la mención no
-  como máster y el valenciano que falta como «sin comprobar»; un año o una lista de colegios no le
-  suman nada.
+  La ficha enseña cada dato tal cual con un aviso en ámbar, sin cambiarlo (PR 9 y PR 11); tras la
+  reparación del 12/12/2026 solo quedan los de idiomas y máster. La criba los lee donde están de
+  verdad desde la PR 11: el inglés en la casilla de francés, la mención no como máster y el
+  valenciano que falta como «sin comprobar». El año de la segunda titulación no decidía quién es
+  apto, pero sí desempataba hasta la reparación (§ 4).
 
-  **Reparación propuesta (no aplicada: espera el visto bueno del equipo).** Antes, una copia de
-  las fichas en un esquema que no se publique; después, en toda la tabla:
-  1. Prácticas: marcar la casilla donde el centro dice «Sí» (160 fichas) y vaciar el centro donde
-     dice «Sí» o «No» (3.221).
-  2. Segunda titulación: vaciar los estudios cuando son el año de la primera titulación (2.355).
-  3. Vacante: vaciarla cuando es una lista de colegios (3.323; todas tienen ya sus colegios de
-     interés marcados).
+  **Reparación aplicada el 12/12/2026** en prácticas, segunda titulación y vacante (§ 4).
 
   Los idiomas, la DECA y las menciones se podrían recolocar (el nivel de francés a inglés, el «Sí» o
   «No» de inglés a DECA, la mención del máster a su especialidad), pero no se ha propuesto: las
@@ -1051,14 +1127,9 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   600000000, correo `{DNI}@consolacion.edu`, 3 años de experiencia si no consta el año del título,
   «Grado Universitario», nota 4,8 y un nombre de archivo de CV hecho con el nombre de la persona.
   Se quita con las altas. La entrevista que no había ocurrido (la fecha del día, «Comité de
-  Selección Colegios Consolación» y «En Proceso») ya no la pone (PR 10), pero está en 3.508 fichas;
-  la pestaña Valoración la enseña con un aviso.
-
-  **Reparación propuesta para la entrevista (no aplicada: espera el visto bueno del equipo).** Con
-  la misma copia previa:
-  4. Vaciar la fecha y el tribunal de la entrevista importada (3.508 fichas: resultado «En Proceso»
-     y solo ese comité) y la fecha de las 4 fichas creadas desde la aplicación que guardaron la del
-     día de su alta (resultado «En Proceso», sin tribunal y la fecha igual al alta).
+  Selección Colegios Consolación» y «En Proceso») ya no la pone (PR 10). La que dejó en 3.508
+  fichas, y la fecha del alta que 4 fichas creadas en la aplicación guardaron como entrevista, se
+  quitaron el 12/12/2026 (§ 4).
 - El script de Google Forms (`supabase.ts`) y la importación de CSV (`csvParser.ts`) ponen
   `bilingual_level = C1` cuando hay valenciano o catalán, aunque no conste el inglés, y si no hay
   CV dejan como enlace de Drive la carpeta general. Se corrige con *Ajustes* y las altas.
@@ -1067,10 +1138,12 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
 - **La criba desempata con el baremo automático del CV** (`buildValoracionAutomatica`, peso 0,5 o
   0,2), que parte de valores inventados (un 6 sobre 10 en metodologías sin ningún dato). Ya no se
   enseña en la ficha; la exportación a Drive de *Ajustes* también lo usa. Revisar si el desempate
-  debe ser solo con datos que consten, con Ajustes.
-- La búsqueda por palabras indexa la entrevista importada («Entrevistadores: Comité de
-  Selección…»): buscar «comité» devuelve casi todas las fichas. Se arregla con la reparación 4 o
-  con la búsqueda.
+  debe ser solo con datos que consten, con Ajustes. La reparación del 12/12/2026 le quitó una de
+  esas entradas, el año en la segunda titulación, y cambió el orden de los empatados en 12 vacantes
+  (§ 4).
+- ~~La búsqueda por palabras indexa la entrevista importada («Entrevistadores: Comité de
+  Selección…»): buscar «comité» devuelve casi todas las fichas~~: resuelto con la reparación del
+  12/12/2026 (ahora devuelve 4).
 - 18 fichas tienen en la lista un nombre distinto del de sus datos personales (y una, las mismas
   palabras en otro orden). La cabecera de la ficha usa el de la lista; al cambiar el nombre en la
   ficha y guardar, se igualan.
