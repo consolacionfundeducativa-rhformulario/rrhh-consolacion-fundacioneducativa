@@ -52,8 +52,8 @@ Al retomar: seguir por la primera casilla sin marcar. Un commit por pantalla y p
 | 6 | Candidatos: ficha del aspirante (cabecera, pestañas, guardar y datos personales) | `candidates/CandidateProfileHeader.tsx`, `candidates/TabPersonal.tsx`, `candidates/candidateStatus.ts` | [x] PR 8 |
 | 6b | Candidatos: pestañas Titulación, Candidatura y Documentación | `candidates/TabTitulacion.tsx`, `candidates/TabPostulaA.tsx`, `candidates/TabAdministracion.tsx`, `candidates/fichaHints.ts` | [x] PR 9 |
 | 6c | Candidatos: Valoración y la ficha imprimible | `candidates/TabValoracion.tsx`, `candidates/valoracionModel.ts`, `candidates/CandidatePrintModal.tsx` | [x] PR 10 |
-| 6d | Candidatos: Próximo curso y la vista previa de un candidato | `candidates/TabIncluirBolsa.tsx`, `CandidateModal.tsx` | [ ] siguiente |
-| 7 | Candidatos: altas e importación | `candidates/NewCandidateModal.tsx`, `candidates/MassiveCsvImportModal.tsx`, `candidates/FormImportView.tsx`, `candidates/DuplicateCandidatesPanel.tsx` | [ ] |
+| 6d | Candidatos: Próximo curso (la vista previa de un candidato, sin uso, se borra) | `candidates/TabProximoCurso.tsx` | [x] PR 12 |
+| 7 | Candidatos: altas e importación | `candidates/NewCandidateModal.tsx`, `candidates/MassiveCsvImportModal.tsx`, `candidates/FormImportView.tsx`, `candidates/DuplicateCandidatesPanel.tsx` | [ ] siguiente |
 | 8 | Calendario | `calendar/CalendarView.tsx`, `calendar/EventDetailModal.tsx` | [ ] |
 | 9 | Listados e informes | `reports/ReportsView.tsx`, `reports/ScheduledReportModal.tsx` | [ ] |
 | 10 | Comparar | `compare/CompareView.tsx`, `compare/ShareCommitteeModal.tsx` | [ ] |
@@ -75,6 +75,7 @@ Al retomar: seguir por la primera casilla sin marcar. Un commit por pantalla y p
 | Después de la PR 8 (ficha: marco y datos personales) | 223 | 41 | 147 |
 | Después de la PR 9 (Titulación, Candidatura y Documentación) | 223 | 40 | 142 |
 | Después de la PR 10 (Valoración y ficha imprimible) | 205 | 32 | 136 |
+| Después de la PR 12 (Próximo curso) | 200 | 31 | 130 |
 
 Los más repetidos antes de empezar: rótulos en mayúsculas espaciadas (271), `transition-all` (250),
 letra monoespaciada fuera de códigos, efecto cristal, paleta sin tokens, puntitos «·» entre datos,

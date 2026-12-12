@@ -18,8 +18,7 @@ import {
   MotivoArchivoCandidato,
   MotivoArchivoVacante,
   CribaReturnContext,
-  CandidateNextCourseAlert,
-  CandidateNextCourseNote,
+  IncludeBolsaPayload,
 } from './types';
 import { THEME_OPTIONS } from './data/themes';
 import { GoogleIntegrationSettings, INITIAL_GOOGLE_SETTINGS } from './data/settingsMock';
@@ -59,6 +58,8 @@ import { dedupeCandidatesById, sortCandidatesByRegistrationDateDesc } from './ut
 import { isNonTeachingVacancy } from './utils/vacancyMatching';
 import { isVacancyActive } from './utils/vacancyStatus';
 import { runAutomatic1YearRgpdArchiving } from './utils/autoArchiveRgpd';
+import { displayProperName } from './utils/displayText';
+import { formatCount } from './components/panel/panelDates';
 import { DEFAULT_SYSTEM_LOGO_URL } from './components/ConsolacionLogo';
 import { Sidebar } from './components/Sidebar';
 import { DashboardHeader } from './components/DashboardHeader';
@@ -69,8 +70,6 @@ import { InterviewsBlock } from './components/panel/InterviewsBlock';
 import { RecentGoogleFormsModule } from './components/RecentGoogleFormsModule';
 import type { SettingsTab } from './components/settings/SettingsView';
 import { PlaceholderView } from './components/PlaceholderView';
-import { CandidateModal } from './components/CandidateModal';
-import { NewVacancyModal } from './components/NewVacancyModal';
 import { LogoutModal } from './components/LogoutModal';
 import {
   buildUnifiedReminders,
@@ -409,14 +408,12 @@ export default function App() {
   }, [activeCandidatesForCourse, candidateDetailedMap, vacancies]);
 
   // Modals and selection state
-  const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
   const [selectedCandidateIdForProfile, setSelectedCandidateIdForProfile] = useState<string>('');
   selectedProfileIdRef.current = selectedCandidateIdForProfile;
   const [selectedCandidateTabForProfile, setSelectedCandidateTabForProfile] = useState<1 | 2 | 3 | 4 | 5 | 6 | undefined>(undefined);
   const [pendingCribaReturn, setPendingCribaReturn] = useState<CribaReturnContext | null>(null);
   const [resumeCribaContext, setResumeCribaContext] = useState<CribaReturnContext | null>(null);
   const [keywordSearchQuery, setKeywordSearchQuery] = useState<string>('');
-  const [isNewVacancyOpen, setIsNewVacancyOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isRemindersOpen, setIsRemindersOpen] = useState(false);
   const [editingEventFromDrawer, setEditingEventFromDrawer] = useState<CalendarEvent | null>(null);
@@ -820,16 +817,18 @@ export default function App() {
     const todayCalendarEventsCount = calendarEvents.filter(
       (ev) => ev.status !== 'completado' && ev.status !== 'cancelado' && ev.date === nowParts.iso
     ).length;
+    // Los avisos de seguimiento, de las fichas de cualquier curso: quien pasa a la bolsa del curso
+    // siguiente sale del directorio de este, y su aviso tiene que sonar igualmente.
     const activeRemindersCount = buildUnifiedReminders(
       calendarEvents,
-      activeCandidatesForCourse,
+      candidates,
       candidateDetailedMap,
       nowParts
     ).filter((item) => item.isDueNow || item.isToday).length;
     return { todayCalendarEventsCount, activeRemindersCount };
     // clockTick fuerza el recálculo cada minuto.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calendarEvents, activeCandidatesForCourse, candidateDetailedMap, clockTick]);
+  }, [calendarEvents, candidates, candidateDetailedMap, clockTick]);
 
   // Precarga de las vistas más usadas cuando el navegador queda libre.
   React.useEffect(() => {
@@ -884,6 +883,18 @@ export default function App() {
     const timer = window.setInterval(checkDueReminders, 60_000);
     return () => window.clearInterval(timer);
   }, [calendarEvents, showToast]);
+
+  /** Si la ficha es de otro curso (p. ej. pasó a la bolsa del siguiente), la aplicación pasa a ese curso. */
+  const showCandidateCourse = (candidateId: string) => {
+    const cand = candidates.find((c) => c.id === candidateId);
+    if (!cand) return;
+    const det = candidateDetailedMapRef.current[cand.id];
+    if (isCandidateVisibleInCourse(cand, det, academicYear, archivedCandidates, archivedByCandidateIdMap)) return;
+    const course = normalizeAcademicYearLabel(cand.cursoEscolar || det?.cursoEscolar);
+    if (!course || course === normalizeAcademicYearLabel(academicYear)) return;
+    setAcademicYear(course);
+    showToast(`Esta ficha es del curso ${course}: la aplicación pasa a ese curso.`);
+  };
 
   const handleOpenCandidateFullProfile = (cand: Candidate, tabId?: 1 | 2 | 3 | 4 | 5) => {
     setPendingCribaReturn(null);
@@ -1377,15 +1388,7 @@ export default function App() {
 
   const handleIncludeCandidatesInBolsa = async (
     items: Array<{ candidate: Candidate; detailed?: CandidateDetailed }>,
-    options: {
-      sourceCourse: string;
-      targetCourse: string;
-      anioNatural: number;
-      observaciones: string;
-      keepActiveInNextCourse: boolean;
-      alertaProximoCurso?: CandidateNextCourseAlert;
-      notaProximoCurso?: CandidateNextCourseNote;
-    }
+    options: IncludeBolsaPayload
   ) => {
     if (!items.length) return;
     const missingDetailIds = items
@@ -1431,8 +1434,8 @@ export default function App() {
       await handleArchiveCandidatesList(enrichedItems, sourceCourse, anioNatural, 'bolsa_reserva', combinedObs);
       showToast(
         items.length === 1
-          ? `${items[0].candidate.name} guardado en Archivo e Histórico → Bolsa de Reserva (${targetCourse}).`
-          : `${items.length} candidatos guardados en Archivo e Histórico → Bolsa de Reserva (${targetCourse}).`
+          ? `Ficha de ${displayProperName(items[0].candidate.name)} guardada en la bolsa para el curso ${targetCourse}.`
+          : `${formatCount(items.length)} fichas guardadas en la bolsa para el curso ${targetCourse}.`
       );
       return;
     }
@@ -1578,12 +1581,12 @@ export default function App() {
       );
       showToast(
         items.length === 1
-          ? `${items[0].candidate.name} retirado/a del curso ${sourceCourse}, incluido/a para ${targetCourse} y guardado/a en Bolsa de Reserva.`
-          : `${items.length} candidatos retirados del curso ${sourceCourse}, incluidos para ${targetCourse} y guardados en Bolsa de Reserva.`
+          ? `Ficha de ${displayProperName(items[0].candidate.name)} en la bolsa: pasa al curso ${targetCourse}.`
+          : `${formatCount(items.length)} fichas en la bolsa: pasan al curso ${targetCourse}.`
       );
     } catch (error) {
       console.error('Error al incluir en Bolsa de Reserva:', error);
-      showToast('Error al guardar en Bolsa de Reserva en Supabase.');
+      showToast('No se ha podido incluir en la bolsa. Revisa la conexión e inténtalo de nuevo.');
     }
   };
 
@@ -2244,56 +2247,6 @@ export default function App() {
         );
       })()}
 
-      {/* Candidate Profile Inspection Modal */}
-      <CandidateModal
-        candidate={selectedCandidate}
-        onClose={() => setSelectedCandidate(null)}
-        theme={currentTheme}
-        onOpenFullProfile={(cand) => handleOpenCandidateFullProfile(cand)}
-      />
-
-      {/* New Vacancy Modal */}
-      <NewVacancyModal
-        isOpen={isNewVacancyOpen}
-        onClose={() => setIsNewVacancyOpen(false)}
-        theme={currentTheme}
-        onSuccess={async (title) => {
-          const newVac: VacancyItem = {
-            id: `vac-${Date.now()}`,
-            numRegistro: buildVacancyRegistrationNumber({
-              cursoOrDate: academicYear,
-              etapa: 'SEC',
-              existingVacancies: vacancies,
-            }),
-            puestoVacante: title,
-            codigoColegio: '',
-            nombreColegio: '',
-            nombreAsignatura: title,
-            etapa: 'SEC',
-            requiereMasterHabilitacion: true,
-            experienciaMinima: 0,
-            motivoVacante: '',
-            motivoCobertura: '',
-            canalReclutamiento: '',
-            fechaRegistro: new Date().toISOString().split('T')[0],
-            estadoProceso: 'Abierta',
-            prioridad: 'Media',
-            responsableSeleccion: '',
-            totalCandidatos: 0,
-            plazas: 1,
-            publicada: true,
-            candidateIds: []
-          };
-          try {
-            await saveVacancy(newVac);
-            showToast(`Convocatoria ${newVac.numRegistro} creada y registrada en Supabase.`);
-          } catch (e) {
-            console.error(e);
-            showToast(`Convocatoria creada: ${title}`);
-          }
-        }}
-      />
-
       {isUnsavedLeaveOpen ? (
         <React.Suspense fallback={null}>
           <ConfirmDialog
@@ -2344,7 +2297,7 @@ export default function App() {
         isOpen={isRemindersOpen}
         onClose={() => setIsRemindersOpen(false)}
         calendarEvents={calendarEvents}
-        candidates={activeCandidatesForCourse}
+        candidates={candidates}
         candidateDetailedMap={candidateDetailedMap}
         onOpenCalendar={() => {
           setIsRemindersOpen(false);
@@ -2356,6 +2309,7 @@ export default function App() {
         }}
         onOpenCandidateProfile={(candidateId, tabId) => {
           setIsRemindersOpen(false);
+          showCandidateCourse(candidateId);
           setPendingCribaReturn(null);
           setSelectedCandidateIdForProfile(candidateId);
           setSelectedCandidateTabForProfile(tabId);
