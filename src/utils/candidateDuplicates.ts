@@ -593,6 +593,9 @@ export function mergeCandidateRecords(
 } {
   const masterDet = masterDetInput || getEmptyCandidateDetails(masterCand);
   const incomingDet = incomingDetInput || getEmptyCandidateDetails(incomingCand);
+  // Las fichas que llegan del formulario no traen la documentación del contrato.
+  const masterAdm = masterDet.administracion || getEmptyCandidateDetails(masterCand).administracion;
+  const incomingAdm = incomingDet.administracion || getEmptyCandidateDetails(incomingCand).administracion;
   const preferIncoming = Boolean(options.preferIncomingContact);
   const summaryNotes: string[] = [];
 
@@ -940,43 +943,43 @@ export function mergeCandidateRecords(
     },
     administracion: {
       formRetencionesIrpf: mergedAdminDoc(
-        masterDet.administracion.formRetencionesIrpf,
-        incomingDet.administracion.formRetencionesIrpf
+        masterAdm.formRetencionesIrpf,
+        incomingAdm.formRetencionesIrpf
       ),
       dniEscaneado: mergedAdminDoc(
-        masterDet.administracion.dniEscaneado,
-        incomingDet.administracion.dniEscaneado
+        masterAdm.dniEscaneado,
+        incomingAdm.dniEscaneado
       ),
-      iban: pickBestText(masterDet.administracion.iban, incomingDet.administracion.iban),
+      iban: pickBestText(masterAdm.iban, incomingAdm.iban),
       certificadoBancario: mergedAdminDoc(
-        masterDet.administracion.certificadoBancario,
-        incomingDet.administracion.certificadoBancario
+        masterAdm.certificadoBancario,
+        incomingAdm.certificadoBancario
       ),
       certificadoDelitosSexuales: mergedAdminDoc(
-        masterDet.administracion.certificadoDelitosSexuales,
-        incomingDet.administracion.certificadoDelitosSexuales
+        masterAdm.certificadoDelitosSexuales,
+        incomingAdm.certificadoDelitosSexuales
       ),
       numSeguridadSocial: pickBestText(
-        masterDet.administracion.numSeguridadSocial,
-        incomingDet.administracion.numSeguridadSocial
+        masterAdm.numSeguridadSocial,
+        incomingAdm.numSeguridadSocial
       ),
       seguridadSocialAdjunto: mergedAdminDoc(
-        masterDet.administracion.seguridadSocialAdjunto,
-        incomingDet.administracion.seguridadSocialAdjunto
+        masterAdm.seguridadSocialAdjunto,
+        incomingAdm.seguridadSocialAdjunto
       ),
-      nif: mergedDni || pickBestText(masterDet.administracion.nif, incomingDet.administracion.nif),
+      nif: mergedDni || pickBestText(masterAdm.nif, incomingAdm.nif),
       nifAdjunto: mergedAdminDoc(
-        masterDet.administracion.nifAdjunto,
-        incomingDet.administracion.nifAdjunto
+        masterAdm.nifAdjunto,
+        incomingAdm.nifAdjunto
       ),
       driveSyncStatus:
-        masterDet.administracion.driveSyncStatus === 'sincronizado' ||
-        incomingDet.administracion.driveSyncStatus === 'sincronizado'
+        masterAdm.driveSyncStatus === 'sincronizado' ||
+        incomingAdm.driveSyncStatus === 'sincronizado'
           ? 'sincronizado'
           : 'pendiente',
       ultimaSincronizacionDrive: pickBestText(
-        masterDet.administracion.ultimaSincronizacionDrive,
-        incomingDet.administracion.ultimaSincronizacionDrive
+        masterAdm.ultimaSincronizacionDrive,
+        incomingAdm.ultimaSincronizacionDrive
       ),
       documentosAdicionales: Array.from(extraAdmDocsMap.values()),
     },

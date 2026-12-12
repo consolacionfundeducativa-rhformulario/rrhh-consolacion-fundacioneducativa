@@ -1,36 +1,19 @@
 import { CandidateDetailed, CriterioBaremacion, TipoPuestoCV, ValoracionAutomaticaInfo, PrioridadCriterio } from '../types';
 
 /**
+ * Cálculo aproximado de lo que encaja un CV con un puesto docente o PAS, sin vacante concreta.
+ * Ya no se enseña en la ficha (puntuaba con valores de partida inventados; auditoría, PR 10):
+ * solo lo usan la criba, como desempate, y la exportación del expediente a Drive.
+ */
+
+/**
  * Weights for priority calculation
  */
-export const PRIORITY_WEIGHTS: Record<PrioridadCriterio, number> = {
+const PRIORITY_WEIGHTS: Record<PrioridadCriterio, number> = {
   indispensable: 1.6,
   alta: 1.3,
   media: 1.0,
   baja: 0.6,
-};
-
-export const PRIORITY_LABELS: Record<PrioridadCriterio, { label: string; badge: string; desc: string }> = {
-  indispensable: {
-    label: 'Indispensable',
-    badge: 'bg-rose-100 text-rose-800 border-rose-300',
-    desc: 'Criterio esencial eliminatorio (peso x1.6)'
-  },
-  alta: {
-    label: 'Prioridad Alta',
-    badge: 'bg-amber-100 text-amber-900 border-amber-300',
-    desc: 'Criterio muy valorado por el centro (peso x1.3)'
-  },
-  media: {
-    label: 'Prioridad Estándar',
-    badge: 'bg-brand-100 text-brand-900 border-brand-300',
-    desc: 'Criterio habitual de baremación (peso x1.0)'
-  },
-  baja: {
-    label: 'Prioridad Baja',
-    badge: 'bg-neutral-100 text-neutral-700 border-neutral-300',
-    desc: 'Mérito secundario optativo (peso x0.6)'
-  },
 };
 
 function normalizeLangRank(raw?: string): number {
@@ -46,7 +29,7 @@ function normalizeLangRank(raw?: string): number {
 /**
  * Generates default criteria for CV Docentes
  */
-export function getDefaultDocenteCriteria(cand?: CandidateDetailed): CriterioBaremacion[] {
+function getDefaultDocenteCriteria(cand?: CandidateDetailed): CriterioBaremacion[] {
   const tit = cand?.titulacion;
   const primTit = (tit?.primeraTitulacion?.estudios || '').trim();
   const master = (tit?.master?.estudios || '').trim();
@@ -183,7 +166,7 @@ export function getDefaultDocenteCriteria(cand?: CandidateDetailed): CriterioBar
 /**
  * Generates default criteria for CV PAS (Personal de Administración y Servicios)
  */
-export function getDefaultPasCriteria(cand?: CandidateDetailed): CriterioBaremacion[] {
+function getDefaultPasCriteria(cand?: CandidateDetailed): CriterioBaremacion[] {
   const tit = cand?.titulacion;
   const primTit = (tit?.primeraTitulacion?.estudios || '').trim();
   const herramientas = (cand?.valoracion?.aspectosValorables?.competenciaDigital?.observaciones || '').trim();
@@ -250,7 +233,7 @@ export function getDefaultPasCriteria(cand?: CandidateDetailed): CriterioBaremac
 /**
  * Calculates the statistical automatic valuation from a set of criteria
  */
-export function calculateAutomaticValuation(
+function calculateAutomaticValuation(
   tipoPuesto: TipoPuestoCV,
   criterios: CriterioBaremacion[],
   comentarios?: string

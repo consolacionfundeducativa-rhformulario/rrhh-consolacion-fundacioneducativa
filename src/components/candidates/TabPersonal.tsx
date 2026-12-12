@@ -3,7 +3,7 @@ import { ExternalLink, FileText, ImagePlus, Trash2 } from 'lucide-react';
 import type { PersonalInfo } from '../../types';
 import { PROVINCIAS_ESPANA } from '../../data/candidateDetailsMock';
 import { extractTextFromFile } from '../../utils/documentTextExtractor';
-import { DEFAULT_PARENT_DRIVE_FOLDER_ID } from '../../services/googleDrive';
+import { candidateDriveLink } from './driveLink';
 import { Button, Section, buttonClasses } from '../ui';
 import { FIELD_CLASSES, FormField } from '../ui/Field';
 import { formatCount } from '../panel/panelDates';
@@ -62,9 +62,9 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, driveUrl, on
   const [photoError, setPhotoError] = React.useState<string | null>(null);
   const [isReadingCv, setIsReadingCv] = React.useState(false);
 
-  const drive = (driveUrl || '').trim();
-  const hasDriveLink = /^https?:\/\//i.test(drive) && !drive.includes(DEFAULT_PARENT_DRIVE_FOLDER_ID);
-  const driveIsFolder = /\/folders\//.test(drive);
+  const driveLink = candidateDriveLink(driveUrl);
+  const hasDriveLink = Boolean(driveLink);
+  const driveIsFolder = Boolean(driveLink?.isFolder);
   const cvText = (personal.cvTextoExtraido || '').trim();
 
   const handlePhotoUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -246,7 +246,7 @@ export const TabPersonal: React.FC<TabPersonalProps> = ({ personal, driveUrl, on
                 : 'No hay ningún CV enlazado en Drive.'}
             </p>
             {hasDriveLink ? (
-              <a href={drive} target="_blank" rel="noopener noreferrer" className={buttonClasses('secondary', 'sm')}>
+              <a href={driveLink?.href} target="_blank" rel="noopener noreferrer" className={buttonClasses('secondary', 'sm')}>
                 {driveIsFolder ? 'Abrir la carpeta' : 'Abrir el CV'}
                 <ExternalLink aria-hidden="true" />
               </a>

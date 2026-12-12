@@ -16,13 +16,13 @@ import { ActionMenu, type ActionMenuItem } from '../ui/ActionMenu';
 import { StatusDot } from '../ui/StatusLabel';
 import { displayCase, joinEs } from '../../utils/displayText';
 import { formatIsoDateEs, getCandidateNextCourseSummary } from '../../utils/nextCourseAlerts';
-import { DEFAULT_PARENT_DRIVE_FOLDER_ID } from '../../services/googleDrive';
 import {
   CANDIDATE_STATUS_LABEL,
   CANDIDATE_STATUS_OPTIONS,
   CANDIDATE_STATUS_TONE,
   languageLevel,
 } from './candidateStatus';
+import { candidateDriveLink } from './driveLink';
 
 export interface ProfileNeighbour {
   id: string;
@@ -82,13 +82,6 @@ function sentence(text?: string): string {
   return /[.!?…]$/.test(clean) ? clean : `${clean}.`;
 }
 
-/** Enlace de Drive que se puede abrir: el CV que subió con el formulario o su propia carpeta. */
-function driveLink(url?: string): { href: string; isFolder: boolean } | null {
-  const href = (url || '').trim();
-  if (!/^https?:\/\//i.test(href) || href.includes(DEFAULT_PARENT_DRIVE_FOLDER_ID)) return null;
-  return { href, isFolder: /\/folders\//.test(href) };
-}
-
 export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
   detailedData,
   name,
@@ -118,7 +111,7 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
   const statusLabel = CANDIDATE_STATUS_LABEL[status] || status;
   const nextCourse = getCandidateNextCourseSummary(detailedData);
   const history = detailedData.historialCursos || [];
-  const drive = driveLink(detailedData.driveFolderUrl);
+  const drive = candidateDriveLink(detailedData.driveFolderUrl);
 
   const idiomas = detailedData.titulacion?.idiomas;
   const languages = [

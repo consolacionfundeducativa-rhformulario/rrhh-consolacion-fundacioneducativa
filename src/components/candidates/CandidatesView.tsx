@@ -2656,13 +2656,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
             )}
 
             {activeTab === 5 && (
-              <TabValoracion
-                valoracion={currentDetailed.valoracion}
-                onChange={handleUpdateValoracion}
-                theme={theme}
-                candidate={currentDetailed}
-                onOpenPrintModal={openPrintForSection}
-              />
+              <TabValoracion valoracion={currentDetailed.valoracion} onChange={handleUpdateValoracion} />
             )}
 
             {activeTab === 6 && activeCand && (
@@ -2714,8 +2708,8 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
           isOpen={isPrintModalOpen}
           onClose={() => setIsPrintModalOpen(false)}
           candidate={currentDetailed}
-          theme={theme}
           initialSection={printInitialSection}
+          schoolLabel={getSchoolLabel}
         />
       )}
 

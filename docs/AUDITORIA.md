@@ -9,7 +9,8 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 > Numeración: aquí las PR se cuentan por bloques. En GitHub, la PR 1 es la #2, la PR 2 la #3, la
 > PR 3 la #4, las PR 4 y 5 (sistema de diseño: Panel y Vacantes) van juntas en la #5, la PR 6
 > (formulario de vacante y criba) es la #6, la PR 7 (directorio de Candidatos) es la #7, la PR 8
-> (ficha del aspirante) es la #8 y la PR 9 (pestañas de la ficha) es la #9.
+> (ficha del aspirante) es la #8, la PR 9 (pestañas de la ficha) es la #9 y la PR 10 (valoración e
+> impresión de la ficha) es la #10.
 
 ---
 
@@ -21,7 +22,7 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 | 2 | Carga relámpago: capa de datos con caché local, sincronización incremental y troceado del código | ✅ Hecho (PR 2) · falta ejecutar el SQL (§ 5) |
 | 3 | Motor de propuesta automática de candidatos: rápido, coherente y explicable | ✅ Hecho (PR 3) |
 | 4 | Sistema de diseño (1.ª parte): tokens, componentes base, Panel y barra lateral; copia de seguridad real | ✅ Hecho (PR 4) |
-| 5 | Sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ En curso: Vacantes (PR 5), formulario de vacante y criba (PR 6), directorio de Candidatos (PR 7), marco de la ficha con sus datos personales (PR 8) y las pestañas Titulación, Candidatura y Documentación (PR 9) hechos; siguen Valoración, Próximo curso y la ventana de ficha rápida (§ 6) |
+| 5 | Sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ En curso: Vacantes (PR 5), formulario de vacante y criba (PR 6), directorio de Candidatos (PR 7), marco de la ficha con sus datos personales (PR 8), las pestañas Titulación, Candidatura y Documentación (PR 9) y la Valoración con la ficha imprimible (PR 10) hechos; siguen Próximo curso, la ventana de ficha rápida y las altas (§ 6) |
 | 6 | Flujos de trabajo y simplificación de funciones (Ajustes, lo último) | Pendiente |
 | — | Autenticación y seguridad de acceso a datos (RLS) | 🕊️ Aplazado a petición del equipo: se revisará más adelante |
 
@@ -584,8 +585,63 @@ sale como «Sí, sin nivel» y, al cambiarlo a B2, sale la barra y la cabecera d
 «Descartar» lo deja como estaba; marcar un colegio o el certificado de delitos sexuales saca la
 barra (y la fecha de expedición, y «Ha entregado 1 de 6»); mirar sin tocar no la saca. Sin
 desbordes a 390 px en las tres pestañas. Flujos de la ficha (PR 8) y del directorio (PR 7), igual
-que antes. 0 escrituras y sin errores. Rastreo de tics en toda la aplicación: 223, 41 y 147 →
-**223, 40 y 142**.
+que antes; las únicas escrituras intentadas son las dos que la prueba de la PR 8 hace fallar a
+propósito. Sin errores. Rastreo de tics en toda la aplicación: 223, 41 y 147 → **223, 40 y 142**.
+
+### PR 10 · Candidatos: Valoración y ficha imprimible sin datos inventados (sistema de diseño, séptima parte)
+
+Objetivo: que la Valoración diga solo lo que alguien ha valorado y que la ficha impresa diga lo
+mismo que la pantalla, sin sellos, notas ni informes de ejemplo.
+
+| | Antes | Ahora |
+|---|---|---|
+| Entrevista | 3.508 fichas traen una entrevista que no ha ocurrido (la ponía la importación: la fecha del día, «Comité de Selección Colegios Consolación» y «En proceso») y la pestaña la enseñaba como hecha | Se enseña tal cual, con un aviso en ámbar: «Parece la entrevista que puso la importación: no consta que se haya hecho.» Fecha, resultado y quién entrevistó van en una fila; el tribunal se elige entre los examinadores de *Ajustes* |
+| Evaluaciones del tribunal | Cada evaluación sumaba 10 sobre 10: sus siete competencias venían fijas en 5 y no se podían mover. Sin motivos escritos, ponía «Evaluación registrada en el expediente.» | Una ventana común con quién evalúa, cargo, dictamen (Apto, Finalista o No apto) y motivos. Sin nota: la nota sale de las competencias. Las 4 evaluaciones reales («No apto», con sus motivos) se ven igual, sin el 10 |
+| Competencias y baremo | Las competencias sin valorar contaban como un cero (valorar una con un 5 daba un 1,4) y la cabecera enseñaba «Baremo: … / 10» calculado del CV aunque nadie hubiera baremado | Siete competencias de 1 a 5, con flechas del teclado y «Quitar». El baremo es la media de las valoradas, sobre 10, y dice cuántas son: «Baremo: 7 sobre 10, con 2 de las 7 competencias.» Sin valorar: «Sin valorar todavía.» |
+| Baremación automática del CV | Una segunda parte con deslizadores que puntuaba el CV con valores de partida inventados (un 6 sobre 10 en metodologías sin ningún dato) | Fuera de la ficha. El cálculo queda solo como desempate de la criba y en la exportación a Drive (§ 7) |
+| Informes | Tres informes con sus propios botones de imprimir | Tres campos (Recursos Humanos, Jefatura de etapa o tutoría y Dirección) que se guardan con la barra de la ficha |
+| Ficha imprimible | Imprimía «✓ Acreditada (10/10)», «Certificado Delitos Sexuales: ✓ Válido y Vigente» y «✓ Sincronizado» aunque no constara nada, un dictamen favorable de ejemplo y, donde faltaba un dato, «Grado Universitario», «B2», «CV_Oficial_Adjunto.pdf», «Convocatoria 2026» o «Comisión de Selección» | Una sola ventana, «Imprimir la ficha», con casillas para elegir las partes y «Ficha anónima» (sin nombre, foto, DNI, fecha de nacimiento ni contacto). El papel dice lo que dice la pantalla: «No consta» donde falta, las mismas notas en cursiva, «Entregado» o «Pendiente» en cada documento y «Sin valorar» en cada competencia |
+| Imprimir la valoración | Una ventana aparte que imprimía informes favorables escritos de antemano (uno con letras cirílicas) y dos evaluaciones inventadas, firmadas con nombres de personas | Fuera: *Más → Imprimir solo la valoración* abre la misma ventana con esa parte marcada |
+
+**Arreglos**
+- Las fichas que llegan por el formulario no traen valoración ni documentación (21 hoy). La pestaña
+  y la impresión anteriores fallaban al abrirlas, y la fusión de duplicados también; ahora se ven
+  vacías.
+- La plantilla de las fichas sin valoración ponía como fecha de entrevista la del día, y la
+  importación de CSV, además, el comité genérico. Ya no ponen nada. La copia local del navegador
+  guardaba esas fechas: sube de versión (`CANDIDATE_RECORD_VERSION` = 2) y cada navegador rehace su
+  copia al abrir la aplicación, en segundo plano. Cuatro fichas creadas desde la aplicación el 7 y
+  el 8 de diciembre ya guardaron esa fecha (§ 7).
+- PDF descargado: cada elemento salía con el color del siguiente (html2pdf envuelve la hoja en un
+  contenedor y los colores se copiaban por posición), así que las etiquetas salían en gris, los
+  datos en negro al revés y las líneas en negro. Pasaba en **todos los PDF de la aplicación** y se
+  arregla en `pdfExport.ts`. En la ficha, además, los saltos de página caen entre filas (antes
+  cortaban una línea) y un título no se queda solo al pie de una página.
+- Imprimir: la cabecera de la ficha desaparecía (la hoja de estilos de impresión oculta los
+  `<header>` de la aplicación) y el navegador proponía guardar el PDF como «Impresión Oficial ·
+  Colegios Consolación». Ahora sale la cabecera y el nombre propuesto es el de la ficha.
+
+**Piezas nuevas**: `candidates/valoracionModel.ts` (competencias, resultados, dictámenes y baremo,
+los mismos en la pestaña y en el papel), `candidates/contractDocuments.ts` (los seis documentos del
+contrato) y `candidates/driveLink.ts` (enlace del CV en Drive, sin la carpeta general).
+`exportElementToPdf` acepta `pagebreakMode` y `printElementCleanly`, un título.
+
+**Más ligero**: Valoración pasa de 1.099 a 430 líneas y la ficha imprimible de 897 a 578; se borra la
+ventana de imprimir la valoración (628). La parte de Candidatos, de 244 a 197 KB.
+
+**Verificación**: `tsc --noEmit` ✔ · `vite build` ✔ · pruebas en el navegador con los datos reales y
+las escrituras bloqueadas ✔ (111 comprobaciones): el aviso de la entrevista importada sale y se va
+al quitar el comité o cambiar el resultado; puntuar saca la barra y el baremo («8 sobre 10, con 1
+de las 7»), las flechas del teclado mueven la puntuación, «Quitar» y «Descartar» la deshacen; la
+ventana de evaluación pide quién y dictamen, se cierra con Escape y devuelve el foco; añadir y
+quitar una evaluación o escribir un informe saca la barra. Una ficha nueva del formulario abre
+Valoración y Documentación vacías y se imprime con seis «Pendiente» y la fecha «No consta». Las
+evaluaciones reales del curso 2027/28 se ven y se imprimen con su dictamen. Ficha imprimible:
+ninguno de los textos de relleno; la ficha anónima no lleva DNI ni apellidos y su PDF se llama con
+la referencia; sin partes marcadas no se puede imprimir; Escape cierra. El PDF y la impresión del
+navegador, revisados página a página. Sin desbordes a 390 px. Flujos de las PR 7, 8 y 9, igual que
+antes; las únicas escrituras intentadas son las dos que la prueba de la PR 8 hace fallar a propósito.
+Sin errores. Rastreo de tics en toda la aplicación: 223, 40 y 142 → **205, 32 y 136**.
 
 ---
 
@@ -666,6 +722,16 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   aunque no sea una de sus opciones, para no enseñar otro en su lugar.
 - La ficha no guarda copias de documentos ni datos bancarios: anota lo que se ha entregado y enlaza
   la carpeta de Drive.
+- Una nota, una media o un baremo solo aparecen si alguien ha puntuado. Lo que no se ha valorado
+  dice «Sin valorar» y no cuenta como un cero.
+- **El papel dice lo mismo que la pantalla.** Una ficha imprimible enseña lo guardado, con «No
+  consta» donde falta y las mismas notas; nunca sellos («✓ Válido»), notas ni textos escritos de
+  antemano. Se eligen las partes que salen y, si hace falta, que salga anónima.
+- Para imprimir, `printElementCleanly(hoja, orientación, título)`: el título es el nombre que el
+  navegador propone al guardar en PDF. Un `<header>` dentro de la hoja lleva la clase
+  `print-header`, o la impresión lo oculta. Para descargar el PDF, `exportElementToPdf` con
+  `pagebreakMode: ['css', 'legacy']` si la hoja marca sus filas con `break-inside-avoid`; cada fila
+  es un bloque propio, porque dentro de una rejilla html2pdf no sabe pasarla a la página siguiente.
 - **Lo que exporta `ui/index.ts` entra en el JavaScript inicial.** Las piezas grandes (ventana,
   menú, campos) se importan por su ruta desde las pantallas que se cargan aparte.
 - **Textos**: los títulos escritos en mayúsculas se muestran en tipo oración con
@@ -678,16 +744,16 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
 1. ~~Vacantes (docentes y no docentes)~~: hecho en la PR 5.
 2. ~~Formulario de vacante y criba~~: hecho en la PR 6. Queda trocear el formulario (2.726 líneas)
    en bloques y repasar las fichas imprimibles, que se dejan para el paso de impresión.
-3. Candidatos: ~~directorio~~ (hecho en la PR 7), ~~marco de la ficha y datos personales~~ (PR 8)
-   y ~~Titulación, Candidatura y Documentación~~ (PR 9). Quedan:
-   - **Valoración**: cada evaluación que se añade suma 10 sobre 10 (las competencias están fijas
-     en 5 y no se pueden mover); la cabecera enseña un «Baremo: … / 10» que se calcula solo aunque
-     nadie haya baremado; y 3.518 fichas traen una entrevista que nadie ha hecho (la pone la
-     importación, § 7). Hay que decir «Sin valorar», no presentar esa entrevista como hecha y
-     decidir si el baremo automático con deslizadores tiene sentido.
+3. Candidatos: ~~directorio~~ (hecho en la PR 7), ~~marco de la ficha y datos personales~~ (PR 8),
+   ~~Titulación, Candidatura y Documentación~~ (PR 9) y ~~Valoración y ficha imprimible~~ (PR 10).
+   Quedan:
    - **Próximo curso** (`TabIncluirBolsa`, 970 líneas) y la ventana de vista previa de un candidato
      (`CandidateModal`, que aún enseña la nota de relleno).
    - Las altas: nuevo candidato, importar desde CSV, Formularios Google y la ventana de duplicados.
+     La plantilla de una ficha sin datos (`getEmptyCandidateDetails`) aún pone etapa «Secundaria»,
+     vacante «Docencia» y «Alta Manual» cuando no constan, y la referencia «Ref: 01/2026».
+   - Las demás fichas imprimibles (listado del directorio, vacante, criba, comparar e informes)
+     con las reglas de la PR 10; sus PDF ya salen con los colores bien.
 4. Calendario (la cabecera se parte en dos líneas), Informes (botones de siete colores), Comparar
    (pestañas de colores que se desbordan), Archivo («1 cursos registrados»; «Borrado total» en la
    cabecera, demasiado a mano) y la búsqueda por palabras.
@@ -761,13 +827,28 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   Los idiomas y las menciones no se pueden arreglar con seguridad sin el CSV original.
 - **La importación de CSV (`csvParser.ts`) rellena lo que falta con datos de ejemplo**: teléfono
   600000000, correo `{DNI}@consolacion.edu`, 3 años de experiencia si no consta el año del título,
-  «Grado Universitario», nota 4,8, un nombre de archivo de CV hecho con el nombre de la persona y una entrevista que no ha
-  ocurrido (fecha del día de la importación, «Comité de Selección Colegios Consolación», «En
-  Proceso»). Por eso 3.518 fichas traen esa entrevista, 3.335 con la misma fecha. Se quita con las
-  altas; la pestaña Valoración no debe presentarla como hecha.
+  «Grado Universitario», nota 4,8 y un nombre de archivo de CV hecho con el nombre de la persona.
+  Se quita con las altas. La entrevista que no había ocurrido (la fecha del día, «Comité de
+  Selección Colegios Consolación» y «En Proceso») ya no la pone (PR 10), pero está en 3.508 fichas;
+  la pestaña Valoración la enseña con un aviso.
+
+  **Reparación propuesta para la entrevista (no aplicada: espera el visto bueno del equipo).** Con
+  la misma copia previa:
+  4. Vaciar la fecha y el tribunal de la entrevista importada (3.508 fichas: resultado «En Proceso»
+     y solo ese comité) y la fecha de las 4 fichas creadas desde la aplicación que guardaron la del
+     día de su alta (resultado «En Proceso», sin tribunal y la fecha igual al alta).
 - El script de Google Forms (`supabase.ts`) y la importación de CSV (`csvParser.ts`) ponen
   `bilingual_level = C1` cuando hay valenciano o catalán, aunque no conste el inglés, y si no hay
   CV dejan como enlace de Drive la carpeta general. Se corrige con *Ajustes* y las altas.
+- Las 25 fichas que llegan por el formulario comparten la referencia «Ref: GF/2026»: su ficha
+  anónima no se puede devolver a su aspirante. Conviene numerarlas al llegar (altas).
+- **La criba desempata con el baremo automático del CV** (`buildValoracionAutomatica`, peso 0,5 o
+  0,2), que parte de valores inventados (un 6 sobre 10 en metodologías sin ningún dato). Ya no se
+  enseña en la ficha; la exportación a Drive de *Ajustes* también lo usa. Revisar si el desempate
+  debe ser solo con datos que consten, con Ajustes.
+- La búsqueda por palabras indexa la entrevista importada («Entrevistadores: Comité de
+  Selección…»): buscar «comité» devuelve casi todas las fichas. Se arregla con la reparación 4 o
+  con la búsqueda.
 - 18 fichas tienen en la lista un nombre distinto del de sus datos personales (y una, las mismas
   palabras en otro orden). La cabecera de la ficha usa el de la lista; al cambiar el nombre en la
   ficha y guardar, se igualan.

@@ -114,7 +114,7 @@ export function getEmptyCandidateDetails(candidate?: Candidate | null): Candidat
     },
     valoracion: {
       entrevista: {
-        fecha: new Date().toISOString().split('T')[0],
+        fecha: '',
         entrevistadores: [],
         resultado: 'En Proceso'
       },
