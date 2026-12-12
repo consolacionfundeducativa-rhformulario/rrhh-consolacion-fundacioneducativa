@@ -48,7 +48,7 @@ import { Button } from '../ui';
 import { FIELD_CLASSES, SearchField, Select } from '../ui/Field';
 import { ToggleChip } from '../ui/ToggleChip';
 import { useDialogPanel } from '../ui/useDialogPanel';
-import { displayCase, isPlaceholderValue, yearsLabel } from '../../utils/displayText';
+import { displayCase, experienceLabel, isPlaceholderValue, yearsLabel } from '../../utils/displayText';
 import { schoolShortName } from '../../utils/schoolDisplay';
 import { vacancyTitle } from '../../utils/vacancyDisplay';
 
@@ -1018,6 +1018,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                             title={
                               [
                                 ev.hasCatalan ? `Catalán o valenciano: ${ev.catalanLevel}` : null,
+                                ev.catalanUnverified ? 'Catalán o valenciano sin comprobar: no consta en la ficha importada' : null,
                                 ev.hasIngles ? `Inglés: ${ev.inglesLevel}` : null,
                                 ev.hasFrances ? `Francés: ${ev.francesLevel}` : null,
                               ]
@@ -1045,8 +1046,16 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                             <span className="text-neutral-500">({ev.residenceProximityLabel})</span>
                           )}
                         </span>
-                        <span>{yearsLabel(ev.candidateExperienceYears)} de experiencia</span>
+                        <span>{experienceLabel(ev.candidateExperienceYears)}</span>
                         {!isPasVacancy && ev.hasCatalan && <span>Catalán o valenciano: {ev.catalanLevel}</span>}
+                        {!isPasVacancy && ev.catalanUnverified && (
+                          <span
+                            className="text-amber-800"
+                            title="La ficha se importó con los idiomas corridos y no trae el valenciano. Compruébalo en el CV."
+                          >
+                            Catalán o valenciano sin comprobar
+                          </span>
+                        )}
                         {!isPasVacancy && ev.hasIngles && <span>Inglés: {ev.inglesLevel}</span>}
                         {!isPasVacancy && ev.hasFrances && <span>Francés: {ev.francesLevel}</span>}
                       </div>

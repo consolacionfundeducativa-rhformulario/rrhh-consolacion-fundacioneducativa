@@ -17,7 +17,15 @@ import {
   isDocumentDelivered,
 } from './contractDocuments';
 import { candidateDriveLink } from './driveLink';
-import { languageValueLabel, masterHint, practicasCentreHint, secondDegreeHint, vacancyHint, yearHint } from './fichaHints';
+import {
+  languagesNote,
+  languageValueLabel,
+  masterHint,
+  practicasCentreHint,
+  secondDegreeHint,
+  vacancyHint,
+  yearHint,
+} from './fichaHints';
 import {
   COMPETENCIAS,
   EMPTY_VALORACION,
@@ -393,6 +401,7 @@ export const CandidatePrintModal: React.FC<CandidatePrintModalProps> = ({
                 <Row>
                   <Item
                     label="Idiomas"
+                    note={languagesNote(idiomas)}
                     value={
                       languages.length
                         ? languages.map(([label, value]) => (

@@ -100,7 +100,7 @@ import { Switch } from '../ui/Switch';
 import { ToggleChip } from '../ui/ToggleChip';
 import { useDialogPanel } from '../ui/useDialogPanel';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { isPlaceholderValue, joinEs, yearsLabel } from '../../utils/displayText';
+import { experienceLabel, isPlaceholderValue, joinEs, yearsLabel } from '../../utils/displayText';
 import { schoolShortName } from '../../utils/schoolDisplay';
 import { vacancyRequirements, vacancyTitle } from '../../utils/vacancyDisplay';
 
@@ -2607,10 +2607,10 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-600">
                                     {!isPasVacancy ? (
                                       <span className="truncate">
-                                        {ev.candidateTitulacion}, {yearsLabel(ev.candidateExperienceYears)} de experiencia
+                                        {ev.candidateTitulacion}, {experienceLabel(ev.candidateExperienceYears).toLowerCase()}
                                       </span>
                                     ) : (
-                                      <span className="truncate">{yearsLabel(ev.candidateExperienceYears)} de experiencia</span>
+                                      <span className="truncate">{experienceLabel(ev.candidateExperienceYears)}</span>
                                     )}
                                     <span className="inline-flex shrink-0 items-center gap-1 text-xs text-neutral-600">
                                       <MapPin className="size-3.5 text-neutral-400" aria-hidden="true" />

@@ -27,6 +27,7 @@ import {
 } from './multilingualMatch';
 import { extractBestSnippet } from './candidateKeywordSearch';
 import { compareCandidateRegistrationDateDesc } from './candidateDateSort';
+import { hasShiftedLanguages, isEnglishMention, isMagisterioMention } from './importedFields';
 
 export type VacancyMatchTarget = Omit<VacancyItem, 'etapa' | 'prioridad'> & {
   etapa: VacancyEtapa | string;
@@ -83,6 +84,11 @@ export interface CandidateVacancyEvaluation {
   // Criterio 6: Idiomas (Catalán/Valenciano + Capacitació, Inglés, Francés)
   passesCatalan: boolean;
   hasCatalan: boolean;
+  /**
+   * La vacante pide catalán o valenciano y la ficha, importada con los idiomas corridos, no trae
+   * ninguno: no se puede comprobar y no descarta. En la lista va detrás de quien sí lo acredita.
+   */
+  catalanUnverified: boolean;
   catalanLevel: string;
   hasCapacitacion: boolean;
   passesIngles: boolean;
@@ -457,34 +463,70 @@ function isNegativeOrEmpty(val?: string): boolean {
   );
 }
 
+/** Etiqueta de nivel de idioma («Inglés No», «Valenciano C1»), no de titulación ni de mención. */
+const LANGUAGE_LEVEL_TAG_RE = /^(ingl[eé]s|franc[eé]s|catal[aá]n|valenciano)\s/i;
+
 function cleanLanguageLevel(val?: string): string {
   const trimmed = (val || '').trim();
   if (isNegativeOrEmpty(trimmed)) return '';
   return trimmed;
 }
 
-function hasValidEnglishCredential(
-  inglesRaw?: string,
-  bilingualRaw?: string,
-  tags: string[] = []
-): { hasIngles: boolean; level: string } {
-  const raw = cleanLanguageLevel(inglesRaw) || cleanLanguageLevel(bilingualRaw);
-  const combined = norm(`${raw} ${tags.join(' ')}`);
+/** Quien certifica el inglés: exámenes y entidades que acreditan un nivel. */
+const ENGLISH_CERT_RE =
+  /cambridge|trinity|aptis|toefl|toeic|ielts|linguaskill|l[ae]nguage ?cert|anglia|oxford|pearson|\bpte\b|british council|escuela oficial|\beoi\b|first certificate|advanced|proficiency|cacles|\bacles\b/;
+/** Titulaciones y menciones de inglés. */
+const ENGLISH_DEGREE_RE =
+  /filologia inglesa|filologia anglesa|estudios ingleses|estudis anglesos|lengua y literatura inglesas|english studies|mencio\w*\W+(en\W+)?(lengua extranjera\W+|llengua estrangera\W+)?(ingles|angles)|lengua extranjera\W+ingles|llengua (estrangera\W+)?anglesa/;
 
+/**
+ * Inglés: el nivel que consta en la ficha (Titulación, idiomas); un A1 o A2 no basta. Si no hay
+ * nivel, valen otras pruebas que también constan en ella: una etiqueta con nivel, la mención o la
+ * titulación de inglés, o quién lo certifica.
+ * En las fichas con los idiomas corridos (`hasShiftedLanguages`), el nivel de inglés está en la
+ * casilla de francés, y el «Sí» o «No» de inglés (y su etiqueta) no cuenta: parece la respuesta a DECA.
+ * El nivel bilingüe del resumen no cuenta: la importación antigua ponía B2, o C1 por tener valenciano,
+ * sin que la persona hubiera indicado su inglés.
+ */
+function hasValidEnglishCredential(input: {
+  level?: string;
+  levelInFrenchBox: boolean;
+  certificacion?: string;
+  masterStudies?: string;
+  degreesNorm: string;
+  tags: string[];
+}): { hasIngles: boolean; level: string } {
+  const raw = cleanLanguageLevel(input.level);
   if (raw) {
+    const shown = input.levelInFrenchBox ? `${raw} (en la casilla de francés)` : raw;
     const u = raw.toUpperCase();
     // Require at least B1/B2/C1/C2/Nativo/Bilingüe/First/Advanced/Proficiency/Sí
     if (/(B1|B2|C1|C2|NATIV|BILING|FIRST|ADVANCED|PROFICIENCY|APTIS|TOEFL|IELTS|CAMBRIDGE|EOI|^S[IÍ]$)/.test(u)) {
-      return { hasIngles: true, level: raw };
+      return { hasIngles: true, level: shown };
     }
     if (/(A1|A2)/.test(u)) {
-      return { hasIngles: false, level: `${raw} (insuficiente)` };
+      return { hasIngles: false, level: `${shown} (insuficiente)` };
     }
-    return { hasIngles: true, level: raw };
+    return { hasIngles: true, level: shown };
   }
 
-  if (/(ingles|english)\s*(b1|b2|c1|c2|nativ|biling)/i.test(combined)) {
+  const tagsNorm = norm(input.tags.join(' | '));
+  const tagLevelRe = input.levelInFrenchBox
+    ? /(ingles|english)\s*(b1|b2|c1|c2|nativ|biling)/
+    : /(ingles|english)\s*(b1|b2|c1|c2|nativ|biling|si\b)/;
+  if (tagLevelRe.test(tagsNorm)) {
     return { hasIngles: true, level: 'Acreditado' };
+  }
+  if (input.tags.some((t) => /^esp\b/i.test(t.trim()) && isEnglishMention(t)) || isEnglishMention(input.masterStudies)) {
+    return { hasIngles: true, level: 'Mención de Inglés' };
+  }
+  if (ENGLISH_DEGREE_RE.test(input.degreesNorm)) {
+    return { hasIngles: true, level: 'Titulación de inglés' };
+  }
+  const cert = norm(input.certificacion);
+  if (ENGLISH_CERT_RE.test(cert) && !(/valencia|catala|frances|aleman|italia/.test(cert) && !/ingles|english/.test(cert))) {
+    if (/\b(a1|a2)\b/.test(cert)) return { hasIngles: false, level: 'Certificado A1 o A2 (insuficiente)' };
+    return { hasIngles: true, level: 'Certificado, sin nivel' };
   }
 
   return { hasIngles: false, level: '' };
@@ -494,8 +536,9 @@ function hasValidCatalanValencianoCredential(
   catalanRawInput?: string,
   valencianoRawInput?: string,
   certificadoCapacitacion?: boolean,
-  tags: string[] = []
-): { hasCatalan: boolean; level: string; hasCapacitacion: boolean } {
+  tags: string[] = [],
+  languagesShifted = false
+): { hasCatalan: boolean; level: string; hasCapacitacion: boolean; unverified: boolean } {
   const catRaw = cleanLanguageLevel(catalanRawInput);
   const valRaw = cleanLanguageLevel(valencianoRawInput);
   const hasCapacitacion =
@@ -514,8 +557,11 @@ function hasValidCatalanValencianoCredential(
 
   const hasCatalan = Boolean(validCat || validVal || hasCapacitacion || hasTag);
   const level = parts.length > 0 ? parts.join(', ') : hasTag ? 'Acreditado' : '';
+  // Con los idiomas corridos, el valenciano muchas veces no llegó a importarse: sin ningún dato de
+  // catalán o valenciano no se puede comprobar, y no descarta (como la residencia).
+  const unverified = languagesShifted && !hasCatalan;
 
-  return { hasCatalan, level, hasCapacitacion };
+  return { hasCatalan, level: unverified ? 'sin comprobar' : level, hasCapacitacion, unverified };
 }
 
 function hasValidFrenchCredential(
@@ -949,6 +995,10 @@ export function compareCandidateEvaluations(
   // Especificidad de Colegio y cercanía de residencia
   if (b.zonePriority !== a.zonePriority) {
     return b.zonePriority - a.zonePriority;
+  }
+  // Catalán o valenciano acreditado antes que sin comprobar
+  if (a.catalanUnverified !== b.catalanUnverified) {
+    return a.catalanUnverified ? 1 : -1;
   }
   if (b.residenceProximityTier !== a.residenceProximityTier) {
     return b.residenceProximityTier - a.residenceProximityTier;
@@ -1463,8 +1513,8 @@ interface CandidateMatchProfile {
   degreeAndVacanteNorm: string;
   pasAndProfileTextNorm: string;
   engCheck: { hasIngles: boolean; level: string };
-  catCheck: { hasCatalan: boolean; level: string; hasCapacitacion: boolean };
-  frCheck: { hasFrances: boolean; level: string };
+  catCheck: { hasCatalan: boolean; level: string; hasCapacitacion: boolean; unverified: boolean };
+  frCheck: { hasFrances: boolean; level: string; unverified: boolean };
   hasDeca: boolean;
   langFlags: LanguageFlags;
   languagesCount: number;
@@ -1693,6 +1743,7 @@ function buildCandidateMatchProfile(
   const degreeTextNorm = norm(
     [tit1, tit2, healedSummary.education, healedSummary.specialty, cvTexto].join(' | ')
   );
+  const tags = healedSummary.tags || [];
   const academicCredentialsNorm = norm(
     [
       tit1,
@@ -1701,32 +1752,41 @@ function buildCandidateMatchProfile(
       healedSummary.education,
       healedSummary.specialty,
       cvTexto,
-      ...(healedSummary.tags || []),
+      // Las etiquetas de nivel de idioma («Inglés No», «Valenciano C1») no son una titulación.
+      ...tags.filter((t) => !LANGUAGE_LEVEL_TAG_RE.test(t.trim())),
     ].join(' | ')
   );
 
   // Idiomas y DECA (también apoyan especialidades de lengua y Religión)
-  const engCheck = hasValidEnglishCredential(
-    healedDetailed.titulacion?.idiomas?.ingles,
-    healedSummary.bilingualLevel,
-    healedSummary.tags || []
-  );
+  const idiomas = healedDetailed.titulacion?.idiomas;
+  const languagesShifted = hasShiftedLanguages(idiomas?.ingles);
+  const engCheck = hasValidEnglishCredential({
+    level: languagesShifted ? idiomas?.frances : idiomas?.ingles,
+    levelInFrenchBox: languagesShifted,
+    certificacion: idiomas?.certificacionIngles,
+    masterStudies: masterStr,
+    degreesNorm: norm([tit1, tit2, masterStr].join(' | ')),
+    tags,
+  });
   const catCheck = hasValidCatalanValencianoCredential(
-    healedDetailed.titulacion?.idiomas?.catalan,
-    healedDetailed.titulacion?.idiomas?.valenciano,
-    healedDetailed.titulacion?.idiomas?.certificadoCapacitacion,
-    healedSummary.tags || []
+    idiomas?.catalan,
+    idiomas?.valenciano,
+    idiomas?.certificadoCapacitacion,
+    tags,
+    languagesShifted
   );
-  const frCheck = hasValidFrenchCredential(
-    healedDetailed.titulacion?.idiomas?.frances,
-    healedSummary.tags || []
-  );
+  // Con los idiomas corridos, la casilla de francés trae el inglés: el francés no se puede comprobar.
+  const frCheck = languagesShifted
+    ? { hasFrances: false, level: 'sin comprobar', unverified: true }
+    : { ...hasValidFrenchCredential(idiomas?.frances, tags), unverified: false };
   const hasDeca =
     Boolean(healedDetailed.titulacion?.master?.deca) ||
     (healedSummary.tags || []).some((t) => /\bdeca\b/i.test(t));
 
+  // Una mención de Magisterio en el campo del máster (importación antigua) no es un máster.
+  const masterIsMention = isMagisterioMention(masterStr);
   const hasMaster =
-    (!isNegativeOrEmpty(masterStr) && masterStr.length > 2) ||
+    (!isNegativeOrEmpty(masterStr) && masterStr.length > 2 && !masterIsMention) ||
     /master.*profesorado|master.*professorat|master.*formacion.*profesor|master.*formacio.*professor|master.*secundaria|master.*educacion secundaria|master.*educacio secundaria|\bmupes\b|\bmaes\b|\bcap\b|certificado de aptitud pedagogica|certificat d aptitud pedagogica|habilitacion docente|habilitacio docent/.test(
       academicCredentialsNorm
     );
@@ -1780,7 +1840,7 @@ function buildCandidateMatchProfile(
       (catCheck.hasCapacitacion ? 0.5 : 0),
     roleProfile: classifyCandidateRoleProfile(healedSummary, healedDetailed),
     hasMaster,
-    masterLabel: !isNegativeOrEmpty(masterStr)
+    masterLabel: !isNegativeOrEmpty(masterStr) && !masterIsMention
       ? masterStr
       : hasMaster
       ? 'Máster/CAP detectado'
@@ -2222,9 +2282,11 @@ function evaluateProfileForVacancy(p: CandidateMatchProfile, ctx: VacancyMatchCo
   // CRITERIO 6: IDIOMAS (no aplica en Perfiles y PAS / No Docentes)
   // --------------------------------------------------------------------------
   const { catCheck, engCheck, frCheck } = p;
-  const passesCatalan = isPasVacancy || !vacancy.requiereCatalan || catCheck.hasCatalan;
+  // Ficha importada con los idiomas corridos y sin catalán ni valenciano: no descarta, sin comprobar.
+  const catalanUnverified = !isPasVacancy && Boolean(vacancy.requiereCatalan) && catCheck.unverified;
+  const passesCatalan = isPasVacancy || !vacancy.requiereCatalan || catCheck.hasCatalan || catalanUnverified;
   const passesIngles = isPasVacancy || !vacancy.requiereIngles || engCheck.hasIngles;
-  const passesFrances = isPasVacancy || !vacancy.requiereFrances || frCheck.hasFrances;
+  const passesFrances = isPasVacancy || !vacancy.requiereFrances || frCheck.hasFrances || frCheck.unverified;
   const passesIdiomas = isPasVacancy || (passesCatalan && passesIngles && passesFrances);
   const languagesCount = p.languagesCount;
   const passesRequisitos = isPasVacancy ? true : passesMaster && passesIdiomas;
@@ -2234,7 +2296,8 @@ function evaluateProfileForVacancy(p: CandidateMatchProfile, ctx: VacancyMatchCo
   // --------------------------------------------------------------------------
   const candidateExperienceYears = p.candidateExperienceYears;
   const requiredExperienceYears = ctx.requiredExperienceYears;
-  const passesExperiencia = candidateExperienceYears >= requiredExperienceYears;
+  // Sin experiencia anotada no se puede comprobar, y no descarta (como la residencia).
+  const passesExperiencia = candidateExperienceYears === 0 || candidateExperienceYears >= requiredExperienceYears;
 
   // --------------------------------------------------------------------------
   // RESULTADO GLOBAL Y PUNTUACIÓN COMBINADA
@@ -2383,6 +2446,7 @@ function evaluateProfileForVacancy(p: CandidateMatchProfile, ctx: VacancyMatchCo
     hasDeca: p.hasDeca,
     passesCatalan,
     hasCatalan: catCheck.hasCatalan,
+    catalanUnverified,
     catalanLevel: catCheck.level,
     hasCapacitacion: catCheck.hasCapacitacion,
     passesIngles,

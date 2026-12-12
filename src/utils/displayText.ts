@@ -78,3 +78,8 @@ export function joinEs(items: string[]): string {
 export function yearsLabel(years: number): string {
   return years === 1 ? '1 año' : `${years} años`;
 }
+
+/** La experiencia tal como consta: «3 años de experiencia», o «Experiencia sin indicar» si no hay ninguna anotada. */
+export function experienceLabel(years: number): string {
+  return years > 0 ? `${yearsLabel(years)} de experiencia` : 'Experiencia sin indicar';
+}
