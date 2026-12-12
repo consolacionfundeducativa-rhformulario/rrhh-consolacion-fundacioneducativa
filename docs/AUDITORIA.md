@@ -10,8 +10,8 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 > PR 3 la #4, las PR 4 y 5 (sistema de diseño: Panel y Vacantes) van juntas en la #5, la PR 6
 > (formulario de vacante y criba) es la #6, la PR 7 (directorio de Candidatos) es la #7, la PR 8
 > (ficha del aspirante) es la #8, la PR 9 (pestañas de la ficha) es la #9, la PR 10 (valoración e
-> impresión de la ficha) es la #10, la PR 11 (la criba con las fichas importadas) es la #11 y la
-> PR 12 (Próximo curso) es la #12.
+> impresión de la ficha) es la #10, la PR 11 (la criba con las fichas importadas) es la #11, la
+> PR 12 (Próximo curso) es la #12 y la PR 13 (los documentos de Drive a la vista) es la #13.
 
 ---
 
@@ -20,7 +20,7 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 | # | Bloque | Estado |
 |---|--------|--------|
 | 1 | Limpieza del repositorio y protección de datos personales | ✅ Hecho (PR 1) |
-| 2 | Carga relámpago: capa de datos con caché local, sincronización incremental y troceado del código | ✅ Hecho (PR 2) · falta ejecutar el SQL (§ 5) |
+| 2 | Carga relámpago: capa de datos con caché local, sincronización incremental y troceado del código | ✅ Hecho (PR 2) · SQL aplicado el 12/12/2026 (§ 5) |
 | 3 | Motor de propuesta automática de candidatos: rápido, coherente y explicable | ✅ Hecho (PR 3) · lee bien las fichas importadas (PR 11) |
 | 4 | Sistema de diseño (1.ª parte): tokens, componentes base, Panel y barra lateral; copia de seguridad real | ✅ Hecho (PR 4) |
 | 5 | Sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ En curso: Vacantes (PR 5), formulario de vacante y criba (PR 6), directorio de Candidatos (PR 7), marco de la ficha con sus datos personales (PR 8), las pestañas Titulación, Candidatura y Documentación (PR 9), la Valoración con la ficha imprimible (PR 10) y Próximo curso (PR 12) hechos; siguen las altas (§ 6) |
@@ -45,9 +45,13 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 
 **Recomendación (en este orden):**
 
-1. **Hacer el repositorio privado ya.** GitHub → repositorio → *Settings* → *General* → *Danger
-   Zone* → *Change repository visibility* → *Make private*. El propietario es una cuenta personal,
-   así que Vercel sigue desplegando sin cambios.
+1. **Hacer el repositorio privado**, pero no antes de cambiar cómo se publica. GitHub → repositorio →
+   *Settings* → *General* → *Danger Zone* → *Change repository visibility* → *Make private*.
+   ⚠️ Corrección (12/12/2026): en el plan gratuito de Vercel, con el repositorio privado solo se
+   publican los commits de la cuenta dueña del equipo de Vercel ([docs](https://vercel.com/docs/git),
+   «Using Hobby teams»), y los cambios de estas PR los firma otra cuenta de GitHub. Hecho privado sin
+   más, la aplicación dejaría de actualizarse. Se resuelve con el bloque de autenticación: que
+   publique la propia cuenta de Vercel, que firme la cuenta dueña o pasar a Pro.
 2. **Purgar el historial** con `git filter-repo` y forzar la subida de `main`. Esto reescribe el
    historial y hay que autorizarlo expresamente; si se autoriza, se hace desde aquí.
    Después, pedir a GitHub Support que elimine las vistas en caché y las referencias de PR antiguas.
@@ -762,9 +766,40 @@ enseña los 6 avisos (antes, 1); abrir uno del curso 2027/28 pasa a ese curso, a
 Próximo curso y la enseña en la bolsa. Sin errores. Rastreo de tics en toda la aplicación: 205, 32
 y 136 → **200, 31 y 130**.
 
+### PR 13 · Candidatos: los documentos de Drive a la vista
+
+Objetivo: abrir el PDF que cada aspirante mandó con el formulario sin buscarlo, desde la lista o desde
+la ficha.
+
+**Qué se encontró** (contado sin abrir ningún dato): el formulario tiene una sola pregunta para subir
+archivos, «Mi CV», y cada respuesta trae un archivo (162 de 162 en el registro del formulario). Las
+3.537 fichas guardan el enlace a su PDF (3.535) o a su carpeta (2). Además, 13 fichas tienen 14
+enlaces de Drive a otros archivos pegados en los comentarios de la candidatura. Ninguna tiene
+documentos leídos de Drive (`driveIndexedDocs`).
+
+| | Antes | Ahora |
+|---|---|---|
+| Lista de Candidatos | Para ver el CV había que abrir la ficha y buscarlo en «Más» | Cada fila lleva «CV» (o «Carpeta») junto al «⋯»: abre el PDF en Drive, en otra pestaña, sin abrir la ficha |
+| Cabecera de la ficha | «Abrir el CV en Drive», escondido en «Más» | «Ver el CV» a la vista, junto al estado. Si hay más documentos, «Documentos (N)»: el CV del formulario primero y después «Otro documento» por cada enlace de Drive de los comentarios o documento leído de Drive, sin repetir |
+
+`candidates/driveLink.ts` reúne los documentos de una ficha (`candidateDocumentLinks`): el CV o la
+carpeta, los documentos leídos de Drive y los enlaces de Drive de los comentarios; la carpeta general
+de la Fundación no cuenta.
+
+**Verificación**: `tsc --noEmit` ✔ · `vite build` ✔ · pruebas en el navegador con los datos reales, las
+escrituras bloqueadas y Drive simulado ✔ (25 comprobaciones): todas las filas de la primera página
+llevan su enlace, con el `href` de su ficha, en otra pestaña y sin abrir la ficha; «Ver el CV» abre el
+CV y ya no está en «Más»; una ficha con enlaces en los comentarios enseña «Documentos (2)» con «CV del
+formulario» y «Otro documento», y cada uno abre el suyo; una ficha con carpeta enseña «Carpeta» en la
+lista y «Abrir la carpeta» en la ficha. Sin desbordes a 390 px. Sin errores de la aplicación (el
+entorno de pruebas no deja abrir la conexión de tiempo real). Rastreo de tics: sin
+cambios (200, 31 y 130).
+
 ---
 
-## 5. Pendiente de aplicar en Supabase (PR 2)
+## 5. SQL de rendimiento en Supabase (PR 2)
+
+✅ **Aplicado el 12/12/2026.** La comprobación del final listó las cinco tablas con tiempo real.
 
 Archivo: [`supabase/migrations/20261211_rendimiento.sql`](../supabase/migrations/20261211_rendimiento.sql)
 
