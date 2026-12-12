@@ -11,7 +11,7 @@ import {
   Printer,
 } from 'lucide-react';
 import type { CandidateDetailed, CandidateStatus } from '../../types';
-import { Button, cx } from '../ui';
+import { Button, buttonClasses, cx } from '../ui';
 import { ActionMenu, type ActionMenuItem } from '../ui/ActionMenu';
 import { StatusDot } from '../ui/StatusLabel';
 import { displayCase, joinEs } from '../../utils/displayText';
@@ -22,7 +22,7 @@ import {
   CANDIDATE_STATUS_TONE,
   languageLevel,
 } from './candidateStatus';
-import { candidateDriveLink } from './driveLink';
+import { candidateDocumentLinks, documentActionLabel } from './driveLink';
 
 export interface ProfileNeighbour {
   id: string;
@@ -111,7 +111,7 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
   const statusLabel = CANDIDATE_STATUS_LABEL[status] || status;
   const nextCourse = getCandidateNextCourseSummary(detailedData);
   const history = detailedData.historialCursos || [];
-  const drive = candidateDriveLink(detailedData.driveFolderUrl);
+  const documents = candidateDocumentLinks(detailedData);
 
   const idiomas = detailedData.titulacion?.idiomas;
   const languages = [
@@ -133,15 +133,6 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
   ].filter(Boolean);
 
   const moreItems: ActionMenuItem[] = [
-    ...(drive
-      ? [
-          {
-            label: drive.isFolder ? 'Abrir la carpeta de Drive' : 'Abrir el CV en Drive',
-            icon: drive.isFolder ? <FolderOpen /> : <FileText />,
-            onSelect: () => window.open(drive.href, '_blank', 'noopener,noreferrer'),
-          },
-        ]
-      : []),
     ...(onPrintAll ? [{ label: 'Imprimir la ficha completa', icon: <Printer />, onSelect: onPrintAll }] : []),
     ...(printSection ? [{ label: `Imprimir solo ${printSection.label}`, icon: <Printer />, onSelect: printSection.onSelect }] : []),
     ...(onArchive ? [{ label: 'Archivar', icon: <Archive />, onSelect: onArchive }] : []),
@@ -258,6 +249,30 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
                 },
               }))}
             />
+            {documents.length === 1 ? (
+              <a
+                href={documents[0].href}
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Se abre en Google Drive, en otra pestaña"
+                className={buttonClasses('secondary', 'md')}
+              >
+                {documents[0].kind === 'carpeta' ? <FolderOpen aria-hidden="true" /> : <FileText aria-hidden="true" />}
+                {documentActionLabel(documents[0].kind)}
+                <span className="sr-only">, en Google Drive</span>
+              </a>
+            ) : documents.length > 1 ? (
+              <ActionMenu
+                label={`Documentos (${documents.length}) en Google Drive`}
+                buttonText={`Documentos (${documents.length})`}
+                buttonIcon={<FileText aria-hidden="true" />}
+                items={documents.map((document) => ({
+                  label: document.label,
+                  icon: document.kind === 'carpeta' ? <FolderOpen /> : <FileText />,
+                  onSelect: () => window.open(document.href, '_blank', 'noopener,noreferrer'),
+                }))}
+              />
+            ) : null}
             {onAssignToVacancy ? (
               <Button icon={<Briefcase aria-hidden="true" />} onClick={onAssignToVacancy}>
                 Asignar a una vacante

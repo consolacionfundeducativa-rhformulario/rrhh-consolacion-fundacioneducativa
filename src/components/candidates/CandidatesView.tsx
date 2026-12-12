@@ -10,10 +10,13 @@ import {
   CalendarPlus,
   GitMerge,
   FileUp,
+  FileText,
+  FolderOpen,
   UserRound
 } from 'lucide-react';
-import { Button, PageHeader, SegmentedControl, cx } from '../ui';
+import { Button, PageHeader, SegmentedControl, buttonClasses, cx } from '../ui';
 import { ActionMenu } from '../ui/ActionMenu';
+import { candidateDocumentLinks } from './driveLink';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Dialog } from '../ui/Dialog';
 import { FIELD_CLASSES, SearchField, Select, TEXTAREA_CLASSES } from '../ui/Field';
@@ -2343,6 +2346,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                         : healedSummary.department || 'Docente';
                     const followUpLines = getDirectoryFollowUpLines(cand, healedSummary, healedDetailed);
                     const displayName = displayProperName(healedSummary.name);
+                    const mainDocument = candidateDocumentLinks(healedDetailed)[0];
                     const openProfile = () => {
                       setCurrentCandidateId(cand.id);
                       setViewMode('profile');
@@ -2427,23 +2431,38 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                           ))}
                         </td>
                         <td className="py-3 pr-3 pl-1 text-right sm:pr-4" onClick={(event) => event.stopPropagation()}>
-                          <ActionMenu
-                            label={`Más acciones: ${displayName}`}
-                            items={[
-                              { label: 'Ver la ficha', icon: <UserRound />, onSelect: openProfile },
-                              {
-                                label: 'Asignar a una vacante',
-                                icon: <Briefcase />,
-                                onSelect: () => {
-                                  setCandidateIdsToAssign([cand.id]);
-                                  setIsAssignModalOpen(true);
+                          <div className="flex items-center justify-end gap-1">
+                            {mainDocument ? (
+                              <a
+                                href={mainDocument.href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={mainDocument.kind === 'cv' ? 'Abrir el CV en Drive' : 'Abrir en Drive'}
+                                className={buttonClasses('ghost', 'sm', 'px-2 text-neutral-600')}
+                              >
+                                {mainDocument.kind === 'carpeta' ? <FolderOpen aria-hidden="true" /> : <FileText aria-hidden="true" />}
+                                {mainDocument.kind === 'cv' ? 'CV' : mainDocument.kind === 'carpeta' ? 'Carpeta' : 'Documento'}
+                                <span className="sr-only">{` de ${displayName}, en Google Drive`}</span>
+                              </a>
+                            ) : null}
+                            <ActionMenu
+                              label={`Más acciones: ${displayName}`}
+                              items={[
+                                { label: 'Ver la ficha', icon: <UserRound />, onSelect: openProfile },
+                                {
+                                  label: 'Asignar a una vacante',
+                                  icon: <Briefcase />,
+                                  onSelect: () => {
+                                    setCandidateIdsToAssign([cand.id]);
+                                    setIsAssignModalOpen(true);
+                                  },
                                 },
-                              },
-                              { label: 'Incluir en la bolsa', icon: <CalendarPlus />, onSelect: () => openBolsaModal([cand]) },
-                              { label: 'Archivar', icon: <Archive />, onSelect: () => openArchiveModal([cand]) },
-                              { label: 'Eliminar…', icon: <Trash2 />, tone: 'danger', onSelect: () => openDeleteModal([cand.id]) },
-                            ]}
-                          />
+                                { label: 'Incluir en la bolsa', icon: <CalendarPlus />, onSelect: () => openBolsaModal([cand]) },
+                                { label: 'Archivar', icon: <Archive />, onSelect: () => openArchiveModal([cand]) },
+                                { label: 'Eliminar…', icon: <Trash2 />, tone: 'danger', onSelect: () => openDeleteModal([cand.id]) },
+                              ]}
+                            />
+                          </div>
                         </td>
                       </tr>
                     );
