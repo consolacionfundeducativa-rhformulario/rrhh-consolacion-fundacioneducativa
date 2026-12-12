@@ -260,6 +260,18 @@ export interface CandidateNextCourseAlert {
   resuelta?: boolean;
 }
 
+/** Lo que pide «Incluir en la bolsa» (una ficha o varias). */
+export interface IncludeBolsaPayload {
+  sourceCourse: string;
+  targetCourse: string;
+  anioNatural: number;
+  observaciones: string;
+  /** `true`: pasa al directorio del curso de destino; `false`: solo se guarda en Archivo. */
+  keepActiveInNextCourse: boolean;
+  alertaProximoCurso?: CandidateNextCourseAlert;
+  notaProximoCurso?: CandidateNextCourseNote;
+}
+
 export interface CandidateCourseHistoryEntry {
   id: string;
   cursoEscolar: string;

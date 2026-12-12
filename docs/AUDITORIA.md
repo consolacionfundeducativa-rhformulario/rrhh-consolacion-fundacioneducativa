@@ -10,7 +10,8 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 > PR 3 la #4, las PR 4 y 5 (sistema de diseño: Panel y Vacantes) van juntas en la #5, la PR 6
 > (formulario de vacante y criba) es la #6, la PR 7 (directorio de Candidatos) es la #7, la PR 8
 > (ficha del aspirante) es la #8, la PR 9 (pestañas de la ficha) es la #9, la PR 10 (valoración e
-> impresión de la ficha) es la #10 y la PR 11 (la criba con las fichas importadas) es la #11.
+> impresión de la ficha) es la #10, la PR 11 (la criba con las fichas importadas) es la #11 y la
+> PR 12 (Próximo curso) es la #12.
 
 ---
 
@@ -22,7 +23,7 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 | 2 | Carga relámpago: capa de datos con caché local, sincronización incremental y troceado del código | ✅ Hecho (PR 2) · falta ejecutar el SQL (§ 5) |
 | 3 | Motor de propuesta automática de candidatos: rápido, coherente y explicable | ✅ Hecho (PR 3) · lee bien las fichas importadas (PR 11) |
 | 4 | Sistema de diseño (1.ª parte): tokens, componentes base, Panel y barra lateral; copia de seguridad real | ✅ Hecho (PR 4) |
-| 5 | Sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ En curso: Vacantes (PR 5), formulario de vacante y criba (PR 6), directorio de Candidatos (PR 7), marco de la ficha con sus datos personales (PR 8), las pestañas Titulación, Candidatura y Documentación (PR 9) y la Valoración con la ficha imprimible (PR 10) hechos; siguen Próximo curso, la ventana de ficha rápida y las altas (§ 6) |
+| 5 | Sistema de diseño (2.ª parte): Vacantes y criba, Candidatos, Calendario, Informes, Archivo, Comparar | ⏳ En curso: Vacantes (PR 5), formulario de vacante y criba (PR 6), directorio de Candidatos (PR 7), marco de la ficha con sus datos personales (PR 8), las pestañas Titulación, Candidatura y Documentación (PR 9), la Valoración con la ficha imprimible (PR 10) y Próximo curso (PR 12) hechos; siguen las altas (§ 6) |
 | 6 | Flujos de trabajo y simplificación de funciones (Ajustes, lo último) | Pendiente |
 | — | Autenticación y seguridad de acceso a datos (RLS) | 🕊️ Aplazado a petición del equipo: se revisará más adelante |
 
@@ -715,6 +716,52 @@ mención de Magisterio), compartido por la criba y las notas de la ficha; `exper
 desde la 163 salen en ámbar «sin comprobar»; 35 de las 50 primeras leen el inglés en la casilla de
 francés; la ficha de una persona «sin comprobar» enseña las tres notas. Sin errores ni escrituras.
 
+### PR 12 · Candidatos: Próximo curso (sistema de diseño, octava parte)
+
+Objetivo: que el seguimiento para el curso siguiente se entienda de un vistazo, con los campos que
+se usan, y que sus avisos suenen de verdad.
+
+| | Antes | Ahora |
+|---|---|---|
+| Aviso | Un icono en un recuadro de color, una píldora de estado y siete campos: curso, año, fecha con tres atajos, prioridad en tres colores, motivo y consigna, con un botón ámbar; abajo, «Se guardará directamente en Supabase» | «Aviso de seguimiento», con su estado en una línea («Avisará el 01/05/2027», «Pendiente desde el…» o «Sin aviso») y cuatro campos: curso, fecha, motivo y qué hay que hacer. Los atajos de campaña van en la ayuda de la fecha («1 de mayo, 15 de junio o 1 de septiembre») y, al cambiar de curso, la fecha se va con él |
+| Año y prioridad | Se elegían aparte | Fuera. El año es el de la fecha (en los 6 avisos que hay, coinciden). La prioridad no la cambió nadie (los 6, «alta», la de partida) y solo servía para poner «Prioridad alta» en *Avisos*; se conserva la que tenga cada aviso |
+| Notas | Curso, año y tipo para cada nota, en índigo, firmadas «Equipo RRHH» y borradas sin preguntar | El texto y el curso; borrar pide confirmación. Hoy no hay ninguna nota (0 de 3.537 fichas) |
+| Bolsa de reserva | Un segundo formulario dentro de la pestaña (curso de origen, curso de destino, año, dos tarjetas de colores, observaciones y otra alerta) que repetía con otros textos la ventana «Incluir en la bolsa» del directorio | El estado («En la bolsa para el curso 2027/28» o «No está en la bolsa») y «Incluir en la bolsa», que abre la misma ventana del directorio |
+| Trazabilidad por cursos | Una tercera tarjeta con el historial | Fuera: ya está en la cabecera, en «Historial de cursos» |
+| Mensajes | «Alerta para Curso 2027/28 (2027) guardada en Supabase.», «… retirado/a del curso 2026/27, incluido/a para 2027/28 y guardado/a en Bolsa de Reserva.», «Error al guardar en Bolsa de Reserva en Supabase.» | «Aviso guardado para el 01/05/2027.», «Nota guardada.», «Ficha de … en la bolsa: pasa al curso 2027/28.» y, si falla, «No se ha podido incluir en la bolsa. Revisa la conexión e inténtalo de nuevo.» |
+
+**Arreglos**
+- **Los avisos de quien pasa a la bolsa del curso siguiente no sonaban.** Al incluir a alguien en la
+  bolsa «en el curso 2027/28», la ficha sale del directorio del 2026/27, pero *Avisos* solo buscaba
+  entre las fichas del curso que se está viendo, que es 2026/27 al abrir la aplicación; y el aviso
+  que pone la bolsa es para el 1 de mayo de 2027, en pleno curso 2026/27. Estaban así 5 de los 6
+  avisos que hay. Ahora *Avisos* mira las fichas de todos los cursos y, al abrir una de otro curso,
+  la aplicación pasa a ese curso y lo dice: «Esta ficha es del curso 2027/28: la aplicación pasa a
+  ese curso.»
+- En la ventana de la bolsa, con «Solo en la bolsa» el aviso se guarda con la ficha en Archivo y no
+  sale hasta que se recupera; la ventana decía que aparecería el día elegido. Ahora dice lo que pasa.
+- Si fallaba guardar el aviso o la nota, se perdía lo escrito. Ahora se queda en el formulario.
+- En la cabecera, «Ver el seguimiento» ya no sale cuando la pestaña está abierta.
+- Se borran dos ventanas que no abría nada y viajaban en la carga inicial: la vista previa de un
+  candidato (`CandidateModal`, con la nota de relleno y estrellas) y la antigua «Nueva vacante»
+  (`NewVacancyModal`, que creaba una vacante de Secundaria solo con el título).
+
+**Más ligero**: la pestaña pasa de 970 a 444 líneas y se borran 336 de ventanas sin uso. La carga
+inicial, de 315 a 304 KB, y la parte de Candidatos, de 197 a 179 KB.
+
+**Verificación**: `tsc --noEmit` ✔ · `vite build` ✔ · pruebas en el navegador con los datos reales y
+las escrituras bloqueadas ✔ (58 comprobaciones). La ficha con aviso enseña su estado, curso, fecha,
+motivo y qué hacer; «Ver el seguimiento» abre la pestaña y deja de salir; guardar y «Marcar como
+atendido», con la escritura bloqueada, avisan del fallo, no pierden lo escrito y dejan el aviso como
+estaba; «Incluir en la bolsa» abre la ventana del directorio, que dice dónde sale el aviso según
+el destino, y «Cancelar» la cierra. Una ficha sin
+aviso propone el curso 2027/28 y el 1 de mayo de 2027, ofrece los cursos desde el 2026/27, el atajo
+«15 de junio» y el cambio de curso mueven la fecha, y la nota espera a tener texto y, si falla, se
+queda. Ni «Supabase», ni «·», ni prioridad, año o «Equipo RRHH». Sin desbordes a 390 px. *Avisos*
+enseña los 6 avisos (antes, 1); abrir uno del curso 2027/28 pasa a ese curso, abre su ficha en
+Próximo curso y la enseña en la bolsa. Sin errores. Rastreo de tics en toda la aplicación: 205, 32
+y 136 → **200, 31 y 130**.
+
 ---
 
 ## 5. Pendiente de aplicar en Supabase (PR 2)
@@ -817,10 +864,9 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
 2. ~~Formulario de vacante y criba~~: hecho en la PR 6. Queda trocear el formulario (2.726 líneas)
    en bloques y repasar las fichas imprimibles, que se dejan para el paso de impresión.
 3. Candidatos: ~~directorio~~ (hecho en la PR 7), ~~marco de la ficha y datos personales~~ (PR 8),
-   ~~Titulación, Candidatura y Documentación~~ (PR 9) y ~~Valoración y ficha imprimible~~ (PR 10).
+   ~~Titulación, Candidatura y Documentación~~ (PR 9), ~~Valoración y ficha imprimible~~ (PR 10) y
+   ~~Próximo curso~~ (PR 12; la vista previa de un candidato no la abría nada y se ha borrado).
    Quedan:
-   - **Próximo curso** (`TabIncluirBolsa`, 970 líneas) y la ventana de vista previa de un candidato
-     (`CandidateModal`, que aún enseña la nota de relleno).
    - Las altas: nuevo candidato, importar desde CSV, Formularios Google y la ventana de duplicados.
      La plantilla de una ficha sin datos (`getEmptyCandidateDetails`) aún pone etapa «Secundaria»,
      vacante «Docencia» y «Alta Manual» cuando no constan, y la referencia «Ref: 01/2026».
@@ -867,8 +913,7 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
 - **La nota (`rating`) vale 4,8 en las 3.537 fichas**: es un valor de relleno, no una valoración, y
   ninguna ficha tiene baremo calculado. La ficha ya no la enseña; aún sale con estrellas en
   Comparar, en el listado imprimible del directorio («Media Baremación … / 5.0»), en la ficha
-  imprimible de la vacante, en `CandidateModal` y en la importación de *Ajustes*. Se quita con esas
-  pantallas.
+  imprimible de la vacante y en la importación de *Ajustes*. Se quita con esas pantallas.
 - **Columnas descolocadas en la importación antigua.** Las 171 fichas que guardan la respuesta
   original del formulario tienen cada dato en su sitio (el inglés trae un nivel en 114 y «Sí» o
   «No» en 5). En las otras 3.365, importadas de un CSV anterior, varios campos traen la respuesta
@@ -942,10 +987,18 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   estado, candidatos y criba) cuando haya que volver a tocarlo.
 - La ventana de duplicados no se cierra con Escape y sigue con el estilo antiguo, igual que
   «Nuevo candidato» e «Importar desde CSV»: van con el bloque de altas.
-- Los avisos de Próximo curso, de la cita y de las altas siguen diciendo «Supabase», «registrado/a»
-  o «¡…!»; se reescriben con esas pantallas. Los de guardar y cambiar el estado ya están en
-  castellano llano (PR 8), y Titulación, Candidatura y Documentación ya no tienen avisos propios:
-  sus cambios esperan en la barra de la ficha (PR 9).
+- Los avisos de la cita, de las altas, del Archivo y de las vacantes siguen diciendo «Supabase»,
+  «registrado/a» o «¡…!»; se reescriben con esas pantallas. Los de guardar y cambiar el estado ya
+  están en castellano llano (PR 8), igual que los de Próximo curso y la bolsa (PR 12), y Titulación,
+  Candidatura y Documentación ya no tienen avisos propios: sus cambios esperan en la barra de la
+  ficha (PR 9).
+- *Avisos* (el cajón de recordatorios) pone los avisos de seguimiento en «Próximos 15 días» aunque
+  falten meses, separa los datos con «·» y escribe la fecha como 2027-05-01. Se rehace con el
+  Calendario.
+- El curso que se ve vuelve a 2026/27 cada vez que se abre la aplicación (está fijo en el código) y
+  el selector del Panel solo ofrece de 2025/26 a 2027/28, aunque la ventana de la bolsa deja elegir
+  hasta 2028/29: una ficha que se pase a la bolsa de 2028/29 no se vería en ningún directorio. Hay
+  que decidir cómo se cambia de curso cada septiembre (con Ajustes).
 - Cada pantalla pinta su propio aviso flotante (App, Ajustes, Informes, Calendario, Comparar,
   Archivo y las ventanas de impresión), casi todos con destellos y sin anunciarse a los lectores de
   pantalla. Con el marco común, convertir el de Vacantes y Candidatos en componente de `ui/`.

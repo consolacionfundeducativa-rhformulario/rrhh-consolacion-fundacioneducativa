@@ -227,7 +227,7 @@ export function buildUnifiedReminders(
       date: summary.alert.fechaAlerta || nowParts.iso,
       linkedCandidateId: cand.id,
       linkedName: cand.name,
-      reminderLabel: summary.isDueOrToday ? 'Fecha cumplida' : `Prioridad ${summary.alert.prioridad}`,
+      reminderLabel: summary.isDueOrToday ? 'Fecha cumplida' : 'Aviso de seguimiento',
       isDueNow: summary.isDueOrToday,
       isToday: summary.alert.fechaAlerta === nowParts.iso,
       candidate: cand,

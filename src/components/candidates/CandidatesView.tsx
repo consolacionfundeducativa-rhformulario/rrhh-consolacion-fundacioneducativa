@@ -52,7 +52,8 @@ import {
   VacancyItem,
   CalendarEvent,
   CandidateNextCourseAlert,
-  CandidateNextCourseNote
+  CandidateNextCourseNote,
+  IncludeBolsaPayload
 } from '../../types';
 import { getCandidateDetails, getEmptyCandidateDetails } from '../../data/candidateDetailsMock';
 import {
@@ -66,7 +67,7 @@ import { TabTitulacion } from './TabTitulacion';
 import { TabPostulaA } from './TabPostulaA';
 import { TabAdministracion } from './TabAdministracion';
 import { TabValoracion } from './TabValoracion';
-import { TabIncluirBolsa, IncludeBolsaPayload } from './TabIncluirBolsa';
+import { TabProximoCurso } from './TabProximoCurso';
 import { CandidatePrintModal } from './CandidatePrintModal';
 import { DirectoryPrintModal } from './DirectoryPrintModal';
 import { Printer, FileSpreadsheet, Trash2, ChevronLeft, ChevronsLeft, ChevronsRight } from 'lucide-react';
@@ -798,15 +799,14 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     alerta: CandidateNextCourseAlert | undefined,
     notas: CandidateNextCourseNote[],
     feedbackMsg: string
-  ) => {
-    await saveProfileChangeNow(
+  ): Promise<boolean> =>
+    saveProfileChangeNow(
       { alertaProximoCurso: alerta, notasProximoCurso: notas },
       {
         done: feedbackMsg,
         failed: 'No se ha podido guardar el seguimiento. Revisa la conexión e inténtalo de nuevo.',
       }
     );
-  };
 
   const getCleanSchools = (rawSchools?: string[]) => {
     if (!Array.isArray(rawSchools)) return [];
@@ -2576,7 +2576,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 : null
             }
             onArchive={() => activeCand && openArchiveModal([activeCand])}
-            onOpenNextCourseTab={() => setActiveTab(6)}
+            onOpenNextCourseTab={activeTab === 6 ? undefined : () => setActiveTab(6)}
             onResolveNextCourseAlert={() => {
               const existingAlert = currentDetailed.alertaProximoCurso;
               const resolvedAlert = existingAlert
@@ -2660,14 +2660,14 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
             )}
 
             {activeTab === 6 && activeCand && (
-              <TabIncluirBolsa
+              <TabProximoCurso
                 candidate={activeCand}
                 detailed={currentDetailed}
                 academicYear={academicYear}
                 archivedBolsaRecord={archivedCandidates?.find(
                   (r) => r.candidateId === activeCand.id && r.motivoArchivo === 'bolsa_reserva'
                 )}
-                onIncludeInBolsa={(payload) => executeIncludeBolsaForItems([activeCand], payload)}
+                onOpenBolsa={() => openBolsaModal([activeCand])}
                 onUpdateNextCourseData={handleUpdateNextCourseData}
               />
             )}
@@ -3101,7 +3101,11 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
               checked={bolsaActivateAlert}
               onCheckedChange={setBolsaActivateAlert}
               label={`Avisar para el curso ${bolsaTargetCourse}`}
-              description="El aviso aparece en Seguimiento el día que elijas."
+              description={
+                bolsaKeepActive
+                  ? 'El aviso sale en Avisos el día que elijas.'
+                  : 'El aviso se guarda con la ficha en Archivo y sale cuando se recupere.'
+              }
             />
             {bolsaActivateAlert && (
               <div>
