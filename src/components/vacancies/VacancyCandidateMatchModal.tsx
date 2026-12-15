@@ -37,7 +37,7 @@ import {
   authenticateGoogleDrive,
   indexCandidateDriveCvPdfs,
 } from '../../services/googleDrive';
-import { getWorkspaceAccessToken } from '../../services/firebaseAuth';
+import { getWorkspaceAccessToken } from '../../services/workspaceTokenStore';
 import { dedupeCandidatesById } from '../../utils/candidateDateSort';
 import { CandidateColegiosInteresBadge } from './CandidateColegiosInteresBadge';
 import {

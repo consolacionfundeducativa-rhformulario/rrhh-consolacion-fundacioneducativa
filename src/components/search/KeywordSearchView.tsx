@@ -28,7 +28,7 @@ import {
   getConfiguredDriveRootFolderId,
   searchDriveFilesForKeywords,
 } from '../../services/googleDrive';
-import { getWorkspaceAccessToken, subscribeWorkspaceToken } from '../../services/firebaseAuth';
+import { getWorkspaceAccessToken, subscribeWorkspaceToken } from '../../services/workspaceTokenStore';
 import { getActiveDropdownOptions } from '../../utils/fundacionStorage';
 import { SUBCATEGORIAS_PAS } from '../../data/vacanciesMock';
 

@@ -240,6 +240,11 @@ export const BackupRestoreTab: React.FC<BackupRestoreTabProps> = ({
           </li>
           <li>Borra el código de ejemplo, pega el copiado y guarda con Ctrl+S.</li>
           <li>
+            En el engranaje «Configuración del proyecto» → «Propiedades del script», añade la propiedad
+            «SUPABASE_CLAVE_SECRETA» con la clave secreta de Supabase (Project Settings → API Keys). No la pegues en
+            el código ni la compartas.
+          </li>
+          <li>
             Arriba, elige la función «instalar» y pulsa «Ejecutar». Google pedirá permiso para usar tu Drive,
             conectarse a un servicio externo (la base de datos), enviar correos y ejecutarse cuando no estés: acéptalo.
             Si avisa de que la aplicación no está verificada, es tu propio script: pulsa «Configuración avanzada» y

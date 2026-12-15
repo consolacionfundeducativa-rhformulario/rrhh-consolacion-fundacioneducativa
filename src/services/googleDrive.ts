@@ -2,11 +2,8 @@ import { Candidate, CandidateDetailed } from '../types';
 import { buildValoracionAutomatica } from '../utils/candidateScoring';
 import { DriveKeywordCandidateHit, tokenizeSearchQuery } from '../utils/candidateKeywordSearch';
 import { extractTextFromBuffer, normalizeExtractedText } from '../utils/documentTextExtractor';
-import {
-  connectGoogleWorkspace,
-  getWorkspaceAccessToken,
-  setWorkspaceAccessToken,
-} from './firebaseAuth';
+import { getWorkspaceAccessToken, setWorkspaceAccessToken } from './workspaceTokenStore';
+import { renewWorkspaceToken } from './auth';
 
 export const DEFAULT_PARENT_DRIVE_FOLDER_ID = '1KCdGQnnyx4KQi4sJptFvyoCpdZsS9jVq';
 export const PARENT_DRIVE_FOLDER_ID = DEFAULT_PARENT_DRIVE_FOLDER_ID;
@@ -65,8 +62,7 @@ export const getCachedDriveToken = (): string | null => {
  * Initiates Google OAuth Popup to grant Workspace (Drive & Forms) access.
  */
 export async function authenticateGoogleDrive(): Promise<string> {
-  const { accessToken } = await connectGoogleWorkspace();
-  return accessToken;
+  return renewWorkspaceToken();
 }
 
 export interface DriveItem {

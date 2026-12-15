@@ -188,6 +188,9 @@ export function getSupabaseClient(): SupabaseClient | null {
       auth: {
         persistSession: true,
         autoRefreshToken: true,
+        // Acceso con Google: vuelve a la aplicación con ?code=… y la sesión se abre sola.
+        detectSessionInUrl: true,
+        flowType: 'pkce',
       },
     });
     lastUrl = url;
@@ -1162,7 +1165,7 @@ export function buildGoogleFormsAppsScript(
   formId = '1Y1aQBCk-nWzGs58-7xUS172Rx2v1EjkvzNmswxHJQ2k'
 ): string {
   const safeUrl = supabaseUrl || 'https://TU-PROYECTO.supabase.co';
-  const safeKey = supabaseAnonKey || 'TU-VITE-SUPABASE-ANON-KEY';
+  void supabaseAnonKey; // la clave pública ya no sirve: la base de datos solo abre con sesión o clave secreta
 
   return `/**
  * PUSH INSTANTÁNEO (<1s) DESDE GOOGLE FORMS -> SUPABASE (Colegios Consolación)
@@ -1177,9 +1180,15 @@ export function buildGoogleFormsAppsScript(
  *    - Seleccionar origen del evento: Del formulario
  *    - Seleccionar tipo de evento: Al enviarse el formulario
  *    - Pulsa Guardar y autoriza. ¡Listo!
+ *
+ * CLAVE (obligatoria): la base de datos ya no acepta la clave pública. En este editor, engranaje
+ * «Configuración del proyecto» → «Propiedades del script» → «Añadir propiedad»:
+ *    Propiedad: SUPABASE_CLAVE_SECRETA
+ *    Valor: la clave secreta de Supabase (Project Settings → API Keys → Secret key / service_role).
+ * No la pegues en el código ni la compartas: da acceso completo a la base de datos.
  */
 var SUPABASE_URL = "${safeUrl}";
-var SUPABASE_ANON_KEY = "${safeKey}";
+var SUPABASE_ANON_KEY = PropertiesService.getScriptProperties().getProperty("SUPABASE_CLAVE_SECRETA") || "";
 var FORM_ID = "${formId}";
 
 function onFormSubmitRealtime(e) {

@@ -26,6 +26,8 @@ import { MOTIVOS_CANDIDATOS_CONFIG, MOTIVOS_VACANTES_CONFIG } from './data/archi
 import { getCandidateDetails } from './data/candidateDetailsMock';
 import {
   getFundacionSettings,
+  findUserAccessByEmail,
+  acceptUserInvitation,
   saveFundacionSettings,
   getSchoolsSettings,
   saveSchoolsSettings,
@@ -175,8 +177,41 @@ function ViewLoadingFallback() {
   );
 }
 
+/**
+ * Puerta de entrada: la aplicación (y la carga de datos) solo arranca con una sesión de Google
+ * autorizada. Antes, la base de datos no devuelve nada.
+ */
 export default function App() {
-  const { user, isAuthorized, loading: authLoading, logout } = useAuth();
+  const { user, isAuthorized, loading: authLoading } = useAuth();
+
+  if (authLoading) {
+    const logoUrl = getFundacionSettings().logoUrl || DEFAULT_SYSTEM_LOGO_URL;
+    return (
+      <div className="min-h-screen bg-neutral-900 flex flex-col items-center justify-center p-6 text-white space-y-4">
+        <div className="w-16 h-16 rounded-2xl bg-white p-2 border border-white/20 shadow-2xl flex items-center justify-center animate-pulse">
+          <img src={logoUrl} alt="Logo" className="w-full h-full object-contain" />
+        </div>
+        <div className="text-center">
+          <p className="font-bold text-base text-white">Comprobando el acceso…</p>
+          <p className="text-xs text-neutral-400 mt-1">Colegios Consolación · Claustro Talento</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user || !isAuthorized) {
+    return (
+      <React.Suspense fallback={<ViewLoadingFallback />}>
+        <LoginView />
+      </React.Suspense>
+    );
+  }
+
+  return <AuthorizedApp key={user.uid} />;
+}
+
+function AuthorizedApp() {
+  const { user, logout } = useAuth();
   const [currentNav, setCurrentNav] = useState<NavItemId>('panel');
   // Candidatos avisa si alguna ficha tiene cambios sin guardar: antes de salir, se pregunta.
   const candidatesUnsavedRef = React.useRef(false);
@@ -282,6 +317,9 @@ export default function App() {
     });
   }, []);
 
+  const currentUserEmailRef = React.useRef(user?.email || '');
+  currentUserEmailRef.current = user?.email || '';
+
   React.useEffect(() => {
     const pushPendingUsersIfAny = () => {
       if (!isSupabaseConfigured() || !getUsersAccessSyncMeta().pendingSync) return;
@@ -294,8 +332,18 @@ export default function App() {
     pushPendingUsersIfAny();
     window.addEventListener('users_access_changed', pushPendingUsersIfAny);
 
+    let invitationMarked = false;
     const unsubRemote = subscribeUsersAccessSettings((items, remoteUpdatedAt) => {
       const status = mergeRemoteUsersAccessSettings(items, remoteUpdatedAt);
+      // La primera vez que entra una persona invitada, su invitación queda como aceptada.
+      const myEmail = (currentUserEmailRef.current || '').toLowerCase().trim();
+      if (!invitationMarked && myEmail) {
+        invitationMarked = true;
+        const mine = findUserAccessByEmail(myEmail);
+        if (mine && mine.activo !== false && mine.invitationStatus !== 'aceptada') {
+          acceptUserInvitation(myEmail);
+        }
+      }
       if (status === 'kept_local' && isSupabaseConfigured()) {
         const localUsers = getUsersAccessBundle();
         void saveUsersAccessSettingsRemote(localUsers.items, localUsers.updatedAt)
@@ -832,7 +880,7 @@ export default function App() {
 
   // Precarga de las vistas más usadas cuando el navegador queda libre.
   React.useEffect(() => {
-    if (!user || !isAuthorized) return;
+    if (!user) return;
     const preload = () => PRELOADED_VIEWS.forEach((load) => void load().catch(() => {}));
     const w = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
@@ -844,7 +892,7 @@ export default function App() {
     }
     const timer = window.setTimeout(preload, 2000);
     return () => window.clearTimeout(timer);
-  }, [user, isAuthorized]);
+  }, [user]);
 
   // Real-time in-app & browser reminder watcher (runs every 60s on calendarEvents)
   React.useEffect(() => {
@@ -1722,30 +1770,6 @@ export default function App() {
   const handleRefreshAllCandidatesScan = async () => {
     await ensureAllCandidateDetailsLoaded(true);
   };
-
-  // Auth Loading state
-  if (authLoading) {
-    return (
-      <div className="min-h-screen bg-neutral-900 flex flex-col items-center justify-center p-6 text-white space-y-4">
-        <div className="w-16 h-16 rounded-2xl bg-white p-2 border border-white/20 shadow-2xl flex items-center justify-center animate-pulse">
-          <img src={fundacion.logoUrl || DEFAULT_SYSTEM_LOGO_URL} alt="Logo" className="w-full h-full object-contain" />
-        </div>
-        <div className="text-center">
-          <p className="font-bold text-base text-white">Verificando credenciales institucionales...</p>
-          <p className="text-xs text-neutral-400 mt-1">Colegios Consolación · Claustro Talento</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Not logged in or not authorized -> Show Login View
-  if (!user || !isAuthorized) {
-    return (
-      <React.Suspense fallback={<ViewLoadingFallback />}>
-        <LoginView />
-      </React.Suspense>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-neutral-100/70 text-neutral-900 font-sans selection:bg-brand-200">

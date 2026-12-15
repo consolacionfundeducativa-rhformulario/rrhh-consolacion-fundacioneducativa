@@ -1,3 +1,5 @@
+-- OBSOLETO: abre la tabla a la clave pública. No lo ejecutes; las reglas vigentes están en
+-- migrations/20261215_acceso_con_supabase_auth.sql.
 -- Ejecutar una vez en Supabase SQL Editor para habilitar archivo, calendario,
 -- comparativas y ajustes compartidos desde la aplicación.
 CREATE TABLE IF NOT EXISTS public.app_records (

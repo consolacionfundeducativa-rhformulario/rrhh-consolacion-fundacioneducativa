@@ -144,6 +144,7 @@ INSERT INTO public.admins (uid, email, display_name, role)
 VALUES
     ('admin_rhformulario', 'rhformulario@colegiosconsolacion.com', 'Sede Central · RRHH Formulario', 'admin'),
     ('admin_mjosecondomina', 'mjosecondomina@colegiosconsolacion.com', 'María José Condomina', 'admin'),
+    ('admin_mjosecondomina_org', 'mjosecondomina@consolacion.org', 'María José Condomina', 'admin'),
     ('admin_recursoshumanos', 'recursoshumanos@colegiosconsolacion.com', 'Equipo de Recursos Humanos', 'admin')
 ON CONFLICT (email) DO UPDATE
 SET display_name = EXCLUDED.display_name, role = 'admin', last_login = NOW();
@@ -160,14 +161,6 @@ ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.app_records ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Allow all operations for candidates" ON public.candidates FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all operations for schools" ON public.schools FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all operations for vacancies" ON public.vacancies FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all operations for admins" ON public.admins FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all operations for events" ON public.events FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all operations for settings" ON public.settings FOR ALL USING (true) WITH CHECK (true);
-DROP POLICY IF EXISTS "Allow all operations for app_records" ON public.app_records;
-CREATE POLICY "Allow all operations for app_records" ON public.app_records FOR ALL USING (true) WITH CHECK (true);
 
 -- 8. Registro de envíos en tiempo real y errores desde Google Forms hacia Supabase
 CREATE TABLE IF NOT EXISTS public.google_form_sync_logs (
@@ -191,8 +184,7 @@ CREATE INDEX IF NOT EXISTS idx_gforms_logs_status ON public.google_form_sync_log
 CREATE INDEX IF NOT EXISTS idx_gforms_logs_form_id ON public.google_form_sync_logs(form_id);
 
 ALTER TABLE public.google_form_sync_logs ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "Allow all operations for google_form_sync_logs" ON public.google_form_sync_logs;
-CREATE POLICY "Allow all operations for google_form_sync_logs" ON public.google_form_sync_logs FOR ALL USING (true) WITH CHECK (true);
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.candidates, public.schools, public.vacancies, public.admins, public.events, public.settings, public.app_records, public.google_form_sync_logs TO anon, authenticated;
+-- Las reglas de acceso (solo sesiones de Google autorizadas) están en
+-- migrations/20261215_acceso_con_supabase_auth.sql: ejecútalo después de este archivo.
 

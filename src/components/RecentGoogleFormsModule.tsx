@@ -707,7 +707,7 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
         setLogsMissingTable(currentLogs.missingTable);
       }
 
-      // 2. Obtener token directo de Google Forms (sin Firebase) o reutilizar el de sesión en memoria
+      // 2. Obtener token directo de Google Forms  o reutilizar el de sesión en memoria
       const hadCachedToken = Boolean(getWorkspaceAccessToken());
       let token = getWorkspaceAccessToken();
       if (!token) {

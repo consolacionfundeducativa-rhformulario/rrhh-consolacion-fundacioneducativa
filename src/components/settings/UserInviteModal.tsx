@@ -24,7 +24,7 @@ import {
   UserPermissionItem,
   UserRoleType,
 } from '../../data/settingsMock';
-import { ADMIN_EMAILS } from '../../services/firebaseAuth';
+import { ADMIN_EMAILS } from '../../services/auth';
 import { generateSecureInviteToken } from '../../utils/fundacionStorage';
 
 export type UserModalMode = 'add' | 'invite';

@@ -25,7 +25,7 @@ export const BACKUP_DAYS_KEPT = 30;
 
 export function buildDailyBackupAppsScript(supabaseUrl?: string, supabaseAnonKey?: string): string {
   const url = (supabaseUrl || 'https://TU-PROYECTO.supabase.co').replace(/\/+$/, '');
-  const key = supabaseAnonKey || 'TU-CLAVE-PUBLICA';
+  void supabaseAnonKey; // la clave pública ya no sirve: se usa la secreta de las propiedades del script
 
   return `/**
  * COPIA DE SEGURIDAD DIARIA de Selección de personal, Fundación Educativa Consolación
@@ -35,6 +35,9 @@ export function buildDailyBackupAppsScript(supabaseUrl?: string, supabaseAnonKey
  * Si algo falla, o la copia sale con muchos menos candidatos que la anterior, te avisa por correo.
  *
  * Ponerla en marcha (solo la primera vez):
+ * 0. Engranaje «Configuración del proyecto» → «Propiedades del script» → «Añadir propiedad»:
+ *    SUPABASE_CLAVE_SECRETA = la clave secreta de Supabase (Project Settings → API Keys →
+ *    Secret key / service_role). No la pegues en el código ni la compartas.
  * 1. Guarda (Ctrl+S o el icono del disco).
  * 2. Arriba, elige la función «instalar» y pulsa «Ejecutar».
  * 3. Da los permisos que pide Google: tu Drive, conectarse a un servicio externo (la base de datos),
@@ -46,7 +49,7 @@ export function buildDailyBackupAppsScript(supabaseUrl?: string, supabaseAnonKey
  */
 
 const SUPABASE_URL = "${url}";
-const SUPABASE_CLAVE_PUBLICA = "${key}";
+const SUPABASE_CLAVE_PUBLICA = PropertiesService.getScriptProperties().getProperty("SUPABASE_CLAVE_SECRETA") || "";
 const CARPETA = "${BACKUP_FOLDER_NAME}";
 const DIAS_QUE_SE_GUARDAN = ${BACKUP_DAYS_KEPT};
 const TABLAS = ${JSON.stringify(BACKUP_TABLES)};
