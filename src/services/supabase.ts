@@ -1429,6 +1429,22 @@ function onFormSubmitRealtime(e) {
       updated_at: new Date().toISOString()
     };
 
+    // Si la persona ya está (mismo DNI o correo), se actualiza su ficha en vez de crear otra,
+    // sin tocar lo trabajado en ella: estado, valoración, notas, exclusión de la criba...
+    var existing = buscarFichaExistente_(dni, email, candId);
+    if (existing) {
+      candId = existing.id;
+      detailedPayload = fusionarFicha_(existing.detailed, detailedPayload, candId);
+      candidatePayload.id = candId;
+      candidatePayload.detailed = detailedPayload;
+      candidatePayload.stage = existing.stage || candidatePayload.stage;
+      candidatePayload.stage_label = existing.stage_label || candidatePayload.stage_label;
+      candidatePayload.rating = existing.rating != null ? existing.rating : candidatePayload.rating;
+      candidatePayload.experience_years = existing.experience_years != null ? existing.experience_years : candidatePayload.experience_years;
+      candidatePayload.source = existing.source || candidatePayload.source;
+      var allTags = (existing.tags || []).concat(candidatePayload.tags);
+      candidatePayload.tags = allTags.filter(function (t, i) { return allTags.indexOf(t) === i; });
+    }
     postToSupabase("/rest/v1/candidates", candidatePayload);
     postToSupabase("/rest/v1/google_form_sync_logs", {
       id: FORM_ID + "__" + responseId,
@@ -1461,6 +1477,58 @@ function onFormSubmitRealtime(e) {
       });
     } catch (_) {}
   }
+}
+
+function buscarFichaExistente_(dni, email, preferredId) {
+  var filtros = [];
+  if (dni) filtros.push("detailed->personal->>dni.eq." + encodeURIComponent(dni));
+  if (email) filtros.push("email.ilike." + encodeURIComponent(email));
+  if (filtros.length === 0) return null;
+  var res = UrlFetchApp.fetch(
+    SUPABASE_URL + "/rest/v1/candidates?select=id,stage,stage_label,rating,experience_years,source,tags,detailed,created_at" +
+      "&or=(" + filtros.join(",") + ")&order=created_at.asc&limit=10",
+    {
+      method: "get",
+      muteHttpExceptions: true,
+      headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY }
+    }
+  );
+  if (res.getResponseCode() !== 200) {
+    throw new Error("No se pudo buscar la ficha existente (HTTP " + res.getResponseCode() + "): " + res.getContentText());
+  }
+  var filas = JSON.parse(res.getContentText()) || [];
+  if (filas.length === 0) return null;
+  for (var i = 0; i < filas.length; i++) {
+    if (filas[i].id === preferredId) return filas[i];
+  }
+  return filas[0];
+}
+
+function sinVacios_(obj) {
+  var out = {};
+  if (!obj) return out;
+  for (var k in obj) {
+    var v = obj[k];
+    if (v === undefined || v === null || v === "") continue;
+    out[k] = v;
+  }
+  return out;
+}
+
+function fusionarFicha_(anterior, nueva, id) {
+  var out = JSON.parse(JSON.stringify(anterior || {}));
+  out.id = id;
+  out.personal = Object.assign({}, out.personal || {}, sinVacios_(nueva.personal));
+  out.titulacion = Object.assign({}, out.titulacion || {}, sinVacios_(nueva.titulacion));
+  out.postulaA = Object.assign({}, out.postulaA || {}, sinVacios_(nueva.postulaA));
+  if (nueva.driveFolderUrl && nueva.driveFolderUrl.indexOf("/folders/1KCdGQnnyx4KQi4sJptFvyoCpdZsS9jVq") === -1) {
+    out.driveFolderUrl = nueva.driveFolderUrl;
+  } else if (!out.driveFolderUrl) {
+    out.driveFolderUrl = nueva.driveFolderUrl;
+  }
+  if (!out.refId) out.refId = nueva.refId;
+  if (!out.estadoGeneral) out.estadoGeneral = nueva.estadoGeneral;
+  return out;
 }
 
 function testSupabasePush() {

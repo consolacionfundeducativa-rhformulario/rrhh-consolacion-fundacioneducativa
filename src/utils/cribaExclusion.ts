@@ -1,0 +1,54 @@
+import type { Candidate, CandidateDetailed, CribaExclusion } from '../types';
+
+/**
+ * Exclusión de la criba: una persona no aparece entre los candidatos de las vacantes.
+ * - temporal: hasta el final del mes indicado (`hasta`, «AAAA-MM»), incluido.
+ * - definitiva: siempre, hasta que se quite a mano.
+ * Si ya está asignada a una vacante, se sigue viendo en esa vacante.
+ */
+
+const MESES = [
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+];
+
+function currentYearMonth(now: Date): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function getCribaExclusion(
+  cand?: Pick<Candidate, 'detailedData'> | null,
+  detailed?: CandidateDetailed | null
+): CribaExclusion | undefined {
+  return detailed?.exclusionCriba || cand?.detailedData?.exclusionCriba || undefined;
+}
+
+export function isCribaExclusionActive(exclusion: CribaExclusion | undefined, now: Date = new Date()): boolean {
+  if (!exclusion) return false;
+  if (exclusion.tipo === 'definitiva') return true;
+  if (!exclusion.hasta || !/^\d{4}-\d{2}$/.test(exclusion.hasta)) return false;
+  return currentYearMonth(now) <= exclusion.hasta;
+}
+
+export function isExcludedFromCriba(
+  cand: Pick<Candidate, 'detailedData'> | null | undefined,
+  detailed?: CandidateDetailed | null,
+  now: Date = new Date()
+): boolean {
+  return isCribaExclusionActive(getCribaExclusion(cand, detailed), now);
+}
+
+/** «Fuera de la criba hasta marzo de 2027» / «Fuera de la criba definitivamente». */
+export function describeCribaExclusion(exclusion: CribaExclusion | undefined): string {
+  if (!exclusion) return '';
+  if (exclusion.tipo === 'definitiva') return 'Fuera de la criba definitivamente';
+  const [y, m] = (exclusion.hasta || '').split('-');
+  const mes = MESES[Number(m) - 1];
+  return mes && y ? `Fuera de la criba hasta ${mes} de ${y}` : 'Fuera de la criba';
+}
+
+export function formatYearMonthEs(hasta?: string): string {
+  const [y, m] = (hasta || '').split('-');
+  const mes = MESES[Number(m) - 1];
+  return mes && y ? `${mes} de ${y}` : '';
+}

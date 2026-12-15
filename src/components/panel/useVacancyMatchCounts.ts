@@ -1,3 +1,4 @@
+import { isExcludedFromCriba } from '../../utils/cribaExclusion';
 import React from 'react';
 import type { Candidate, CandidateDetailed, CribaReturnContext, VacancyItem } from '../../types';
 import {
@@ -92,7 +93,9 @@ export function useVacancyMatchCounts(
 
     let cancelled = false;
     const schools = getSchoolsSettings();
-    const pool = dedupeCandidatesById(candidates);
+    const pool = dedupeCandidatesById(candidates).filter(
+      (cand) => !isExcludedFromCriba(cand, candidateDetailedMap[cand.id])
+    );
     const pending = vacancies.filter(
       (v) => readCachedCount(v, candidates, candidateDetailedMap) === undefined
     );

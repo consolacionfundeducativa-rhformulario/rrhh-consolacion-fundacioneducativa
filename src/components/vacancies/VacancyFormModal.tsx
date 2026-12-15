@@ -1,3 +1,4 @@
+import { isExcludedFromCriba } from '../../utils/cribaExclusion';
 import React, { useMemo, useState, useEffect } from 'react';
 import {
   X,
@@ -627,9 +628,13 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   // Debe ejecutarse antes de cualquier `return null` para mantener constante el orden de hooks en React.
   const candidateEvaluations = useMemo(() => {
     if (!isOpen) return [];
-    const list = candidatePool.map((cand) =>
-      evaluateCandidateForVacancy(cand, candidateDetailedMap?.[cand.id], deferredVacancyForEval, matchSchools)
-    );
+    // Fuera quien está excluido de la criba, salvo que ya esté asignado a esta vacante.
+    const assignedNow = new Set(formData.candidateIds || []);
+    const list = candidatePool
+      .filter((cand) => assignedNow.has(cand.id) || !isExcludedFromCriba(cand, candidateDetailedMap?.[cand.id]))
+      .map((cand) =>
+        evaluateCandidateForVacancy(cand, candidateDetailedMap?.[cand.id], deferredVacancyForEval, matchSchools)
+      );
     list.sort((a, b) =>
       compareCandidateEvaluations(a, b, {
         sortByResidenceProximity: Boolean(cribaOptions.sortByResidenceProximity),
@@ -640,6 +645,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     isOpen,
     candidatePool,
     candidateDetailedMap,
+    formData.candidateIds,
     deferredVacancyForEval,
     matchSchools,
     cribaOptions.sortByResidenceProximity,
