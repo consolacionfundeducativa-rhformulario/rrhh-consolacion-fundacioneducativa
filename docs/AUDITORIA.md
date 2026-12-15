@@ -12,8 +12,9 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 > (ficha del aspirante) es la #8, la PR 9 (pestañas de la ficha) es la #9, la PR 10 (valoración e
 > impresión de la ficha) es la #10, la PR 11 (la criba con las fichas importadas) es la #11, la
 > PR 12 (Próximo curso) es la #12, la PR 13 (los documentos de Drive a la vista) es la #13, la
-> PR 14 (la copia automática cada noche) es la #14 y la PR 15 (las columnas de Candidatos y
-> Vacantes) es la #15. La reparación de datos del 12/12/2026 se hizo sin PR (§ 4).
+> PR 14 (la copia automática cada noche) es la #14, la PR 15 (las columnas de Candidatos y
+> Vacantes) es la #15 y la PR 16 (lo nuevo del informe técnico) es la #16. La reparación de datos
+> del 12/12/2026 se hizo sin PR (§ 4).
 
 ---
 
@@ -44,6 +45,12 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
 - Como estaban en `public/`, **Vercel los servía en producción** (`/assets/aistudio/...csv`). La
   PR 1 los elimina, así que al desplegarse dejan de servirse.
 - **Siguen en el historial de git** del repositorio público.
+- Tampoco han salido de los **despliegues antiguos de Vercel**: cada despliegue anterior a la PR 1
+  conserva su propia dirección con los CSV dentro. Desde aquí no se puede comprobar si la
+  protección de despliegues de Vercel los cierra.
+- Tráfico del repositorio a 15/12/2026, últimos 14 días (GitHub → *Insights* → *Traffic*): 444
+  clonaciones desde 170 orígenes distintos y 30 visitas de 3 personas. Parte de las clonaciones son
+  de Vercel y de Claude Code; del resto no se sabe. Es un dato para la valoración del punto 3.
 
 **Recomendación (en este orden):**
 
@@ -59,12 +66,14 @@ decir **"sigue con lo siguiente"**: se toma el primer bloque sin marcar de la ho
    Después, pedir a GitHub Support que elimine las vistas en caché y las referencias de PR antiguas.
 3. Valorar con la persona Delegada de Protección de Datos si procede registrar el incidente
    (RGPD, art. 33).
+4. **Borrar en Vercel los despliegues anteriores a la PR 1** (proyecto → *Deployments*), que
+   conservan los CSV. No depende de nada y se puede hacer ya.
 
 ### 2.2. La base de datos acepta lecturas y escrituras de cualquiera que tenga la clave pública
 
 La clave `anon` de Supabase va dentro del JavaScript de la web (es normal), pero las políticas RLS
 actuales son "permitir todo". Cualquiera que abra la web puede leer o modificar los
-3.536 expedientes con una simple llamada REST. Es la prioridad número uno del bloque de
+3.580 expedientes (15/12/2026) con una simple llamada REST. Es la prioridad número uno del bloque de
 autenticación aplazado (ver § 7). Mientras siga así, la ficha no pide datos bancarios ni de la
 Seguridad Social (IBAN, NAF): la pestaña Documentación solo anota qué papeles ha entregado cada
 persona (PR 9).
@@ -939,6 +948,14 @@ pantalla sigue diciendo «CV de …, en Google Drive») y el nombre gana ese sit
 bloqueadas a 1920, 1440, 1280, 768 y 390 px, antes y después: sin desbordes ni errores de la
 aplicación; a 768 px, igual que antes. Rastreo de tics: sin cambios (200, 31 y 130).
 
+### PR 16 · Informe técnico y de privacidad (15/12/2026)
+
+Informe para el equipo en Claude Docs, *Informe técnico de la Plataforma de Selección y Talento*:
+cómo está hecha y cómo se publica, base de datos, dónde están hoy los datos, privacidad, lo que
+pide la ley y alternativas en tres niveles con su coste. Esta PR solo anota aquí lo nuevo que salió
+al prepararlo: los despliegues antiguos de Vercel y el tráfico del repositorio (§ 2.1), y la copia
+del navegador, los contratos de encargo, la conservación y la librería `xlsx` (§ 7).
+
 ---
 
 ## 5. SQL de rendimiento en Supabase (PR 2)
@@ -1076,6 +1093,14 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
    completo a Drive (`auth/drive`); se puede reducir a `drive.file`.
 6. Al cerrar la base de datos, la copia automática cada noche (PR 14) dejará de poder leerla con la
    clave pública: necesitará una clave de solo lectura guardada en las propiedades del script.
+7. La copia de las fichas en el navegador (IndexedDB `consolacion-seleccion`) no se borra al cerrar
+   sesión: `idbClear` (`src/services/localCache.ts`) no se llama en ningún sitio.
+8. Contratos de encargo (RGPD, art. 28): Vercel solo lo ofrece en Pro y Enterprise
+   ([DPA](https://vercel.com/legal/dpa)); el de Supabase va con sus condiciones de servicio e
+   incluye las cláusulas tipo de la UE ([DPA](https://supabase.com/legal/dpa)).
+9. Conservación sin plazo: el archivo guarda la ficha entera para siempre, y
+   `google_form_sync_logs` repite nombre, correo y la respuesta entera (225 filas el 15/12/2026).
+   El plazo lo fija la Fundación con la persona Delegada de Protección de Datos.
 
 ### Datos
 - Hay 1 candidato importado a partir de la fila de cabecera de un CSV ("Marca temporal" en
@@ -1196,3 +1221,7 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
   archivo. Se irán limpiando al tocar cada módulo.
 - ~~`src/utils/multilingualMatch.ts` se importa de forma estática y dinámica a la vez~~ (resuelto
   con el troceado del código en la PR 2).
+- `xlsx` 0.18.5 tiene dos avisos de gravedad alta sin arreglo en npm
+  ([GHSA-4r6h-8v6p-xvw6](https://github.com/advisories/GHSA-4r6h-8v6p-xvw6),
+  [GHSA-5pgg-2g8v-p4x9](https://github.com/advisories/GHSA-5pgg-2g8v-p4x9)). Se usa al importar
+  colegios desde Excel (`ExcelImportSchoolsModal.tsx`): el riesgo es abrir un archivo de fuera.
