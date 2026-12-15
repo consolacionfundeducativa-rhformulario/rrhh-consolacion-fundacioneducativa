@@ -73,6 +73,19 @@ function readUrlOnce(): { inviteEmail: string | null; oauthError: string | null 
   }
 }
 
+/** Quita de la dirección el ?code=… que deja la vuelta desde Google. */
+function removeOAuthCodeFromUrl(): boolean {
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('code')) return false;
+    url.searchParams.delete('code');
+    window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function toAppUser(session: Session, authorized: boolean): AppUser {
   const u = session.user;
   const email = normalizeEmail(u.email);
@@ -110,9 +123,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let active = true;
 
     const applySession = async (session: Session | null) => {
+      const cameBackFromGoogle = removeOAuthCodeFromUrl();
       if (!session?.user) {
         checkedUserIdRef.current = null;
         if (!active) return;
+        if (cameBackFromGoogle) {
+          setAuthError(
+            'El acceso con Google no se completó en este navegador. Vuelve a pulsar «Entrar con Google» desde esta misma dirección.'
+          );
+        }
         setUser(null);
         setIsAuthorized(false);
         setLoading(false);
