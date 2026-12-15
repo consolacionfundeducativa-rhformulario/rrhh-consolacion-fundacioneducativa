@@ -5,7 +5,7 @@ import { vacancyPlace, vacancyTitle } from '../utils/vacancyDisplay';
 import { isVacancyActive, vacancyPhase, VACANCY_PHASE_LABEL, type VacancyPhase } from '../utils/vacancyStatus';
 import { Button, Section } from './ui';
 import { formatCount, formatShortIsoEs, getMadridTodayIso } from './panel/panelDates';
-import { buildDefaultCribaContext, useVacancyMatchCounts } from './panel/useVacancyMatchCounts';
+import { buildDefaultCribaContext, NEW_MATCH_DAYS, useVacancyMatchSummaries } from './panel/useVacancyMatchCounts';
 
 interface VacanciesBlockProps {
   onViewAllVacancies: () => void;
@@ -55,7 +55,7 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
     return { counts: byPhase, active: stillOpen };
   }, [vacancies]);
 
-  const matchCounts = useVacancyMatchCounts(active, candidates, candidateDetailedMap);
+  const matchCounts = useVacancyMatchSummaries(active, candidates, candidateDetailedMap);
   const visible = active.slice(0, MAX_ROWS);
   const overdue = active.filter((v) => v.fechaLimite && v.fechaLimite < todayIso).length;
 
@@ -119,7 +119,9 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
                 const deadline = deadlineLabel(vac.fechaLimite, todayIso);
                 const title = vacancyTitle(vac);
                 const status = vac.estadoProceso && vac.estadoProceso !== 'Abierta' ? vac.estadoProceso.toLowerCase() : '';
-                const aptos = matchCounts?.get(vac.id);
+                const summary = matchCounts?.get(vac.id);
+                const aptos = summary?.aptos;
+                const nuevos = summary?.nuevos ?? 0;
                 return (
                   <li key={vac.id}>
                     <button
@@ -144,6 +146,14 @@ export const VacanciesBlock: React.FC<VacanciesBlockProps> = ({
                             {aptos > 0 ? `${formatCount(aptos)} ${aptos === 1 ? 'apto' : 'aptos'}` : 'Sin aptos'}
                           </span>
                         )}
+                        {nuevos > 0 ? (
+                          <span
+                            className="block text-xs font-medium text-brand-700 tabular-nums"
+                            title={`Aptos registrados en los últimos ${NEW_MATCH_DAYS} días`}
+                          >
+                            {nuevos === 1 ? '1 nuevo en 7 días' : `${formatCount(nuevos)} nuevos en 7 días`}
+                          </span>
+                        ) : null}
                         <span
                           className={`block text-xs tabular-nums ${deadline.urgent ? 'font-medium text-amber-700' : 'text-neutral-500'}`}
                         >
