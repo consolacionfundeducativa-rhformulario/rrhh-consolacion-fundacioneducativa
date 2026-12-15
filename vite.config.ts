@@ -19,7 +19,6 @@ export default defineConfig({
           groups: [
             { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 30 },
             { name: 'vendor-supabase', test: /node_modules[\\/]@supabase[\\/]/, priority: 20 },
-            { name: 'vendor-firebase', test: /node_modules[\\/]@firebase[\\/]/, priority: 20 },
             { name: 'icons', test: /node_modules[\\/]lucide-react[\\/]/, priority: 10 },
           ],
         },

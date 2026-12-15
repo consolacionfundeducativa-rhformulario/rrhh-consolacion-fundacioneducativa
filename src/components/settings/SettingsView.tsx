@@ -98,7 +98,7 @@ import {
   saveTaxonomiesSettingsRemote,
   saveUsersAccessSettingsRemote,
 } from '../../services/supabaseData';
-import { ADMIN_EMAILS } from '../../services/firebaseAuth';
+import { ADMIN_EMAILS } from '../../services/auth';
 import { useAuth } from '../../context/AuthContext';
 import { SchoolDetailModal } from './SchoolDetailModal';
 import { ExcelImportSchoolsModal } from './ExcelImportSchoolsModal';

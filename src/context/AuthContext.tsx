@@ -1,25 +1,19 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { User } from '@firebase/auth';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
 import {
-  loginWithGoogle,
-  logoutFromFirebase,
-  subscribeAuthUser,
-  isUserAdmin,
   ADMIN_EMAILS,
-  connectGoogleWorkspace,
-  subscribeWorkspaceToken,
-} from '../services/firebaseAuth';
-import {
-  findUserAccessByEmail,
-  acceptUserInvitation,
-  getUsersAccessSyncMeta,
-  markUsersAccessSynced,
-  getUsersAccessBundle,
-  getUsersAccessSettings,
-} from '../utils/fundacionStorage';
+  captureProviderToken,
+  checkAccessOnServer,
+  normalizeEmail,
+  renewWorkspaceToken,
+  signInWithGoogle,
+  signOutEverywhere,
+} from '../services/auth';
+import { subscribeWorkspaceToken } from '../services/workspaceTokenStore';
+import { getSupabaseClient } from '../services/supabase';
+import { CANDIDATES_STORE, idbClear } from '../services/localCache';
+import { findUserAccessByEmail } from '../utils/fundacionStorage';
 import { UserPermissionItem } from '../data/settingsMock';
-import { isSupabaseConfigured } from '../services/supabase';
-import { saveUsersAccessSettingsRemote } from '../services/supabaseData';
 
 export interface AppUser {
   uid: string;
@@ -30,331 +24,182 @@ export interface AppUser {
   isGoogleAuth: boolean;
 }
 
-export interface PendingInviteInfo {
-  email: string;
-  token: string;
-  status: 'checking' | 'valid' | 'invalid';
-  user?: UserPermissionItem;
-}
-
 interface AuthContextType {
   user: AppUser | null;
   loading: boolean;
   isAdmin: boolean;
   isAuthorized: boolean;
   userPermission: UserPermissionItem | null;
-  pendingInvite: PendingInviteInfo | null;
-  acceptPendingInvite: () => Promise<void>;
-  dismissPendingInvite: () => void;
+  /** Correo de un enlace de invitación abierto (solo para avisar con qué cuenta entrar). */
+  inviteEmail: string | null;
   workspaceToken: string | null;
   connectWorkspace: () => Promise<string | null>;
-  loginGoogle: (allowAnyDomain?: boolean) => Promise<void>;
-  selectPredefinedAdmin: (email: string) => Promise<void>;
+  loginGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   authError: string | null;
   clearAuthError: () => void;
   authorizedAdmins: string[];
 }
 
-const LOCAL_STORAGE_ADMIN_KEY = 'consolacion_active_admin_session';
+/** Sesión guardada por el acceso anterior (sin verificar). Se borra al arrancar. */
+const LEGACY_SESSION_KEY = 'consolacion_active_admin_session';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-async function syncAcceptedInviteToRemoteIfNeeded(): Promise<void> {
-  if (!isSupabaseConfigured() || !getUsersAccessSyncMeta().pendingSync) return;
-  const bundle = getUsersAccessBundle();
+function readUrlOnce(): { inviteEmail: string | null; oauthError: string | null } {
+  if (typeof window === 'undefined') return { inviteEmail: null, oauthError: null };
   try {
-    await saveUsersAccessSettingsRemote(bundle.items, bundle.updatedAt);
-    markUsersAccessSynced(bundle.updatedAt);
+    window.localStorage.removeItem(LEGACY_SESSION_KEY);
   } catch {
-    // Will retry via App.tsx sync listener when network/session stabilizes
+    // almacenamiento no disponible
+  }
+  try {
+    const url = new URL(window.location.href);
+    const inviteEmail = normalizeEmail(url.searchParams.get('email')) || null;
+    const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
+    const oauthError =
+      url.searchParams.get('error_description') ||
+      hashParams.get('error_description') ||
+      url.searchParams.get('error') ||
+      null;
+    const toRemove = ['invite', 'email', 'error', 'error_code', 'error_description'];
+    if (toRemove.some((k) => url.searchParams.has(k)) || hashParams.has('error')) {
+      toRemove.forEach((k) => url.searchParams.delete(k));
+      window.history.replaceState({}, document.title, url.pathname + url.search);
+    }
+    return { inviteEmail, oauthError };
+  } catch {
+    return { inviteEmail: null, oauthError: null };
   }
 }
 
+function toAppUser(session: Session, authorized: boolean): AppUser {
+  const u = session.user;
+  const email = normalizeEmail(u.email);
+  const meta = (u.user_metadata || {}) as Record<string, any>;
+  return {
+    uid: u.id,
+    email,
+    displayName: meta.full_name || meta.name || findUserAccessByEmail(email)?.nombre || email.split('@')[0],
+    photoURL: meta.avatar_url || meta.picture || null,
+    role: authorized ? 'admin' : 'viewer',
+    isGoogleAuth: true,
+  };
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [initialUrl] = useState(readUrlOnce);
   const [user, setUser] = useState<AppUser | null>(null);
+  const [isAuthorized, setIsAuthorized] = useState(false);
   const [loading, setLoading] = useState<boolean>(true);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [authError, setAuthError] = useState<string | null>(
+    initialUrl.oauthError ? `Google no completó el acceso: ${initialUrl.oauthError}` : null
+  );
   const [workspaceToken, setWorkspaceToken] = useState<string | null>(null);
-  const [accessRevision, setAccessRevision] = useState<number>(0);
-  const [rawInviteParams, setRawInviteParams] = useState<{ email: string; token: string } | null>(() => {
-    if (typeof window === 'undefined') return null;
-    try {
-      const url = new URL(window.location.href);
-      const token = (url.searchParams.get('invite') || '').trim();
-      const email = (url.searchParams.get('email') || '').toLowerCase().trim();
-      if (token && email) {
-        url.searchParams.delete('invite');
-        url.searchParams.delete('email');
-        window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
-        return { email, token };
-      }
-    } catch {
-      // Ignore malformed URL
-    }
-    return null;
-  });
+  const checkedUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    const onUsersChanged = () => {
-      setAccessRevision((prev) => prev + 1);
-    };
-    window.addEventListener('users_access_changed', onUsersChanged);
+    const unsubToken = subscribeWorkspaceToken(setWorkspaceToken);
+    const client = getSupabaseClient();
+    if (!client) {
+      setAuthError('Supabase no está configurado. Define VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY.');
+      setLoading(false);
+      return unsubToken;
+    }
 
-    const unsubToken = subscribeWorkspaceToken((token) => {
-      setWorkspaceToken(token);
-    });
+    let active = true;
 
-    const unsubscribe = subscribeAuthUser((firebaseUser: User | null) => {
-      if (firebaseUser && firebaseUser.email) {
-        const invitedMatch = findUserAccessByEmail(firebaseUser.email);
-        if (invitedMatch && invitedMatch.activo !== false) {
-          const accepted = acceptUserInvitation(firebaseUser.email);
-          if (accepted.matched) {
-            void syncAcceptedInviteToRemoteIfNeeded();
-          }
-        }
-        const isAdmin = isUserAdmin(firebaseUser.email);
-        const appUser: AppUser = {
-          uid: firebaseUser.uid,
-          email: firebaseUser.email,
-          displayName: firebaseUser.displayName || invitedMatch?.nombre || firebaseUser.email.split('@')[0],
-          photoURL: firebaseUser.photoURL,
-          role: isAdmin ? 'admin' : 'viewer',
-          isGoogleAuth: true,
-        };
-        setUser(appUser);
+    const applySession = async (session: Session | null) => {
+      if (!session?.user) {
+        checkedUserIdRef.current = null;
+        if (!active) return;
+        setUser(null);
+        setIsAuthorized(false);
         setLoading(false);
-        try {
-          localStorage.setItem(LOCAL_STORAGE_ADMIN_KEY, JSON.stringify(appUser));
-        } catch (_) {}
-      } else {
-        try {
-          const saved = typeof window !== 'undefined' ? localStorage.getItem(LOCAL_STORAGE_ADMIN_KEY) : null;
-          if (saved) {
-            const parsed = JSON.parse(saved) as AppUser;
-            if (parsed && parsed.email && isUserAdmin(parsed.email)) {
-              setUser(parsed);
-            } else {
-              setUser(null);
-            }
-          } else {
-            setUser(null);
-          }
-        } catch (_) {
-          setUser(null);
-        }
-        setLoading(false);
+        return;
       }
+      if (checkedUserIdRef.current === session.user.id) return;
+      checkedUserIdRef.current = session.user.id;
+      setLoading(true);
+      const email = normalizeEmail(session.user.email);
+      let authorized = false;
+      try {
+        authorized = email ? await checkAccessOnServer(email) : false;
+      } catch (err: any) {
+        console.error('[Acceso] No se pudo comprobar el acceso:', err);
+        checkedUserIdRef.current = null;
+        if (active) setAuthError('No se pudo comprobar tu acceso. Revisa la conexión y vuelve a intentarlo.');
+      }
+      if (!active) return;
+      setUser(toAppUser(session, authorized));
+      setIsAuthorized(authorized);
+      setLoading(false);
+    };
+
+    const { data } = client.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') captureProviderToken(session);
+      if (event === 'SIGNED_OUT') {
+        checkedUserIdRef.current = null;
+      }
+      // Fuera del aviso de Supabase: no se puede llamar a la base de datos desde dentro.
+      window.setTimeout(() => void applySession(session), 0);
     });
 
     return () => {
-      window.removeEventListener('users_access_changed', onUsersChanged);
+      active = false;
       unsubToken();
-      unsubscribe();
+      data.subscription.unsubscribe();
     };
   }, []);
 
-  const pendingInvite: PendingInviteInfo | null = React.useMemo(() => {
-    if (!rawInviteParams) return null;
-    const matched = findUserAccessByEmail(rawInviteParams.email);
-    if (!matched) {
-      return {
-        email: rawInviteParams.email,
-        token: rawInviteParams.token,
-        status: accessRevision > 0 ? 'invalid' : 'checking',
-      };
-    }
-    if (matched.activo !== false && matched.inviteToken && matched.inviteToken === rawInviteParams.token) {
-      return {
-        email: rawInviteParams.email,
-        token: rawInviteParams.token,
-        status: 'valid',
-        user: matched,
-      };
-    }
-    return { email: rawInviteParams.email, token: rawInviteParams.token, status: 'invalid' };
-  }, [rawInviteParams, user, accessRevision]);
-
-  const acceptPendingInvite = async () => {
-    if (!rawInviteParams) return;
+  const loginGoogle = async () => {
     setAuthError(null);
-    const res = acceptUserInvitation(rawInviteParams.email, rawInviteParams.token);
-    if (!res.matched || !res.user) {
-      setAuthError('El enlace de invitación no es válido o el usuario ha sido desactivado.');
-      return;
-    }
-    await syncAcceptedInviteToRemoteIfNeeded();
-    const appUser: AppUser = {
-      uid: `invite-${res.user.id}`,
-      email: res.user.email,
-      displayName: res.user.nombre,
-      photoURL: null,
-      role: 'admin',
-      isGoogleAuth: false,
-    };
-    setUser(appUser);
-    setRawInviteParams(null);
+    setLoading(true);
     try {
-      localStorage.setItem(LOCAL_STORAGE_ADMIN_KEY, JSON.stringify(appUser));
-    } catch (_) {}
-  };
-
-  const dismissPendingInvite = () => {
-    setRawInviteParams(null);
+      await signInWithGoogle();
+      // La página se va a Google; al volver, la sesión se abre sola.
+    } catch (err: any) {
+      console.error('[Acceso] Error al iniciar sesión con Google:', err);
+      setAuthError(err?.message || 'No se pudo abrir el acceso con Google.');
+      setLoading(false);
+    }
   };
 
   const connectWorkspace = async (): Promise<string | null> => {
     setAuthError(null);
-    const { user: fbUser, accessToken } = await connectGoogleWorkspace();
-    if (fbUser?.email) {
-      const invitedMatch = findUserAccessByEmail(fbUser.email);
-      if (invitedMatch && invitedMatch.activo !== false) {
-        const res = acceptUserInvitation(fbUser.email);
-        if (res.matched) {
-          await syncAcceptedInviteToRemoteIfNeeded();
-        }
-      }
-      if (isUserAdmin(fbUser.email)) {
-        const appUser: AppUser = {
-          uid: fbUser.uid,
-          email: fbUser.email,
-          displayName: fbUser.displayName || invitedMatch?.nombre || fbUser.email.split('@')[0],
-          photoURL: fbUser.photoURL,
-          role: 'admin',
-          isGoogleAuth: true,
-        };
-        setUser(appUser);
-        try {
-          localStorage.setItem(LOCAL_STORAGE_ADMIN_KEY, JSON.stringify(appUser));
-        } catch (_) {}
-      }
-    }
-    return accessToken;
-  };
-
-  const loginGoogle = async (allowAnyDomain = false) => {
-    setAuthError(null);
-    setLoading(true);
-    try {
-      const hasExternalUsers = getUsersAccessSettings().some(
-        (u) => u.activo !== false && !u.email.toLowerCase().endsWith('@colegiosconsolacion.com')
-      );
-      const shouldAllowExternal =
-        allowAnyDomain || hasExternalUsers || Boolean(pendingInvite && pendingInvite.status === 'valid');
-      const fbUser = await loginWithGoogle(shouldAllowExternal);
-      if (!fbUser.email) {
-        throw new Error('La cuenta de Google no contiene un correo electrónico válido.');
-      }
-      const invitedMatch = findUserAccessByEmail(fbUser.email);
-      if (invitedMatch && invitedMatch.activo !== false) {
-        const res = acceptUserInvitation(fbUser.email);
-        if (res.matched) {
-          await syncAcceptedInviteToRemoteIfNeeded();
-        }
-      }
-      const adminStatus = isUserAdmin(fbUser.email);
-      const appUser: AppUser = {
-        uid: fbUser.uid,
-        email: fbUser.email,
-        displayName: fbUser.displayName || invitedMatch?.nombre || fbUser.email.split('@')[0],
-        photoURL: fbUser.photoURL,
-        role: adminStatus ? 'admin' : 'viewer',
-        isGoogleAuth: true,
-      };
-
-      setUser(appUser);
-      setRawInviteParams(null);
-      try {
-        localStorage.setItem(LOCAL_STORAGE_ADMIN_KEY, JSON.stringify(appUser));
-      } catch (_) {}
-    } catch (err: any) {
-      console.error('[Auth] Error al iniciar sesión con Google:', err);
-      if (err.code === 'auth/popup-blocked') {
-        setAuthError('El navegador ha bloqueado la ventana emergente de Google. Por favor, permite ventanas emergentes o utiliza el selector de administradores.');
-      } else if (err.code === 'auth/popup-closed-by-user') {
-        setAuthError('Has cerrado la ventana de inicio de sesión de Google antes de finalizar.');
-      } else if (err.code === 'auth/cancelled-popup-request') {
-        setAuthError('Operación cancelada.');
-      } else {
-        setAuthError(err.message || 'Error al autenticarse con Google.');
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const selectPredefinedAdmin = async (email: string) => {
-    setAuthError(null);
-    setLoading(true);
-    try {
-      const normalizedEmail = email.toLowerCase().trim();
-      let name = 'Administrador de Selección';
-      if (normalizedEmail.includes('mjose')) {
-        name = 'María José Condomina';
-      } else if (normalizedEmail.includes('recursos')) {
-        name = 'Equipo de Recursos Humanos';
-      } else if (normalizedEmail.includes('rhformulario')) {
-        name = 'Sede Central · RRHH Formulario';
-      }
-
-      const appUser: AppUser = {
-        uid: `admin-${normalizedEmail.replace(/[@.]/g, '_')}`,
-        email: normalizedEmail,
-        displayName: name,
-        photoURL: null,
-        role: 'admin',
-        isGoogleAuth: false,
-      };
-
-      setUser(appUser);
-      try {
-        localStorage.setItem(LOCAL_STORAGE_ADMIN_KEY, JSON.stringify(appUser));
-      } catch (_) {}
-    } catch (err: any) {
-      console.error('[Auth] Error seleccionando administrador:', err);
-      setAuthError('Error activando la cuenta de administrador.');
-    } finally {
-      setLoading(false);
-    }
+    return renewWorkspaceToken(user?.email);
   };
 
   const logout = async () => {
     setLoading(true);
     try {
-      await logoutFromFirebase();
+      await signOutEverywhere();
     } catch (e) {
-      console.error('[Auth] Error al cerrar sesión en Firebase:', e);
+      console.error('[Acceso] Error al cerrar sesión:', e);
     } finally {
+      // La copia local de las fichas no se queda en el navegador.
+      await idbClear(CANDIDATES_STORE).catch(() => false);
+      checkedUserIdRef.current = null;
       setUser(null);
-      try {
-        if (typeof window !== 'undefined') {
-          localStorage.removeItem(LOCAL_STORAGE_ADMIN_KEY);
-        }
-      } catch (_) {}
+      setIsAuthorized(false);
       setLoading(false);
     }
   };
 
   const userPermission = user ? findUserAccessByEmail(user.email) || null : null;
-  const isAdmin = user ? isUserAdmin(user.email) : false;
-  const isAuthorized = user ? isAdmin : false;
 
   return (
     <AuthContext.Provider
       value={{
         user,
         loading,
-        isAdmin,
+        isAdmin: isAuthorized,
         isAuthorized,
         userPermission,
-        pendingInvite,
-        acceptPendingInvite,
-        dismissPendingInvite,
+        inviteEmail: initialUrl.inviteEmail,
         workspaceToken,
         connectWorkspace,
         loginGoogle,
-        selectPredefinedAdmin,
         logout,
         authError,
         clearAuthError: () => setAuthError(null),

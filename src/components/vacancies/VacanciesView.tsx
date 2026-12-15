@@ -55,7 +55,7 @@ import {
   authenticateGoogleDrive,
   indexCandidateDriveCvPdfs,
 } from '../../services/googleDrive';
-import { getWorkspaceAccessToken } from '../../services/firebaseAuth';
+import { getWorkspaceAccessToken } from '../../services/workspaceTokenStore';
 
 interface VacanciesViewProps {
   theme: ThemeConfig;

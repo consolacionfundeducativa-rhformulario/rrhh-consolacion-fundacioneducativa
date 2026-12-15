@@ -1,3 +1,5 @@
+-- OBSOLETO: abre la tabla a la clave pública. No lo ejecutes; las reglas vigentes están en
+-- migrations/20261215_acceso_con_supabase_auth.sql.
 -- ==============================================================================
 -- MIGRACIÓN GOOGLE FORMS EN TIEMPO REAL -> SUPABASE
 -- Fundación Educativa Colegios Consolación

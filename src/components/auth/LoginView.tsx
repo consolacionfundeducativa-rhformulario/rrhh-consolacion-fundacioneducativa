@@ -1,16 +1,5 @@
 import React from 'react';
-import {
-  ShieldCheck,
-  Lock,
-  Sparkles,
-  Users,
-  CheckCircle2,
-  AlertTriangle,
-  ArrowRight,
-  School,
-  FileCheck2,
-  KeyRound
-} from 'lucide-react';
+import { ShieldCheck, Lock, AlertTriangle, Mail } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { getFundacionSettings } from '../../utils/fundacionStorage';
 import { DEFAULT_SYSTEM_LOGO_URL } from '../ConsolacionLogo';
@@ -21,13 +10,10 @@ export const LoginView: React.FC = () => {
     loading,
     isAdmin,
     loginGoogle,
-    selectPredefinedAdmin,
     logout,
     authError,
     clearAuthError,
-    pendingInvite,
-    acceptPendingInvite,
-    dismissPendingInvite,
+    inviteEmail,
   } = useAuth();
 
   const fundacion = getFundacionSettings();
@@ -103,54 +89,13 @@ export const LoginView: React.FC = () => {
             </div>
           )}
 
-          {/* Verified Invitation Banner */}
-          {pendingInvite && pendingInvite.status === 'valid' && pendingInvite.user && !user && (
-            <div className="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-100 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-start gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-bold text-xs text-white">
-                      Invitación verificada para {pendingInvite.user.nombre}
-                    </p>
-                    <p className="text-2xs text-emerald-200/90 mt-0.5">
-                      Rol: <strong>{pendingInvite.user.rol}</strong> · {pendingInvite.user.centrosAsignados}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={dismissPendingInvite}
-                  className="text-emerald-300 hover:text-white text-xs font-bold cursor-pointer"
-                >
-                  ✕
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => void acceptPendingInvite()}
-                className="w-full py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-black text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
-              >
-                <KeyRound className="w-4 h-4" />
-                <span>Activar acceso ({pendingInvite.email})</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-
-          {pendingInvite && pendingInvite.status === 'invalid' && !user && (
-            <div className="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs flex items-start justify-between gap-2">
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                <span>El enlace de invitación ha caducado o el usuario está desactivado.</span>
-              </div>
-              <button
-                type="button"
-                onClick={dismissPendingInvite}
-                className="text-amber-300 hover:text-white text-xs font-bold cursor-pointer"
-              >
-                ✕
-              </button>
+          {inviteEmail && !user && (
+            <div className="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-100 text-xs flex items-start gap-2.5">
+              <Mail className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <p>
+                Te han dado acceso. Entra con la cuenta de Google{' '}
+                <strong className="font-mono text-white">{inviteEmail}</strong>.
+              </p>
             </div>
           )}
 
@@ -161,9 +106,9 @@ export const LoginView: React.FC = () => {
               <div className="w-10 h-10 rounded-full bg-amber-500/20 text-amber-300 flex items-center justify-center mx-auto">
                 <Lock className="w-5 h-5" />
               </div>
-              <h4 className="font-bold text-sm text-white">Cuenta no autorizada para administración</h4>
+              <h4 className="font-bold text-sm text-white">Cuenta sin acceso</h4>
               <p className="text-xs text-neutral-300 leading-relaxed">
-                Has iniciado sesión con <strong className="text-amber-300 font-mono">{user.email}</strong>, pero esta cuenta no dispone de permisos de administrador en Colegios Consolación.
+                Has iniciado sesión con <strong className="text-amber-300 font-mono">{user.email}</strong>, pero esta cuenta no tiene acceso. Pide a un administrador que te dé de alta en Ajustes → Usuarios.
               </p>
               <div className="pt-2">
                 <button
@@ -204,88 +149,12 @@ export const LoginView: React.FC = () => {
                     d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
                   />
                 </svg>
-                <span>{loading ? 'Conectando con Google...' : 'Continuar con Google Workspace'}</span>
+                <span>{loading ? 'Conectando con Google…' : 'Entrar con Google'}</span>
               </button>
 
-              <div className="relative flex py-2 items-center">
-                <div className="flex-grow border-t border-white/10" />
-                <span className="flex-shrink mx-3 text-2xs font-bold uppercase tracking-wider text-neutral-400">
-                  Cuentas Administradoras
-                </span>
-                <div className="flex-grow border-t border-white/10" />
-              </div>
-
-              {/* Direct Access for the 3 authorized admin users */}
-              <div className="space-y-2">
-                <p className="text-2xs text-neutral-400 font-medium text-center">
-                  Acceso rápido directo para los administradores designados:
-                </p>
-
-                <div className="space-y-1.5">
-                  <button
-                    type="button"
-                    onClick={() => selectPredefinedAdmin('rhformulario@colegiosconsolacion.com')}
-                    className="w-full text-left p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-colors flex items-center justify-between group cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                        <p className="text-xs font-bold text-white group-hover:text-amber-300 transition-colors">
-                          Sede Central · RRHH Formulario
-                        </p>
-                      </div>
-                      <p className="text-2xs font-mono text-neutral-400 truncate mt-0.5">
-                        rhformulario@colegiosconsolacion.com
-                      </p>
-                    </div>
-                    <span className="text-2xs font-black uppercase text-amber-300 bg-amber-400/15 px-2 py-0.5 rounded border border-amber-400/30">
-                      Tu usuario
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => selectPredefinedAdmin('mjosecondomina@colegiosconsolacion.com')}
-                    className="w-full text-left p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-colors flex items-center justify-between group cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-amber-400" />
-                        <p className="text-xs font-bold text-white group-hover:text-amber-300 transition-colors">
-                          María José Condomina
-                        </p>
-                      </div>
-                      <p className="text-2xs font-mono text-neutral-400 truncate mt-0.5">
-                        mjosecondomina@colegiosconsolacion.com
-                      </p>
-                    </div>
-                    <span className="text-2xs font-black uppercase text-white/70 bg-white/10 px-2 py-0.5 rounded">
-                      Admin General
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => selectPredefinedAdmin('recursoshumanos@colegiosconsolacion.com')}
-                    className="w-full text-left p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-colors flex items-center justify-between group cursor-pointer"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-brand-400" />
-                        <p className="text-xs font-bold text-white group-hover:text-amber-300 transition-colors">
-                          Recursos Humanos
-                        </p>
-                      </div>
-                      <p className="text-2xs font-mono text-neutral-400 truncate mt-0.5">
-                        recursoshumanos@colegiosconsolacion.com
-                      </p>
-                    </div>
-                    <span className="text-2xs font-black uppercase text-white/70 bg-white/10 px-2 py-0.5 rounded">
-                      RRHH Central
-                    </span>
-                  </button>
-                </div>
-              </div>
+              <p className="text-2xs text-neutral-400 text-center leading-relaxed">
+                Solo pueden entrar las cuentas de Google a las que un administrador ha dado acceso.
+              </p>
             </div>
           )}
 

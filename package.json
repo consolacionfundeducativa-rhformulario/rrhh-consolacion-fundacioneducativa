@@ -10,8 +10,6 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@firebase/app": "0.16.5",
-    "@firebase/auth": "1.13.9",
     "@supabase/supabase-js": "^2.119.0",
     "html2pdf.js": "^0.14.0",
     "jspdf": "^4.2.1",

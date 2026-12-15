@@ -68,9 +68,11 @@ const MIGRATION_SQL_SNIPPET = `CREATE TABLE IF NOT EXISTS public.google_form_syn
 CREATE INDEX IF NOT EXISTS idx_gforms_logs_submitted_desc ON public.google_form_sync_logs(submitted_at DESC NULLS LAST, synced_at DESC);
 CREATE INDEX IF NOT EXISTS idx_gforms_logs_status ON public.google_form_sync_logs(status);
 ALTER TABLE public.google_form_sync_logs ENABLE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS "Allow all operations for google_form_sync_logs" ON public.google_form_sync_logs;
-CREATE POLICY "Allow all operations for google_form_sync_logs" ON public.google_form_sync_logs FOR ALL USING (true) WITH CHECK (true);
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.google_form_sync_logs TO anon, authenticated;`;
+DROP POLICY IF EXISTS "Solo personas autorizadas" ON public.google_form_sync_logs;
+CREATE POLICY "Solo personas autorizadas" ON public.google_form_sync_logs FOR ALL TO authenticated
+    USING ((SELECT public.tiene_acceso())) WITH CHECK ((SELECT public.tiene_acceso()));
+REVOKE ALL ON public.google_form_sync_logs FROM anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.google_form_sync_logs TO authenticated;`;
 
 function formatDateTimeEs(iso?: string): string {
   if (!iso) return '—';
@@ -531,7 +533,7 @@ export const GoogleFormsIntegrationTab: React.FC<GoogleFormsIntegrationTabProps>
               <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200">
                 <span className="font-bold text-indigo-700 block mb-1">Paso 2 · Pega el script con tu Supabase</span>
                 <p className="text-neutral-600">
-                  Copia el código inferior (ya incluye tu URL y clave pública de Supabase) y pulsa <strong>Guardar</strong>.
+                  Copia el código inferior (ya incluye tu URL de Supabase) y pulsa <strong>Guardar</strong>. Después, en el engranaje <strong>Configuración del proyecto → Propiedades del script</strong>, añade <code className="font-mono">SUPABASE_CLAVE_SECRETA</code> con la clave secreta de Supabase.
                 </p>
               </div>
               <div className="p-3.5 rounded-xl bg-neutral-50 border border-neutral-200">

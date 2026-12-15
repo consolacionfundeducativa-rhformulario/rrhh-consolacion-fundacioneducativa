@@ -1,8 +1,7 @@
-import googleProjectConfig from '../../firebase-applet-config.json';
 import { setWorkspaceAccessToken } from './workspaceTokenStore';
 
 // Direct client-side Google Identity Services (GIS) OAuth for Google Forms -> Supabase.
-// Runs directly against Google without Firebase Authentication or session side effects.
+// Runs directly against Google, without touching the app session (Supabase Auth).
 
 const GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client';
 
@@ -109,15 +108,18 @@ function loadGoogleIdentityScript(): Promise<void> {
   return gisLoadPromise;
 }
 
+/** Client ID de OAuth usado hasta ahora; se mantiene mientras no se defina VITE_GOOGLE_CLIENT_ID. */
+const PREVIOUS_GOOGLE_CLIENT_ID = '883157274528-8b607mjb29gupr554rntl2ptnolu0hfs.apps.googleusercontent.com';
+
 export function getGoogleFormsOAuthClientId(): string {
   const envClientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim();
-  const configClientId = (googleProjectConfig as { oAuthClientId?: string })?.oAuthClientId?.trim();
-  return envClientId || configClientId || '';
+  return envClientId || PREVIOUS_GOOGLE_CLIENT_ID;
 }
 
 export async function connectGoogleFormsOAuth(options?: {
   loginHint?: string;
   forceConsent?: boolean;
+  scopes?: readonly string[];
 }): Promise<string> {
   const clientId = getGoogleFormsOAuthClientId();
   if (!clientId) {
@@ -148,7 +150,7 @@ export async function connectGoogleFormsOAuth(options?: {
     try {
       const tokenClient = initTokenClient({
         client_id: clientId,
-        scope: GOOGLE_FORMS_OAUTH_SCOPES.join(' '),
+        scope: (options?.scopes?.length ? options.scopes : GOOGLE_FORMS_OAUTH_SCOPES).join(' '),
         hint: options?.loginHint,
         callback: (response) => {
           if (response.error) {

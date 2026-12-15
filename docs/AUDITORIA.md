@@ -163,9 +163,7 @@ bloque (como las reparaciones de datos del § 7), hay que descargar la copia com
 - Scripts SQL ordenados en `supabase/` (`schema.sql` y `legacy_*.sql`).
 
 **Se mantiene a propósito**
-- Firebase **Auth** (inicio de sesión con Google y token de Workspace para Drive/Forms) sigue
-  intacto: es el acceso en producción. `firebase-applet-config.json` es la configuración pública
-  de la app web de Firebase.
+- ~~Firebase Auth~~: sustituido por Supabase Auth con Google (diciembre de 2026).
 
 **Verificación**: `tsc --noEmit` ✔ · `vite build` ✔ · `public/` pasa de 6,8 MB a 0,9 MB.
 
@@ -1081,20 +1079,22 @@ destaca sin esfuerzo. Estas reglas valen para todo lo que se toque a partir de a
 - ~~La copia de seguridad de *Ajustes* era simulada~~ y ~~*Vacante específica* leía una lista
   vacía~~: ver PR 4.
 
-### Seguridad y RGPD (bloque de autenticación, aplazado)
-1. **RLS "permitir todo"** con la clave pública (§ 2.2). Hay que pasar a políticas basadas en el
-   usuario autenticado (Supabase Auth o JWT de Firebase verificado).
-2. **Botones "Acceso rápido directo"** en la pantalla de inicio de sesión: entran como
-   administrador **sin verificar identidad**.
-3. Cualquier cuenta `@colegiosconsolacion.com` se considera administradora.
-4. La sesión se restaura desde `localStorage` sin volver a comprobarla.
-5. El proyecto de Firebase es uno generado automáticamente por AI Studio (`gen-lang-client-…`);
-   conviene moverlo a un proyecto institucional. Los permisos solicitados incluyen acceso
-   completo a Drive (`auth/drive`); se puede reducir a `drive.file`.
-6. Al cerrar la base de datos, la copia automática cada noche (PR 14) dejará de poder leerla con la
-   clave pública: necesitará una clave de solo lectura guardada en las propiedades del script.
-7. La copia de las fichas en el navegador (IndexedDB `consolacion-seleccion`) no se borra al cerrar
-   sesión: `idbClear` (`src/services/localCache.ts`) no se llama en ningún sitio.
+### Seguridad y RGPD (bloque de autenticación)
+Resuelto al pasar el acceso a Supabase Auth (ver `docs/ACCESO_SUPABASE.md` y
+`supabase/migrations/20261215_acceso_con_supabase_auth.sql`):
+1. ~~RLS "permitir todo" con la clave pública~~: la clave pública sola ya no lee ni escribe nada;
+   solo entran las sesiones de Google que `public.tiene_acceso()` acepta.
+2. ~~Botones "Acceso rápido directo"~~: quitados. Solo se entra con Google.
+3. ~~Cualquier cuenta `@colegiosconsolacion.com` es administradora~~: solo los superadministradores
+   y las personas dadas de alta y activas en Ajustes → Usuarios. El enlace de invitación ya no da
+   acceso por sí solo: hay que entrar con esa cuenta de Google.
+4. ~~La sesión se restaura desde `localStorage` sin comprobarla~~: la sesión es la de Supabase y el
+   acceso se pregunta a la base de datos cada vez que se abre.
+5. Firebase eliminado del todo (dependencias, configuración y código). Queda pendiente reducir
+   el permiso de Drive completo (`auth/drive`) a `drive.file`.
+6. ~~La copia nocturna y el script del formulario usan la clave pública~~: ahora leen la clave
+   secreta de las propiedades de cada script (`SUPABASE_CLAVE_SECRETA`).
+7. ~~La copia de las fichas en el navegador no se borra al cerrar sesión~~: se borra.
 8. Contratos de encargo (RGPD, art. 28): Vercel solo lo ofrece en Pro y Enterprise
    ([DPA](https://vercel.com/legal/dpa)); el de Supabase va con sus condiciones de servicio e
    incluye las cláusulas tipo de la UE ([DPA](https://supabase.com/legal/dpa)).
