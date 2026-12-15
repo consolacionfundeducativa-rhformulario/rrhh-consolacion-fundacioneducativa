@@ -145,7 +145,7 @@ VALUES
     ('admin_rhformulario', 'rhformulario@colegiosconsolacion.com', 'Sede Central · RRHH Formulario', 'admin'),
     ('admin_mjosecondomina', 'mjosecondomina@colegiosconsolacion.com', 'María José Condomina', 'admin'),
     ('admin_mjosecondomina_org', 'mjosecondomina@consolacion.org', 'María José Condomina', 'admin'),
-    ('admin_recursoshumanos', 'recursoshumanos@colegiosconsolacion.org', 'Equipo de Recursos Humanos', 'admin')
+    ('admin_recursoshumanos', 'recursoshumanos@colegiosconsolacion.com', 'Equipo de Recursos Humanos', 'admin')
 ON CONFLICT (email) DO UPDATE
 SET display_name = EXCLUDED.display_name, role = 'admin', last_login = NOW();
 

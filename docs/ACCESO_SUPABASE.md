@@ -77,7 +77,7 @@ permiso de Drive usa el cliente de ese proyecto.
 
 - **Superadministradores** (fijos en el código y en la base de datos):
   `mjosecondomina@colegiosconsolacion.com`, `mjosecondomina@consolacion.org`,
-  `rhformulario@colegiosconsolacion.com`, `recursoshumanos@colegiosconsolacion.org`.
+  `rhformulario@colegiosconsolacion.com`, `recursoshumanos@colegiosconsolacion.com`.
   Para cambiarlos hay que tocar `ADMIN_EMAILS` en `src/services/auth.ts` **y** la lista de
   `public.tiene_acceso()`, y volver a ejecutar el SQL.
 - **Cualquier otra persona**: solo si está dada de alta y **activa** en Ajustes → Usuarios.

@@ -18,7 +18,7 @@ export const ADMIN_EMAILS = [
   'mjosecondomina@colegiosconsolacion.com',
   'mjosecondomina@consolacion.org',
   'rhformulario@colegiosconsolacion.com',
-  'recursoshumanos@colegiosconsolacion.org',
+  'recursoshumanos@colegiosconsolacion.com',
 ];
 
 /** Permisos de Google que se piden al entrar: Drive (CV y copias) y Formularios. */

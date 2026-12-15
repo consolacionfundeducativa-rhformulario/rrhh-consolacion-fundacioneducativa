@@ -36,7 +36,7 @@ BEGIN
     'mjosecondomina@colegiosconsolacion.com',
     'mjosecondomina@consolacion.org',
     'rhformulario@colegiosconsolacion.com',
-    'recursoshumanos@colegiosconsolacion.org'
+    'recursoshumanos@colegiosconsolacion.com'
   ]) THEN
     RETURN true;
   END IF;
