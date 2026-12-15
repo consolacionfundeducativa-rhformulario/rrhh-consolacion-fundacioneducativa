@@ -1941,6 +1941,11 @@ function AuthorizedApp() {
               {/* D. ÚLTIMOS FORMULARIOS REGISTRADOS DE GOOGLE FORMS Y VALIDACIÓN */}
               <RecentGoogleFormsModule
                 theme={currentTheme}
+                vacancies={vacancies}
+                onOpenVacancyCriba={(cribaContext) => {
+                  setResumeCribaContext(cribaContext);
+                  setCurrentNav(cribaContext.returnNav || 'vacantes');
+                }}
                 candidates={candidates}
                 candidateDetailedMap={candidateDetailedMap}
                 googleSettings={googleSettings}

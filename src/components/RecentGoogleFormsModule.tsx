@@ -13,7 +13,17 @@ import {
   Trash2,
   XCircle,
 } from 'lucide-react';
-import { Candidate, CandidateDetailed, GoogleFormSyncLog, ThemeConfig } from '../types';
+import { Candidate, CandidateDetailed, CribaReturnContext, GoogleFormSyncLog, ThemeConfig, VacancyItem } from '../types';
+import { isVacancyActive } from '../utils/vacancyStatus';
+import { vacancyTitle } from '../utils/vacancyDisplay';
+import { buildDefaultCribaContext } from './panel/useVacancyMatchCounts';
+import {
+  evaluateCandidateForVacancy,
+  getDefaultCribaOptionsForVacancy,
+  matchesCribaOptions,
+} from '../utils/vacancyMatching';
+import { getSchoolsSettings } from '../utils/fundacionStorage';
+import { isExcludedFromCriba } from '../utils/cribaExclusion';
 import { Button, SegmentedControl } from './ui';
 import { GoogleIntegrationSettings } from '../data/settingsMock';
 import { useAuth } from '../context/AuthContext';
@@ -53,6 +63,9 @@ interface RecentGoogleFormsModuleProps {
   onOpenGoogleFormsSettings: () => void;
   onDeleteCandidates?: (ids: string[]) => Promise<void>;
   showToast: (msg: string) => void;
+  /** Vacantes, para decir en cuáles abiertas encaja cada candidatura. */
+  vacancies?: VacancyItem[];
+  onOpenVacancyCriba?: (cribaContext: CribaReturnContext) => void;
 }
 
 type ValidationStatus = 'correcto' | 'revisar' | 'error';
@@ -366,6 +379,8 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
   onOpenGoogleFormsSettings,
   onDeleteCandidates,
   showToast,
+  vacancies,
+  onOpenVacancyCriba,
 }) => {
   const { user } = useAuth();
   const [googleToken, setGoogleToken] = useState<string | null>(() => getWorkspaceAccessToken());
@@ -536,6 +551,32 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
     });
     return list.slice(0, showExpandedLimit ? 20 : 6);
   }, [entries, filterMode, showExpandedLimit]);
+
+  const activeVacancies = useMemo(() => (vacancies || []).filter((v) => isVacancyActive(v)), [vacancies]);
+
+  /** Para cada candidatura visible: vacantes abiertas cuya criba (por defecto) pasa, o 'excluida'. */
+  const vacancyFitByCandidate = useMemo(() => {
+    const map = new Map<string, VacancyItem[] | 'excluida'>();
+    if (activeVacancies.length === 0) return map;
+    const schools = getSchoolsSettings();
+    const options = activeVacancies.map((v) => getDefaultCribaOptionsForVacancy(v));
+    for (const entry of filteredEntries) {
+      const cand = entry.candidate;
+      if (!cand || map.has(cand.id)) continue;
+      const detailed = candidateDetailedMap[cand.id] || entry.detailed;
+      if (isExcludedFromCriba(cand, detailed)) {
+        map.set(cand.id, 'excluida');
+        continue;
+      }
+      map.set(
+        cand.id,
+        activeVacancies.filter((vac, i) =>
+          matchesCribaOptions(evaluateCandidateForVacancy(cand, detailed, vac, schools), options[i], schools)
+        )
+      );
+    }
+    return map;
+  }, [filteredEntries, activeVacancies, candidateDetailedMap]);
 
   useEffect(() => {
     if (!onEnsureCandidateDetailsBatch) return;
@@ -1032,7 +1073,7 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
                 )}
                 <th className="py-2.5 pr-4">Fecha y origen</th>
                 <th className="py-2.5 px-3">Candidato</th>
-                <th className="py-2.5 px-3">Etapa y centros</th>
+                <th className="py-2.5 px-3">{activeVacancies.length > 0 ? 'Etapa, centros y vacantes' : 'Etapa y centros'}</th>
                 <th className="py-2.5 px-3">Comprobación de datos</th>
                 <th className="py-2.5 pl-3 text-right">Acción</th>
               </tr>
@@ -1097,6 +1138,44 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
                           {firstSchool}
                           {extraSchools}
                         </div>
+                        {(() => {
+                          const fit = entry.candidate ? vacancyFitByCandidate.get(entry.candidate.id) : undefined;
+                          if (fit === undefined) return null;
+                          if (fit === 'excluida') {
+                            return <div className="mt-1 text-xs text-neutral-400">Fuera de la criba</div>;
+                          }
+                          if (fit.length === 0) {
+                            return <div className="mt-1 text-xs text-neutral-400">No encaja en las vacantes abiertas</div>;
+                          }
+                          const shown = fit.slice(0, 2);
+                          return (
+                            <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-xs">
+                              <span className="font-medium text-brand-700">Encaja en</span>
+                              {shown.map((vac, i) => (
+                                <React.Fragment key={vac.id}>
+                                  {onOpenVacancyCriba ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => onOpenVacancyCriba(buildDefaultCribaContext(vac))}
+                                      title={`Abrir la criba de ${vac.numRegistro || vacancyTitle(vac)}`}
+                                      className="max-w-[160px] truncate text-brand-700 underline decoration-brand-200 underline-offset-2 hover:decoration-brand-600"
+                                    >
+                                      {vacancyTitle(vac)}
+                                    </button>
+                                  ) : (
+                                    <span className="max-w-[160px] truncate text-brand-700">{vacancyTitle(vac)}</span>
+                                  )}
+                                  {i < shown.length - 1 ? <span className="-ml-1.5 text-neutral-500">,</span> : null}
+                                </React.Fragment>
+                              ))}
+                              {fit.length > 2 ? (
+                                <span className="text-neutral-500" title={fit.slice(2).map((v) => vacancyTitle(v)).join('\n')}>
+                                  y {fit.length - 2} más
+                                </span>
+                              ) : null}
+                            </div>
+                          );
+                        })()}
                       </td>
 
                       {/* 4. Comprobación / si está correcto */}

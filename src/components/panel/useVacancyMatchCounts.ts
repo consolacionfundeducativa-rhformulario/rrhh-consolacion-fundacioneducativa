@@ -8,7 +8,17 @@ import {
   matchesCribaOptions,
 } from '../../utils/vacancyMatching';
 import { getSchoolsSettings } from '../../utils/fundacionStorage';
-import { dedupeCandidatesById } from '../../utils/candidateDateSort';
+import { dedupeCandidatesById, getCandidateRegistrationMs } from '../../utils/candidateDateSort';
+
+/** Días que cuenta una candidatura como «nueva» en el Panel. */
+export const NEW_MATCH_DAYS = 7;
+
+export interface VacancyMatchSummary {
+  /** Pasan la criba por defecto. */
+  aptos: number;
+  /** De esos, registrados en los últimos NEW_MATCH_DAYS días. */
+  nuevos: number;
+}
 
 /** Espera tras el último cambio de la lista antes de calcular. */
 const SETTLE_DELAY_MS = 1500;
@@ -33,7 +43,14 @@ type CachedCount = {
   candidates: Candidate[];
   detailed: Record<string, CandidateDetailed>;
   count: number;
+  nuevos: number;
+  /** Día en que se contó (los «nuevos» dependen de la fecha). */
+  day: string;
 };
+
+function todayKey(): string {
+  return new Date().toDateString();
+}
 
 /**
  * Recuentos ya calculados, por vacante. Valen mientras no cambien ni la vacante ni la lista
@@ -46,18 +63,20 @@ function readCachedCount(
   vacancy: VacancyItem,
   candidates: Candidate[],
   detailed: Record<string, CandidateDetailed>
-): number | undefined {
+): VacancyMatchSummary | undefined {
   const hit = countCache.get(vacancy);
-  return hit && hit.candidates === candidates && hit.detailed === detailed ? hit.count : undefined;
+  return hit && hit.candidates === candidates && hit.detailed === detailed && hit.day === todayKey()
+    ? { aptos: hit.count, nuevos: hit.nuevos }
+    : undefined;
 }
 
 function readAllCached(
   vacancies: VacancyItem[],
   candidates: Candidate[],
   detailed: Record<string, CandidateDetailed>
-): Map<string, number> | null {
+): Map<string, VacancyMatchSummary> | null {
   if (vacancies.length === 0 || candidates.length === 0) return new Map();
-  const result = new Map<string, number>();
+  const result = new Map<string, VacancyMatchSummary>();
   for (const vacancy of vacancies) {
     const count = readCachedCount(vacancy, candidates, detailed);
     if (count === undefined) return null;
@@ -80,7 +99,22 @@ export function useVacancyMatchCounts(
   candidates: Candidate[],
   candidateDetailedMap: Record<string, CandidateDetailed>
 ): Map<string, number> | null {
-  const [counts, setCounts] = React.useState<Map<string, number> | null>(() =>
+  const summaries = useVacancyMatchSummaries(vacancies, candidates, candidateDetailedMap);
+  return React.useMemo(() => {
+    if (!summaries) return null;
+    const out = new Map<string, number>();
+    summaries.forEach((value, key) => out.set(key, value.aptos));
+    return out;
+  }, [summaries]);
+}
+
+/** Como useVacancyMatchCounts, y además cuántos de los aptos son nuevos (últimos 7 días). */
+export function useVacancyMatchSummaries(
+  vacancies: VacancyItem[],
+  candidates: Candidate[],
+  candidateDetailedMap: Record<string, CandidateDetailed>
+): Map<string, VacancyMatchSummary> | null {
+  const [counts, setCounts] = React.useState<Map<string, VacancyMatchSummary> | null>(() =>
     readAllCached(vacancies, candidates, candidateDetailedMap)
   );
 
@@ -101,6 +135,9 @@ export function useVacancyMatchCounts(
     );
     const cribaOptions = pending.map((v) => getDefaultCribaOptionsForVacancy(v));
     const totals = new Array<number>(pending.length).fill(0);
+    const nuevos = new Array<number>(pending.length).fill(0);
+    const newSince = Date.now() - NEW_MATCH_DAYS * 24 * 60 * 60 * 1000;
+    const day = todayKey();
     let cursor = 0;
     let timerId: number | null = null;
     let idleId: number | null = null;
@@ -115,7 +152,13 @@ export function useVacancyMatchCounts(
 
     const finish = () => {
       pending.forEach((v, vIdx) => {
-        countCache.set(v, { candidates, detailed: candidateDetailedMap, count: totals[vIdx] });
+        countCache.set(v, {
+          candidates,
+          detailed: candidateDetailedMap,
+          count: totals[vIdx],
+          nuevos: nuevos[vIdx],
+          day,
+        });
       });
       setCounts(readAllCached(vacancies, candidates, candidateDetailedMap) ?? new Map());
     };
@@ -126,9 +169,13 @@ export function useVacancyMatchCounts(
       while (cursor < pool.length) {
         const cand = pool[cursor];
         const detailed = candidateDetailedMap[cand.id];
+        const isNew = getCandidateRegistrationMs(cand, detailed) >= newSince;
         for (let vIdx = 0; vIdx < pending.length; vIdx++) {
           const ev = evaluateCandidateForVacancy(cand, detailed, pending[vIdx], schools);
-          if (matchesCribaOptions(ev, cribaOptions[vIdx], schools)) totals[vIdx] += 1;
+          if (matchesCribaOptions(ev, cribaOptions[vIdx], schools)) {
+            totals[vIdx] += 1;
+            if (isNew) nuevos[vIdx] += 1;
+          }
         }
         cursor += 1;
         if (performance.now() > sliceEnd) break;
