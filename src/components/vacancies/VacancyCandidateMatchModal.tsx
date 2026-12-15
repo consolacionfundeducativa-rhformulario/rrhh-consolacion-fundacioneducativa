@@ -1,3 +1,4 @@
+import { isExcludedFromCriba } from '../../utils/cribaExclusion';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   X,
@@ -178,9 +179,14 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
 
   const deferredVacancyForEval = React.useDeferredValue(effectiveVacancyForEval);
 
+  const assignedKey = assignedCandidateIds.join('|');
   const evaluations = useMemo(() => {
     if (!isOpen) return [];
-    const uniqueCandidates = dedupeCandidatesById(allCandidates);
+    // Fuera quien está excluido de la criba, salvo que ya esté asignado a esta vacante.
+    const assignedNow = new Set(assignedKey ? assignedKey.split('|') : []);
+    const uniqueCandidates = dedupeCandidatesById(allCandidates).filter(
+      (cand) => assignedNow.has(cand.id) || !isExcludedFromCriba(cand, candidateDetailedMap?.[cand.id])
+    );
     const list = uniqueCandidates.map((cand) =>
       evaluateCandidateForVacancy(
         cand,
@@ -198,6 +204,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
   }, [
     isOpen,
     allCandidates,
+    assignedKey,
     candidateDetailedMap,
     deferredVacancyForEval,
     schools,

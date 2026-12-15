@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Archive,
   ArrowLeft,
+  Ban,
   Briefcase,
   CalendarDays,
   ChevronLeft,
@@ -23,6 +24,7 @@ import {
   languageLevel,
 } from './candidateStatus';
 import { candidateDocumentLinks, documentActionLabel } from './driveLink';
+import { describeCribaExclusion, formatYearMonthEs, isCribaExclusionActive } from '../../utils/cribaExclusion';
 
 export interface ProfileNeighbour {
   id: string;
@@ -61,6 +63,8 @@ interface CandidateProfileHeaderProps {
   onArchive?: () => void;
   onOpenNextCourseTab?: () => void;
   onResolveNextCourseAlert?: () => void;
+  /** Abre la ventana para excluir de la criba (o cambiar o quitar la exclusión). */
+  onEditCribaExclusion?: () => void;
 }
 
 const HISTORY_ACTION: Record<'archivado' | 'renovado' | 'reactivado', string> = {
@@ -102,6 +106,7 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
   onArchive,
   onOpenNextCourseTab,
   onResolveNextCourseAlert,
+  onEditCribaExclusion,
 }) => {
   const [showHistory, setShowHistory] = React.useState(false);
   const historyId = React.useId();
@@ -135,8 +140,20 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
   const moreItems: ActionMenuItem[] = [
     ...(onPrintAll ? [{ label: 'Imprimir la ficha completa', icon: <Printer />, onSelect: onPrintAll }] : []),
     ...(printSection ? [{ label: `Imprimir solo ${printSection.label}`, icon: <Printer />, onSelect: printSection.onSelect }] : []),
+    ...(onEditCribaExclusion
+      ? [
+          {
+            label: detailedData.exclusionCriba ? 'Cambiar la exclusión de la criba' : 'Excluir de la criba',
+            icon: <Ban />,
+            onSelect: onEditCribaExclusion,
+          },
+        ]
+      : []),
     ...(onArchive ? [{ label: 'Archivar', icon: <Archive />, onSelect: onArchive }] : []),
   ];
+
+  const exclusion = detailedData.exclusionCriba;
+  const exclusionActive = isCribaExclusionActive(exclusion);
 
   const alert = nextCourse.alert;
   const alertDate = alert?.fechaAlerta ? formatIsoDateEs(alert.fechaAlerta) : '';
@@ -286,6 +303,29 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
             {moreItems.length > 0 ? <ActionMenu label="Más acciones de la ficha" buttonText="Más" items={moreItems} /> : null}
           </div>
         </div>
+
+        {exclusion ? (
+          <div
+            className={cx(
+              'mt-5 flex flex-col gap-3 rounded-xl px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between',
+              exclusionActive ? 'border border-rose-200 bg-rose-50 text-rose-950' : 'bg-neutral-50 text-neutral-700'
+            )}
+          >
+            <p className="min-w-0">
+              <span className="font-medium">
+                {exclusionActive
+                  ? `${describeCribaExclusion(exclusion)}.`
+                  : `Estuvo fuera de la criba hasta ${formatYearMonthEs(exclusion.hasta)}; ya vuelve a aparecer.`}
+              </span>{' '}
+              {exclusion.motivo ? sentence(exclusion.motivo) : ''}
+            </p>
+            {onEditCribaExclusion ? (
+              <Button size="sm" variant="ghost" className="self-start sm:self-auto" onClick={onEditCribaExclusion}>
+                Cambiar o quitar
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
 
         {nextCourse.hasActiveAlert && alert ? (
           <div

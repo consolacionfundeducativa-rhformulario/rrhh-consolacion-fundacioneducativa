@@ -64,6 +64,9 @@ import {
   ANIOS_NATURALES
 } from '../../data/archiveMock';
 import { CandidateProfileHeader, type ProfilePosition } from './CandidateProfileHeader';
+import { CribaExclusionDialog } from './CribaExclusionDialog';
+import { describeCribaExclusion } from '../../utils/cribaExclusion';
+import { useAuth } from '../../context/AuthContext';
 import { CANDIDATE_STATUS_LABEL, CANDIDATE_STATUS_OPTIONS, CANDIDATE_STATUS_TONE, languageLevel } from './candidateStatus';
 import { TabPersonal } from './TabPersonal';
 import { TabTitulacion } from './TabTitulacion';
@@ -407,6 +410,9 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   }, [localDetailedEdits]);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isSavingStatus, setIsSavingStatus] = useState(false);
+  const [isExclusionDialogOpen, setIsExclusionDialogOpen] = useState(false);
+  const [isSavingExclusion, setIsSavingExclusion] = useState(false);
+  const { user: authUser } = useAuth();
   const [isLeaveConfirmOpen, setIsLeaveConfirmOpen] = useState(false);
   const pendingLeaveRef = React.useRef<(() => void) | null>(null);
 
@@ -796,6 +802,24 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       }
     );
     setIsSavingStatus(false);
+  };
+
+  const handleSaveCribaExclusion = async (
+    exclusion: Omit<NonNullable<CandidateDetailed['exclusionCriba']>, 'fecha' | 'por'> | null
+  ) => {
+    setIsSavingExclusion(true);
+    const value = exclusion
+      ? { ...exclusion, fecha: getTodayIsoDate(), ...(authUser?.email ? { por: authUser.email } : {}) }
+      : undefined;
+    const ok = await saveProfileChangeNow(
+      { exclusionCriba: value },
+      {
+        done: value ? `${describeCribaExclusion(value)}.` : 'Vuelve a aparecer en la criba.',
+        failed: 'No se ha podido guardar la exclusión. Revisa la conexión e inténtalo de nuevo.',
+      }
+    );
+    setIsSavingExclusion(false);
+    if (ok) setIsExclusionDialogOpen(false);
   };
 
   const handleUpdateNextCourseData = async (
@@ -2599,6 +2623,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 : null
             }
             onArchive={() => activeCand && openArchiveModal([activeCand])}
+            onEditCribaExclusion={() => setIsExclusionDialogOpen(true)}
             onOpenNextCourseTab={activeTab === 6 ? undefined : () => setActiveTab(6)}
             onResolveNextCourseAlert={() => {
               const existingAlert = currentDetailed.alertaProximoCurso;
@@ -2616,6 +2641,15 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                 'Aviso marcado como atendido.'
               );
             }}
+          />
+
+          <CribaExclusionDialog
+            open={isExclusionDialogOpen}
+            candidateName={profileName}
+            current={currentDetailed.exclusionCriba}
+            saving={isSavingExclusion}
+            onClose={() => setIsExclusionDialogOpen(false)}
+            onSave={(exclusion) => void handleSaveCribaExclusion(exclusion)}
           />
 
           <div

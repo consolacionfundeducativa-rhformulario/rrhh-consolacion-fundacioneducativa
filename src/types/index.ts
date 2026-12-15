@@ -209,9 +209,21 @@ export interface ValoracionInfo {
   valoracionAutomatica?: ValoracionAutomaticaInfo;
 }
 
+/** Exclusión de la criba de vacantes (ver src/utils/cribaExclusion.ts). */
+export interface CribaExclusion {
+  tipo: 'temporal' | 'definitiva';
+  /** Último mes excluido, «AAAA-MM» (solo temporal). */
+  hasta?: string;
+  motivo?: string;
+  /** Cuándo y quién la puso. */
+  fecha: string;
+  por?: string;
+}
+
 export interface CandidateDetailed {
   refId: string; // Ej. "Ref: 01/2026"
   id: string;
+  exclusionCriba?: CribaExclusion;
   fotoUrl?: string;
   driveFolderUrl: string;
   estadoGeneral: CandidateStatus;
