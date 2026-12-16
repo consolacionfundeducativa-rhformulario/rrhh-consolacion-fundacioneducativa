@@ -1481,7 +1481,8 @@ function onFormSubmitRealtime(e) {
 
 function buscarFichaExistente_(dni, email, preferredId) {
   var filtros = [];
-  if (dni) filtros.push("detailed->personal->>dni.eq." + encodeURIComponent(dni));
+  // Google no deja poner ">" tal cual en una dirección web: va codificado (%3E).
+  if (dni) filtros.push("detailed-%3Epersonal-%3E%3Edni.eq." + encodeURIComponent(dni));
   if (email) filtros.push("email.ilike." + encodeURIComponent(email));
   if (filtros.length === 0) return null;
   var res = UrlFetchApp.fetch(
@@ -1529,6 +1530,21 @@ function fusionarFicha_(anterior, nueva, id) {
   if (!out.refId) out.refId = nueva.refId;
   if (!out.estadoGeneral) out.estadoGeneral = nueva.estadoGeneral;
   return out;
+}
+
+/**
+ * RECUPERAR RESPUESTAS: vuelve a enviar a la base de datos las respuestas de los últimos días.
+ * Es seguro ejecutarla aunque alguna ya esté guardada: si la persona ya tiene ficha, se actualiza,
+ * no se duplica. Cambia el 3 si quieres recuperar más o menos días.
+ */
+function recuperarUltimasRespuestas() {
+  var dias = 3;
+  var desde = new Date(Date.now() - dias * 24 * 60 * 60 * 1000);
+  var respuestas = FormApp.getActiveForm().getResponses(desde);
+  for (var i = 0; i < respuestas.length; i++) {
+    onFormSubmitRealtime({ response: respuestas[i] });
+  }
+  Logger.log("Recuperadas " + respuestas.length + " respuestas de los últimos " + dias + " días.");
 }
 
 function testSupabasePush() {
