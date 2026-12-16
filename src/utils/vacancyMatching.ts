@@ -137,7 +137,7 @@ export interface CribaFilterOptions {
   enforceEspecialidad?: boolean; // 4. Titulación / Especialidad
   enforceCvKeywords?: boolean; // 3 (No docente). Palabras clave en currículum / PDF
   enforceMaster?: boolean; // 5. Máster
-  enforceDeca?: boolean; // Eliminado de la pantalla de criba (conservado por compatibilidad)
+  enforceDeca?: boolean; // DECA: solo descarta si la vacante la pide
   enforceIdiomas?: boolean; // 6. Idiomas
   excludeDocentesInPas?: boolean; // En vacantes Perfiles y PAS / No docentes, excluir personal exclusivamente docente
   sortByResidenceProximity?: boolean; // Ordenar resultados por proximidad geográfica de residencia
@@ -157,7 +157,7 @@ export const DEFAULT_CRIBA_OPTIONS: CribaFilterOptions = {
   enforceEspecialidad: true,
   enforceCvKeywords: false,
   enforceMaster: true,
-  enforceDeca: false,
+  enforceDeca: true,
   enforceIdiomas: true,
   excludeDocentesInPas: true,
   sortByResidenceProximity: false,
@@ -212,12 +212,28 @@ export function resolveEffectiveCribaFlags(
     enforceEspecialidad,
     enforceCvKeywords: false,
     enforceMaster,
-    enforceDeca: false,
+    enforceDeca: options.enforceDeca ?? true,
     enforceIdiomas,
     enforceExperiencia: options.enforceExperiencia,
     excludeDocentesInPas: options.excludeDocentesInPas ?? true,
     sortByResidenceProximity: Boolean(options.sortByResidenceProximity),
   };
+}
+
+/**
+ * El texto (CV, titulaciones, comentarios) dice que tiene la DECA: «DECA» o «Declaración
+ * Eclesiástica de Competencia Académica», sin un «sin» o «no tengo» justo delante.
+ */
+export function mentionsDeca(text?: string): boolean {
+  const t = norm(text);
+  if (!t) return false;
+  const re = /\bdeca\b|declaracion eclesiastica|declaracio eclesiastica/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(t))) {
+    const before = t.slice(Math.max(0, m.index - 20), m.index);
+    if (!/\b(sin|no tengo|no dispongo de|no tiene|falta|pendiente de)( la)? $/.test(before)) return true;
+  }
+  return false;
 }
 
 function norm(s?: string): string {
@@ -1781,7 +1797,10 @@ function buildCandidateMatchProfile(
     : { ...hasValidFrenchCredential(idiomas?.frances, tags), unverified: false };
   const hasDeca =
     Boolean(healedDetailed.titulacion?.master?.deca) ||
-    (healedSummary.tags || []).some((t) => /\bdeca\b/i.test(t));
+    (healedSummary.tags || []).some((t) => /\bdeca\b/i.test(t) && !/sin deca/i.test(t)) ||
+    mentionsDeca(
+      [masterStr, tit1, tit2, healedSummary.education, cvTexto, healedDetailed.postulaA?.comentarios].join(' | ')
+    );
 
   // Una mención de Magisterio en el campo del máster (importación antigua) no es un máster.
   const masterIsMention = isMagisterioMention(masterStr);
@@ -2276,7 +2295,7 @@ function evaluateProfileForVacancy(p: CandidateMatchProfile, ctx: VacancyMatchCo
   // --------------------------------------------------------------------------
   const hasMaster = p.hasMaster;
   const passesMaster = isPasVacancy || !vacancy.requiereMasterHabilitacion || hasMaster;
-  const passesDeca = true;
+  const passesDeca = isPasVacancy || !vacancy.requiereDeca || p.hasDeca;
 
   // --------------------------------------------------------------------------
   // CRITERIO 6: IDIOMAS (no aplica en Perfiles y PAS / No Docentes)
@@ -2653,6 +2672,9 @@ export function computeCribaFunnelStats(
     const ok5Master = !flags.enforceMaster || ev.passesMaster;
     if (!ok5Master) continue;
     step4Master++;
+
+    const ok5Deca = !flags.enforceDeca || ev.passesDeca;
+    if (!ok5Deca) continue;
     step5Deca++;
 
     const ok6Idiomas = !flags.enforceIdiomas || ev.passesIdiomas;

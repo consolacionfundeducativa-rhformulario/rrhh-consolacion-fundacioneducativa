@@ -59,6 +59,8 @@ import { getWorkspaceAccessToken } from '../../services/workspaceTokenStore';
 
 interface VacanciesViewProps {
   theme: ThemeConfig;
+  /** Códigos de las vacantes archivadas: su número no se vuelve a usar. */
+  archivedVacancyCodes?: string[];
   mode?: 'docente' | 'no_docente';
   onBackToPanel: () => void;
   onNavigateToCandidatesWithFilter?: (vacancyTitle: string) => void;
@@ -136,6 +138,7 @@ function initials(name: string): string {
 
 export const VacanciesView: React.FC<VacanciesViewProps> = ({
   theme,
+  archivedVacancyCodes,
   mode = 'docente',
   onNavigateToCandidatesWithFilter,
   onOpenCandidateProfile,
@@ -462,11 +465,22 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
   const resolvedAcademicYearLabel =
     academicYear || getAcademicCourseLabelFromCode(formatVacancyCourseCode());
 
+  // Para numerar, cuentan también las vacantes archivadas (cerradas): su número no se repite.
+  const vacanciesForNumbering = React.useMemo(
+    () => [
+      ...allVacancies,
+      ...(archivedVacancyCodes || [])
+        .filter(Boolean)
+        .map((code) => ({ id: `archivada:${code}`, numRegistro: code }) as VacancyItem),
+    ],
+    [allVacancies, archivedVacancyCodes]
+  );
+
   const nextRegistrationNumber = buildVacancyRegistrationNumber({
     cursoOrDate: academicYear,
     etapa: isNoDocenteMode ? 'PAS' : undefined,
     vacancyCategory: isNoDocenteMode ? 'no_docente' : 'docente',
-    existingVacancies: allVacancies,
+    existingVacancies: vacanciesForNumbering,
   });
 
   const handleOpenCreateModal = () => {
@@ -1165,7 +1179,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
             vacancyMode={mode}
             theme={theme}
             nextRegistrationNumber={nextRegistrationNumber}
-            existingVacancies={allVacancies}
+            existingVacancies={vacanciesForNumbering}
             academicYear={academicYear}
             availableCandidates={candidatePool}
             candidateDetailedMap={candidateDetailedMap}

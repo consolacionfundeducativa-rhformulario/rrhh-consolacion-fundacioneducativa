@@ -408,6 +408,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
       | 'enforceEspecialidad'
       | 'enforceCvKeywords'
       | 'enforceMaster'
+      | 'enforceDeca'
       | 'enforceIdiomas'
       | 'enforceExperiencia'
       | 'excludeDocentesInPas'
@@ -428,7 +429,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
         enforceEspecialidad: resolved.enforceEspecialidad,
         enforceCvKeywords: resolved.enforceCvKeywords,
         enforceMaster: resolved.enforceMaster,
-        enforceDeca: false,
+        enforceDeca: resolved.enforceDeca,
         enforceIdiomas: resolved.enforceIdiomas,
         excludeDocentesInPas: resolved.excludeDocentesInPas,
         [key]: !resolved[key],
@@ -484,6 +485,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
       !flags.enforceEtapa ||
       !flags.enforceEspecialidad ||
       !flags.enforceMaster ||
+      !flags.enforceDeca ||
       !flags.enforceIdiomas ||
       !flags.enforceExperiencia ||
       Boolean(cribaOptions.sortByResidenceProximity) !== Boolean(defaultOptionsForVacancy.sortByResidenceProximity) ||
@@ -569,6 +571,14 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
         },
         {
           num: 6,
+          key: 'enforceDeca' as const,
+          label: 'DECA',
+          detail: vacancy.requiereDeca ? 'Se pide (ficha o CV)' : 'No se pide',
+          active: flags.enforceDeca,
+          count: funnelStats.step5Deca,
+        },
+        {
+          num: 7,
           key: 'enforceIdiomas' as const,
           label: 'Idiomas',
           detail: activeIdiomasReq.length > 0 ? activeIdiomasReq.join(', ') : 'No se piden',
