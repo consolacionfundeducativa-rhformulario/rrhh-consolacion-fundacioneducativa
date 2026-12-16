@@ -30,11 +30,25 @@ export function isCribaExclusionActive(exclusion: CribaExclusion | undefined, no
   return currentYearMonth(now) <= exclusion.hasta;
 }
 
+/** Ya tiene contrato: su ficha dice «Contratado» (o el resumen está en la etapa contratado). */
+export function isHiredCandidate(
+  cand: Pick<Candidate, 'detailedData'> & { stage?: Candidate['stage'] } | null | undefined,
+  detailed?: CandidateDetailed | null
+): boolean {
+  const estado = detailed?.estadoGeneral || cand?.detailedData?.estadoGeneral;
+  return estado === 'Contratado' || cand?.stage === 'contratado';
+}
+
+/**
+ * No entra en la criba: quien ya está contratado, o quien tiene una exclusión de la criba
+ * en vigor. (Las fichas archivadas ya no llegan a la criba: se quitan antes, por curso.)
+ */
 export function isExcludedFromCriba(
-  cand: Pick<Candidate, 'detailedData'> | null | undefined,
+  cand: Pick<Candidate, 'detailedData'> & { stage?: Candidate['stage'] } | null | undefined,
   detailed?: CandidateDetailed | null,
   now: Date = new Date()
 ): boolean {
+  if (isHiredCandidate(cand, detailed)) return true;
   return isCribaExclusionActive(getCribaExclusion(cand, detailed), now);
 }
 

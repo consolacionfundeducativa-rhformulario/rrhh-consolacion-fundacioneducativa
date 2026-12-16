@@ -416,6 +416,11 @@ function AuthorizedApp() {
     [candidates, courseScopeVersion, academicYear, archivedCandidates, archivedByCandidateIdMap]
   );
 
+  const activeCandidateIds = React.useMemo(
+    () => new Set(activeCandidatesForCourse.map((c) => c.id)),
+    [activeCandidatesForCourse]
+  );
+
   const kpiMetrics = React.useMemo(() => {
     // El estado real de cada candidato es estadoGeneral (la ficha); el campo stage del
     // resumen no se actualiza nunca y siempre vale "revision".
@@ -1942,6 +1947,7 @@ function AuthorizedApp() {
               <RecentGoogleFormsModule
                 theme={currentTheme}
                 vacancies={vacancies}
+                activeCandidateIds={activeCandidateIds}
                 onOpenVacancyCriba={(cribaContext) => {
                   setResumeCribaContext(cribaContext);
                   setCurrentNav(cribaContext.returnNav || 'vacantes');

@@ -23,7 +23,7 @@ import {
   matchesCribaOptions,
 } from '../utils/vacancyMatching';
 import { getSchoolsSettings } from '../utils/fundacionStorage';
-import { isExcludedFromCriba } from '../utils/cribaExclusion';
+import { isExcludedFromCriba, isHiredCandidate } from '../utils/cribaExclusion';
 import { Button, SegmentedControl } from './ui';
 import { GoogleIntegrationSettings } from '../data/settingsMock';
 import { useAuth } from '../context/AuthContext';
@@ -66,6 +66,8 @@ interface RecentGoogleFormsModuleProps {
   /** Vacantes, para decir en cuáles abiertas encaja cada candidatura. */
   vacancies?: VacancyItem[];
   onOpenVacancyCriba?: (cribaContext: CribaReturnContext) => void;
+  /** Ids de las fichas activas del curso: las archivadas no entran en la criba. */
+  activeCandidateIds?: Set<string>;
 }
 
 type ValidationStatus = 'correcto' | 'revisar' | 'error';
@@ -381,6 +383,7 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
   showToast,
   vacancies,
   onOpenVacancyCriba,
+  activeCandidateIds,
 }) => {
   const { user } = useAuth();
   const [googleToken, setGoogleToken] = useState<string | null>(() => getWorkspaceAccessToken());
@@ -556,7 +559,7 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
 
   /** Para cada candidatura visible: vacantes abiertas cuya criba (por defecto) pasa, o 'excluida'. */
   const vacancyFitByCandidate = useMemo(() => {
-    const map = new Map<string, VacancyItem[] | 'excluida'>();
+    const map = new Map<string, VacancyItem[] | 'excluida' | 'contratado' | 'archivado'>();
     if (activeVacancies.length === 0) return map;
     const schools = getSchoolsSettings();
     const options = activeVacancies.map((v) => getDefaultCribaOptionsForVacancy(v));
@@ -564,6 +567,14 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
       const cand = entry.candidate;
       if (!cand || map.has(cand.id)) continue;
       const detailed = candidateDetailedMap[cand.id] || entry.detailed;
+      if (isHiredCandidate(cand, detailed)) {
+        map.set(cand.id, 'contratado');
+        continue;
+      }
+      if (activeCandidateIds && !activeCandidateIds.has(cand.id)) {
+        map.set(cand.id, 'archivado');
+        continue;
+      }
       if (isExcludedFromCriba(cand, detailed)) {
         map.set(cand.id, 'excluida');
         continue;
@@ -576,7 +587,7 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
       );
     }
     return map;
-  }, [filteredEntries, activeVacancies, candidateDetailedMap]);
+  }, [filteredEntries, activeVacancies, candidateDetailedMap, activeCandidateIds]);
 
   useEffect(() => {
     if (!onEnsureCandidateDetailsBatch) return;
@@ -1141,6 +1152,12 @@ export const RecentGoogleFormsModule: React.FC<RecentGoogleFormsModuleProps> = (
                         {(() => {
                           const fit = entry.candidate ? vacancyFitByCandidate.get(entry.candidate.id) : undefined;
                           if (fit === undefined) return null;
+                          if (fit === 'contratado') {
+                            return <div className="mt-1 text-xs text-neutral-400">Ya tiene contrato: fuera de la criba</div>;
+                          }
+                          if (fit === 'archivado') {
+                            return <div className="mt-1 text-xs text-neutral-400">Ficha archivada: fuera de la criba</div>;
+                          }
                           if (fit === 'excluida') {
                             return <div className="mt-1 text-xs text-neutral-400">Fuera de la criba</div>;
                           }
