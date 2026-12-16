@@ -227,6 +227,22 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
   // Foco dentro al abrir y Escape para cerrar (salvo con la impresión abierta encima).
   const panelRef = useDialogPanel(isOpen, onClose, isCribaPrintOpen);
 
+  // Si la vacante pide DECA, se leen solos los CV (aún sin leer) de quien pasa los demás
+  // filtros y no tiene la DECA marcada: así la DECA escrita en el CV también cuenta.
+  const scanCvsRef = React.useRef<((subset: Candidate[]) => Promise<void>) | null>(null);
+  const autoDecaScanDoneRef = React.useRef<string | null>(null);
+  useEffect(() => {
+    if (!isOpen || isPasVacancy || !vacancy.requiereDeca || evaluations.length === 0) return;
+    if (autoDecaScanDoneRef.current === vacancy.id || isScanningPdfs) return;
+    if (!getWorkspaceAccessToken()) return; // sin conexión con Google no se lee sin preguntar
+    const withoutDeca = { ...cribaOptions, enforceDeca: false };
+    const pending = evaluations
+      .filter((ev) => !ev.hasDeca && !ev.hasCvPdfText && matchesCribaOptions(ev, withoutDeca, schools))
+      .map((ev) => ev.candidate);
+    autoDecaScanDoneRef.current = vacancy.id;
+    if (pending.length > 0) void scanCvsRef.current?.(pending);
+  }, [isOpen, isPasVacancy, vacancy.id, vacancy.requiereDeca, evaluations, cribaOptions, schools, isScanningPdfs]);
+
   if (!isOpen) return null;
 
   const showToast = (msg: string) => {
@@ -234,20 +250,22 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
     setTimeout(() => setToastMessage(null), 3600);
   };
 
-  const handleScanDriveCvPdfs = async () => {
+  const handleScanDriveCvPdfs = async (subset?: Candidate[]) => {
     if (isScanningPdfs) return;
+    const isDecaAutoScan = Array.isArray(subset);
     setIsScanningPdfs(true);
     setPdfScanProgress('Preparando expedientes y conectando con Google Drive...');
     try {
-      const hydratedMap = onEnsureAllCandidateDetails
-        ? await onEnsureAllCandidateDetails()
-        : candidateDetailedMap || {};
+      const hydratedMap =
+        !isDecaAutoScan && onEnsureAllCandidateDetails
+          ? await onEnsureAllCandidateDetails()
+          : candidateDetailedMap || {};
       let token = getWorkspaceAccessToken();
       if (!token) {
         token = await authenticateGoogleDrive();
       }
       const res = await indexCandidateDriveCvPdfs(
-        allCandidates,
+        isDecaAutoScan ? subset : allCandidates,
         hydratedMap,
         token,
         (current, total, candidateName) => {
@@ -286,11 +304,15 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
         }
       }
 
-      showToast(
-        res.scannedCount === 0
-          ? 'Todos los candidatos con CV en PDF ya lo tienen leído.'
-          : `CV en PDF leídos: ${res.scannedCount}. Textos guardados: ${res.updatedCount}.`
-      );
+      if (isDecaAutoScan) {
+        if (res.updatedCount > 0) showToast(`Leídos ${res.updatedCount} CV para buscar la DECA.`);
+      } else {
+        showToast(
+          res.scannedCount === 0
+            ? 'Todos los candidatos con CV en PDF ya lo tienen leído.'
+            : `CV en PDF leídos: ${res.scannedCount}. Textos guardados: ${res.updatedCount}.`
+        );
+      }
     } catch (err: any) {
       showToast(err?.message || 'No se pudieron leer los PDFs desde Google Drive.');
     } finally {
@@ -298,6 +320,8 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
       setPdfScanProgress(null);
     }
   };
+
+  scanCvsRef.current = (subset) => handleScanDriveCvPdfs(subset);
 
   const flags = resolveEffectiveCribaFlags(cribaOptions, isPasVacancy);
 
@@ -736,7 +760,7 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
                 <Button
                   size="sm"
                   disabled={isScanningPdfs}
-                  onClick={handleScanDriveCvPdfs}
+                  onClick={() => void handleScanDriveCvPdfs()}
                   title="Leer y guardar el texto de los CV en PDF que están en Google Drive"
                 >
                   <FileText aria-hidden="true" />
@@ -822,9 +846,37 @@ export const VacancyCandidateMatchModal: React.FC<VacancyCandidateMatchModalProp
             </div>
           </div>
 
+          {!isPasVacancy && vacancy.requiereDeca && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-600">
+              <p className="max-w-prose">
+                Esta vacante pide DECA. Cuenta la casilla de la ficha y también la DECA escrita en el CV: los CV sin leer se leen
+                solos al abrir la criba (hasta 60 cada vez).
+              </p>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={isScanningPdfs}
+                onClick={() => {
+                  const withoutDeca = { ...cribaOptions, enforceDeca: false };
+                  const pending = evaluations
+                    .filter((ev) => !ev.hasDeca && !ev.hasCvPdfText && matchesCribaOptions(ev, withoutDeca, schools))
+                    .map((ev) => ev.candidate);
+                  if (pending.length === 0) {
+                    showToast('No quedan CV por leer entre quienes pasan los demás filtros.');
+                    return;
+                  }
+                  void handleScanDriveCvPdfs(pending);
+                }}
+              >
+                <FileText aria-hidden="true" />
+                {isScanningPdfs ? pdfScanProgress || 'Leyendo los CV…' : 'Leer más CV para la DECA'}
+              </Button>
+            </div>
+          )}
+
           <div
             className={`grid gap-2 ${
-              isPasVacancy ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
+              isPasVacancy ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-4 xl:grid-cols-7'
             }`}
           >
             {cribaSteps.map((step) => (

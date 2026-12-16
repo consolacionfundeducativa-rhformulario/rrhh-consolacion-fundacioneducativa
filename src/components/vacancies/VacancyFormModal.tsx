@@ -703,6 +703,22 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
   // Foco dentro al abrir y Escape para cerrar (salvo con otra ventana encima).
   const panelRef = useDialogPanel(isOpen, requestClose, isFichaPrintOpen || isCribaPrintOpen || isDiscardConfirmOpen);
 
+  // Si la vacante pide DECA, se leen solos los CV (aún sin leer) de quien pasa los demás
+  // filtros y no tiene la DECA marcada: así la DECA escrita en el CV también cuenta.
+  const scanCvsRef = React.useRef<((subset: Candidate[]) => Promise<void>) | null>(null);
+  const autoDecaScanDoneRef = React.useRef<string | null>(null);
+  useEffect(() => {
+    if (!isOpen || isPasVacancy || !formData.requiereDeca || candidateEvaluations.length === 0) return;
+    if (autoDecaScanDoneRef.current === formData.id || isScanningPdfs) return;
+    if (!getWorkspaceAccessToken()) return; // sin conexión con Google no se lee sin preguntar
+    const withoutDeca = { ...cribaOptions, enforceDeca: false };
+    const pending = candidateEvaluations
+      .filter((ev) => !ev.hasDeca && !ev.hasCvPdfText && matchesCribaOptions(ev, withoutDeca, matchSchools))
+      .map((ev) => ev.candidate);
+    autoDecaScanDoneRef.current = formData.id;
+    if (pending.length > 0) void scanCvsRef.current?.(pending);
+  }, [isOpen, isPasVacancy, formData.id, formData.requiereDeca, candidateEvaluations, cribaOptions, matchSchools, isScanningPdfs]);
+
   if (!isOpen) return null;
 
   const updateRegistrationCodeIfCreating = (nextState: VacancyFormState, nextCurso = cursoCodigo) => {
@@ -853,21 +869,23 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
 
   const effectiveCribaFlags = resolveEffectiveCribaFlags(cribaOptions, isPasVacancy);
 
-  const handleScanDriveCvPdfs = async () => {
+  const handleScanDriveCvPdfs = async (subset?: Candidate[]) => {
     if (isScanningPdfs) return;
+    const isDecaAutoScan = Array.isArray(subset);
     setIsScanningPdfs(true);
     setPdfScanNotice(null);
     setPdfScanProgress('Preparando expedientes y conectando con Google Drive...');
     try {
-      const hydratedMap = onEnsureAllCandidateDetails
-        ? await onEnsureAllCandidateDetails()
-        : candidateDetailedMap || {};
+      const hydratedMap =
+        !isDecaAutoScan && onEnsureAllCandidateDetails
+          ? await onEnsureAllCandidateDetails()
+          : candidateDetailedMap || {};
       let token = getWorkspaceAccessToken();
       if (!token) {
         token = await authenticateGoogleDrive();
       }
       const res = await indexCandidateDriveCvPdfs(
-        candidatePool,
+        isDecaAutoScan ? subset : candidatePool,
         hydratedMap,
         token,
         (current, total, candidateName) => {
@@ -906,11 +924,15 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         }
       }
 
-      setPdfScanNotice(
-        res.scannedCount === 0
-          ? 'Todos los candidatos con CV en PDF ya lo tienen leído.'
-          : `CV en PDF leídos: ${res.scannedCount}. Textos guardados: ${res.updatedCount}.`
-      );
+      if (isDecaAutoScan) {
+        if (res.updatedCount > 0) setPdfScanNotice(`Leídos ${res.updatedCount} CV para buscar la DECA.`);
+      } else {
+        setPdfScanNotice(
+          res.scannedCount === 0
+            ? 'Todos los candidatos con CV en PDF ya lo tienen leído.'
+            : `CV en PDF leídos: ${res.scannedCount}. Textos guardados: ${res.updatedCount}.`
+        );
+      }
     } catch (err: any) {
       setPdfScanNotice(err?.message || 'No se pudieron leer los PDFs desde Google Drive.');
     } finally {
@@ -918,6 +940,8 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
       setPdfScanProgress(null);
     }
   };
+
+  scanCvsRef.current = (subset) => handleScanDriveCvPdfs(subset);
 
   const toggleCribaStep = (
     key:
@@ -1736,7 +1760,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                   <p className="max-w-prose text-xs text-neutral-600">
                     En las vacantes no docentes no se piden etapa, asignatura, idiomas, máster ni DECA: la criba busca las palabras clave en los CV en PDF.
                   </p>
-                  <Button size="sm" disabled={isScanningPdfs} onClick={handleScanDriveCvPdfs}>
+                  <Button size="sm" disabled={isScanningPdfs} onClick={() => void handleScanDriveCvPdfs()}>
                     <FileText aria-hidden="true" />
                     {isScanningPdfs ? pdfScanProgress || 'Leyendo los PDF…' : 'Leer los CV en PDF (Drive)'}
                   </Button>
@@ -2440,7 +2464,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                         return (
                           <div
                             className={`grid gap-2 ${
-                              isPasVacancy ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6'
+                              isPasVacancy ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2 sm:grid-cols-4 xl:grid-cols-7'
                             }`}
                           >
                             {stepList.map((step) => (
