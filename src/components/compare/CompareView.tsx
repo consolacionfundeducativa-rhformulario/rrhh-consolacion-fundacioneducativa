@@ -53,6 +53,23 @@ import { ShareCommitteeModal } from './ShareCommitteeModal';
 import { resolvePerfilMatchesFromTexts } from '../../data/reportsMock';
 import { matchesMultilingualQuery } from '../../utils/multilingualMatch';
 import { sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
+import { evaluateCandidateForVacancy, type CandidateVacancyEvaluation } from '../../utils/vacancyMatching';
+import { getSchoolsSettings } from '../../utils/fundacionStorage';
+
+/** «12 km» o la etiqueta de cercanía que dé la criba («Misma localidad», «Misma provincia»…). */
+function describeResidence(ev?: CandidateVacancyEvaluation): string {
+  if (!ev) return '';
+  const where = ev.candidateResidence || 'Residencia sin indicar';
+  if (ev.residenceDistanceKm !== null && Number.isFinite(ev.residenceDistanceKm)) {
+    return `${where} · ${Math.round(ev.residenceDistanceKm)} km del colegio`;
+  }
+  return ev.residenceProximityLabel ? `${where} · ${ev.residenceProximityLabel}` : where;
+}
+
+function distanceSortKey(ev: CandidateVacancyEvaluation): number {
+  if (ev.residenceDistanceKm !== null && Number.isFinite(ev.residenceDistanceKm)) return ev.residenceDistanceKm;
+  return ev.residenceProximityTier > 0 ? 5000 - ev.residenceProximityTier * 800 : 99999;
+}
 
 interface CompareViewProps {
   theme: ThemeConfig;
@@ -409,9 +426,69 @@ export const CompareView: React.FC<CompareViewProps> = ({
     return vacanciesPool.find((v) => v.id === selectedVacancyId) || null;
   }, [selectedVacancyId, vacanciesPool]);
 
+  /** Evaluación frente a la vacante de referencia: afinidad, DECA, experiencia y distancia al colegio. */
+  const schoolsForEval = useMemo(() => getSchoolsSettings(), []);
+  const evaluateForReference = React.useCallback(
+    (candId: string): CandidateVacancyEvaluation | undefined => {
+      if (!referenceVacancy) return undefined;
+      const cand = liveCandidateById.get(candId);
+      if (!cand) return undefined;
+      try {
+        return evaluateCandidateForVacancy(cand, candidateDetailedMap?.[candId], referenceVacancy, schoolsForEval);
+      } catch {
+        return undefined;
+      }
+    },
+    [referenceVacancy, liveCandidateById, candidateDetailedMap, schoolsForEval]
+  );
+
+  /** Preselección: las personas asignadas a la vacante de referencia, ordenadas. */
+  const [preselectionOrder, setPreselectionOrder] = useState<'afinidad' | 'cercania'>('afinidad');
+  const assignedEvaluations = useMemo(() => {
+    if (!referenceVacancy) return [] as CandidateVacancyEvaluation[];
+    const list = (referenceVacancy.candidateIds || [])
+      .map((id) => evaluateForReference(id))
+      .filter((ev): ev is CandidateVacancyEvaluation => Boolean(ev));
+    list.sort((a, b) =>
+      preselectionOrder === 'cercania'
+        ? distanceSortKey(a) - distanceSortKey(b) || b.afinidad - a.afinidad
+        : b.afinidad - a.afinidad || distanceSortKey(a) - distanceSortKey(b)
+    );
+    return list;
+  }, [referenceVacancy, evaluateForReference, preselectionOrder]);
+
+  const selectedEvaluations = useMemo(() => {
+    const map: Record<string, CandidateVacancyEvaluation> = {};
+    for (const id of selectedCandidateIds) {
+      const ev = evaluateForReference(id);
+      if (ev) map[id] = ev;
+    }
+    return map;
+  }, [selectedCandidateIds, evaluateForReference]);
+
+  // Al elegir una vacante con personas asignadas, se comparan las 4 primeras de la preselección.
+  const lastAutoSelectedVacancyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!referenceVacancy || lastAutoSelectedVacancyRef.current === referenceVacancy.id) return;
+    if (assignedEvaluations.length === 0) return;
+    lastAutoSelectedVacancyRef.current = referenceVacancy.id;
+    setSelectedCandidateIds(assignedEvaluations.slice(0, 4).map((ev) => ev.candidate.id));
+  }, [referenceVacancy, assignedEvaluations]);
+
+  useEffect(() => {
+    if (!onEnsureCandidateDetailsBatch || !referenceVacancy) return;
+    const missing = (referenceVacancy.candidateIds || []).filter((id) => !candidateDetailedMap?.[id]);
+    if (missing.length > 0) void onEnsureCandidateDetailsBatch(missing);
+  }, [referenceVacancy, candidateDetailedMap, onEnsureCandidateDetailsBatch]);
+
   const matchScores = useMemo(() => {
     const scores: Record<string, number> = {};
     selectedCandidates.forEach((cand) => {
+      const refEv = selectedEvaluations[cand.id];
+      if (refEv) {
+        scores[cand.id] = Math.max(0, Math.min(99, Math.round(refEv.afinidad)));
+        return;
+      }
       if (!referenceVacancy) {
         scores[cand.id] = Math.round((cand.score / 5) * 100);
         return;
@@ -433,7 +510,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
       scores[cand.id] = Math.min(match, 99);
     });
     return scores;
-  }, [selectedCandidates, referenceVacancy]);
+  }, [selectedCandidates, referenceVacancy, selectedEvaluations]);
 
   // Identify highest match candidate when 2+ selected
   const topCandidateId = useMemo(() => {
@@ -1023,6 +1100,99 @@ export const CompareView: React.FC<CompareViewProps> = ({
           </div>
         </div>
 
+        {referenceVacancy && (
+          <div className="rounded-xl border border-neutral-200 bg-neutral-50/60 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-neutral-900">
+                  Preselección: {assignedEvaluations.length.toLocaleString('es-ES')}{' '}
+                  {assignedEvaluations.length === 1 ? 'persona asignada' : 'personas asignadas'} a{' '}
+                  {referenceVacancy.numRegistro}
+                </p>
+                <p className="text-xs text-neutral-600">
+                  {assignedEvaluations.length === 0
+                    ? 'Asigna candidatos desde la criba de la vacante y aparecerán aquí.'
+                    : 'Marca hasta 4 para compararlas abajo. Al elegir la vacante se marcan las 4 primeras.'}
+                </p>
+              </div>
+              {assignedEvaluations.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex rounded-lg border border-neutral-200 bg-white p-0.5 text-xs font-medium">
+                    {(['afinidad', 'cercania'] as const).map((opt) => (
+                      <button
+                        key={opt}
+                        type="button"
+                        aria-pressed={preselectionOrder === opt}
+                        onClick={() => setPreselectionOrder(opt)}
+                        className={`rounded-md px-2.5 py-1 cursor-pointer ${
+                          preselectionOrder === opt ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:bg-neutral-100'
+                        }`}
+                      >
+                        {opt === 'afinidad' ? 'Por afinidad' : 'Por cercanía al colegio'}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCandidateIds(assignedEvaluations.slice(0, 4).map((ev) => ev.candidate.id))}
+                    className="rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-xs font-semibold text-neutral-800 hover:bg-neutral-100 cursor-pointer"
+                  >
+                    Comparar las 4 primeras
+                  </button>
+                </div>
+              )}
+            </div>
+            {assignedEvaluations.length > 0 && (
+              <div className="max-h-72 overflow-y-auto rounded-lg border border-neutral-200 bg-white">
+                <table className="w-full text-left text-xs">
+                  <thead className="sticky top-0 bg-neutral-50 text-neutral-500">
+                    <tr>
+                      <th className="px-3 py-2 font-medium" scope="col"><span className="sr-only">Comparar</span></th>
+                      <th className="px-3 py-2 font-medium" scope="col">#</th>
+                      <th className="px-3 py-2 font-medium" scope="col">Nombre</th>
+                      <th className="px-3 py-2 font-medium text-right" scope="col">Afinidad</th>
+                      <th className="px-3 py-2 font-medium" scope="col">DECA</th>
+                      <th className="px-3 py-2 font-medium text-right" scope="col">Experiencia</th>
+                      <th className="px-3 py-2 font-medium" scope="col">Residencia y cercanía</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-100">
+                    {assignedEvaluations.map((ev, idx) => {
+                      const id = ev.candidate.id;
+                      const checked = selectedCandidateIds.includes(id);
+                      const disabled = !checked && selectedCandidateIds.length >= 4;
+                      return (
+                        <tr key={id} className={checked ? 'bg-brand-50/40' : undefined}>
+                          <td className="px-3 py-1.5">
+                            <input
+                              type="checkbox"
+                              aria-label={`Comparar a ${ev.candidate.name}`}
+                              checked={checked}
+                              disabled={disabled}
+                              title={disabled ? 'Ya hay 4 en la comparativa' : undefined}
+                              onChange={() =>
+                                checked ? handleRemoveCandidate(id) : setSelectedCandidateIds((prev) => [...prev, id])
+                              }
+                            />
+                          </td>
+                          <td className="px-3 py-1.5 tabular-nums text-neutral-500">{idx + 1}</td>
+                          <td className="px-3 py-1.5 font-medium text-neutral-900">{ev.candidate.name}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">{Math.round(ev.afinidad)}%</td>
+                          <td className="px-3 py-1.5">{ev.hasDeca ? 'Sí' : 'No consta'}</td>
+                          <td className="px-3 py-1.5 text-right tabular-nums">
+                            {ev.candidateExperienceYears} {ev.candidateExperienceYears === 1 ? 'año' : 'años'}
+                          </td>
+                          <td className="px-3 py-1.5 text-neutral-600">{describeResidence(ev)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
         {/* 4 Ranuras Visuales de Candidatos con su color identificador */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
           {[0, 1, 2, 3].map((slotIndex) => {
@@ -1292,11 +1462,22 @@ export const CompareView: React.FC<CompareViewProps> = ({
                     </div>
                     <div>
                       <span className="text-2xs text-neutral-500 block">DECA</span>
-                      <span className={`text-xs font-bold ${cand.deca ? 'text-emerald-700' : 'text-neutral-400'}`}>
-                        {cand.deca ? 'Sí' : 'No'}
-                      </span>
+                      {(() => {
+                        const hasDeca = selectedEvaluations[cand.id]?.hasDeca ?? cand.deca;
+                        return (
+                          <span className={`text-xs font-bold ${hasDeca ? 'text-emerald-700' : 'text-neutral-400'}`}>
+                            {hasDeca ? 'Sí' : 'No'}
+                          </span>
+                        );
+                      })()}
                     </div>
                   </div>
+                  {selectedEvaluations[cand.id] && (
+                    <p className="pt-2 text-2xs text-neutral-600">
+                      <span className="text-neutral-500">Residencia: </span>
+                      {describeResidence(selectedEvaluations[cand.id])}
+                    </p>
+                  )}
                 </div>
               );
             })}
