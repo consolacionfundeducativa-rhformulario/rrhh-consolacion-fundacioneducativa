@@ -927,6 +927,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
       | 'enforceEspecialidad'
       | 'enforceCvKeywords'
       | 'enforceMaster'
+      | 'enforceDeca'
       | 'enforceIdiomas'
       | 'enforceExperiencia'
       | 'excludeDocentesInPas'
@@ -953,7 +954,7 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
         enforceEspecialidad: resolved.enforceEspecialidad,
         enforceCvKeywords: resolved.enforceCvKeywords,
         enforceMaster: resolved.enforceMaster,
-        enforceDeca: false,
+        enforceDeca: resolved.enforceDeca,
         enforceIdiomas: resolved.enforceIdiomas,
         excludeDocentesInPas: resolved.excludeDocentesInPas,
         [key]: !resolved[key],
@@ -1119,7 +1120,6 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
     minAfinidad: 0,
     cribaOptions: {
       ...cribaOptions,
-      enforceDeca: false,
       enforceTitulacion: Boolean(effectiveCribaFlags.enforceEtapa && effectiveCribaFlags.enforceEspecialidad),
       enforceRequisitos: Boolean(effectiveCribaFlags.enforceMaster && effectiveCribaFlags.enforceIdiomas),
     },
@@ -1165,7 +1165,8 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
           effectiveCribaFlags.enforceEtapa ? '3. Etapa' : null,
           effectiveCribaFlags.enforceEspecialidad ? '4. Titulación' : null,
           effectiveCribaFlags.enforceMaster ? '5. Máster' : null,
-          effectiveCribaFlags.enforceIdiomas ? '6. Idiomas' : null,
+          effectiveCribaFlags.enforceDeca && formData.requiereDeca ? '6. DECA' : null,
+          effectiveCribaFlags.enforceIdiomas ? '7. Idiomas' : null,
           effectiveCribaFlags.enforceExperiencia ? `Exp. ${formData.experienciaMinima || 0}+ años` : null,
           cribaOptions.sortByResidenceProximity ? 'Orden: Proximidad geográfica' : null,
           candidateTabFilter === 'assigned'
@@ -2422,6 +2423,13 @@ export const VacancyFormModal: React.FC<VacancyFormModalProps> = ({
                               },
                               {
                                 num: 6,
+                                key: 'enforceDeca' as const,
+                                label: 'DECA',
+                                active: effectiveCribaFlags.enforceDeca,
+                                count: funnelStats.step5Deca,
+                              },
+                              {
+                                num: 7,
                                 key: 'enforceIdiomas' as const,
                                 label: 'Idiomas',
                                 active: effectiveCribaFlags.enforceIdiomas,

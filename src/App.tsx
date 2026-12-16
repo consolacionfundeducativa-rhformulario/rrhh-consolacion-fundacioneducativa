@@ -416,6 +416,11 @@ function AuthorizedApp() {
     [candidates, courseScopeVersion, academicYear, archivedCandidates, archivedByCandidateIdMap]
   );
 
+  const archivedVacancyCodes = React.useMemo(
+    () => archivedVacancies.map((r) => r.codigoConvocatoria || r.originalVacancy?.numRegistro || ''),
+    [archivedVacancies]
+  );
+
   const activeCandidateIds = React.useMemo(
     () => new Set(activeCandidatesForCourse.map((c) => c.id)),
     [activeCandidatesForCourse]
@@ -2052,6 +2057,7 @@ function AuthorizedApp() {
           ) : currentNav === 'vacantes' ? (
             /* Componente Completo para el Menú VACANTES DOCENTES */
             <VacanciesView
+              archivedVacancyCodes={archivedVacancyCodes}
               theme={currentTheme}
               mode="docente"
               requestCreate={pendingNewVacancy}
@@ -2098,6 +2104,7 @@ function AuthorizedApp() {
           ) : currentNav === 'vacantes-no-docentes' ? (
             /* Componente Completo para el Menú VACANTES NO DOCENTES (búsqueda por CV/PDF) */
             <VacanciesView
+              archivedVacancyCodes={archivedVacancyCodes}
               theme={currentTheme}
               mode="no_docente"
               candidates={activeCandidatesForCourse}
