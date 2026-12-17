@@ -30,6 +30,9 @@ import {
 import { sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
 import { normalizeMultilingualText } from '../../utils/multilingualMatch';
 
+
+const FUNDACION_NOMBRE = 'Consolación Fundación Educativa';
+
 interface EventDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -294,6 +297,46 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
     return candidates.find((c) => c.id === formData.linkedId);
   }, [candidates, formData.linkedType, formData.linkedId]);
 
+  // Correo real del candidato vinculado (los correos de relleno de importaciones no sirven).
+  const recipientEmail = useMemo(() => {
+    const email = (selectedLinkedCandidate?.email || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return '';
+    if (/^aspirante@consolacion\.edu$/i.test(email)) return '';
+    return email;
+  }, [selectedLinkedCandidate]);
+
+  const buildConvocatoriaEmail = (data: CalendarEvent) => {
+    const fecha = data.date ? data.date.split('-').reverse().join('/') : '';
+    const subject = `Convocatoria oficial: ${data.title || 'Entrevista de selección'} · ${FUNDACION_NOMBRE}`;
+    const lines = [
+      'Estimado/a aspirante:',
+      '',
+      `Nos ponemos en contacto desde ${FUNDACION_NOMBRE} para convocarle oficialmente al proceso de selección del curso 2026/27.`,
+      '',
+      `Fecha: ${fecha}`,
+      `Hora: ${data.startTime} a ${data.endTime} (hora peninsular)`,
+      `Lugar / Centro: ${data.schoolName}${data.locationDetails ? ` (${data.locationDetails})` : ''}`,
+    ];
+    if (data.meetUrl) lines.push(`Videollamada: ${data.meetUrl}`);
+    if (data.notes) lines.push('', `Instrucciones: ${data.notes}`);
+    lines.push(
+      '',
+      'Por favor, confirme su asistencia respondiendo a este mensaje.',
+      '',
+      'Atentamente,',
+      'Departamento de Selección',
+      FUNDACION_NOMBRE
+    );
+    return { subject, body: lines.join('\n') };
+  };
+
+  const openConvocatoriaInMailClient = (data: CalendarEvent) => {
+    if (!recipientEmail) return false;
+    const { subject, body } = buildConvocatoriaEmail(data);
+    window.location.href = `mailto:${encodeURIComponent(recipientEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    return true;
+  };
+
   const filteredCandidates = useMemo(() => {
     if (!isOpen || formData.linkedType !== 'candidato') return [];
     const query = deferredCandidateSearch.trim().toLowerCase();
@@ -376,13 +419,23 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
     const safeEndTime = formData.endTime || '10:00';
     const { startTime, endTime } = normalizeStartEndTimes(safeStartTime, safeEndTime);
 
-    onSave({
+    const savedEvent: CalendarEvent = {
       ...formData,
       title: cleanTitle,
       startTime,
       endTime,
       meetUrl: normalizeExternalUrl(formData.meetUrl) || '',
-    });
+    };
+
+    if (emailNotificationMode !== 'sin_correo' && formData.linkedType === 'candidato' && !recipientEmail) {
+      setFormError(
+        'El candidato vinculado no tiene un correo válido en su ficha. Añádalo en la ficha o elija «Solo registrar cita».'
+      );
+      return;
+    }
+
+    onSave(savedEvent);
+    if (emailNotificationMode === 'automatico') openConvocatoriaInMailClient(savedEvent);
     onClose();
   };
 
@@ -882,8 +935,10 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                   </h4>
                   <p className="text-2xs text-brand-800">
                     {formData.linkedType === 'candidato' && formData.linkedName
-                      ? `Se notificará automáticamente a ${formData.linkedName}`
-                      : 'Envío de fecha, hora y detalles de la cita al candidato o miembro del tribunal'}
+                      ? recipientEmail
+                        ? `Al guardar se abrirá su correo con la convocatoria para ${formData.linkedName} (${recipientEmail}), lista para enviar`
+                        : `${formData.linkedName} no tiene un correo válido en su ficha`
+                      : 'Vincule un candidato para preparar el correo con la fecha, la hora y el lugar de la cita'}
                   </p>
                 </div>
               </div>
@@ -900,8 +955,8 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
               {[
-                { id: 'automatico', title: 'Automático al guardar', desc: 'Envía invitación oficial por email al crear el evento' },
-                { id: 'manual', title: 'Revisar antes de enviar', desc: 'Muestra borrador interactivo antes de confirmar' },
+                { id: 'automatico', title: 'Abrir correo al guardar', desc: 'Al guardar se abre su programa de correo con la convocatoria escrita; solo tiene que pulsar Enviar' },
+                { id: 'manual', title: 'Revisar antes de enviar', desc: 'Guarda la cita; el correo se abre desde «Ver plantilla de correo»' },
                 { id: 'sin_correo', title: 'Solo registrar cita', desc: 'No enviar correo en este momento' },
               ].map((opt) => {
                 const isSelected = emailNotificationMode === opt.id;
@@ -928,7 +983,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
             {emailNotificationSent && (
               <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold flex items-center gap-2">
                 <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Correo de convocatoria enviado correctamente a la dirección del aspirante.</span>
+                <span>Texto de la convocatoria copiado. Péguelo en un correo nuevo para enviarlo.</span>
               </div>
             )}
           </div>
@@ -943,7 +998,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                       <Mail className="w-5 h-5" />
                     </div>
                     <div>
-                      <span className="text-2xs font-black uppercase text-brand-700">Fundación Educativa Colegios Consolación</span>
+                      <span className="text-2xs font-black uppercase text-brand-700">{FUNDACION_NOMBRE}</span>
                       <h3 className="text-base font-black text-neutral-950">Vista Previa · Convocatoria Oficial</h3>
                     </div>
                   </div>
@@ -960,29 +1015,31 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                   <div>
                     <strong className="text-neutral-500 block text-2xs uppercase">Asunto:</strong>
                     <span className="font-bold text-neutral-950">
-                      Convocatoria oficial: {formData.title || 'Entrevista de selección'} · Colegios Consolación
+                      {buildConvocatoriaEmail(formData).subject}
                     </span>
                   </div>
                   <div>
                     <strong className="text-neutral-500 block text-2xs uppercase">Destinatario:</strong>
                     <span className="font-mono text-neutral-900">
-                      {selectedLinkedCandidate?.email || formData.linkedName ? `${formData.linkedName || 'Candidato'} <${selectedLinkedCandidate?.email || 'aspirante@colegiosconsolacion.com'}>` : 'candidato@colegiosconsolacion.com'}
+                      {recipientEmail
+                        ? `${formData.linkedName || 'Candidato'} <${recipientEmail}>`
+                        : 'Sin correo: vincule un candidato con correo en su ficha'}
                     </span>
                   </div>
                   <div className="pt-2 border-t border-neutral-200 space-y-2 text-neutral-700 leading-relaxed">
                     <p>Estimado/a aspirante,</p>
                     <p>
-                      Nos ponemos en contacto desde la <strong>Fundación Educativa Colegios Consolación</strong> para convocarle oficialmente al proceso de selección del curso 2026/27.
+                      Nos ponemos en contacto desde <strong>{FUNDACION_NOMBRE}</strong> para convocarle oficialmente al proceso de selección del curso 2026/27.
                     </p>
                     <div className="p-3 rounded-xl bg-white border border-neutral-200 space-y-1 font-medium">
-                      <p>📅 <strong>Fecha:</strong> {formData.date}</p>
+                      <p>📅 <strong>Fecha:</strong> {formData.date ? formData.date.split('-').reverse().join('/') : ''}</p>
                       <p>⏰ <strong>Hora:</strong> {formData.startTime} a {formData.endTime} (Hora peninsular)</p>
                       <p>📍 <strong>Lugar / Centro:</strong> {formData.schoolName} {formData.locationDetails ? `(${formData.locationDetails})` : ''}</p>
                       {formData.meetUrl && <p>💻 <strong>Videollamada:</strong> <a href={formData.meetUrl} target="_blank" rel="noreferrer" className="text-brand-600 underline">{formData.meetUrl}</a></p>}
                     </div>
                     {formData.notes && <p><strong>Instrucciones:</strong> {formData.notes}</p>}
                     <p className="text-2xs text-neutral-500 pt-1">
-                      Por favor, confirme su asistencia respondiendo a este mensaje o pulsando en el panel de su ficha. Atentamente, Departamento de Selección.
+                      Por favor, confirme su asistencia respondiendo a este mensaje. Atentamente, Departamento de Selección · {FUNDACION_NOMBRE}.
                     </p>
                   </div>
                 </div>
@@ -991,7 +1048,8 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      navigator.clipboard?.writeText(`Asunto: Convocatoria ${formData.title}\nFecha: ${formData.date} a las ${formData.startTime}\nLugar: ${formData.schoolName}`);
+                      const { subject, body } = buildConvocatoriaEmail(formData);
+                      navigator.clipboard?.writeText(`Asunto: ${subject}\n\n${body}`);
                       setEmailNotificationSent(true);
                       setEmailPreviewOpen(false);
                     }}
@@ -1001,10 +1059,14 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setEmailPreviewOpen(false)}
-                    className="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                    disabled={!recipientEmail}
+                    onClick={() => {
+                      openConvocatoriaInMailClient(formData);
+                      setEmailPreviewOpen(false);
+                    }}
+                    className="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition-colors cursor-pointer"
                   >
-                    Aceptar y cerrar
+                    Abrir en mi correo
                   </button>
                 </div>
               </div>
