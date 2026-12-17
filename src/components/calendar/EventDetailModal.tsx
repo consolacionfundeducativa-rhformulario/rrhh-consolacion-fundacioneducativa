@@ -32,6 +32,8 @@ import { normalizeMultilingualText } from '../../utils/multilingualMatch';
 
 
 const FUNDACION_NOMBRE = 'Consolación Fundación Educativa';
+// Cuenta de Gmail desde la que salen las convocatorias.
+const REMITENTE_CONVOCATORIAS = 'recursoshumanos@colegiosconsolacion.com';
 
 interface EventDetailModalProps {
   isOpen: boolean;
@@ -333,7 +335,25 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   const openConvocatoriaInMailClient = (data: CalendarEvent) => {
     if (!recipientEmail) return false;
     const { subject, body } = buildConvocatoriaEmail(data);
-    window.location.href = `mailto:${encodeURIComponent(recipientEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    // Abre Gmail en una pestaña nueva, ya en la cuenta de RRHH, con el correo redactado.
+    const gmailUrl =
+      'https://mail.google.com/mail/?' +
+      new URLSearchParams({
+        authuser: REMITENTE_CONVOCATORIAS,
+        view: 'cm',
+        fs: '1',
+        to: recipientEmail,
+        su: subject,
+        body,
+      }).toString();
+    // Sin 'noopener' en las opciones: con él, window.open devuelve null aunque se abra la pestaña.
+    const tab = window.open(gmailUrl, '_blank');
+    if (tab) {
+      tab.opener = null;
+    } else {
+      // Si el navegador bloquea la pestaña, se usa el programa de correo del equipo.
+      window.location.href = `mailto:${encodeURIComponent(recipientEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    }
     return true;
   };
 
@@ -936,7 +956,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                   <p className="text-2xs text-brand-800">
                     {formData.linkedType === 'candidato' && formData.linkedName
                       ? recipientEmail
-                        ? `Al guardar se abrirá su correo con la convocatoria para ${formData.linkedName} (${recipientEmail}), lista para enviar`
+                        ? `Al guardar se abrirá Gmail (${REMITENTE_CONVOCATORIAS}) con la convocatoria para ${formData.linkedName} (${recipientEmail}), lista para enviar`
                         : `${formData.linkedName} no tiene un correo válido en su ficha`
                       : 'Vincule un candidato para preparar el correo con la fecha, la hora y el lugar de la cita'}
                   </p>
@@ -955,7 +975,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
               {[
-                { id: 'automatico', title: 'Abrir correo al guardar', desc: 'Al guardar se abre su programa de correo con la convocatoria escrita; solo tiene que pulsar Enviar' },
+                { id: 'automatico', title: 'Abrir correo al guardar', desc: `Al guardar se abre Gmail con la cuenta ${REMITENTE_CONVOCATORIAS} y la convocatoria escrita; solo tiene que pulsar Enviar` },
                 { id: 'manual', title: 'Revisar antes de enviar', desc: 'Guarda la cita; el correo se abre desde «Ver plantilla de correo»' },
                 { id: 'sin_correo', title: 'Solo registrar cita', desc: 'No enviar correo en este momento' },
               ].map((opt) => {
@@ -1019,6 +1039,10 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                     </span>
                   </div>
                   <div>
+                    <strong className="text-neutral-500 block text-2xs uppercase">Remitente:</strong>
+                    <span className="font-mono text-neutral-900">{REMITENTE_CONVOCATORIAS}</span>
+                  </div>
+                  <div>
                     <strong className="text-neutral-500 block text-2xs uppercase">Destinatario:</strong>
                     <span className="font-mono text-neutral-900">
                       {recipientEmail
@@ -1066,7 +1090,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                     }}
                     className="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold transition-colors cursor-pointer"
                   >
-                    Abrir en mi correo
+                    Abrir en Gmail
                   </button>
                 </div>
               </div>
