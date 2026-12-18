@@ -29,11 +29,17 @@ import {
 } from '../../utils/fundacionStorage';
 import { sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
 import { normalizeMultilingualText } from '../../utils/multilingualMatch';
+import {
+  buildInterviewEmail,
+  FUNDACION_NOMBRE,
+  guessPositionName,
+  openGmailCompose,
+  REMITENTE_CONVOCATORIAS,
+  usableEmail,
+} from '../../utils/interviewEmail';
 
 
-const FUNDACION_NOMBRE = 'Consolación Fundación Educativa';
-// Cuenta de Gmail desde la que salen las convocatorias.
-const REMITENTE_CONVOCATORIAS = 'recursoshumanos@colegiosconsolacion.com';
+
 
 interface EventDetailModalProps {
   isOpen: boolean;
@@ -205,6 +211,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
     linkedType: 'ninguno',
     linkedId: '',
     linkedName: '',
+    positionName: '',
     interviewers: defaultInterviewers,
     reminder: '15m',
     hasAttachments: false,
@@ -247,6 +254,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
         linkedType: eventToEdit.linkedType || 'ninguno',
         linkedId: eventToEdit.linkedId || '',
         linkedName: eventToEdit.linkedName || '',
+        positionName: eventToEdit.positionName || '',
         interviewers: Array.isArray(eventToEdit.interviewers) ? eventToEdit.interviewers : [],
         reminder: eventToEdit.reminder || '15m',
         hasAttachments: Boolean(eventToEdit.hasAttachments || eventToEdit.attachmentName?.trim()),
@@ -282,6 +290,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
         linkedType: initialPreset?.linkedType || 'ninguno',
         linkedId: initialPreset?.linkedId || '',
         linkedName: initialPreset?.linkedName || '',
+        positionName: initialPreset?.positionName || '',
         interviewers:
           initialPreset?.interviewers ||
           (currentExaminers.length > 0 ? [currentExaminers[0]] : []),
@@ -300,61 +309,26 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   }, [candidates, formData.linkedType, formData.linkedId]);
 
   // Correo real del candidato vinculado (los correos de relleno de importaciones no sirven).
-  const recipientEmail = useMemo(() => {
-    const email = (selectedLinkedCandidate?.email || '').trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return '';
-    if (/^aspirante@consolacion\.edu$/i.test(email)) return '';
-    return email;
-  }, [selectedLinkedCandidate]);
+  const recipientEmail = useMemo(() => usableEmail(selectedLinkedCandidate?.email), [selectedLinkedCandidate]);
 
   const buildConvocatoriaEmail = (data: CalendarEvent) => {
-    const fecha = data.date ? data.date.split('-').reverse().join('/') : '';
-    const subject = `Convocatoria oficial: ${data.title || 'Entrevista de selección'} · ${FUNDACION_NOMBRE}`;
-    const lines = [
-      'Estimado/a aspirante:',
-      '',
-      `Nos ponemos en contacto desde ${FUNDACION_NOMBRE} para convocarle oficialmente al proceso de selección del curso 2026/27.`,
-      '',
-      `Fecha: ${fecha}`,
-      `Hora: ${data.startTime} a ${data.endTime} (hora peninsular)`,
-      `Lugar / Centro: ${data.schoolName}${data.locationDetails ? ` (${data.locationDetails})` : ''}`,
-    ];
-    if (data.meetUrl) lines.push(`Videollamada: ${data.meetUrl}`);
-    if (data.notes) lines.push('', `Instrucciones: ${data.notes}`);
-    lines.push(
-      '',
-      'Por favor, confirme su asistencia respondiendo a este mensaje.',
-      '',
-      'Atentamente,',
-      'Departamento de Selección',
-      FUNDACION_NOMBRE
-    );
-    return { subject, body: lines.join('\n') };
+    const school =
+      data.schoolCode && data.schoolCode !== 'ALL'
+        ? resolveSchoolRecord(data.schoolCode, data.schoolName, schools)
+        : undefined;
+    const candidate =
+      data.linkedType === 'candidato' ? candidates.find((c) => c.id === data.linkedId) : undefined;
+    return buildInterviewEmail({
+      event: data,
+      candidateName: candidate?.name || data.linkedName || '',
+      positionName: data.positionName?.trim() || guessPositionName(data, vacanciesRef.current, candidate),
+      school,
+    });
   };
 
   const openConvocatoriaInMailClient = (data: CalendarEvent) => {
-    if (!recipientEmail) return false;
     const { subject, body } = buildConvocatoriaEmail(data);
-    // Abre Gmail en una pestaña nueva, ya en la cuenta de RRHH, con el correo redactado.
-    const gmailUrl =
-      'https://mail.google.com/mail/?' +
-      new URLSearchParams({
-        authuser: REMITENTE_CONVOCATORIAS,
-        view: 'cm',
-        fs: '1',
-        to: recipientEmail,
-        su: subject,
-        body,
-      }).toString();
-    // Sin 'noopener' en las opciones: con él, window.open devuelve null aunque se abra la pestaña.
-    const tab = window.open(gmailUrl, '_blank');
-    if (tab) {
-      tab.opener = null;
-    } else {
-      // Si el navegador bloquea la pestaña, se usa el programa de correo del equipo.
-      window.location.href = `mailto:${encodeURIComponent(recipientEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    }
-    return true;
+    return openGmailCompose(recipientEmail, subject, body);
   };
 
   const filteredCandidates = useMemo(() => {
@@ -779,7 +753,18 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                       return (
                         <div
                           key={cand.id}
-                          onClick={() => setFormData({ ...formData, linkedId: cand.id, linkedName: cName })}
+                          onClick={() =>
+                            setFormData({
+                              ...formData,
+                              linkedId: cand.id,
+                              linkedName: cName,
+                              positionName: guessPositionName(
+                                { linkedType: 'candidato', linkedId: cand.id, schoolCode: formData.schoolCode },
+                                vacanciesRef.current,
+                                cand
+                              ),
+                            })
+                          }
                           className={`p-2.5 flex items-center justify-between cursor-pointer transition-colors ${
                             isSel ? 'bg-brand-50 font-bold text-brand-950' : 'hover:bg-neutral-50 text-neutral-800'
                           }`}
@@ -817,6 +802,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                       ...formData,
                       linkedId: vId,
                       linkedName: vac ? `${vac.numRegistro} — ${vac.puestoVacante} (${vac.nombreColegio})` : '',
+                      positionName: vac?.puestoVacante?.trim() || '',
                     });
                   }}
                   className="w-full px-3 py-2.5 rounded-xl border border-neutral-300 bg-white text-xs font-bold text-neutral-900 cursor-pointer"
@@ -847,6 +833,22 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
               </div>
             )}
           </div>
+
+          {(formData.linkedType === 'candidato' || formData.linkedType === 'vacante') && (
+            <div>
+              <label className="block text-xs font-bold text-neutral-700 mb-1">
+                Puesto (aparece en el correo de convocatoria):
+              </label>
+              <input
+                type="text"
+                autoComplete="off"
+                value={formData.positionName || ''}
+                onChange={(e) => setFormData({ ...formData, positionName: e.target.value })}
+                placeholder="Ej.: Maestro/a de Educación Primaria – Inglés"
+                className="w-full px-3 py-2 text-xs font-bold rounded-xl border-2 border-neutral-200 bg-white text-neutral-900"
+              />
+            </div>
+          )}
 
           {/* Entrevistadores / Examinadores configurados */}
           <div>
@@ -1050,21 +1052,8 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                         : 'Sin correo: vincule un candidato con correo en su ficha'}
                     </span>
                   </div>
-                  <div className="pt-2 border-t border-neutral-200 space-y-2 text-neutral-700 leading-relaxed">
-                    <p>Estimado/a aspirante,</p>
-                    <p>
-                      Nos ponemos en contacto desde <strong>{FUNDACION_NOMBRE}</strong> para convocarle oficialmente al proceso de selección del curso 2026/27.
-                    </p>
-                    <div className="p-3 rounded-xl bg-white border border-neutral-200 space-y-1 font-medium">
-                      <p>📅 <strong>Fecha:</strong> {formData.date ? formData.date.split('-').reverse().join('/') : ''}</p>
-                      <p>⏰ <strong>Hora:</strong> {formData.startTime} a {formData.endTime} (Hora peninsular)</p>
-                      <p>📍 <strong>Lugar / Centro:</strong> {formData.schoolName} {formData.locationDetails ? `(${formData.locationDetails})` : ''}</p>
-                      {formData.meetUrl && <p>💻 <strong>Videollamada:</strong> <a href={formData.meetUrl} target="_blank" rel="noreferrer" className="text-brand-600 underline">{formData.meetUrl}</a></p>}
-                    </div>
-                    {formData.notes && <p><strong>Instrucciones:</strong> {formData.notes}</p>}
-                    <p className="text-2xs text-neutral-500 pt-1">
-                      Por favor, confirme su asistencia respondiendo a este mensaje. Atentamente, Departamento de Selección · {FUNDACION_NOMBRE}.
-                    </p>
+                  <div className="pt-2 border-t border-neutral-200 text-neutral-800 leading-relaxed whitespace-pre-wrap break-words font-sans">
+                    {buildConvocatoriaEmail(formData).body}
                   </div>
                 </div>
 

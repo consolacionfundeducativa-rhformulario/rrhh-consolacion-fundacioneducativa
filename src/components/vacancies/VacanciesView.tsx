@@ -5,6 +5,7 @@ import {
   Calendar,
   CalendarPlus,
   FileText,
+  Mail,
   Pencil,
   Plus,
   Trash2,
@@ -47,6 +48,7 @@ import { formatCount, formatShortIsoEs, getMadridTodayIso } from '../panel/panel
 import { useVacancyMatchCounts } from '../panel/useVacancyMatchCounts';
 import { Button, PageHeader, StatCard } from '../ui';
 import { ActionMenu } from '../ui/ActionMenu';
+import { RejectionEmailsDialog } from './RejectionEmailsDialog';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Dialog } from '../ui/Dialog';
 import { SearchField, Select } from '../ui/Field';
@@ -223,6 +225,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingVacancy, setEditingVacancy] = useState<VacancyItem | null>(null);
   const [selectedVacancyForLinkedCandidates, setSelectedVacancyForLinkedCandidates] = useState<VacancyItem | null>(null);
+  const [selectedVacancyForRejections, setSelectedVacancyForRejections] = useState<VacancyItem | null>(null);
   const [selectedVacancyForMatching, setSelectedVacancyForMatching] = useState<VacancyItem | null>(null);
   const [selectedVacancyForFicha, setSelectedVacancyForFicha] = useState<VacancyItem | null>(null);
   const [vacancyPendingDelete, setVacancyPendingDelete] = useState<VacancyItem | null>(null);
@@ -664,6 +667,18 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
     : [];
 
 
+  const rejectionCandidates = React.useMemo(
+    () =>
+      selectedVacancyForRejections
+        ? sortCandidatesByRegistrationDateDesc(
+            Array.from(new Set(selectedVacancyForRejections.candidateIds || []))
+              .map((id) => candidatePool.find((c) => c.id === id))
+              .filter(Boolean) as Candidate[]
+          )
+        : [],
+    [selectedVacancyForRejections, candidatePool]
+  );
+
   const renderRow = (vac: VacancyItem) => {
     const title = vacancyTitle(vac);
     const place = vacancyPlace(vac, schools);
@@ -784,6 +799,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
             items={[
               { label: 'Abrir la criba', icon: <UserSearch />, onSelect: () => openCriba(vac) },
               { label: 'Candidatos asignados', icon: <Users />, onSelect: () => setSelectedVacancyForLinkedCandidates(vac) },
+              { label: 'Comunicar resultado a no seleccionados', icon: <Mail />, onSelect: () => setSelectedVacancyForRejections(vac) },
               { label: 'Editar vacante', icon: <Pencil />, onSelect: () => handleOpenEditModal(vac) },
               { label: 'Ficha para imprimir', icon: <FileText />, onSelect: () => setSelectedVacancyForFicha(vac) },
               { label: 'Archivar', icon: <Archive />, onSelect: () => void handleArchiveVacancyClick(vac) },
@@ -1009,6 +1025,13 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
         ) : null}
       </section>
 
+      <RejectionEmailsDialog
+        vacancy={selectedVacancyForRejections}
+        candidates={rejectionCandidates}
+        candidateDetailedMap={candidateDetailedMap}
+        onClose={() => setSelectedVacancyForRejections(null)}
+      />
+
       {/* Candidatos asignados a una vacante */}
       <Dialog
         open={!!linkedVacancy}
@@ -1032,6 +1055,18 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
                   }}
                 >
                   Ver en Candidatos
+                </Button>
+              ) : null}
+              {linkedCandidates.length > 0 ? (
+                <Button
+                  variant="secondary"
+                  icon={<Mail aria-hidden="true" />}
+                  onClick={() => {
+                    setSelectedVacancyForLinkedCandidates(null);
+                    setSelectedVacancyForRejections(linkedVacancy);
+                  }}
+                >
+                  Comunicar resultado
                 </Button>
               ) : null}
               <Button
