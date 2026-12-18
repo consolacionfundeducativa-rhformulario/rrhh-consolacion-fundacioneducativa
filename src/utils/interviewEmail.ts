@@ -237,21 +237,31 @@ export function usableEmail(raw?: string): string {
 }
 
 /**
+ * Enlace de Gmail para redactar un correo desde la cuenta de RRHH. La ruta /mail/u/<cuenta>/
+ * obliga a usar esa cuenta: si no tiene la sesión abierta en el navegador, Gmail pide entrar en
+ * ella en lugar de usar otra cuenta.
+ */
+export function gmailComposeUrl(to: string, subject = '', body = ''): string {
+  const params = new URLSearchParams({ authuser: REMITENTE_CONVOCATORIAS, view: 'cm', fs: '1', to });
+  if (subject) params.set('su', subject);
+  if (body) params.set('body', body);
+  return `https://mail.google.com/mail/u/${REMITENTE_CONVOCATORIAS}/?${params.toString()}`;
+}
+
+/**
  * Abre Gmail en una pestaña nueva, en la cuenta de RRHH, con el correo redactado. Si el
- * navegador bloquea la pestaña, usa el programa de correo del equipo. Devuelve false si no
- * hay destinatario.
+ * navegador bloquea la pestaña, lo abre en la misma (nunca en el programa de correo del equipo,
+ * que podría enviar desde otra cuenta). Devuelve false si no hay destinatario.
  */
 export function openGmailCompose(to: string, subject: string, body: string): boolean {
   if (!to) return false;
-  const gmailUrl =
-    'https://mail.google.com/mail/?' +
-    new URLSearchParams({ authuser: REMITENTE_CONVOCATORIAS, view: 'cm', fs: '1', to, su: subject, body }).toString();
+  const gmailUrl = gmailComposeUrl(to, subject, body);
   // Sin 'noopener' en las opciones: con él, window.open devuelve null aunque se abra la pestaña.
   const tab = window.open(gmailUrl, '_blank');
   if (tab) {
     tab.opener = null;
   } else {
-    window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    window.location.href = gmailUrl;
   }
   return true;
 }

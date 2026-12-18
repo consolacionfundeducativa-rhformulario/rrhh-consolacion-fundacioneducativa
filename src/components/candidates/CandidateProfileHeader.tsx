@@ -25,6 +25,7 @@ import {
 } from './candidateStatus';
 import { candidateDocumentLinks, documentActionLabel } from './driveLink';
 import { describeCribaExclusion, formatYearMonthEs, isCribaExclusionActive } from '../../utils/cribaExclusion';
+import { gmailComposeUrl, REMITENTE_CONVOCATORIAS } from '../../utils/interviewEmail';
 
 export interface ProfileNeighbour {
   id: string;
@@ -218,7 +219,12 @@ export const CandidateProfileHeader: React.FC<CandidateProfileHeaderProps> = ({
               <p className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-sm text-neutral-600">
                 {personal.dni ? <span className="tabular-nums">DNI {personal.dni}</span> : null}
                 {personal.email ? (
-                  <a href={`mailto:${personal.email}`} className="min-w-0 break-all hover:text-brand-700 hover:underline">
+                  <a
+                    href={gmailComposeUrl(personal.email)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={`Escribir desde ${REMITENTE_CONVOCATORIAS}`}
+                    className="min-w-0 break-all hover:text-brand-700 hover:underline">
                     {personal.email}
                   </a>
                 ) : null}
