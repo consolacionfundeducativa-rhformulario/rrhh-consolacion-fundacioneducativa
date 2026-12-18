@@ -49,6 +49,7 @@ import {
   TitulacionInfo,
   PostulaAInfo,
   AdministracionInfo,
+  ContratacionInfo,
   ValoracionInfo,
   MotivoArchivoCandidato,
   CribaReturnContext,
@@ -72,6 +73,7 @@ import { TabPersonal } from './TabPersonal';
 import { TabTitulacion } from './TabTitulacion';
 import { TabPostulaA } from './TabPostulaA';
 import { TabAdministracion } from './TabAdministracion';
+import { TabContratacion } from './TabContratacion';
 import { TabValoracion } from './TabValoracion';
 import { TabProximoCurso } from './TabProximoCurso';
 import { CandidatePrintModal } from './CandidatePrintModal';
@@ -112,6 +114,9 @@ interface CandidatesViewProps {
   archivedCandidates?: ArchiveRecordCandidate[];
   vacancies?: VacancyItem[];
   academicYear?: string;
+  /** Filtro de estado con el que abrir la lista (p. ej. desde «Contratados» del panel). */
+  presetStatusFilter?: CandidateStatus | null;
+  onConsumePresetStatusFilter?: () => void;
   theme: ThemeConfig;
   onBackToPanel: () => void;
   selectedCandidateId?: string;
@@ -156,7 +161,7 @@ const PROFILE_TABS: Array<{ id: ProfileTabId; label: string; print?: PrintSectio
   { id: 1, label: 'Datos personales', print: 'personal', printLabel: 'los datos personales' },
   { id: 2, label: 'Titulación', print: 'titulacion', printLabel: 'la titulación' },
   { id: 3, label: 'Candidatura', print: 'postulaA', printLabel: 'la candidatura' },
-  { id: 4, label: 'Documentación', print: 'administracion', printLabel: 'la documentación' },
+  { id: 4, label: 'Contratación', print: 'administracion', printLabel: 'la documentación' },
   { id: 5, label: 'Valoración', print: 'valoracion', printLabel: 'la valoración' },
   { id: 6, label: 'Próximo curso' },
 ];
@@ -219,6 +224,8 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   archivedCandidates,
   vacancies = [],
   academicYear,
+  presetStatusFilter,
+  onConsumePresetStatusFilter,
   theme,
   onBackToPanel,
   selectedCandidateId,
@@ -348,7 +355,12 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   const [selectedZone, setSelectedZone] = useState<string>('todas');
   const [selectedDepartment, setSelectedDepartment] = useState<string>('todos');
   const [profileRoleFilter, setProfileRoleFilter] = useState<'all' | 'docente' | 'no_docente' | 'pendiente_clasificar'>('all');
-  const [statusFilter, setStatusFilter] = useState<'todos' | CandidateStatus>('todos');
+  const [statusFilter, setStatusFilter] = useState<'todos' | CandidateStatus>(presetStatusFilter || 'todos');
+  useEffect(() => {
+    if (!presetStatusFilter) return;
+    setStatusFilter(presetStatusFilter);
+    onConsumePresetStatusFilter?.();
+  }, [presetStatusFilter, onConsumePresetStatusFilter]);
   const [nextCourseFilter, setNextCourseFilter] = useState<'todos' | 'con-alerta' | 'alertas-vencidas' | 'con-notas'>('todos');
   const [dateFrom, setDateFrom] = useState<string>('');
   const [dateTo, setDateTo] = useState<string>('');
@@ -648,6 +660,15 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
     updateCurrentDraft((base) => ({ ...base, postulaA: updated }));
   const handleUpdateAdministracion = (updated: AdministracionInfo) =>
     updateCurrentDraft((base) => ({ ...base, administracion: updated }));
+  const handleUpdateContratacion = (updated: ContratacionInfo) =>
+    updateCurrentDraft((base) => ({ ...base, contratacion: updated }));
+  const schoolsForHiring = React.useMemo(
+    () =>
+      [...getSchoolsSettings()].sort((a, b) =>
+        (a.codigo || '').localeCompare(b.codigo || '', undefined, { numeric: true })
+      ),
+    []
+  );
   const handleUpdateValoracion = (updated: ValoracionInfo) =>
     updateCurrentDraft((base) => ({ ...base, valoracion: updated }));
 
@@ -2706,10 +2727,20 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
             )}
 
             {activeTab === 4 && (
-              <TabAdministracion
-                administracion={currentDetailed.administracion}
-                onChange={handleUpdateAdministracion}
-              />
+              <div className="space-y-6">
+                <TabContratacion
+                  candidateId={currentDetailed.id}
+                  contratacion={currentDetailed.contratacion}
+                  estadoGeneral={currentDetailed.estadoGeneral}
+                  vacancies={vacancies}
+                  schools={schoolsForHiring}
+                  onChange={handleUpdateContratacion}
+                />
+                <TabAdministracion
+                  administracion={currentDetailed.administracion}
+                  onChange={handleUpdateAdministracion}
+                />
+              </div>
             )}
 
             {activeTab === 5 && (

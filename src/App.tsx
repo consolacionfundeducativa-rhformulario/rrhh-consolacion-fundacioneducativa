@@ -19,6 +19,7 @@ import {
   MotivoArchivoVacante,
   CribaReturnContext,
   IncludeBolsaPayload,
+  CandidateStatus,
 } from './types';
 import { THEME_OPTIONS } from './data/themes';
 import { GoogleIntegrationSettings, INITIAL_GOOGLE_SETTINGS } from './data/settingsMock';
@@ -365,6 +366,8 @@ function AuthorizedApp() {
   const [archivedCandidates, setArchivedCandidates] = useState<ArchiveRecordCandidate[]>([]);
   const [archivedVacancies, setArchivedVacancies] = useState<ArchiveRecordVacancy[]>([]);
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
+  const [candidatesStatusPreset, setCandidatesStatusPreset] = useState<CandidateStatus | null>(null);
+  const clearCandidatesStatusPreset = React.useCallback(() => setCandidatesStatusPreset(null), []);
   const [isLoadingCandidatesInitial, setIsLoadingCandidatesInitial] = useState<boolean>(true);
   const [isStreamingMoreCandidates, setIsStreamingMoreCandidates] = useState<boolean>(false);
   const [loadingCandidateDetailId, setLoadingCandidateDetailId] = useState<string | null>(null);
@@ -1918,6 +1921,10 @@ function AuthorizedApp() {
                 onOpenCandidates={() => React.startTransition(() => setCurrentNav('candidatos'))}
                 onOpenVacancies={() => React.startTransition(() => setCurrentNav('vacantes'))}
                 onOpenCalendar={() => React.startTransition(() => setCurrentNav('calendario'))}
+                onOpenHired={() => {
+                  setCandidatesStatusPreset('Contratado');
+                  React.startTransition(() => setCurrentNav('candidatos'));
+                }}
               />
 
               {/* C. VACANTES (con sus aptos), PRÓXIMAS ENTREVISTAS Y DEMANDA */}
@@ -2010,6 +2017,8 @@ function AuthorizedApp() {
               archivedCandidates={archivedCandidates}
               vacancies={vacancies}
               academicYear={academicYear}
+              presetStatusFilter={candidatesStatusPreset}
+              onConsumePresetStatusFilter={clearCandidatesStatusPreset}
               theme={currentTheme}
               onBackToPanel={() => {
                 setPendingCribaReturn(null);
@@ -2170,6 +2179,8 @@ function AuthorizedApp() {
               candidateDetailedMap={candidateDetailedMap}
               vacancies={vacancies}
               archivedCandidates={archivedCandidates}
+              archivedVacancies={archivedVacancies}
+              allDatabaseCandidates={candidates}
               academicYear={academicYear}
               onBackToPanel={() => setCurrentNav('panel')}
               onOpenCandidateProfile={(candidateId) => {

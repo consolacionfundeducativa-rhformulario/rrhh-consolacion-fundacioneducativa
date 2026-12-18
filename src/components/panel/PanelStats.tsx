@@ -23,6 +23,8 @@ interface PanelStatsProps {
   onOpenCandidates: () => void;
   onOpenVacancies: () => void;
   onOpenCalendar: () => void;
+  /** Abre Candidatos filtrado por «Contratado». */
+  onOpenHired?: () => void;
 }
 
 /** Las cuatro cifras del día: candidatos, vacantes, próxima entrevista y contrataciones. */
@@ -38,6 +40,7 @@ export const PanelStats: React.FC<PanelStatsProps> = ({
   onOpenCandidates,
   onOpenVacancies,
   onOpenCalendar,
+  onOpenHired,
 }) => {
   const stats = useMemo(() => {
     const todayIso = getMadridTodayIso();
@@ -108,8 +111,8 @@ export const PanelStats: React.FC<PanelStatsProps> = ({
         label="Contratados este curso"
         value={formatCount(hiredCount)}
         hint={pending.length ? `Pendientes de decisión: ${pending.join(' y ')}` : 'Nadie pendiente de decisión'}
-        onClick={onOpenCandidates}
-        actionLabel="ver candidatos"
+        onClick={onOpenHired || onOpenCandidates}
+        actionLabel="ver contratados"
       />
     </section>
   );
