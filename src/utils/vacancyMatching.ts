@@ -373,12 +373,16 @@ function classifyCandidateRoleProfile(
       nivelesNorm
     );
 
-  const explicitPasNiveles =
-    /\bpas\b|administracion y servicios|administracio i serveis|personal de administracion|servicios generales|serveis generals|porteria|porter[oa]?|conserj|conserg|recepcion|recepcio|mantenimiento|manteniment|limpiez|neteja|netejador|cocin|cuin|comedor|menjador|hosteleria|hostaleria|secretaria|guarderia|escoleta|vetllador|vetlladora|monitores|monitors/.test(
-      nivelesNorm + ' ' + (detailed.postulaA?.vacanteEspecifica || '') + ' ' + (detailed.postulaA?.comentarios || '')
-    );
+  const pasNivelesRe =
+    /\bpas\b|administracion y servicios|administracio i serveis|personal de administracion|servicios generales|serveis generals|porteria|porter[oa]?|conserj|conserg|recepcion|recepcio|mantenimiento|manteniment|limpiez|neteja|netejador|cocin|cuin|comedor|menjador|hosteleria|hostaleria|secretaria|guarderia|escoleta|vetllador|vetlladora|monitores|monitors/;
+  // Lo que el candidato marcó en el formulario (etapas y vacante específica) manda sobre sus comentarios libres.
+  const pasInStructured = pasNivelesRe.test(nivelesNorm + ' ' + norm(detailed.postulaA?.vacanteEspecifica || ''));
+  const pasInComments = pasNivelesRe.test(norm(detailed.postulaA?.comentarios || ''));
+  const explicitPasNiveles = pasInStructured || (!explicitTeachingNiveles && pasInComments);
 
-  if (explicitTeachingNiveles && !explicitPasNiveles) {
+  // Quien marcó solo etapas docentes sigue siendo docente aunque en los comentarios mencione
+  // comedor, monitor, secretaría…
+  if (explicitTeachingNiveles && !pasInStructured) {
     return { hasPasSignal: false, isPureDocente: true };
   }
 
