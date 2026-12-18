@@ -174,3 +174,58 @@ export function buildInterviewEmail({ event, candidateName, positionName, school
 
   return { subject, body: lines.join('\n') };
 }
+
+/**
+ * Correo a quien no ha sido seleccionado al cerrar el proceso de una vacante (texto de RRHH).
+ * El pie con el logotipo y los datos de la institución lo pone la firma de Gmail de la cuenta
+ * de RRHH (ver public/firma-correo.html).
+ */
+export function buildRejectionEmail({ candidateName, positionName }: { candidateName: string; positionName: string }) {
+  const nombre = toPersonName(candidateName) || 'candidato/a';
+  const puesto = positionName.trim() || '[puesto]';
+  const subject = `Proceso de selección · ${puesto} · ${FUNDACION_NOMBRE}`;
+  const body = [
+    `Estimado/a ${nombre}:`,
+    '',
+    `En primer lugar, queremos darte las gracias por el tiempo y el interés que has dedicado al proceso de selección para el puesto de ${puesto} en ${FUNDACION_NOMBRE}. Fue un placer conocerte y conversar contigo.`,
+    '',
+    'Tras valorar con detenimiento a todas las personas candidatas, te comunicamos que en esta ocasión hemos decidido continuar con otro perfil que se ajusta más a las necesidades concretas del puesto en este momento.',
+    '',
+    'Valoramos mucho tu trayectoria y lo que nos has aportado durante la entrevista. Si te parece bien, nos gustaría conservar tu currículum en nuestra base de datos para tenerte en cuenta en futuros procesos que puedan encajar con tu perfil. Si prefieres que no lo hagamos, háznoslo saber y lo eliminaremos.',
+    '',
+    'Te deseamos mucho éxito en tu búsqueda y en tu desarrollo profesional. Gracias de nuevo por confiar en nosotros.',
+    '',
+    'Un cordial saludo,',
+    '',
+    FIRMA_RRHH,
+  ].join('\n');
+  return { subject, body };
+}
+
+/** Correo válido (descarta los de relleno de las importaciones). */
+export function usableEmail(raw?: string): string {
+  const email = (raw || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return '';
+  if (/^aspirante@consolacion\.edu$/i.test(email)) return '';
+  return email;
+}
+
+/**
+ * Abre Gmail en una pestaña nueva, en la cuenta de RRHH, con el correo redactado. Si el
+ * navegador bloquea la pestaña, usa el programa de correo del equipo. Devuelve false si no
+ * hay destinatario.
+ */
+export function openGmailCompose(to: string, subject: string, body: string): boolean {
+  if (!to) return false;
+  const gmailUrl =
+    'https://mail.google.com/mail/?' +
+    new URLSearchParams({ authuser: REMITENTE_CONVOCATORIAS, view: 'cm', fs: '1', to, su: subject, body }).toString();
+  // Sin 'noopener' en las opciones: con él, window.open devuelve null aunque se abra la pestaña.
+  const tab = window.open(gmailUrl, '_blank');
+  if (tab) {
+    tab.opener = null;
+  } else {
+    window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  }
+  return true;
+}

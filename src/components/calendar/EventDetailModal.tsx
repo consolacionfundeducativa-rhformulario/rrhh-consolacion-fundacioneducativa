@@ -29,7 +29,14 @@ import {
 } from '../../utils/fundacionStorage';
 import { sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
 import { normalizeMultilingualText } from '../../utils/multilingualMatch';
-import { buildInterviewEmail, FUNDACION_NOMBRE, guessPositionName, REMITENTE_CONVOCATORIAS } from '../../utils/interviewEmail';
+import {
+  buildInterviewEmail,
+  FUNDACION_NOMBRE,
+  guessPositionName,
+  openGmailCompose,
+  REMITENTE_CONVOCATORIAS,
+  usableEmail,
+} from '../../utils/interviewEmail';
 
 
 
@@ -302,12 +309,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   }, [candidates, formData.linkedType, formData.linkedId]);
 
   // Correo real del candidato vinculado (los correos de relleno de importaciones no sirven).
-  const recipientEmail = useMemo(() => {
-    const email = (selectedLinkedCandidate?.email || '').trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return '';
-    if (/^aspirante@consolacion\.edu$/i.test(email)) return '';
-    return email;
-  }, [selectedLinkedCandidate]);
+  const recipientEmail = useMemo(() => usableEmail(selectedLinkedCandidate?.email), [selectedLinkedCandidate]);
 
   const buildConvocatoriaEmail = (data: CalendarEvent) => {
     const school =
@@ -325,28 +327,8 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
   };
 
   const openConvocatoriaInMailClient = (data: CalendarEvent) => {
-    if (!recipientEmail) return false;
     const { subject, body } = buildConvocatoriaEmail(data);
-    // Abre Gmail en una pestaña nueva, ya en la cuenta de RRHH, con el correo redactado.
-    const gmailUrl =
-      'https://mail.google.com/mail/?' +
-      new URLSearchParams({
-        authuser: REMITENTE_CONVOCATORIAS,
-        view: 'cm',
-        fs: '1',
-        to: recipientEmail,
-        su: subject,
-        body,
-      }).toString();
-    // Sin 'noopener' en las opciones: con él, window.open devuelve null aunque se abra la pestaña.
-    const tab = window.open(gmailUrl, '_blank');
-    if (tab) {
-      tab.opener = null;
-    } else {
-      // Si el navegador bloquea la pestaña, se usa el programa de correo del equipo.
-      window.location.href = `mailto:${encodeURIComponent(recipientEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    }
-    return true;
+    return openGmailCompose(recipientEmail, subject, body);
   };
 
   const filteredCandidates = useMemo(() => {

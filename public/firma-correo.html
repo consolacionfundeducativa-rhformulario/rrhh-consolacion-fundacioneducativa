@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Firma de correo · Recursos Humanos · Consolación Fundación Educativa</title>
+<style>
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #1f2937; background: #f5f5f4; margin: 0; padding: 40px 20px; line-height: 1.5; }
+  main { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  .card { background: #fff; border: 1px solid #e7e5e4; border-radius: 12px; padding: 28px; margin: 24px 0; }
+  ol { padding-left: 20px; }
+  li { margin: 6px 0; }
+  button { font: inherit; font-weight: 600; background: #2061a2; color: #fff; border: 0; border-radius: 8px; padding: 10px 18px; cursor: pointer; }
+  button:hover { background: #184e84; }
+  #estado { margin-left: 12px; color: #047857; font-size: 14px; }
+  .nota { font-size: 14px; color: #57534e; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Firma de correo de Recursos Humanos</h1>
+  <p class="nota">Pie para los correos que salen de recursoshumanos@colegiosconsolacion.com (convocatorias y comunicación de resultados). Se configura una sola vez en Gmail.</p>
+
+  <div class="card">
+    <div id="firma">
+      <table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;font-family:Arial,Helvetica,sans-serif;color:#2061a2;">
+        <tr>
+          <td style="padding:0 16px 0 0;vertical-align:top;border-right:1px solid #2061a2;">
+            <img src="https://rrhh-consolacion-fundacioneducativa.vercel.app/assets/images/logo-consolacion-correo.png" width="64" height="70" alt="Consolación Fundación Educativa" style="display:block;border:0;width:64px;height:70px;">
+          </td>
+          <td style="padding:0 0 0 16px;vertical-align:top;font-size:13px;line-height:19px;">
+            <strong style="font-size:14px;">Recursos Humanos</strong><br>
+            Consolación Fundación Educativa<br>
+            C/ Ximénez de Sandoval, 8 · 46003 Valencia<br>
+            Tel. 614 449 481 · <a href="mailto:recursoshumanos@colegiosconsolacion.com" style="color:#2061a2;text-decoration:none;">recursoshumanos@colegiosconsolacion.com</a><br>
+            <a href="https://www.consolacion.org" style="color:#2061a2;text-decoration:none;">www.consolacion.org</a>
+          </td>
+        </tr>
+      </table>
+    </div>
+  </div>
+
+  <p><button type="button" id="copiar">Copiar la firma</button><span id="estado" role="status"></span></p>
+
+  <div class="card">
+    <strong>Cómo ponerla en Gmail</strong>
+    <ol>
+      <li>Pulse <em>Copiar la firma</em> (o seleccione el recuadro de arriba con el ratón y pulse Ctrl+C).</li>
+      <li>Abra Gmail con la cuenta <strong>recursoshumanos@colegiosconsolacion.com</strong>.</li>
+      <li>Rueda dentada (arriba a la derecha) → <em>Ver todos los ajustes</em> → pestaña <em>General</em> → apartado <em>Firma</em>.</li>
+      <li><em>Crear nueva</em>, llámela «RRHH» y pegue con Ctrl+V en el recuadro.</li>
+      <li>En <em>Valores predeterminados de firma</em>, elija «RRHH» para <em>Correos nuevos</em> y para <em>Respuestas/reenvíos</em>.</li>
+      <li>Baje hasta el final y pulse <em>Guardar cambios</em>.</li>
+    </ol>
+    <p class="nota">El nombre de quien firma (Ester Aguilar Viciano) ya va al final del texto de cada correo; la firma añade debajo el logotipo y los datos de la institución.</p>
+  </div>
+</main>
+<script>
+  document.getElementById('copiar').addEventListener('click', async function () {
+    var el = document.getElementById('firma');
+    var estado = document.getElementById('estado');
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'text/html': new Blob([el.innerHTML], { type: 'text/html' }),
+          'text/plain': new Blob([el.innerText], { type: 'text/plain' })
+        })
+      ]);
+      estado.textContent = 'Firma copiada. Péguela en Gmail.';
+    } catch (e) {
+      var range = document.createRange();
+      range.selectNodeContents(el);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      estado.textContent = document.execCommand('copy') ? 'Firma copiada. Péguela en Gmail.' : 'Pulse Ctrl+C para copiar la selección.';
+    }
+  });
+</script>
+</body>
+</html>
