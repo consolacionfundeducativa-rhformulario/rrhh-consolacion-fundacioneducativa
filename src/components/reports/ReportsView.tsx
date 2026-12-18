@@ -44,7 +44,8 @@ import {
   Languages,
   Activity
 } from 'lucide-react';
-import { ThemeConfig, Candidate, VacancyItem, CandidateDetailed, ArchiveRecordCandidate } from '../../types';
+import { ThemeConfig, Candidate, VacancyItem, CandidateDetailed, ArchiveRecordCandidate, ArchiveRecordVacancy } from '../../types';
+import { ProcesosPorCursoReport } from './ProcesosPorCursoReport';
 import {
   TAXONOMY_ZONAS,
   TAXONOMY_ETAPAS,
@@ -87,13 +88,16 @@ interface ReportsViewProps {
   candidateDetailedMap?: Record<string, CandidateDetailed>;
   vacancies?: VacancyItem[];
   archivedCandidates?: ArchiveRecordCandidate[];
+  archivedVacancies?: ArchiveRecordVacancy[];
+  /** Toda la base de candidatos (para el informe de procesos por curso). */
+  allDatabaseCandidates?: Candidate[];
   academicYear?: string;
   onEnsureAllCandidateDetails?: () => Promise<Record<string, CandidateDetailed>>;
   onEnsureCandidateDetail?: (candidateId: string) => Promise<CandidateDetailed | null | undefined>;
   isLoadingAllDetails?: boolean;
 }
 
-type MainMode = 'candidatos' | 'vacantes' | 'analitica';
+type MainMode = 'candidatos' | 'vacantes' | 'analitica' | 'procesos';
 type FilterCategoryTab = 'all' | 'zona' | 'etapa' | 'materia' | 'perfil' | 'idioma' | 'estado';
 
 const FILTER_DISPLAY_LABELS: Record<string, string> = {
@@ -140,6 +144,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   candidateDetailedMap = {},
   vacancies = [],
   archivedCandidates = [],
+  archivedVacancies = [],
+  allDatabaseCandidates,
   academicYear = '2026/27',
   onEnsureAllCandidateDetails,
   onEnsureCandidateDetail,
@@ -779,7 +785,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               [
                 { id: 'candidatos', label: 'Listados de Candidatos', icon: Users },
                 { id: 'vacantes', label: 'Listados de Vacantes', icon: Briefcase },
-                { id: 'analitica', label: 'Informes y Analítica', icon: BarChart3 }
+                { id: 'analitica', label: 'Informes y Analítica', icon: BarChart3 },
+                { id: 'procesos', label: 'Procesos por curso', icon: Briefcase }
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
@@ -863,6 +870,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       {/* =========================================================================
           2. BUSCADOR, PLANTILLAS Y FILTROS DE ALTA VISIBILIDAD
          ========================================================================= */}
+{activeMode !== 'procesos' && (
       <div className="bg-white rounded-2xl border border-neutral-200 shadow-xs overflow-hidden">
         {/* Cabecera superior de alto contraste */}
         <div className="px-5 py-4 bg-neutral-50/80 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-4">
@@ -1633,8 +1641,22 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           )}
         </div>
       </div>
+      )}
 
-      {/* =========================================================================
+      {activeMode === 'procesos' && (
+        <ProcesosPorCursoReport
+          vacancies={vacancies || []}
+          archivedVacancies={archivedVacancies || []}
+          candidates={allDatabaseCandidates || candidates || []}
+          archivedCandidates={archivedCandidates || []}
+          candidateDetailedMap={candidateDetailedMap}
+          academicYear={academicYear}
+          onOpenCandidateProfile={onOpenCandidateProfile}
+          onEnsureCandidateDetail={onEnsureCandidateDetail}
+        />
+      )}
+
+            {/* =========================================================================
           3. VISTA DE LISTADOS DE CANDIDATOS E INFORMES DE PERSONAL
          ========================================================================= */}
       {activeMode === 'candidatos' && (

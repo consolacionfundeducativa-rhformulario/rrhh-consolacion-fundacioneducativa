@@ -52,7 +52,7 @@ import { ComparePrintModal } from './ComparePrintModal';
 import { ShareCommitteeModal } from './ShareCommitteeModal';
 import { resolvePerfilMatchesFromTexts } from '../../data/reportsMock';
 import { matchesMultilingualQuery } from '../../utils/multilingualMatch';
-import { sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
+import { getCandidateRegistrationMs, sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
 import { evaluateCandidateForVacancy, type CandidateVacancyEvaluation } from '../../utils/vacancyMatching';
 import { getSchoolsSettings } from '../../utils/fundacionStorage';
 
@@ -69,6 +69,21 @@ function describeResidence(ev?: CandidateVacancyEvaluation): string {
 function distanceSortKey(ev: CandidateVacancyEvaluation): number {
   if (ev.residenceDistanceKm !== null && Number.isFinite(ev.residenceDistanceKm)) return ev.residenceDistanceKm;
   return ev.residenceProximityTier > 0 ? 5000 - ev.residenceProximityTier * 800 : 99999;
+}
+
+/**
+ * Orden «Recomendado» de la preselección (criterio de RRHH): mayor afinidad con la vacante,
+ * llegada más reciente a la base de datos y residencia más cercana al colegio.
+ * Puntuación sobre 100: afinidad 60 %, cercanía 20 % (100 a 0 km, 0 a partir de 100 km)
+ * y antigüedad 20 % (100 si llegó hoy, 0 con dos años o más).
+ */
+function recommendedScore(ev: CandidateVacancyEvaluation, registrationMs: number, nowMs: number): number {
+  const afinidad = Math.max(0, Math.min(100, ev.afinidad || 0));
+  const km = distanceSortKey(ev);
+  const cercania = km >= 99999 ? 0 : Math.max(0, 100 - km);
+  const days = registrationMs > 0 ? (nowMs - registrationMs) / 86_400_000 : Infinity;
+  const reciente = Number.isFinite(days) ? Math.max(0, 100 - (Math.max(0, days) / 730) * 100) : 0;
+  return afinidad * 0.6 + cercania * 0.2 + reciente * 0.2;
 }
 
 interface CompareViewProps {
@@ -443,19 +458,29 @@ export const CompareView: React.FC<CompareViewProps> = ({
   );
 
   /** Preselección: las personas asignadas a la vacante de referencia, ordenadas. */
-  const [preselectionOrder, setPreselectionOrder] = useState<'afinidad' | 'cercania'>('afinidad');
+  const [preselectionOrder, setPreselectionOrder] = useState<'recomendado' | 'afinidad' | 'cercania' | 'reciente'>('recomendado');
   const assignedEvaluations = useMemo(() => {
     if (!referenceVacancy) return [] as CandidateVacancyEvaluation[];
     const list = (referenceVacancy.candidateIds || [])
       .map((id) => evaluateForReference(id))
       .filter((ev): ev is CandidateVacancyEvaluation => Boolean(ev));
-    list.sort((a, b) =>
-      preselectionOrder === 'cercania'
-        ? distanceSortKey(a) - distanceSortKey(b) || b.afinidad - a.afinidad
-        : b.afinidad - a.afinidad || distanceSortKey(a) - distanceSortKey(b)
-    );
+    const nowMs = Date.now();
+    const regMs = new Map<string, number>();
+    for (const ev of list) {
+      regMs.set(ev.candidate.id, getCandidateRegistrationMs(ev.candidate, candidateDetailedMap?.[ev.candidate.id]) || 0);
+    }
+    const reg = (ev: CandidateVacancyEvaluation) => regMs.get(ev.candidate.id) || 0;
+    list.sort((a, b) => {
+      if (preselectionOrder === 'cercania') return distanceSortKey(a) - distanceSortKey(b) || b.afinidad - a.afinidad;
+      if (preselectionOrder === 'reciente') return reg(b) - reg(a) || b.afinidad - a.afinidad;
+      if (preselectionOrder === 'afinidad') return b.afinidad - a.afinidad || reg(b) - reg(a) || distanceSortKey(a) - distanceSortKey(b);
+      return (
+        recommendedScore(b, reg(b), nowMs) - recommendedScore(a, reg(a), nowMs) ||
+        b.afinidad - a.afinidad
+      );
+    });
     return list;
-  }, [referenceVacancy, evaluateForReference, preselectionOrder]);
+  }, [referenceVacancy, evaluateForReference, preselectionOrder, candidateDetailedMap]);
 
   const selectedEvaluations = useMemo(() => {
     const map: Record<string, CandidateVacancyEvaluation> = {};
@@ -1112,13 +1137,15 @@ export const CompareView: React.FC<CompareViewProps> = ({
                 <p className="text-xs text-neutral-600">
                   {assignedEvaluations.length === 0
                     ? 'Asigna candidatos desde la criba de la vacante y aparecerán aquí.'
+                    : preselectionOrder === 'recomendado'
+                    ? 'Recomendado: mayor afinidad (60 %), residencia más cercana al colegio (20 %) y llegada más reciente a la base (20 %). Al elegir la vacante se marcan las 4 primeras.'
                     : 'Marca hasta 4 para compararlas abajo. Al elegir la vacante se marcan las 4 primeras.'}
                 </p>
               </div>
               {assignedEvaluations.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="inline-flex rounded-lg border border-neutral-200 bg-white p-0.5 text-xs font-medium">
-                    {(['afinidad', 'cercania'] as const).map((opt) => (
+                    {(['recomendado', 'afinidad', 'reciente', 'cercania'] as const).map((opt) => (
                       <button
                         key={opt}
                         type="button"
@@ -1128,7 +1155,13 @@ export const CompareView: React.FC<CompareViewProps> = ({
                           preselectionOrder === opt ? 'bg-neutral-900 text-white' : 'text-neutral-600 hover:bg-neutral-100'
                         }`}
                       >
-                        {opt === 'afinidad' ? 'Por afinidad' : 'Por cercanía al colegio'}
+                        {opt === 'recomendado'
+                          ? 'Recomendado'
+                          : opt === 'afinidad'
+                          ? 'Por afinidad'
+                          : opt === 'reciente'
+                          ? 'Más recientes'
+                          : 'Por cercanía al colegio'}
                       </button>
                     ))}
                   </div>

@@ -220,9 +220,28 @@ export interface CribaExclusion {
   por?: string;
 }
 
+/** Seguimiento de una persona contratada: periodo de prueba y decisión posterior. */
+export type SeguimientoContratacion = 'periodo_prueba' | 'superado' | 'no_superado' | 'baja_voluntaria';
+export type DecisionTrasContratacion = 'pendiente' | 'sigue_activo' | 'pasa_archivo';
+
+export interface ContratacionInfo {
+  /** Vacante por la que se le contrata (id y referencia, p. ej. «col15-2627-PRIM-01»). */
+  vacanteId?: string;
+  vacanteRef?: string;
+  puesto?: string;
+  codigoColegio?: string;
+  cursoEscolar?: string; // «2026/27»
+  fechaContratacion?: string; // AAAA-MM-DD
+  finPeriodoPrueba?: string; // AAAA-MM-DD
+  seguimiento?: SeguimientoContratacion;
+  decision?: DecisionTrasContratacion;
+  observaciones?: string;
+}
+
 export interface CandidateDetailed {
   refId: string; // Ej. "Ref: 01/2026"
   id: string;
+  contratacion?: ContratacionInfo;
   exclusionCriba?: CribaExclusion;
   fotoUrl?: string;
   driveFolderUrl: string;
