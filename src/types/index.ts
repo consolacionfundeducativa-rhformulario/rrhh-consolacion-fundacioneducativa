@@ -410,6 +410,8 @@ export interface CalendarEvent {
   linkedType?: 'candidato' | 'vacante' | 'empleado' | 'ninguno';
   linkedId?: string;
   linkedName?: string;
+  /** Puesto al que se convoca; aparece en el correo de convocatoria. */
+  positionName?: string;
   interviewers: string[];
   reminder: 'none' | '15m' | '1h' | '24h' | '48h';
   hasAttachments: boolean;
