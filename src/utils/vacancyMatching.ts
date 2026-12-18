@@ -247,6 +247,21 @@ const IGNORED_INTEREST_RE = /^(otros|sin sede|ninguno|ninguna|no aplica|-|—)$/
 /** Asignatura o titulación que en realidad dice "no se exige ninguna" (incluye las añadidas a mano en Ajustes). */
 const NO_REQUIREMENT_RE = /^(sin especificar|otra \/ no aplica|no aplica|no procede|no requiere|no se requiere|ninguna|ninguno|n\/a|-|—)$/;
 
+const DEGREE_PREFIX_RE =
+  /^(?:(?:titulo|grado|graduado|graduada|licenciatura|licenciado|licenciada|llicenciatura|diplomatura|diplomado|diplomada|doble grado|master|universitario|universitaria|oficial)\s+)+(?:(?:en|de|in)\s+)?/;
+
+/** «grado en psicologia» → «psicologia». */
+function stripDegreePrefix(normalized: string): string {
+  return normalized.replace(DEGREE_PREFIX_RE, '').trim();
+}
+
+/** La frase aparece como palabra(s) completa(s): «pedagogia» no vale dentro de «psicopedagogia». */
+function hasWholePhrase(haystackNorm: string, phraseNorm: string): boolean {
+  if (!haystackNorm || !phraseNorm) return false;
+  const escaped = phraseNorm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`).test(haystackNorm);
+}
+
 function isNoRequirementValue(normalized: string): boolean {
   return !normalized || NO_REQUIREMENT_RE.test(normalized);
 }
@@ -1484,6 +1499,12 @@ interface VacancyMatchContext {
   hasInfOrPrimVacancy: boolean;
   /** Asignatura y titulaciones (o subperfil PAS) con las que se compara la titulación del candidato. */
   specialtyTargets: string[];
+  /**
+   * Titulaciones exigidas en la vacante (primera y segunda titulación), ya normalizadas y sin
+   * «grado en», «licenciatura en»… Si hay alguna, el candidato debe tener una de ellas como
+   * titulación (no basta con que aparezca en el CV o en la vacante que pidió).
+   */
+  requiredDegrees: string[];
   specialtyKey: string;
   targetMateriaKeys: Map<string, string[]>;
   vacTitulacionDesc: string;
@@ -1526,6 +1547,8 @@ interface CandidateMatchProfile {
   declaredNivelesNorm: string;
   degreeTextNorm: string;
   academicCredentialsNorm: string;
+  /** Solo las titulaciones de la ficha (primera, segunda y estudios), para las titulaciones exigidas. */
+  degreeTitlesNorm: string;
   degreeAndVacanteNorm: string;
   pasAndProfileTextNorm: string;
   engCheck: { hasIngles: boolean; level: string };
@@ -1616,6 +1639,14 @@ function buildVacancyMatchContext(
         : [];
   }
 
+  const requiredDegrees = isPasVacancy
+    ? []
+    : [vacancy.primeraTitulacion, vacancy.segundaTitulacion]
+        .map((t) => norm(t))
+        .filter((n) => n && !isNoRequirementValue(n))
+        .map((n) => stripDegreePrefix(n))
+        .filter(Boolean);
+
   // Palabras clave del currículum (vacantes no docentes)
   const rawKeywordsSource = (vacancy.keywordsCv || '').trim()
     ? vacancy.keywordsCv || ''
@@ -1647,7 +1678,8 @@ function buildVacancyMatchContext(
     vacEtapaLabel: isPasVacancy ? 'PAS' : effectiveEtapas.join(' / '),
     hasInfOrPrimVacancy: effectiveEtapas.some((e) => e === 'INF' || e === 'PRIM' || e === 'AULA_03'),
     specialtyTargets,
-    specialtyKey: JSON.stringify([isPasVacancy, effectiveEtapas, specialtyTargets]),
+    requiredDegrees,
+    specialtyKey: JSON.stringify([isPasVacancy, effectiveEtapas, specialtyTargets, requiredDegrees]),
     targetMateriaKeys: new Map(),
     vacTitulacionDesc: [vacancy.nombreAsignatura, vacancy.primeraTitulacion, vacancy.segundaTitulacion]
       .map((x) => (x || '').trim())
@@ -1841,6 +1873,7 @@ function buildCandidateMatchProfile(
     degreeTextNorm,
     academicCredentialsNorm,
     degreeAndVacanteNorm: norm([degreeTextNorm, vacanteEsp].join(' | ')),
+    degreeTitlesNorm: norm([tit1, tit2, healedSummary.education].join(' | ')),
     pasAndProfileTextNorm: norm(pasAndProfileTextRaw),
     engCheck,
     catCheck,
@@ -2246,7 +2279,10 @@ function evaluateProfileForVacancy(p: CandidateMatchProfile, ctx: VacancyMatchCo
   // --------------------------------------------------------------------------
   const keywordBranch = isNoDocenteVacancy && cvKeywordTokens.length > 0;
   let specialtyMatch: boolean;
-  if (keywordBranch && matchedCvKeywords.length > 0) {
+  if (ctx.requiredDegrees.length > 0) {
+    // La vacante exige titulación concreta: tiene que figurar como titulación en la ficha.
+    specialtyMatch = ctx.requiredDegrees.some((deg) => hasWholePhrase(p.degreeTitlesNorm, deg));
+  } else if (keywordBranch && matchedCvKeywords.length > 0) {
     specialtyMatch = true;
   } else {
     const usesProfileText = keywordBranch || isPasVacancy;
