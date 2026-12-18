@@ -30,6 +30,7 @@ import {
 import { sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
 import { normalizeMultilingualText } from '../../utils/multilingualMatch';
 import {
+  bestNameSpelling,
   buildInterviewEmail,
   FUNDACION_NOMBRE,
   guessPositionName,
@@ -320,7 +321,7 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
       data.linkedType === 'candidato' ? candidates.find((c) => c.id === data.linkedId) : undefined;
     return buildInterviewEmail({
       event: data,
-      candidateName: candidate?.name || data.linkedName || '',
+      candidateName: bestNameSpelling(data.linkedName, candidate?.name),
       positionName: data.positionName?.trim() || guessPositionName(data, vacanciesRef.current, candidate),
       school,
     });
@@ -847,6 +848,11 @@ export const EventDetailModal: React.FC<EventDetailModalProps> = ({
                 placeholder="Ej.: Maestro/a de Educación Primaria – Inglés"
                 className="w-full px-3 py-2 text-xs font-bold rounded-xl border-2 border-neutral-200 bg-white text-neutral-900"
               />
+              {!formData.positionName?.trim() && (
+                <p className="mt-1 text-2xs font-semibold text-amber-700">
+                  Escriba el puesto: el candidato no tiene una vacante asignada y el correo lo necesita.
+                </p>
+              )}
             </div>
           )}
 

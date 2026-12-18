@@ -85,7 +85,7 @@ function joinNames(names: string[]): string {
 export function guessPositionName(
   event: Pick<CalendarEvent, 'linkedType' | 'linkedId' | 'schoolCode'>,
   vacancies: VacancyItem[],
-  candidate?: Candidate
+  _candidate?: Candidate
 ): string {
   if (event.linkedType === 'vacante') {
     const vac = vacancies.find((v) => v.id === event.linkedId);
@@ -97,8 +97,9 @@ export function guessPositionName(
       assigned.find((v) => v.codigoColegio === event.schoolCode && v.estadoProceso !== 'Cerrada') ||
       assigned.find((v) => v.estadoProceso !== 'Cerrada') ||
       assigned[0];
-    if (best?.puestoVacante?.trim()) return best.puestoVacante.trim();
-    return (candidate?.specialty || candidate?.department || '').trim();
+    // La especialidad del candidato es su titulación, no un puesto: sin vacante se deja vacío
+    // para que RRHH lo escriba en la cita.
+    return best?.puestoVacante?.trim() || '';
   }
   return '';
 }
@@ -110,25 +111,50 @@ export interface InterviewEmailInput {
   school?: SchoolRecord;
 }
 
-export function googleMapsUrl(query: string): string {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+/** Enlace corto y legible: https://maps.google.com/?q=Artana+1+12520+Nules+Castellon */
+export function googleMapsUrl(address: string): string {
+  const q = address
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^A-Za-z0-9ñÑ]+/g, ' ')
+    .trim()
+    .replace(/ñ/g, 'n')
+    .replace(/Ñ/g, 'N')
+    .split(/\s+/)
+    .join('+');
+  return `https://maps.google.com/?q=${q}`;
+}
+
+/** Nombre de quien entrevista, sin las siglas mal escritas de la lista («RHH» → «RRHH»). */
+function cleanInterviewer(name: string): string {
+  return name.replace(/\(\s*R\.?H\.?H\.?\s*\)/i, '(RRHH)').replace(/\s+/g, ' ').trim();
+}
+
+/** Entre dos grafías del mismo nombre, la que conserva las tildes. */
+export function bestNameSpelling(...names: (string | undefined)[]): string {
+  const list = names.map((n) => (n || '').trim()).filter(Boolean);
+  const accents = (n: string) => (n.match(/[áéíóúüñÁÉÍÓÚÜÑàèòÀÈÒçÇ]/g) || []).length;
+  return list.sort((a, b) => accents(b) - accents(a))[0] || '';
 }
 
 export function buildInterviewEmail({ event, candidateName, positionName, school }: InterviewEmailInput) {
   const nombre = toPersonName(candidateName) || 'candidato/a';
-  const puesto = positionName.trim() || '[puesto]';
+  const puesto = positionName.trim() || '[indique el puesto]';
   const online = event.locationType === 'videollamada';
-  const atiende = joinNames(event.interviewers || []) || 'el equipo de Recursos Humanos';
+  const atiende = joinNames((event.interviewers || []).map(cleanInterviewer)) || 'el equipo de Recursos Humanos';
   const minutos = minutesBetween(event.startTime, event.endTime);
   const duracion = minutos ? String(minutos) : DURACION_POR_DEFECTO;
   const limite = previousDayIso(event.date);
 
   const tidy = (t?: string) => (t || '').replace(/\s+,/g, ',').replace(/,(?=\S)/g, ', ').replace(/\s+/g, ' ').trim();
-  const centro = tidy(school?.nombre || event.schoolName);
+  // «Colegio Ntra. Sra. Consolación-Nules» → «Colegio Consolación Nules».
+  const centro = tidy(school?.nombre || event.schoolName)
+    .replace(/Ntra\.?\s*Sra\.?\s*/i, '')
+    .replace(/\s*-\s*/g, ' ');
   const direccion = tidy(school?.direccion);
   const lugar = [centro, direccion, event.locationDetails?.trim()].filter(Boolean).join(', ');
 
-  const subject = `Convocatoria de entrevista · ${puesto} · ${FUNDACION_NOMBRE}`;
+  const subject = ['Convocatoria de entrevista', positionName.trim(), FUNDACION_NOMBRE].filter(Boolean).join(' · ');
 
   const lines: string[] = [
     `Estimado/a ${nombre}:`,
@@ -144,7 +170,7 @@ export function buildInterviewEmail({ event, candidateName, positionName, school
     lines.push(`💻 Enlace de la reunión: ${event.meetUrl?.trim() || '[enlace de la reunión]'}`);
   } else {
     lines.push(`📍 Lugar: ${lugar || '[lugar]'}`);
-    if (centro || direccion) lines.push(`🗺️ Localización en Google Maps: ${googleMapsUrl([centro, direccion].filter(Boolean).join(', '))}`);
+    if (direccion || centro) lines.push(`🗺️ Localización en Google Maps: ${googleMapsUrl(direccion || centro)}`);
   }
   lines.push(`👤 Te atenderá: ${atiende}`, `⏱️ Duración aproximada: ${duracion} minutos`, '');
 
@@ -182,8 +208,8 @@ export function buildInterviewEmail({ event, candidateName, positionName, school
  */
 export function buildRejectionEmail({ candidateName, positionName }: { candidateName: string; positionName: string }) {
   const nombre = toPersonName(candidateName) || 'candidato/a';
-  const puesto = positionName.trim() || '[puesto]';
-  const subject = `Proceso de selección · ${puesto} · ${FUNDACION_NOMBRE}`;
+  const puesto = positionName.trim() || '[indique el puesto]';
+  const subject = ['Proceso de selección', positionName.trim(), FUNDACION_NOMBRE].filter(Boolean).join(' · ');
   const body = [
     `Estimado/a ${nombre}:`,
     '',
