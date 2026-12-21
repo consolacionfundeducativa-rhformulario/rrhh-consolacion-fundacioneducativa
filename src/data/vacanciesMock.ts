@@ -141,13 +141,13 @@ export const VACANCY_STATUS_CONFIG: Record<
     label: 'Seguimiento',
     badge: 'bg-cyan-100 text-cyan-950 border-cyan-300',
     dot: 'bg-cyan-500',
-    desc: 'Acompañamiento del tutor primer trimestre'
+    desc: 'Plaza cubierta, con la persona contratada en periodo de prueba. Sigue en Vacantes hasta que la archives'
   },
   'Cerrada': {
     label: 'Cerrada',
     badge: 'bg-rose-100 text-rose-950 border-rose-300',
     dot: 'bg-rose-600',
-    desc: 'Plaza formalmente cubierta y finalizada'
+    desc: 'Plaza cerrada: al guardar, la vacante pasa al Archivo. Para hacer el seguimiento, elige «Seguimiento»'
   }
 };
 

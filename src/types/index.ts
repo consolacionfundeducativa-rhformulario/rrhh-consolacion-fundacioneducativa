@@ -119,6 +119,10 @@ export interface AdministracionInfo {
   seguridadSocialAdjunto: DocumentUpload;
   nif: string;
   nifAdjunto: DocumentUpload;
+  /** Copia de los títulos académicos (grado, máster…). */
+  titulacionesAdjunto?: DocumentUpload;
+  /** DECA (Declaración Eclesiástica de Competencia Académica). */
+  decaAdjunto?: DocumentUpload;
   driveSyncStatus: 'sincronizado' | 'pendiente' | 'sincronizando';
   ultimaSincronizacionDrive?: string;
   documentosAdicionales?: Array<{
