@@ -2015,6 +2015,7 @@ function AuthorizedApp() {
               allDatabaseCandidates={candidates}
               detailedMap={candidateDetailedMap}
               archivedCandidates={archivedCandidates}
+              archivedVacancies={archivedVacancies}
               vacancies={vacancies}
               academicYear={academicYear}
               presetStatusFilter={candidatesStatusPreset}

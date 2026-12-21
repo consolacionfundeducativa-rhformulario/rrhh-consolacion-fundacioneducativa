@@ -11,7 +11,9 @@ export type ContractDocumentKey =
   | 'formRetencionesIrpf'
   | 'certificadoBancario'
   | 'seguridadSocialAdjunto'
-  | 'nifAdjunto';
+  | 'nifAdjunto'
+  | 'titulacionesAdjunto'
+  | 'decaAdjunto';
 
 export const CONTRACT_DOCUMENTS: { key: ContractDocumentKey; label: string; hint?: string }[] = [
   {
@@ -24,6 +26,8 @@ export const CONTRACT_DOCUMENTS: { key: ContractDocumentKey; label: string; hint
   { key: 'certificadoBancario', label: 'Certificado de titularidad de la cuenta' },
   { key: 'seguridadSocialAdjunto', label: 'Documento de afiliación a la Seguridad Social' },
   { key: 'nifAdjunto', label: 'Tarjeta del NIF', hint: 'Solo si no basta con el DNI.' },
+  { key: 'titulacionesAdjunto', label: 'Titulaciones', hint: 'Copia de los títulos: grado, máster…' },
+  { key: 'decaAdjunto', label: 'DECA', hint: 'Declaración Eclesiástica de Competencia Académica.' },
 ];
 
 const PENDING: DocumentUpload = { estado: 'Pendiente' };
@@ -39,6 +43,8 @@ export const EMPTY_ADMINISTRACION: AdministracionInfo = {
   seguridadSocialAdjunto: PENDING,
   nif: '',
   nifAdjunto: PENDING,
+  titulacionesAdjunto: PENDING,
+  decaAdjunto: PENDING,
   driveSyncStatus: 'pendiente',
 };
 

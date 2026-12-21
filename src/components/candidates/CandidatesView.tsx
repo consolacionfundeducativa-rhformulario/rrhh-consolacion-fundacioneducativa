@@ -41,6 +41,7 @@ import {
 } from '../../utils/candidateDuplicates';
 import {
   ArchiveRecordCandidate,
+  ArchiveRecordVacancy,
   Candidate,
   CandidateDetailed,
   CandidateStatus,
@@ -112,6 +113,8 @@ interface CandidatesViewProps {
   allDatabaseCandidates?: Candidate[];
   detailedMap?: Record<string, CandidateDetailed>;
   archivedCandidates?: ArchiveRecordCandidate[];
+  /** Vacantes archivadas, para poder anotar la contratación sin reactivarlas. */
+  archivedVacancies?: ArchiveRecordVacancy[];
   vacancies?: VacancyItem[];
   academicYear?: string;
   /** Filtro de estado con el que abrir la lista (p. ej. desde «Contratados» del panel). */
@@ -222,6 +225,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   allDatabaseCandidates,
   detailedMap,
   archivedCandidates,
+  archivedVacancies = [],
   vacancies = [],
   academicYear,
   presetStatusFilter,
@@ -2733,6 +2737,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                   contratacion={currentDetailed.contratacion}
                   estadoGeneral={currentDetailed.estadoGeneral}
                   vacancies={vacancies}
+                  archivedVacancies={archivedVacancies}
                   schools={schoolsForHiring}
                   onChange={handleUpdateContratacion}
                 />

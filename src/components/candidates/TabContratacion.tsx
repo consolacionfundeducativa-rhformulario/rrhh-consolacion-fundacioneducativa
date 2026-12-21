@@ -1,5 +1,6 @@
 import React from 'react';
 import type {
+  ArchiveRecordVacancy,
   ContratacionInfo,
   DecisionTrasContratacion,
   SeguimientoContratacion,
@@ -28,6 +29,8 @@ interface TabContratacionProps {
   contratacion?: ContratacionInfo;
   estadoGeneral?: string;
   vacancies?: VacancyItem[];
+  /** Vacantes archivadas: también se pueden elegir, sin reactivarlas. */
+  archivedVacancies?: ArchiveRecordVacancy[];
   schools: SchoolRecord[];
   onChange: (updated: ContratacionInfo) => void;
 }
@@ -41,6 +44,7 @@ export const TabContratacion: React.FC<TabContratacionProps> = ({
   contratacion,
   estadoGeneral,
   vacancies = [],
+  archivedVacancies = [],
   schools,
   onChange,
 }) => {
@@ -48,13 +52,26 @@ export const TabContratacion: React.FC<TabContratacionProps> = ({
   const current: ContratacionInfo = contratacion || {};
   const set = (patch: Partial<ContratacionInfo>) => onChange({ ...current, ...patch });
 
-  const assigned = React.useMemo(
-    () => vacancies.filter((v) => (v.candidateIds || []).includes(candidateId)),
-    [vacancies, candidateId]
-  );
+  const archived = React.useMemo(() => {
+    const activeIds = new Set(vacancies.map((v) => v.id));
+    return archivedVacancies
+      .map((r) => r.originalVacancy)
+      .filter((v): v is VacancyItem => Boolean(v && v.id && !activeIds.has(v.id)));
+  }, [vacancies, archivedVacancies]);
+
+  const allVacancies = React.useMemo(() => [...vacancies, ...archived], [vacancies, archived]);
+
+  const isAssigned = (v: VacancyItem) => (v.candidateIds || []).includes(candidateId);
+  const assignedActive = vacancies.filter(isAssigned);
+  const assignedArchived = archived.filter(isAssigned);
+  const assigned = [...assignedActive, ...assignedArchived];
+  const hasAssigned = assigned.length > 0;
+  // Si está asignado a alguna vacante, solo se ofrecen esas (abiertas o archivadas); si no, todas.
+  const activeOptions = hasAssigned ? assignedActive : vacancies;
+  const archivedOptions = hasAssigned ? assignedArchived : archived;
 
   const chooseVacancy = (vacId: string) => {
-    const vac = vacancies.find((v) => v.id === vacId);
+    const vac = allVacancies.find((v) => v.id === vacId);
     if (!vac) {
       set({ vacanteId: '', vacanteRef: '' });
       return;
@@ -84,7 +101,11 @@ export const TabContratacion: React.FC<TabContratacionProps> = ({
         <FormField
           id={`${idPrefix}-vacante`}
           label="Vacante (candidatura)"
-          hint={assigned.length === 0 ? 'No está asignado a ninguna vacante abierta: escriba los datos a mano.' : undefined}
+          hint={
+            hasAssigned
+              ? undefined
+              : 'No está asignado a ninguna vacante: elija una de la lista (también las archivadas) o escriba los datos a mano.'
+          }
         >
           <select
             className={FIELD_CLASSES}
@@ -92,11 +113,24 @@ export const TabContratacion: React.FC<TabContratacionProps> = ({
             onChange={(e) => chooseVacancy(e.target.value)}
           >
             <option value="">{current.vacanteRef && !current.vacanteId ? current.vacanteRef : '— Elegir vacante —'}</option>
-            {(assigned.length ? assigned : vacancies).map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.numRegistro} · {v.puestoVacante}
-              </option>
-            ))}
+            {activeOptions.length > 0 ? (
+              <optgroup label="Vacantes abiertas">
+                {activeOptions.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.numRegistro} · {v.puestoVacante}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
+            {archivedOptions.length > 0 ? (
+              <optgroup label="Vacantes archivadas">
+                {archivedOptions.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.numRegistro} · {v.puestoVacante}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null}
           </select>
         </FormField>
 
