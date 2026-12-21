@@ -70,6 +70,7 @@ import { VacanciesBlock } from './components/VacanciesBlock';
 import { PanelStats } from './components/panel/PanelStats';
 import { DemandBlock } from './components/panel/DemandBlock';
 import { InterviewsBlock } from './components/panel/InterviewsBlock';
+import { TrialPeriodsBlock } from './components/panel/TrialPeriodsBlock';
 import { RecentGoogleFormsModule } from './components/RecentGoogleFormsModule';
 import type { SettingsTab } from './components/settings/SettingsView';
 import { PlaceholderView } from './components/PlaceholderView';
@@ -1946,6 +1947,11 @@ function AuthorizedApp() {
                     candidates={activeCandidatesForCourse}
                     onOpenCandidateDetail={(candidate) => handleOpenCandidateFullProfile(candidate)}
                     onOpenCalendar={() => React.startTransition(() => setCurrentNav('calendario'))}
+                  />
+                  <TrialPeriodsBlock
+                    candidates={activeCandidatesForCourse}
+                    candidateDetailedMap={candidateDetailedMap}
+                    onOpenCandidateContratacion={(candidate) => handleOpenCandidateFullProfile(candidate, 4)}
                   />
                   <DemandBlock
                     candidates={activeCandidatesForCourse}

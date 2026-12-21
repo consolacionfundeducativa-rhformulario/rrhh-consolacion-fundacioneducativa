@@ -9,9 +9,11 @@ import {
   Pencil,
   Plus,
   Trash2,
+  UserCheck,
   UserSearch,
   Users,
 } from 'lucide-react';
+import { SEGUIMIENTO_LABEL } from '../candidates/TabContratacion';
 import { VacancyItem, VacancyStatus, VacancyEtapa, ThemeConfig, Candidate, CandidateDetailed, CribaReturnContext, CalendarEvent } from '../../types';
 import { dedupeCandidatesById, sortCandidatesByRegistrationDateDesc } from '../../utils/candidateDateSort';
 import { SchoolRecord } from '../../data/settingsMock';
@@ -127,7 +129,10 @@ const NO_DEADLINE = '9999-12-31';
 const PHASE_ORDER: Record<VacancyPhase, number> = { abierta: 0, seleccion: 0, cubierta: 1, descartada: 2 };
 
 /** Filtro de estado: una fase, el plazo vencido o un estado exacto ("estado:Finalista"). */
-type StatusFilter = 'all' | 'activas' | 'vencido' | VacancyPhase | `estado:${string}`;
+type StatusFilter = 'all' | 'activas' | 'vencido' | 'seguimiento' | VacancyPhase | `estado:${string}`;
+
+/** Cubierta y con la persona contratada en periodo de prueba: no se archiva sola. */
+const isInFollowUp = (v: VacancyItem) => v.estadoProceso === 'Seguimiento' || v.estadoProceso === 'Incorporación';
 
 function initials(name: string): string {
   return name
@@ -574,6 +579,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
     if (statusFilter === 'all') return v.estadoProceso !== 'Cerrada';
     if (statusFilter === 'activas') return isVacancyActive(v);
     if (statusFilter === 'vencido') return isOverdue(v);
+    if (statusFilter === 'seguimiento') return isInFollowUp(v);
     if (statusFilter.startsWith('estado:')) return v.estadoProceso === statusFilter.slice('estado:'.length);
     return vacancyPhase(v) === statusFilter;
   };
@@ -679,6 +685,36 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
     [selectedVacancyForRejections, candidatePool]
   );
 
+  /** Personas contratadas por cada vacante, con su contratación (para el seguimiento). */
+  const hiredByVacancy = React.useMemo(() => {
+    const map = new Map<string, { name: string; detailed: CandidateDetailed }[]>();
+    const add = (vacId: string, name: string, detailed: CandidateDetailed) => {
+      const list = map.get(vacId) || [];
+      if (!list.some((h) => h.detailed.id === detailed.id)) list.push({ name, detailed });
+      map.set(vacId, list);
+    };
+    const byId = new Map(candidatePool.map((c) => [c.id, c]));
+    for (const c of candidatePool) {
+      const det = candidateDetailedMap?.[c.id] || c.detailedData;
+      const vacId = det?.estadoGeneral === 'Contratado' ? det.contratacion?.vacanteId : undefined;
+      if (det && vacId) add(vacId, c.name, det);
+    }
+    for (const v of vacancies) {
+      for (const id of v.candidateIds || []) {
+        const c = byId.get(id);
+        const det = c ? candidateDetailedMap?.[id] || c.detailedData : undefined;
+        if (c && det?.estadoGeneral === 'Contratado' && (!det.contratacion?.vacanteId || det.contratacion.vacanteId === v.id)) {
+          add(v.id, c.name, det);
+        }
+      }
+    }
+    return map;
+  }, [candidatePool, candidateDetailedMap, vacancies]);
+
+  const markInFollowUp = async (vac: VacancyItem) => {
+    await handleSaveVacancy({ ...vac, estadoProceso: 'Seguimiento' });
+  };
+
   const renderRow = (vac: VacancyItem) => {
     const title = vacancyTitle(vac);
     const place = vacancyPlace(vac, schools);
@@ -730,9 +766,24 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
         </td>
         <td className="px-3 py-3 whitespace-nowrap">
           <StatusLabel tone={VACANCY_PHASE_TONE[phase]}>{vac.estadoProceso}</StatusLabel>
-          {vac.prioridad ? (
+          {active && vac.prioridad ? (
             <p className="mt-0.5 pl-4 text-xs text-neutral-500">Prioridad {vac.prioridad.toLocaleLowerCase('es')}</p>
           ) : null}
+          {!active
+            ? (hiredByVacancy.get(vac.id) || []).slice(0, 2).map(({ name, detailed }) => {
+                const con = detailed.contratacion;
+                const followUp = con?.seguimiento && con.seguimiento !== 'periodo_prueba'
+                  ? SEGUIMIENTO_LABEL[con.seguimiento]
+                  : con?.finPeriodoPrueba
+                  ? `Prueba hasta el ${formatShortIsoEs(con.finPeriodoPrueba)}`
+                  : 'Sin fin de prueba anotado';
+                return (
+                  <p key={detailed.id} className="mt-0.5 max-w-56 truncate pl-4 text-xs text-neutral-600" title={`${name}. ${followUp}`}>
+                    {name.split(' ').slice(0, 2).join(' ')} · {followUp}
+                  </p>
+                );
+              })
+            : null}
           {deadlineAttention ? (
             <p className="mt-0.5 pl-4 text-xs text-amber-700 sm:hidden">
               {deadline.state === 'today' ? 'Vence hoy' : 'Plazo vencido'}
@@ -802,7 +853,14 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
               { label: 'Comunicar resultado a no seleccionados', icon: <Mail />, onSelect: () => setSelectedVacancyForRejections(vac) },
               { label: 'Editar vacante', icon: <Pencil />, onSelect: () => handleOpenEditModal(vac) },
               { label: 'Ficha para imprimir', icon: <FileText />, onSelect: () => setSelectedVacancyForFicha(vac) },
-              { label: 'Archivar', icon: <Archive />, onSelect: () => void handleArchiveVacancyClick(vac) },
+              ...(active
+                ? [{ label: 'Cubierta: pasar a seguimiento', icon: <UserCheck />, onSelect: () => void markInFollowUp(vac) }]
+                : []),
+              {
+                label: isInFollowUp(vac) ? 'Archivar (seguimiento terminado)' : 'Archivar',
+                icon: <Archive />,
+                onSelect: () => void handleArchiveVacancyClick(vac),
+              },
               { label: 'Eliminar…', icon: <Trash2 />, tone: 'danger', onSelect: () => setVacancyPendingDelete(vac) },
             ]}
           />
@@ -905,6 +963,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
             <option value="seleccion">En selección</option>
             <option value="vencido">Plazo vencido</option>
             <option value="cubierta">Cubiertas</option>
+            <option value="seguimiento">En seguimiento</option>
             <option value="descartada">Descartadas</option>
             <optgroup label="Estado exacto">
               {STATUS_OPTIONS.map((status) => (
