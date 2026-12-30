@@ -23,9 +23,9 @@ export const Section: React.FC<SectionProps> = ({
 }) => (
   <section className={cx('flex flex-col rounded-2xl border border-neutral-200 bg-white shadow-xs', className)}>
     {title || actions ? (
-      <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 sm:px-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 rounded-t-2xl border-b border-brand-100 bg-brand-50/70 px-5 py-3.5 sm:px-6">
         <div className="min-w-0">
-          {title ? <h2 className="text-base font-semibold text-neutral-900">{title}</h2> : null}
+          {title ? <h2 className="text-base font-semibold text-brand-950">{title}</h2> : null}
           {description ? <p className="mt-0.5 text-sm text-neutral-500">{description}</p> : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
