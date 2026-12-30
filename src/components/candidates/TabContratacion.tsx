@@ -33,7 +33,15 @@ interface TabContratacionProps {
   archivedVacancies?: ArchiveRecordVacancy[];
   schools: SchoolRecord[];
   onChange: (updated: ContratacionInfo) => void;
+  /**
+   * Cierra una contratación que no ha seguido (no supera la prueba o baja): sale de la vacante,
+   * pasa a «Descartado», puede reabrir la vacante y, si la decisión es «Pasa a archivo», se archiva.
+   */
+  onCloseFailedHire?: (options: { reopenVacancy: boolean }) => Promise<void>;
 }
+
+/** Resultados del seguimiento con los que la contratación termina. */
+export const isFailedFollowUp = (s?: SeguimientoContratacion) => s === 'no_superado' || s === 'baja_voluntaria';
 
 /**
  * Contratación y seguimiento: de qué vacante se le contrata, cuándo, y cómo va el periodo de
@@ -47,7 +55,10 @@ export const TabContratacion: React.FC<TabContratacionProps> = ({
   archivedVacancies = [],
   schools,
   onChange,
+  onCloseFailedHire,
 }) => {
+  const [reopenVacancy, setReopenVacancy] = React.useState(true);
+  const [isClosing, setIsClosing] = React.useState(false);
   const idPrefix = React.useId();
   const current: ContratacionInfo = contratacion || {};
   const set = (patch: Partial<ContratacionInfo>) => onChange({ ...current, ...patch });
@@ -218,7 +229,11 @@ export const TabContratacion: React.FC<TabContratacionProps> = ({
         <FormField
           id={`${idPrefix}-decision`}
           label="Decisión"
-          hint="«Pasa a archivo» solo lo anota: el archivo se hace como siempre, desde Archivo."
+          hint={
+            isFailedFollowUp(current.seguimiento)
+              ? '«Pasa a archivo»: al cerrar la contratación, pasa al Archivo. «Sigue activo»: queda disponible para otras vacantes.'
+              : undefined
+          }
           className="sm:col-span-2"
         >
           <select
@@ -244,6 +259,57 @@ export const TabContratacion: React.FC<TabContratacionProps> = ({
           />
         </FormField>
       </div>
+
+      {isHired && isFailedFollowUp(current.seguimiento) && onCloseFailedHire ? (
+        <div className="mt-5 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-neutral-800">
+          <p className="font-medium text-neutral-900">
+            {current.seguimiento === 'no_superado' ? 'No ha superado el periodo de prueba' : 'Ha causado baja voluntaria'}: cierra su contratación
+          </p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>
+              Sale de los candidatos de la vacante{current.vacanteRef ? ` ${current.vacanteRef}` : ''}: ya no aparece en su
+              comparativa, su criba ni en el correo a no seleccionados.
+            </li>
+            <li>Su estado pasa a «Descartado». Esta pestaña conserva la contratación como historial.</li>
+            <li>En la vacante queda anotado en Observaciones.</li>
+            <li>
+              {current.decision === 'pasa_archivo'
+                ? 'Pasa al Archivo con el motivo «No supera el periodo de prueba».'
+                : 'Sigue en la base de datos para otras vacantes (para archivarla, elija la decisión «Pasa a archivo»).'}
+            </li>
+          </ul>
+          <label className="mt-3 flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={reopenVacancy}
+              onChange={(e) => setReopenVacancy(e.target.checked)}
+              className="size-4 rounded border-neutral-300"
+            />
+            Reabrir la vacante para una nueva selección
+          </label>
+          <Button
+            className="mt-3"
+            size="sm"
+            disabled={isClosing}
+            onClick={async () => {
+              setIsClosing(true);
+              try {
+                await onCloseFailedHire({ reopenVacancy });
+              } finally {
+                setIsClosing(false);
+              }
+            }}
+          >
+            {isClosing ? 'Cerrando…' : 'Cerrar esta contratación'}
+          </Button>
+        </div>
+      ) : null}
+
+      {!isHired && isFailedFollowUp(current.seguimiento) && current.vacanteRef ? (
+        <p className="mt-4 text-sm text-neutral-600">
+          Contratación cerrada: ya no figura entre los candidatos de la vacante {current.vacanteRef} y su criba no la vuelve a proponer.
+        </p>
+      ) : null}
 
       {empty && assigned.length === 1 ? (
         <Button className="mt-4" size="sm" variant="secondary" onClick={() => chooseVacancy(assigned[0].id)}>

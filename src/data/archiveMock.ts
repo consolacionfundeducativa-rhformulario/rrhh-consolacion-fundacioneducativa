@@ -88,6 +88,12 @@ export const MOTIVOS_CANDIDATOS_CONFIG: Record<
     badgeClass: 'bg-amber-100 text-amber-900 border-amber-300',
     desc: 'El candidato retiró voluntariamente su postulación por cambio de residencia u otro empleo.'
   },
+  no_supera_prueba: {
+    label: 'No supera el periodo de prueba',
+    categoria: 'descartada',
+    badgeClass: 'bg-orange-100 text-orange-900 border-orange-300',
+    desc: 'Fue contratado/a, pero no superó el periodo de prueba.'
+  },
   contratado_historico: {
     label: 'Contratado Histórico',
     categoria: 'cubierta',

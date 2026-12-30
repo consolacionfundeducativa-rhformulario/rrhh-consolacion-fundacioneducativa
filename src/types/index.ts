@@ -486,6 +486,7 @@ export type MotivoArchivoCandidato =
   | 'descartado_criba'
   | 'no_supero_entrevista'
   | 'baja_voluntaria'
+  | 'no_supera_prueba'
   | 'contratado_historico'
   | 'expiracion_rgpd'
   | 'incompatibilidad_horaria';

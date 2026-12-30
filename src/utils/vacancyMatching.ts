@@ -119,6 +119,8 @@ export interface CandidateVacancyEvaluation {
   // Resumen de criba y baremo
   passesCore6Criba: boolean;
   passesAllCriba: boolean;
+  /** Ya se le contrató para esta misma vacante y no superó el periodo de prueba (o causó baja). */
+  failedPreviousHire: boolean;
   failedReasons: string[];
   baremoScore: number;
   matchScore: number;
@@ -2389,12 +2391,17 @@ function evaluateProfileForVacancy(p: CandidateMatchProfile, ctx: VacancyMatchCo
     failedReasons.push(`Exp.: ${candidateExperienceYears}a < ${requiredExperienceYears}a req.`);
   }
 
+  const failedPreviousHire =
+    p.detailed?.contratacion?.vacanteId === vacancy.id &&
+    (p.detailed.contratacion.seguimiento === 'no_superado' || p.detailed.contratacion.seguimiento === 'baja_voluntaria');
+  if (failedPreviousHire) failedReasons.unshift('Ya se le contrató para esta vacante y no continuó');
+
   const passesKeywordsCriteria = cvKeywordTokens.length === 0 || matchedCvKeywords.length > 0;
 
   const passesCore6Criba = isPasVacancy
     ? passesZona && passesPasRole && (isNoDocenteVacancy && ctx.hasExplicitKeywords ? passesKeywordsCriteria : true)
     : passesZona && passesZonaResidencia && etapaMatch && specialtyMatch && passesMaster && passesIdiomas;
-  const passesAllCriba = passesCore6Criba && passesExperiencia;
+  const passesAllCriba = passesCore6Criba && passesExperiencia && !failedPreviousHire;
 
   const baremoScore = getBaremoScore(p, isPasVacancy ? 'pas' : 'docente');
 
@@ -2519,6 +2526,7 @@ function evaluateProfileForVacancy(p: CandidateMatchProfile, ctx: VacancyMatchCo
     passesRequisitos,
     passesCore6Criba,
     passesAllCriba,
+    failedPreviousHire,
     failedReasons,
     baremoScore,
     matchScore,
@@ -2617,6 +2625,7 @@ export function matchesCribaOptions(
   const schools = schoolsList && schoolsList.length > 0 ? schoolsList : getSchoolsSettings();
   const flags = resolveEffectiveCribaFlags(options, evalResult.isPasVacancy);
 
+  if (evalResult.failedPreviousHire) return false;
   if (!passesZonaCriteria(evalResult, options, schools)) return false;
 
   if (evalResult.isPasVacancy) {
