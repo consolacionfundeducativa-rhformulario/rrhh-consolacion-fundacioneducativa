@@ -132,6 +132,17 @@ interface CandidatesViewProps {
     motivo: MotivoArchivoCandidato,
     observaciones: string
   ) => Promise<void> | void;
+  /**
+   * Una contratación que no ha seguido: quita al candidato de la vacante, anota el caso en sus
+   * observaciones y, si se pide, la reabre para una nueva selección (también si está archivada).
+   */
+  onReleaseFailedHire?: (args: {
+    candidateId: string;
+    candidateName: string;
+    vacancyId: string;
+    note: string;
+    reopenVacancy: boolean;
+  }) => Promise<void>;
   onIncludeInBolsa?: (
     items: Array<{ candidate: Candidate; detailed?: CandidateDetailed }>,
     options: IncludeBolsaPayload
@@ -197,6 +208,7 @@ const ARCHIVE_REASON_TEXT: Record<MotivoArchivoCandidato, { label: string; hint:
   },
   no_supero_entrevista: { label: 'No superó el proceso', hint: 'Hizo la entrevista, pero no recibió oferta.' },
   baja_voluntaria: { label: 'Retiró su candidatura', hint: 'Por cambio de residencia, otro empleo u otro motivo.' },
+  no_supera_prueba: { label: 'No superó el periodo de prueba', hint: 'Se le contrató, pero no continuó tras el periodo de prueba.' },
   contratado_historico: {
     label: 'Contratado en cursos anteriores',
     hint: 'Ya se incorporó; su expediente de selección pasa al histórico.',
@@ -236,6 +248,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
   selectedTab,
   onDeleteCandidates,
   onArchiveCandidates,
+  onReleaseFailedHire,
   onIncludeInBolsa,
   onMergeDuplicateCluster,
   onMergeDuplicateBatch,
@@ -673,6 +686,43 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
       ),
     []
   );
+  /** Cierra una contratación que no ha seguido (no supera la prueba o baja voluntaria). */
+  const handleCloseFailedHire = async ({ reopenVacancy }: { reopenVacancy: boolean }) => {
+    const id = currentCandidateId;
+    const cand = candidatesList.find((c) => c.id === id);
+    if (!id || !cand) return;
+    const con = currentDetailed.contratacion || {};
+    const resultado = con.seguimiento === 'baja_voluntaria' ? 'causó baja voluntaria' : 'no superó el periodo de prueba';
+    const fin = con.finPeriodoPrueba ? ` (fin de la prueba: ${formatIsoDateEs(con.finPeriodoPrueba)})` : '';
+    const note = `Contratación anterior: ${cand.name}, ${resultado}${fin}.`;
+    const finalDetailed: CandidateDetailed = { ...currentDetailed, estadoGeneral: 'Descartado' };
+    try {
+      const summary = buildSummaryForSave(id, finalDetailed);
+      setDetailedStore((prev) => ({ ...prev, [id]: finalDetailed }));
+      if (onCandidateDetailedUpdated) await onCandidateDetailedUpdated(summary, finalDetailed);
+      else await saveCandidate(summary, finalDetailed);
+      forgetUnsaved([id]);
+      if (con.vacanteId && onReleaseFailedHire) {
+        await onReleaseFailedHire({ candidateId: id, candidateName: cand.name, vacancyId: con.vacanteId, note, reopenVacancy });
+      }
+      if (con.decision === 'pasa_archivo' && onArchiveCandidates) {
+        await onArchiveCandidates(
+          [{ candidate: summary, detailed: finalDetailed }],
+          con.cursoEscolar || academicYear || '2026/27',
+          new Date().getFullYear(),
+          con.seguimiento === 'baja_voluntaria' ? 'baja_voluntaria' : 'no_supera_prueba',
+          `${note}${con.vacanteRef ? ` Vacante ${con.vacanteRef}.` : ''}`
+        );
+        showFeedback('Contratación cerrada y ficha pasada al Archivo.');
+      } else {
+        showFeedback('Contratación cerrada: ya no figura en la vacante.');
+      }
+    } catch (e) {
+      console.error(e);
+      showFeedback('No se ha podido cerrar la contratación. Revisa la conexión e inténtalo de nuevo.');
+    }
+  };
+
   const handleUpdateValoracion = (updated: ValoracionInfo) =>
     updateCurrentDraft((base) => ({ ...base, valoracion: updated }));
 
@@ -2740,6 +2790,7 @@ export const CandidatesView: React.FC<CandidatesViewProps> = ({
                   archivedVacancies={archivedVacancies}
                   schools={schoolsForHiring}
                   onChange={handleUpdateContratacion}
+                  onCloseFailedHire={handleCloseFailedHire}
                 />
                 <TabAdministracion
                   administracion={currentDetailed.administracion}

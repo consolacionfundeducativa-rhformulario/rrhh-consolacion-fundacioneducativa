@@ -993,6 +993,73 @@ function AuthorizedApp() {
     }
   };
 
+  /**
+   * Contratación que no ha seguido: quita al candidato de la vacante, anota el caso en sus
+   * observaciones y, si se pide, la reabre (también si estaba archivada).
+   */
+  const handleReleaseFailedHire = async ({
+    candidateId,
+    vacancyId,
+    note,
+    reopenVacancy,
+  }: {
+    candidateId: string;
+    candidateName: string;
+    vacancyId: string;
+    note: string;
+    reopenVacancy: boolean;
+  }) => {
+    const release = (v: VacancyItem): VacancyItem => {
+      const ids = (v.candidateIds || []).filter((id) => id !== candidateId);
+      const obs = (v.observaciones || '').trim();
+      return {
+        ...v,
+        candidateIds: ids,
+        totalCandidatos: ids.length,
+        observaciones: obs.includes(note) ? obs : [obs, note].filter(Boolean).join('\n'),
+        estadoProceso: reopenVacancy && !isVacancyActive(v) ? 'Abierta' : v.estadoProceso,
+      };
+    };
+
+    const active = vacanciesRef.current.find((v) => v.id === vacancyId);
+    if (active) {
+      const updated = release(active);
+      vacanciesRef.current = vacanciesRef.current.map((v) => (v.id === vacancyId ? updated : v));
+      setVacancies((prev) => prev.map((v) => (v.id === vacancyId ? updated : v)));
+      try {
+        await saveVacancy(updated);
+        showToast(
+          reopenVacancy && updated.estadoProceso !== active.estadoProceso
+            ? `Vacante ${updated.numRegistro} reabierta para una nueva selección.`
+            : `Vacante ${updated.numRegistro} actualizada.`
+        );
+      } catch (e) {
+        console.error(e);
+        showToast('No se ha podido actualizar la vacante en Supabase.');
+      }
+      return;
+    }
+
+    const archived = archivedVacanciesRef.current.find(
+      (r) => r.vacancyId === vacancyId || r.originalVacancy?.id === vacancyId
+    );
+    if (!archived?.originalVacancy) return;
+    const releasedVac = release(archived.originalVacancy);
+    if (reopenVacancy) {
+      await handleReactivateVacancyRecord({ ...archived, originalVacancy: { ...releasedVac, estadoProceso: 'Abierta' } });
+    } else {
+      const record = { ...archived, originalVacancy: releasedVac };
+      archivedVacanciesRef.current = archivedVacanciesRef.current.map((r) => (r.id === record.id ? record : r));
+      setArchivedVacancies((prev) => prev.map((r) => (r.id === record.id ? record : r)));
+      try {
+        await saveArchivedVacancy(record);
+      } catch (e) {
+        console.error(e);
+        showToast('No se ha podido actualizar la vacante archivada.');
+      }
+    }
+  };
+
   const handleCandidateDetailedUpdated = async (
     updatedCand: Candidate,
     updatedDet: CandidateDetailed
@@ -2053,6 +2120,7 @@ function AuthorizedApp() {
                 }
               }}
               onArchiveCandidates={handleArchiveCandidatesList}
+              onReleaseFailedHire={handleReleaseFailedHire}
               onIncludeInBolsa={handleIncludeCandidatesInBolsa}
               onMergeDuplicateCluster={async (payload) => handleMergeDuplicatePayloads([payload])}
               onMergeDuplicateBatch={handleMergeDuplicatePayloads}
