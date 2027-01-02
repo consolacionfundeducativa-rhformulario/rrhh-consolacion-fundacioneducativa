@@ -1376,7 +1376,21 @@ export interface DrivePdfBatchScanResult {
   scannedCount: number;
   updatedCount: number;
   skippedCount: number;
+  /** CV que siguen sin leer después de esta tanda (se leen en la siguiente pulsación). */
+  remainingCount: number;
 }
+
+/** Fecha de registro «dd/mm/aaaa» (o ISO) en milisegundos, para leer antes los CV más recientes. */
+function appliedDateMs(value?: string): number {
+  const s = (value || '').trim();
+  const dmy = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (dmy) return Date.UTC(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+  const ms = Date.parse(s);
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+/** CV que se leen en cada pulsación, para no saturar Google Drive. */
+const DRIVE_CV_BATCH_SIZE = 60;
 
 /**
  * Lee y extrae el texto completo de los CV en PDF / Word almacenados en Google Drive
@@ -1416,7 +1430,9 @@ export async function indexCandidateDriveCvPdfs(
   const extractedByCandidateId: DrivePdfBatchScanResult['extractedByCandidateId'] = {};
   let updatedCount = 0;
   let skippedCount = 0;
-  const maxToScan = pending.slice(0, 60);
+  // Primero los más recientes: son los que la criba necesita antes.
+  pending.sort((a, b) => appliedDateMs(b.cand.appliedDate) - appliedDateMs(a.cand.appliedDate));
+  const maxToScan = pending.slice(0, DRIVE_CV_BATCH_SIZE);
 
   for (let i = 0; i < maxToScan.length; i++) {
     const item = maxToScan[i];
@@ -1490,6 +1506,7 @@ export async function indexCandidateDriveCvPdfs(
     scannedCount: maxToScan.length,
     updatedCount,
     skippedCount,
+    remainingCount: Math.max(0, pending.length - maxToScan.length),
   };
 }
 
