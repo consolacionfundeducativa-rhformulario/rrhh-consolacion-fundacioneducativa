@@ -205,9 +205,15 @@ export function autoHealCandidate(
   const recoveredVacante = healBrokenSpanishText(
     getRawField('colag', 'nombredelavacantesiaplica', 'nombrevacante', 'col33', 'col32')
   );
+  // La pregunta de comentarios del formulario de Google llega a veces sin título (clave vacía).
+  const untitledFormAnswer =
+    rawData && typeof rawData === 'object' && typeof (rawData as Record<string, unknown>)[''] === 'string'
+      ? String((rawData as Record<string, unknown>)['']).trim()
+      : '';
   const recoveredComentarios = healBrokenSpanishText(
-    getRawField('columna36', 'observaciones', 'comentarios', 'observacions', 'comentaris', 'col35')
+    getRawField('columna36', 'observaciones', 'comentarios', 'observacions', 'comentaris', 'col35') || untitledFormAnswer
   );
+  const healedUntitledAnswer = healBrokenSpanishText(untitledFormAnswer);
   const recoveredMaster = healBrokenSpanishText(
     getRawField('masterformacioncomplementaria', 'estudiosdemaster', 'master', 'estudisdemaster')
   );
@@ -215,8 +221,13 @@ export function autoHealCandidate(
 
   const vacanteRaw =
     healBrokenSpanishText(baseDetailed.postulaA?.vacanteEspecifica || '') || recoveredVacante;
-  const comentariosRaw =
-    healBrokenSpanishText(baseDetailed.postulaA?.comentarios || '') || recoveredComentarios;
+  const baseComentarios = healBrokenSpanishText(baseDetailed.postulaA?.comentarios || '');
+  // Si ya tiene comentario, la respuesta sin título se añade detrás (es otra pregunta del formulario).
+  const comentariosRaw = baseComentarios
+    ? healedUntitledAnswer && !baseComentarios.includes(healedUntitledAnswer)
+      ? `${baseComentarios}\n\n${healedUntitledAnswer}`
+      : baseComentarios
+    : recoveredComentarios;
   const masterRaw =
     healBrokenSpanishText(baseDetailed.titulacion?.master?.estudios || '') || recoveredMaster;
   const tit1Raw = healBrokenSpanishText(baseDetailed.titulacion?.primeraTitulacion?.estudios || '');

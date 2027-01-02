@@ -264,6 +264,10 @@ function hasWholePhrase(haystackNorm: string, phraseNorm: string): boolean {
   return new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`).test(haystackNorm);
 }
 
+/** Frase de un comentario que declara una titulación, mención o especialidad. */
+const CREDENTIAL_COMMENT_RE =
+  /\b(mencion|mencio|especialidad|especialitat|habilitad[oa]|habilitacion|graduad[oa]|licenciad[oa]|diplomad[oa]|grado en|titulad[oa]|titulacion|master|postgrado)\b/;
+
 function isNoRequirementValue(normalized: string): boolean {
   return !normalized || NO_REQUIREMENT_RE.test(normalized);
 }
@@ -1798,6 +1802,12 @@ function buildCandidateMatchProfile(
     [tit1, tit2, healedSummary.education, healedSummary.specialty, cvTexto].join(' | ')
   );
   const tags = healedSummary.tags || [];
+  // De los comentarios libres solo cuentan las frases que hablan de una titulación o mención
+  // («Tengo la mención de música también»), no las preferencias («me interesa el comedor»).
+  const credentialComments = (healedDetailed.postulaA?.comentarios || '')
+    .split(/[.;\n]+/)
+    .filter((sentence) => CREDENTIAL_COMMENT_RE.test(norm(sentence)))
+    .join(' | ');
   const academicCredentialsNorm = norm(
     [
       tit1,
@@ -1806,6 +1816,7 @@ function buildCandidateMatchProfile(
       healedSummary.education,
       healedSummary.specialty,
       cvTexto,
+      credentialComments,
       // Las etiquetas de nivel de idioma («Inglés No», «Valenciano C1») no son una titulación.
       ...tags.filter((t) => !LANGUAGE_LEVEL_TAG_RE.test(t.trim())),
     ].join(' | ')

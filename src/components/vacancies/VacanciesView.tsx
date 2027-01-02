@@ -392,9 +392,9 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
       const summary =
         res.scannedCount === 0
           ? 'Todos los CV en PDF de Drive ya estaban leídos.'
-          : `Se han leído ${res.updatedCount} de ${res.scannedCount} CV${
+          : `Se han leído ${res.updatedCount} de ${res.scannedCount} CV, empezando por los más recientes${
               res.skippedCount > 0 ? `; ${res.skippedCount} no se han podido abrir` : ''
-            }.`;
+            }.${res.remainingCount > 0 ? ` Quedan ${res.remainingCount} por leer: vuelva a pulsar para seguir.` : ''}`;
       setDriveScanMessage(summary);
       showToast(summary);
     } catch (err: any) {
@@ -880,17 +880,15 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
         }
         actions={
           <>
-            {isNoDocenteMode ? (
-              <Button
-                variant="secondary"
-                icon={<FileText aria-hidden="true" />}
-                onClick={handleScanDrivePdfs}
-                disabled={isScanningDrivePdfs}
-                title="Lee el texto de los CV en PDF guardados en Google Drive para poder buscar por palabras clave"
-              >
-                {isScanningDrivePdfs ? 'Leyendo CV…' : 'Leer CV de Drive'}
-              </Button>
-            ) : null}
+            <Button
+              variant="secondary"
+              icon={<FileText aria-hidden="true" />}
+              onClick={handleScanDrivePdfs}
+              disabled={isScanningDrivePdfs}
+              title="Lee el texto de los CV en PDF guardados en Google Drive (primero los más recientes) para que la criba tenga en cuenta lo que dice cada CV"
+            >
+              {isScanningDrivePdfs ? 'Leyendo CV…' : 'Leer CV de Drive'}
+            </Button>
             <Button variant="primary" icon={<Plus aria-hidden="true" />} onClick={handleOpenCreateModal}>
               Nueva vacante
             </Button>
@@ -898,7 +896,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
         }
       />
 
-      {isNoDocenteMode && driveScanMessage ? (
+      {driveScanMessage ? (
         <p role="status" className="-mt-3 mb-6 text-sm text-neutral-600">
           {driveScanMessage}
         </p>
