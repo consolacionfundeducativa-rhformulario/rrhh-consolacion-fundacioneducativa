@@ -1380,6 +1380,33 @@ export interface DrivePdfBatchScanResult {
   remainingCount: number;
 }
 
+/** Añade a la ficha el texto de un CV leído de Drive (sin pisar un texto que ya tuviera). */
+export function applyExtractedCvText(
+  det: CandidateDetailed,
+  info: { fileName: string; fileId: string; webViewLink: string; textoExtraido: string }
+): CandidateDetailed {
+  const prevDocs = det.driveIndexedDocs || [];
+  return {
+    ...det,
+    personal: {
+      ...det.personal,
+      cvArchivo: det.personal?.cvArchivo || info.fileName,
+      cvTextoExtraido: det.personal?.cvTextoExtraido || info.textoExtraido,
+    },
+    driveIndexedDocs: [
+      ...prevDocs.filter((d) => d.fileId !== info.fileId),
+      {
+        fileId: info.fileId,
+        name: info.fileName,
+        mimeType: 'application/pdf',
+        webViewLink: info.webViewLink,
+        textoExtraido: info.textoExtraido,
+        indexedAt: new Date().toISOString(),
+      },
+    ],
+  };
+}
+
 /** Fecha de registro «dd/mm/aaaa» (o ISO) en milisegundos, para leer antes los CV más recientes. */
 function appliedDateMs(value?: string): number {
   const s = (value || '').trim();

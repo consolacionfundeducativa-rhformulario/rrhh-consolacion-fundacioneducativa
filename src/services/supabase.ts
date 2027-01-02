@@ -447,6 +447,47 @@ export async function fetchCandidatesDetailedBatchFromSupabase(options: {
   return result;
 }
 
+/**
+ * Candidatos cuyo CV de Drive aún no se ha intentado leer, primero los más recientes.
+ * Lo usa la lectura automática de CV.
+ */
+export async function fetchCandidatesPendingCvText(
+  limit: number
+): Promise<Array<{ candidate: Candidate; detailed: CandidateDetailed }>> {
+  const client = getSupabaseClient();
+  if (!client) return [];
+  const { data, error } = await client
+    .from('candidates')
+    .select(CANDIDATE_ROW_COLUMNS)
+    // Los que ya tienen texto también se marcan en su primera tanda, así que no se repiten.
+    .is('detailed->>driveCvScanAttemptAt', null)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error || !data) return [];
+  return data.map((row: any) => ({
+    candidate: mapSupabaseRowToCandidateSummary(row),
+    detailed: mapSupabaseRowToCandidateDetailed(row),
+  }));
+}
+
+/** La fila actual de un candidato, leída de nuevo justo antes de guardar algo encima. */
+export async function fetchCandidateRowFresh(
+  candidateId: string
+): Promise<{ candidate: Candidate; detailed: CandidateDetailed } | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  const { data, error } = await client
+    .from('candidates')
+    .select(CANDIDATE_ROW_COLUMNS)
+    .eq('id', candidateId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return {
+    candidate: mapSupabaseRowToCandidateSummary(data),
+    detailed: mapSupabaseRowToCandidateDetailed(data),
+  };
+}
+
 export async function saveCandidateToSupabase(
   candidate: Candidate,
   detailed?: CandidateDetailed,

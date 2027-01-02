@@ -114,6 +114,7 @@ import {
 } from './services/supabaseData';
 import { setConfiguredDriveRootFolderId } from './services/googleDrive';
 import { invalidateCandidatesCache, isSupabaseConfigured } from './services/supabase';
+import { useBackgroundCvReading } from './hooks/useBackgroundCvReading';
 import {
   CandidateStoreChange,
   getAllCandidateRecords,
@@ -1075,6 +1076,17 @@ function AuthorizedApp() {
       [updatedCand.id]: updatedDet,
     }));
   };
+
+  // Lectura automática de los CV de Drive, por tandas, mientras la aplicación está abierta.
+  useBackgroundCvReading({
+    enabled: isSupabaseConfigured(),
+    // Solo se refrescan las fichas que ya estaban cargadas en pantalla.
+    onCandidateSaved: (savedCand, savedDet) => {
+      setCandidateDetailedMap((prev) =>
+        prev[savedCand.id] ? { ...prev, [savedCand.id]: savedDet } : prev
+      );
+    },
+  });
 
   const handleArchiveCandidatesList = async (
     items: Array<{ candidate: Candidate; detailed?: CandidateDetailed }>,
