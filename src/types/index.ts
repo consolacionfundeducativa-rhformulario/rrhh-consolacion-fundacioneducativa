@@ -264,6 +264,8 @@ export interface CandidateDetailed {
     textoExtraido?: string;
     indexedAt: string;
   }>;
+  /** Cuándo intentó la lectura automática abrir el CV de Drive (para no repetirlo en cada tanda). */
+  driveCvScanAttemptAt?: string;
   cursoEscolar?: string;
   renovadoDesdeCurso?: string;
   historialCursos?: CandidateCourseHistoryEntry[];

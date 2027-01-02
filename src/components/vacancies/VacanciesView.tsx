@@ -58,6 +58,7 @@ import { StatusLabel } from '../ui/StatusLabel';
 import {
   authenticateGoogleDrive,
   indexCandidateDriveCvPdfs,
+  applyExtractedCvText,
 } from '../../services/googleDrive';
 import { getWorkspaceAccessToken } from '../../services/workspaceTokenStore';
 
@@ -364,28 +365,7 @@ export const VacanciesView: React.FC<VacanciesViewProps> = ({
           const cand = candidatePool.find((c) => c.id === candId);
           const det = hydratedMap?.[candId] || candidateDetailedMap?.[candId] || cand?.detailedData;
           if (!cand || !det) continue;
-          const prevDocs = det.driveIndexedDocs || [];
-          const nextDocs = [
-            ...prevDocs.filter((d) => d.fileId !== info.fileId),
-            {
-              fileId: info.fileId,
-              name: info.fileName,
-              mimeType: 'application/pdf',
-              webViewLink: info.webViewLink,
-              textoExtraido: info.textoExtraido,
-              indexedAt: new Date().toISOString(),
-            },
-          ];
-          const updatedDet: CandidateDetailed = {
-            ...det,
-            personal: {
-              ...det.personal,
-              cvArchivo: det.personal?.cvArchivo || info.fileName,
-              cvTextoExtraido: det.personal?.cvTextoExtraido || info.textoExtraido,
-            },
-            driveIndexedDocs: nextDocs,
-          };
-          await onCandidateDetailedUpdated(cand, updatedDet);
+          await onCandidateDetailedUpdated(cand, applyExtractedCvText(det, info));
         }
       }
 
